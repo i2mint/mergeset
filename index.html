@@ -106,6 +106,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#real-repositories-are-messier-than-the-theory">Real repositories are messier than the theory</a></li>
 <li><a class="reference internal" href="#validation-is-a-sequence-not-a-command">Validation is a sequence, not a command</a></li>
 <li><a class="reference internal" href="#tiered-validation-screen-cheaply-confirm-expensively">Tiered validation: screen cheaply, confirm expensively</a></li>
+<li><a class="reference internal" href="#narrowing-rerun-only-what-failed">Narrowing: rerun only what failed</a></li>
 <li><a class="reference internal" href="#output">Output</a></li>
 <li><a class="reference internal" href="#requirements">Requirements</a></li>
 <li><a class="reference internal" href="#reading-further">Reading further</a></li>
@@ -331,6 +332,21 @@ data-aria-dark="Switch to auto color mode">
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">--tier</span> <span class="pre">'name:command'</span></code> is a tier that runs one command. A bare name (<code class="docutils literal notranslate"><span class="pre">unit</span></code> above) is the tier the <code class="docutils literal notranslate"><span class="pre">--validate-*</span></code> flags describe: stages compose <em>inside</em> a validator, tiers compose <em>across</em> validators. <code class="docutils literal notranslate"><span class="pre">--tier-cost</span></code> declares what an untimed tier costs per run, so it is not scheduled as if it were cheap; <code class="docutils literal notranslate"><span class="pre">--confirm-budget-seconds</span></code> and <code class="docutils literal notranslate"><span class="pre">--confirm-max-runs</span></code> bound what the deeper tiers may spend, admitting runs on the pessimistic estimate. <code class="docutils literal notranslate"><span class="pre">--must-include</span></code> also reports the best plan that keeps a given change, which is a different question from the maximal sets and is answered alongside them. The report says how deep validation got, what each tier spent, and whether each price was measured or declared. The library entry point is <code class="docutils literal notranslate"><span class="pre">analyze_tiered</span></code>.</p>
 </section>
+<section id="narrowing-rerun-only-what-failed">
+<h2>Narrowing: rerun only what failed<a class="headerlink" href="#narrowing-rerun-only-what-failed" title="Link to this heading">#</a></h2>
+<p>Once a set fails, finding the culprit means running the check again on smaller sets, and a full suite each time is mostly spent on tests that already passed. <code class="docutils literal notranslate"><span class="pre">--narrow-to-failing</span></code> makes the culprit search rerun only the failing tests (or the stages up to the failing one), and records a conflict only once the full check confirms it minimal. A narrowed check is used only if it fails on the set and passes on the base, and a narrowed run that fails differently counts as failing, never as passing. Narrowed verdicts have their own fingerprint and their own log.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="c1"># the default pytest validator needs no template</span>
+</span><span data-line="2">python<span class="w"> </span>-m<span class="w"> </span>mergeset<span class="w"> </span>branches<span class="w"> </span>feat-a<span class="w"> </span>feat-b<span class="w"> </span>feat-c<span class="w"> </span>--base<span class="w"> </span>main<span class="w"> </span>--narrow-to-failing
+</span><span data-line="3">
+</span><span data-line="4"><span class="c1"># any other runner: say how to rerun a subset, with {tests} and/or {files}</span>
+</span><span data-line="5">python<span class="w"> </span>-m<span class="w"> </span>mergeset<span class="w"> </span>prs<span class="w"> </span>OWNER/REPO<span class="w"> </span>--repo<span class="w"> </span>.<span class="w"> </span><span class="se">\</span>
+</span><span data-line="6"><span class="w">    </span>--validate-stage<span class="w"> </span><span class="s1">'setup:pnpm install --frozen-lockfile'</span><span class="w"> </span><span class="s1">'test:pnpm vitest run'</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="7"><span class="w">    </span>--validate-narrow<span class="w"> </span><span class="s1">'test:pnpm vitest run {files}'</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="8"><span class="w">    </span>--narrow-to-failing
+</span></pre></div>
+</div>
+<p>With <code class="docutils literal notranslate"><span class="pre">--validate-command</span></code>, give one template. In the library: <code class="docutils literal notranslate"><span class="pre">analyze(...,</span> <span class="pre">narrow_to_failing=True)</span></code>, with the template on <code class="docutils literal notranslate"><span class="pre">ValidationStage(...,</span> <span class="pre">narrow=...)</span></code> or <code class="docutils literal notranslate"><span class="pre">command_validation(...,</span> <span class="pre">narrow=...)</span></code>; <code class="docutils literal notranslate"><span class="pre">narrowed_validation</span></code> builds the narrowed check from a failed outcome. Not yet combined with <code class="docutils literal notranslate"><span class="pre">--tier</span></code> or <code class="docutils literal notranslate"><span class="pre">--merge-only</span></code>, and <code class="docutils literal notranslate"><span class="pre">--validate-narrow</span></code> without <code class="docutils literal notranslate"><span class="pre">--narrow-to-failing</span></code> is refused; with <code class="docutils literal notranslate"><span class="pre">--resolver</span></code> narrowing is off. Follow-ups: <a class="reference external" href="https://github.com/i2mint/mergeset/issues/81">#81</a>.</p>
+</section>
 <section id="output">
 <h2>Output<a class="headerlink" href="#output" title="Link to this heading">#</a></h2>
 <ul class="simple">
@@ -377,7 +393,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-03 18:21 UTC from <a href="https://github.com/i2mint/mergeset/commit/07adc472b8130fa281e9086e711266c478ffbbec">07adc47</a> (main) · mergeset 0.0.42 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-03 18:25 UTC from <a href="https://github.com/i2mint/mergeset/commit/07d697102de6f99b796f8587059fcc1409500191">07d6971</a> (main) · mergeset 0.0.43 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -412,7 +428,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=173d7b4c"></script>
+      <script src="_static/documentation_options.js?v=b345ff55"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

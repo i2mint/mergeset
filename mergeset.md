@@ -1,4 +1,4 @@
-> built 2026-12-03 18:21 UTC from 07adc47 (main) · mergeset 0.0.42. Details: build_info.json
+> built 2026-12-03 18:25 UTC from 07d6971 (main) · mergeset 0.0.43. Details: build_info.json
 
 # index.html.md
 
@@ -184,6 +184,23 @@ python -m mergeset prs OWNER/REPO --repo . \
 ```
 
 `--tier 'name:command'` is a tier that runs one command. A bare name (`unit` above) is the tier the `--validate-*` flags describe: stages compose *inside* a validator, tiers compose *across* validators. `--tier-cost` declares what an untimed tier costs per run, so it is not scheduled as if it were cheap; `--confirm-budget-seconds` and `--confirm-max-runs` bound what the deeper tiers may spend, admitting runs on the pessimistic estimate. `--must-include` also reports the best plan that keeps a given change, which is a different question from the maximal sets and is answered alongside them. The report says how deep validation got, what each tier spent, and whether each price was measured or declared. The library entry point is `analyze_tiered`.
+
+## Narrowing: rerun only what failed
+
+Once a set fails, finding the culprit means running the check again on smaller sets, and a full suite each time is mostly spent on tests that already passed. `--narrow-to-failing` makes the culprit search rerun only the failing tests (or the stages up to the failing one), and records a conflict only once the full check confirms it minimal. A narrowed check is used only if it fails on the set and passes on the base, and a narrowed run that fails differently counts as failing, never as passing. Narrowed verdicts have their own fingerprint and their own log.
+
+```bash
+# the default pytest validator needs no template
+python -m mergeset branches feat-a feat-b feat-c --base main --narrow-to-failing
+
+# any other runner: say how to rerun a subset, with {tests} and/or {files}
+python -m mergeset prs OWNER/REPO --repo . \
+    --validate-stage 'setup:pnpm install --frozen-lockfile' 'test:pnpm vitest run' \
+    --validate-narrow 'test:pnpm vitest run {files}' \
+    --narrow-to-failing
+```
+
+With `--validate-command`, give one template. In the library: `analyze(..., narrow_to_failing=True)`, with the template on `ValidationStage(..., narrow=...)` or `command_validation(..., narrow=...)`; `narrowed_validation` builds the narrowed check from a failed outcome. Not yet combined with `--tier` or `--merge-only`, and `--validate-narrow` without `--narrow-to-failing` is refused; with `--resolver` narrowing is off. Follow-ups: [#81](https://github.com/i2mint/mergeset/issues/81).
 
 ## Output
 
@@ -6960,7 +6977,7 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-03 18:21 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/07adc472b8130fa281e9086e711266c478ffbbec"><code>07adc47</code></a> on branch <code>main</code>, for **mergeset 0.0.42** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-03 18:25 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/07d697102de6f99b796f8587059fcc1409500191"><code>07d6971</code></a> on branch <code>main</code>, for **mergeset 0.0.43** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -6969,7 +6986,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/07adc472b8130fa281e9086e711266c478ffbbec"><code>07adc472b8130fa281e9086e711266c478ffbbec</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/07d697102de6f99b796f8587059fcc1409500191"><code>07d697102de6f99b796f8587059fcc1409500191</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -6980,9 +6997,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47172557564">47172557564</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47173280367">47173280367</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>07adc472b8130fa281e9086e711266c478ffbbec</code> (in the history of the built commit) |
+| Event commit | <code>07d697102de6f99b796f8587059fcc1409500191</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7007,13 +7024,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.42/">0.0.42</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.43/">0.0.43</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 07adc472b8130fa281e9086e711266c478ffbbec
+git checkout 07d697102de6f99b796f8587059fcc1409500191
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
