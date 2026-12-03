@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How mergeset integrates concurrent changes</title>
+<meta name="description" content="A visual explainer of mergeset: the mechanisms, the dependency situations it handles, and the integration modes built on it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Tokens: the design-lead "editorial" direction, with one deliberate change:
+   a second semantic colour (pine) for "passes", so every diagram reads
+   pass / fail / unknown at a glance. See DESIGN.md beside this file. */
+:root {
+  --bg: #faf6ee; --fg: #1c1a17; --card: #fffdf8; --muted: #efe9dc;
+  --muted-fg: #6a6256; --border: #d8cfbd;
+  --accent: #a83e1b;          /* fails, conflicts */
+  --pass: #2e6a4c;            /* passes */
+  --pass-wash: #e3eee6; --fail-wash: #f6e4dc;
+  --font-heading: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --font-body: "Source Serif 4", "Iowan Old Style", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --radius: 2px; --measure: 68ch;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #181613; --fg: #ece6da; --card: #1f1c18; --muted: #2a2621;
+    --muted-fg: #a99f8f; --border: #3a342c;
+    --accent: #e9a172; --pass: #8fcaa8;
+    --pass-wash: #1f2e25; --fail-wash: #3a241a;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 400 17px/1.6 var(--font-body);
+  font-optical-sizing: auto;
+}
+a { color: var(--accent); text-underline-offset: 2px; }
+a:hover { text-decoration-thickness: 2px; }
+code, .mono { font-family: var(--font-mono); font-size: 0.86em; }
+code { background: var(--muted); padding: 0.05em 0.3em; border-radius: var(--radius); }
+h1, h2, h3 { font-family: var(--font-heading); letter-spacing: -0.02em; line-height: 1.15; font-weight: 700; }
+h1 { font-size: clamp(2rem, 6vw, 3.1rem); margin: 0 0 0.4em; font-weight: 800; }
+h2 { font-size: 1.65rem; margin: 2.6em 0 0.6em; padding-top: 0.9em; border-top: 1px solid var(--border); }
+h3 { font-size: 1.2rem; margin: 2em 0 0.4em; }
+p, li { max-width: var(--measure); }
+.lede { font-size: 1.15rem; color: var(--fg); }
+.kicker { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-fg); margin: 0 0 0.8em; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 28px 20px 80px; }
+.layout { display: block; }
+nav.toc { font-size: 0.95rem; }
+nav.toc ol { list-style: none; padding: 0; margin: 0.4em 0 0; }
+nav.toc li { margin: 0.25em 0; }
+nav.toc a { color: var(--fg); text-decoration: none; display: inline-block; padding: 0.3em 0; }
+nav.toc a:hover { color: var(--accent); }
+details.toc-phone { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 0.5em 0; margin: 1.2em 0 0; }
+details.toc-phone summary { cursor: pointer; font-family: var(--font-mono); font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg); min-height: 44px; display: flex; align-items: center; justify-content: space-between; list-style: none; }
+details.toc-phone summary::-webkit-details-marker { display: none; }
+details.toc-phone summary::after { content: ""; width: 8px; height: 8px; border-right: 1.5px solid var(--fg); border-bottom: 1.5px solid var(--fg); transform: rotate(45deg); margin: -4px 6px 0 0; }
+details.toc-phone[open] summary::after { transform: rotate(-135deg); margin-top: 4px; }
+details.toc-phone + h2 { border-top: 0; margin-top: 1.6em; }
+details.toc-phone nav.toc a { padding: 0.66em 0; min-height: 44px; }
+aside.toc-wide { display: none; }
+@media (min-width: 980px) {
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; }
+  aside.toc-wide { display: block; }
+  aside.toc-wide nav { position: sticky; top: 24px; border-top: 2px solid var(--fg); padding-top: 10px; }
+  details.toc-phone { display: none; }
+}
+figure { margin: 1.6em 0 1.8em; }
+figure svg { display: block; width: 100%; height: auto; max-width: 460px; }
+figcaption { font-size: 0.92rem; color: var(--muted-fg); max-width: var(--measure); margin-top: 0.6em; border-left: 2px solid var(--border); padding-left: 0.8em; }
+figcaption b { color: var(--fg); font-weight: 600; }
+/* diagram vocabulary */
+svg text { font-family: var(--font-body); fill: var(--fg); }
+svg .lbl { font-size: 15px; }
+svg .sm { font-size: 14px; fill: var(--muted-fg); }
+svg .slash { stroke: var(--accent); stroke-width: 1.25; }
+svg .mono-sm { font-family: var(--font-mono); font-size: 13px; fill: var(--muted-fg); }
+svg .fan { stroke: var(--fg); stroke-width: 0.75; opacity: 0.5; fill: none; }
+svg .mono { font-family: var(--font-mono); font-size: 14px; }
+svg .b { font-weight: 600; }
+svg .ink { stroke: var(--fg); fill: none; stroke-width: 1.25; }
+svg .hair { stroke: var(--border); fill: none; stroke-width: 1; }
+svg .edge { stroke: var(--muted-fg); fill: none; stroke-width: 1; }
+svg .box { fill: var(--card); stroke: var(--fg); stroke-width: 1.25; }
+svg .chip { fill: var(--card); stroke: var(--fg); stroke-width: 1.25; }
+svg .chip-muted { fill: none; stroke: var(--muted-fg); stroke-width: 1; stroke-dasharray: 3 3; }
+svg .okf { fill: var(--pass-wash); stroke: var(--pass); stroke-width: 1.5; }
+svg .okx { fill: var(--pass-wash); stroke: var(--pass); stroke-width: 1; stroke-dasharray: 4 3; }
+svg .failf { fill: var(--fail-wash); stroke: var(--accent); stroke-width: 1.5; }
+svg .failx { fill: var(--fail-wash); stroke: var(--accent); stroke-width: 1; stroke-dasharray: 4 3; }
+svg .unk { fill: none; stroke: var(--muted-fg); stroke-width: 1; stroke-dasharray: 2 3; }
+svg .ok-t { fill: var(--pass); }
+svg .fail-t { fill: var(--accent); }
+svg .ok-s { stroke: var(--pass); fill: none; stroke-width: 1.5; }
+svg .fail-s { stroke: var(--accent); fill: none; stroke-width: 1.5; }
+svg .dash { stroke-dasharray: 5 4; }
+svg .fill-ink { fill: var(--fg); }
+svg .fill-muted { fill: var(--muted-fg); stroke: var(--fg); stroke-width: 1; }
+svg .culprit { fill: var(--accent); stroke: var(--accent); stroke-width: 1.5; }
+svg .fill-none { fill: none; stroke: var(--border); stroke-width: 1; }
+/* small multiples */
+.grid { display: grid; grid-template-columns: 1fr; gap: 8px 32px; margin: 1.4em 0; }
+@media (min-width: 720px) { .grid { grid-template-columns: 1fr 1fr; } }
+.grid figure { margin: 0 0 1.2em; padding-top: 0.8em; border-top: 1px solid var(--border); }
+.grid figure svg { max-width: 230px; }
+.grid svg .lbl { font-size: 14px; }
+.grid svg .sm { font-size: 13px; }
+.grid h3 { margin: 0 0 0.3em; font-size: 1.08rem; }
+/* granularity ladder */
+.ladder { margin: 1.4em 0 1.8em; padding: 0; list-style: none; max-width: 640px; }
+.ladder li { max-width: none; display: grid; grid-template-columns: 9.5em 1fr; gap: 0 1em; padding: 0.55em 0; border-top: 1px solid var(--border); }
+.ladder .term { font-family: var(--font-heading); font-weight: 600; }
+.ladder .depth { display: block; height: 4px; background: var(--fg); margin-top: 0.45em; border-radius: 1px; }
+@media (max-width: 520px) { .ladder li { grid-template-columns: 1fr; } }
+/* cost ladder */
+.costs { margin: 1.4em 0 1.8em; max-width: 640px; }
+.costs .row { display: grid; grid-template-columns: 1fr auto; gap: 0.1em 1em; padding: 0.6em 0; border-top: 1px solid var(--border); }
+.costs .row:last-child { border-bottom: 1px solid var(--border); }
+.costs .what { font-weight: 600; }
+.costs .cost { font-family: var(--font-mono); font-size: 0.85rem; color: var(--muted-fg); text-align: right; }
+.costs .bar { grid-column: 1 / -1; height: 6px; background: var(--muted); border-radius: 1px; position: relative; }
+.costs .bar span { position: absolute; left: 0; top: 0; bottom: 0; background: var(--fg); border-radius: 1px; }
+.costs .note { grid-column: 1 / -1; font-size: 0.92rem; color: var(--muted-fg); }
+/* plans table */
+table { border-collapse: collapse; margin: 1em 0 1.6em; font-size: 0.95rem; width: 100%; max-width: 560px; }
+th, td { text-align: left; padding: 0.45em 0.6em 0.45em 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-family: var(--font-mono); font-weight: 500; font-size: 0.76rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-fg); }
+td.num { font-family: var(--font-mono); font-size: 0.88rem; }
+tr.best td { font-weight: 600; }
+/* modes timeline */
+ol.modes { list-style: none; padding: 0; margin: 1.4em 0 2em; max-width: 680px; position: relative; }
+ol.modes > li { position: relative; padding: 0 0 1.4em 2.1em; max-width: none; }
+ol.modes > li::before { content: ""; position: absolute; left: 6px; top: 0.5em; bottom: -0.5em; width: 1px; background: var(--border); }
+ol.modes > li:last-child::before { display: none; }
+ol.modes > li::after { content: ""; position: absolute; left: 0; top: 0.42em; width: 11px; height: 11px; border: 1.5px solid var(--fg); background: var(--bg); border-radius: 50%; }
+ol.modes > li.built::after { background: var(--fg); border-color: var(--fg); }
+.stage { font-family: var(--font-mono); font-size: 0.76rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-fg); display: block; }
+.mode-name { font-family: var(--font-heading); font-weight: 600; font-size: 1.1rem; }
+.tag { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.04em; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.05em 0.45em; margin-left: 0.4em; color: var(--muted-fg); white-space: nowrap; }
+.tag.on { border-color: var(--fg); color: var(--fg); }
+.legend { display: flex; flex-wrap: wrap; gap: 0.4em 1.4em; font-size: 0.9rem; color: var(--muted-fg); margin: 0.6em 0 0; padding: 0; list-style: none; }
+.legend li { display: flex; align-items: center; gap: 0.45em; }
+.sw { width: 18px; height: 12px; border-radius: 1px; display: inline-block; }
+.sw.ok { background: var(--pass-wash); border: 1.5px solid var(--pass); }
+.sw.okx { background: var(--pass-wash); border: 1px dashed var(--pass); }
+.sw.fail { background: var(--fail-wash); border: 1.5px solid var(--accent); }
+.sw.failx { background: var(--fail-wash); border: 1px dashed var(--accent); }
+.sw.unk { border: 1px dashed var(--muted-fg); }
+.callout { border-top: 2px solid var(--fg); padding: 0.9em 0; margin: 1.6em 0; max-width: var(--measure); }
+.callout p { margin: 0.3em 0; }
+ol.refs { padding-left: 1.6em; font-size: 0.93rem; }
+ol.refs li { margin: 0.45em 0; }
+sup.r { font-size: 0.72em; line-height: 0; }
+sup.r a { text-decoration: none; }
+footer { margin-top: 3em; padding-top: 1em; border-top: 1px solid var(--border); font-size: 0.9rem; color: var(--muted-fg); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="layout">
+<aside class="toc-wide" aria-label="Contents (wide screens)">
+  <nav class="toc">
+    <span class="kicker">Contents</span>
+    <ol>
+      <li><a href="#idea">The idea</a></li>
+      <li><a href="#change">What a change is</a></li>
+      <li><a href="#mechanisms">Mechanisms</a></li>
+      <li><a href="#situations">Dependency situations</a></li>
+      <li><a href="#modes">Integration modes</a></li>
+      <li><a href="#numbers">What has been measured</a></li>
+      <li><a href="#limits">What a result does not mean</a></li>
+      <li><a href="#refs">References</a></li>
+    </ol>
+  </nav>
+</aside>
+<main>
+<p class="kicker">mergeset · explainer</p>
+<h1>Many changes, one base: how mergeset integrates them</h1>
+<p class="lede">Several changes are ready to land on one repository. Landing them one at a time is slow and never tests the combination you ship. mergeset merges them all, validates once, and only when that fails does it search, spending as few test runs as it can to find which changes cannot go together, and why.</p>
+
+<details class="toc-phone">
+  <summary>Contents · 8 sections</summary>
+  <nav class="toc" aria-label="Contents">
+    <ol>
+      <li><a href="#idea">The idea</a></li>
+      <li><a href="#change">What a change is</a></li>
+      <li><a href="#mechanisms">Mechanisms</a></li>
+      <li><a href="#situations">Dependency situations</a></li>
+      <li><a href="#modes">Integration modes</a></li>
+      <li><a href="#numbers">What has been measured</a></li>
+      <li><a href="#limits">What a result does not mean</a></li>
+      <li><a href="#refs">References</a></li>
+    </ol>
+  </nav>
+</details>
+
+<h2 id="idea">The idea in one picture</h2>
+<p>Six changes, A to F, are waiting. The answer mergeset gives is a <b>merge plan</b>: the largest sets that merge cleanly and still pass validation, and for each change left out, the minimal conflict that kept it out.</p>
+
+<figure>
+<svg viewBox="0 0 400 344" role="img" aria-labelledby="ic">
+  <title id="ic">Merge all six changes and validate once. If that passes, land all six. If it fails, shrink the failure to a minimal conflict, drop its cheapest member, and merge what is left.</title>
+  <defs><marker id="ahc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="fill-ink"/></marker></defs>
+  <g>
+    <rect x="20" y="8" width="40" height="30" class="chip"/><text x="40" y="29" text-anchor="middle" class="lbl b">A</text>
+    <rect x="80" y="8" width="40" height="30" class="chip"/><text x="100" y="29" text-anchor="middle" class="lbl b">B</text>
+    <rect x="140" y="8" width="40" height="30" class="chip"/><text x="160" y="29" text-anchor="middle" class="lbl b">C</text>
+    <rect x="200" y="8" width="40" height="30" class="chip"/><text x="220" y="29" text-anchor="middle" class="lbl b">D</text>
+    <rect x="260" y="8" width="40" height="30" class="chip"/><text x="280" y="29" text-anchor="middle" class="lbl b">E</text>
+    <rect x="320" y="8" width="40" height="30" class="chip"/><text x="340" y="29" text-anchor="middle" class="lbl b">F</text>
+  </g>
+  <path d="M40,38 L150,70 M100,38 L170,70 M160,38 L190,70 M220,38 L210,70 M280,38 L230,70 M340,38 L250,70" class="fan"/>
+  <rect x="60" y="70" width="280" height="50" class="box"/>
+  <text x="200" y="92" text-anchor="middle" class="lbl b">merge onto the base</text>
+  <text x="200" y="111" text-anchor="middle" class="lbl">validate once</text>
+  <path d="M170,120 L100,156" class="ink" marker-end="url(#ahc)"/>
+  <path d="M230,120 L290,156" class="ink" marker-end="url(#ahc)"/>
+  <rect x="4" y="158" width="176" height="70" class="okf"/>
+  <text x="92" y="184" text-anchor="middle" class="lbl b ok-t">passes</text>
+  <text x="92" y="205" text-anchor="middle" class="lbl">land the whole set</text>
+  <text x="92" y="250" text-anchor="middle" class="sm">one run, when all is well</text>
+  <rect x="196" y="158" width="176" height="70" class="failf"/>
+  <text x="284" y="184" text-anchor="middle" class="lbl b fail-t">fails</text>
+  <text x="284" y="205" text-anchor="middle" class="lbl">shrink it to</text>
+  <text x="284" y="222" text-anchor="middle" class="lbl">a minimal conflict</text>
+  <path d="M284,228 L284,258" class="ink" marker-end="url(#ahc)"/>
+  <rect x="196" y="260" width="176" height="58" class="box"/>
+  <text x="284" y="284" text-anchor="middle" class="lbl">drop its cheapest</text>
+  <text x="284" y="304" text-anchor="middle" class="lbl">member</text>
+  <path d="M372,289 C 394,289 394,95 342,95" class="ink" marker-end="url(#ahc)"/>
+  <text x="284" y="338" text-anchor="middle" class="sm">and merge what is left</text>
+</svg>
+<figcaption><b>Merge all, validate once, search only on failure.</b> This is group testing <sup class="r"><a href="#ref1">[1]</a></sup> applied to changes: when failures are rare, one run of the union replaces many runs of single changes, and the union run is the only one that can see two changes that pass alone but fail together.</figcaption>
+</figure>
+
+<h2 id="change">What a change is</h2>
+<p>mergeset's unit is a <b>change</b>, in the sense Gerrit <sup class="r"><a href="#ref2">[2]</a></sup> and Zuul <sup class="r"><a href="#ref3">[3]</a></sup> use the word: something proposed for the base that can be kept or dropped as a whole. What finally merges is always commits; the word stays the same at every grain, and only what a change carries grows.</p>
+<ol class="ladder" aria-label="A change at each granularity, from finest to coarsest">
+  <li><span class="term">Hunk<span class="depth" style="width:12%"></span></span><span>A contiguous run of changed lines in one file. The grain at which git reports a textual conflict.</span></li>
+  <li><span class="term">Commit<span class="depth" style="width:26%"></span></span><span>One or more hunks with a parent and a message. The grain that actually merges.</span></li>
+  <li><span class="term">Branch<span class="depth" style="width:42%"></span></span><span>An ordered line of commits with a name. mergeset's <code>branch_changes</code> source.</span></li>
+  <li><span class="term">Pull request<span class="depth" style="width:58%"></span></span><span>A branch plus what a forge adds: a description, review, CI status, the base it targets. <code>pr_changes</code> reads it; "PR" means this forge object and nothing else.</span></li>
+  <li><span class="term">Stack<span class="depth" style="width:76%"></span></span><span>Changes built on one another (a branch cut from another branch), which can only land bottom-up. A stack can fork, so it is a forest.</span></li>
+  <li><span class="term">Cross-repo change set<span class="depth" style="width:100%"></span></span><span>Changes in several repositories that only work together, declared as in Zuul's <code>Depends-On</code> <sup class="r"><a href="#ref3">[3]</a></sup>. Planned, not yet handled (<a href="https://github.com/thorwhalen/crowsnest/issues/309">mode below</a>).</span></li>
+</ol>
+
+<h2 id="mechanisms">Mechanisms</h2>
+
+<h3 id="cheap">1. Ask the cheap oracles first</h3>
+<p>Every expensive step is a merge plus a test run. So nothing expensive runs until everything cheaper has had its say, in order of cost:</p>
+<div class="costs" role="list" aria-label="Oracles in order of cost">
+  <div class="row" role="listitem"><span class="what">The forge's own CI verdict</span><span class="cost">free</span><span class="bar"><span style="width:1%"></span></span><span class="note">A change red on its own is a conflict of size one. Trusted only when its base is the base being merged onto <sup class="r"><a href="#ref4">[4]</a></sup>.</span></div>
+  <div class="row" role="listitem"><span class="what">Textual merge, in the object database</span><span class="cost">milliseconds</span><span class="bar"><span style="width:4%"></span></span><span class="note"><code>git merge-tree --write-tree</code> <sup class="r"><a href="#ref5">[5]</a></sup>, chained through the base, never pairwise: no checkout, no working tree.</span></div>
+  <div class="row" role="listitem"><span class="what">File-overlap components</span><span class="cost">milliseconds</span><span class="bar"><span style="width:4%"></span></span><span class="note">Changes touching disjoint files split into independent subproblems. A search strategy, not a proof of independence.</span></div>
+  <div class="row" role="listitem"><span class="what">Validation of a merged tree</span><span class="cost">seconds to minutes</span><span class="bar"><span style="width:38%"></span></span><span class="note">The project's real gate, as named stages (install, build, test, lint), each with its own exit code.</span></div>
+  <div class="row" role="listitem"><span class="what">A deeper tier</span><span class="cost">minutes</span><span class="bar"><span style="width:100%"></span></span><span class="note">End-to-end tests or a container build, run only on the sets the cheaper tier left standing.</span></div>
+</div>
+
+<h3 id="group">2. Merge all, validate once; bisect only on failure</h3>
+<figure>
+<svg viewBox="0 0 400 236" role="img" aria-labelledby="f1t">
+  <title id="f1t">Testing each change alone costs six runs and never tries C with E. Testing all six together costs one run and is the run that sees C and E fail together.</title>
+  <text x="0" y="18" class="sm">each alone</text>
+  <g>
+    <rect x="0" y="28" width="52" height="30" class="okf"/><text x="26" y="49" text-anchor="middle" class="lbl b">A</text>
+    <rect x="66" y="28" width="52" height="30" class="okf"/><text x="92" y="49" text-anchor="middle" class="lbl b">B</text>
+    <rect x="132" y="28" width="52" height="30" class="okf"/><text x="158" y="49" text-anchor="middle" class="lbl b">C</text>
+    <rect x="198" y="28" width="52" height="30" class="okf"/><text x="224" y="49" text-anchor="middle" class="lbl b">D</text>
+    <rect x="264" y="28" width="52" height="30" class="okf"/><text x="290" y="49" text-anchor="middle" class="lbl b">E</text>
+    <rect x="330" y="28" width="52" height="30" class="okf"/><text x="356" y="49" text-anchor="middle" class="lbl b">F</text>
+  </g>
+  <text x="0" y="84" class="lbl">6 runs, all pass; no pair is ever tried</text>
+  <line x1="0" y1="106" x2="400" y2="106" class="hair"/>
+  <text x="0" y="132" class="sm">all together</text>
+  <rect x="0" y="142" width="382" height="34" class="failf"/>
+  <text x="191" y="165" text-anchor="middle" class="lbl b">A · B · C · D · E · F</text>
+  <text x="0" y="202" class="lbl">1 run, and it fails: B·D, C·E</text>
+  <text x="0" y="224" class="sm">only now is it worth splitting, to find which</text>
+</svg>
+<figcaption><b>Group testing.</b> Dorfman pooled blood samples in 1943: test a pool, and test its members only if the pool is positive <sup class="r"><a href="#ref1">[1]</a></sup>. Bors <sup class="r"><a href="#ref6">[6]</a></sup> and merge trains <sup class="r"><a href="#ref7">[7]</a></sup> batch changes the same way.</figcaption>
+</figure>
+<p><b>When batching pays.</b> It depends on <i>p</i>, the share of changes that are green on their own but fail once integrated; a change red on its own CI is excluded for free and costs no run. Simulating mergeset's own search on random sets of changes <sup class="r"><a href="#ref8">[8]</a></sup>, batching beats one-at-a-time below these break-even rates, and a large backlog is best split into batches of about 1/&radic;<i>p</i> changes:</p>
+<table>
+  <thead><tr><th>Changes in the set</th><th>Batching wins below</th></tr></thead>
+  <tbody><tr><td class="num">5</td><td class="num">about 20%</td></tr><tr><td class="num">12</td><td class="num">about 15%</td></tr><tr><td class="num">30</td><td class="num">about 12%</td></tr></tbody>
+</table>
+<p>The older rule of thumb, about 30%, is Dorfman's break-even for pools of three <sup class="r"><a href="#ref1">[1]</a></sup>. mergeset breaks even lower because it shrinks every failure with QuickXplain, which is the right tool when two changes fail only together and costlier than plain halving when several changes fail alone; improvements are tracked from <a href="https://github.com/i2mint/mergeset/issues/70">i2mint/mergeset#70</a>.</p>
+
+<h3 id="qx">3. QuickXplain: shrink a failure to a minimal conflict</h3>
+<p>A failing set says something is wrong, not what. QuickXplain <sup class="r"><a href="#ref9">[9]</a></sup> halves it recursively until what remains is a <b>minimal conflict</b>: a set that fails, every proper subset of which passes. For a conflict of <i>k</i> changes among <i>n</i> it needs on the order of <i>k</i> log(<i>n</i>/<i>k</i>) runs instead of <i>n</i>.</p>
+<figure>
+<svg viewBox="0 0 400 290" role="img" aria-labelledby="f2t">
+  <title id="f2t">Six runs on eight changes isolate the minimal conflict made of changes 3 and 6.</title>
+  <g class="sm"><text x="0" y="16" class="sm">run</text><text x="44" y="16" class="sm">changes merged</text><text x="400" y="16" text-anchor="end" class="sm">result</text></g>
+  <g transform="translate(0,28)">
+    <text x="0" y="20" class="mono">1</text>
+    <rect x="40" y="0" width="28" height="28" class="fill-muted"/><rect x="76" y="0" width="28" height="28" class="fill-muted"/><rect x="112" y="0" width="28" height="28" class="fill-muted"/><rect x="148" y="0" width="28" height="28" class="fill-muted"/><rect x="184" y="0" width="28" height="28" class="fill-muted"/><rect x="220" y="0" width="28" height="28" class="fill-muted"/><rect x="256" y="0" width="28" height="28" class="fill-muted"/><rect x="292" y="0" width="28" height="28" class="fill-muted"/>
+    <text x="400" y="20" text-anchor="end" class="lbl b fail-t">fails</text>
+  </g>
+  <g transform="translate(0,66)">
+    <text x="0" y="20" class="mono">2</text>
+    <rect x="40" y="0" width="28" height="28" class="fill-muted"/><rect x="76" y="0" width="28" height="28" class="fill-muted"/><rect x="112" y="0" width="28" height="28" class="fill-muted"/><rect x="148" y="0" width="28" height="28" class="fill-muted"/><rect x="184" y="0" width="28" height="28" class="fill-none"/><rect x="220" y="0" width="28" height="28" class="fill-none"/><rect x="256" y="0" width="28" height="28" class="fill-none"/><rect x="292" y="0" width="28" height="28" class="fill-none"/>
+    <text x="400" y="20" text-anchor="end" class="lbl b ok-t">passes</text>
+  </g>
+  <g transform="translate(0,104)">
+    <text x="0" y="20" class="mono">3</text>
+    <rect x="40" y="0" width="28" height="28" class="fill-muted"/><rect x="76" y="0" width="28" height="28" class="fill-muted"/><rect x="112" y="0" width="28" height="28" class="fill-muted"/><rect x="148" y="0" width="28" height="28" class="fill-muted"/><rect x="184" y="0" width="28" height="28" class="fill-muted"/><rect x="220" y="0" width="28" height="28" class="fill-muted"/><rect x="256" y="0" width="28" height="28" class="fill-none"/><rect x="292" y="0" width="28" height="28" class="fill-none"/>
+    <text x="400" y="20" text-anchor="end" class="lbl b fail-t">fails</text>
+  </g>
+  <g transform="translate(0,142)">
+    <text x="0" y="20" class="mono">4</text>
+    <rect x="40" y="0" width="28" height="28" class="fill-muted"/><rect x="76" y="0" width="28" height="28" class="fill-muted"/><rect x="112" y="0" width="28" height="28" class="fill-muted"/><rect x="148" y="0" width="28" height="28" class="fill-muted"/><rect x="184" y="0" width="28" height="28" class="fill-muted"/><rect x="220" y="0" width="28" height="28" class="fill-none"/><rect x="256" y="0" width="28" height="28" class="fill-none"/><rect x="292" y="0" width="28" height="28" class="fill-none"/>
+    <text x="400" y="20" text-anchor="end" class="lbl b ok-t">passes</text>
+  </g>
+  <g transform="translate(0,180)">
+    <text x="0" y="20" class="mono">5</text>
+    <rect x="40" y="0" width="28" height="28" class="fill-muted"/><rect x="76" y="0" width="28" height="28" class="fill-muted"/><rect x="112" y="0" width="28" height="28" class="fill-none"/><rect x="148" y="0" width="28" height="28" class="fill-none"/><rect x="184" y="0" width="28" height="28" class="fill-none"/><rect x="220" y="0" width="28" height="28" class="fill-muted"/><rect x="256" y="0" width="28" height="28" class="fill-none"/><rect x="292" y="0" width="28" height="28" class="fill-none"/>
+    <text x="400" y="20" text-anchor="end" class="lbl b ok-t">passes</text>
+  </g>
+  <g transform="translate(0,218)">
+    <text x="0" y="20" class="mono">6</text>
+    <rect x="40" y="0" width="28" height="28" class="fill-muted"/><rect x="76" y="0" width="28" height="28" class="fill-muted"/><rect x="112" y="0" width="28" height="28" class="fill-muted culprit"/><rect x="148" y="0" width="28" height="28" class="fill-none"/><rect x="184" y="0" width="28" height="28" class="fill-none"/><rect x="220" y="0" width="28" height="28" class="fill-muted culprit"/><rect x="256" y="0" width="28" height="28" class="fill-none"/><rect x="292" y="0" width="28" height="28" class="fill-none"/>
+    <text x="400" y="20" text-anchor="end" class="lbl b fail-t">fails</text>
+  </g>
+  <g class="mono" transform="translate(0,266)">
+    <text x="54" y="12" text-anchor="middle" class="sm">1</text><text x="90" y="12" text-anchor="middle" class="sm">2</text><text x="126" y="12" text-anchor="middle" class="sm">3</text><text x="162" y="12" text-anchor="middle" class="sm">4</text><text x="198" y="12" text-anchor="middle" class="sm">5</text><text x="234" y="12" text-anchor="middle" class="sm">6</text><text x="270" y="12" text-anchor="middle" class="sm">7</text><text x="306" y="12" text-anchor="middle" class="sm">8</text>
+  </g>
+</svg>
+<figcaption><b>Six runs find {3, 6}</b> (schematic). Run 2 passes, so the culprit needs something from 5–8; run 3 fails and run 4 passes, so 6 is in it; run 5 passes without 3 and 4, and run 6 fails with 3, so the conflict is {3, 6}. A filled square is a change in that run's merge. Delta debugging <sup class="r"><a href="#ref10">[10]</a></sup> solves the same shrinking problem with more tests and more robustness to noise; when a test is flaky, probabilistic bisection <sup class="r"><a href="#ref11">[11]</a></sup> and flake-aware culprit finding <sup class="r"><a href="#ref12">[12]</a></sup> weigh repeated noisy answers instead of trusting one.</figcaption>
+</figure>
+
+<h3 id="hitting">4. Hitting sets: from conflicts to plans</h3>
+<p>Suppose the search has found two minimal conflicts among A–F: <b>B and D</b> edit the same lines, and <b>C and E</b> pass alone but fail together. A plan must drop at least one member of every conflict: a <b>hitting set</b>. Reiter's duality <sup class="r"><a href="#ref13">[13]</a></sup> says the minimal hitting sets are exactly the complements of the maximal good sets, so enumerating the cheapest hitting sets enumerates the best plans, and each new candidate is the complement of the cheapest hitting set of the conflicts found so far, the scheme MARCO uses for constraint sets <sup class="r"><a href="#ref14">[14]</a></sup>.</p>
+<figure>
+<svg viewBox="0 0 400 300" role="img" aria-labelledby="ha">
+  <title id="ha">B and D share lines; C and E fail together. A plan drops one of each: four plans, the cheapest drops B and E.</title>
+  <path d="M96,40 C 120,0 192,0 216,40" class="fail-s dash"/>
+  <path d="M156,74 C 180,114 252,114 276,74" class="fail-s"/>
+  <rect x="16" y="40" width="40" height="34" class="chip"/><text x="36" y="63" text-anchor="middle" class="lbl b">A</text>
+  <rect x="76" y="40" width="40" height="34" class="chip"/><text x="96" y="63" text-anchor="middle" class="lbl b">B</text>
+  <rect x="136" y="40" width="40" height="34" class="chip"/><text x="156" y="63" text-anchor="middle" class="lbl b">C</text>
+  <rect x="196" y="40" width="40" height="34" class="chip"/><text x="216" y="63" text-anchor="middle" class="lbl b">D</text>
+  <rect x="256" y="40" width="40" height="34" class="chip"/><text x="276" y="63" text-anchor="middle" class="lbl b">E</text>
+  <rect x="316" y="40" width="40" height="34" class="chip"/><text x="336" y="63" text-anchor="middle" class="lbl b">F</text>
+
+  <!-- column header: the C/E conflict (solid arc glyph) -->
+  <path d="M140,148 L380,148" class="fail-s"/>
+  <text x="200" y="140" text-anchor="middle" class="lbl">drop C <tspan class="sm">· 15</tspan></text>
+  <text x="320" y="140" text-anchor="middle" class="lbl">drop E <tspan class="sm">· 8</tspan></text>
+  <!-- row header: the B/D conflict (dashed arc glyph) -->
+  <path d="M128,158 L128,288" class="fail-s dash"/>
+  <text x="116" y="196" text-anchor="end" class="lbl">drop B</text><text x="116" y="214" text-anchor="end" class="sm">40</text>
+  <text x="116" y="262" text-anchor="end" class="lbl">drop D</text><text x="116" y="280" text-anchor="end" class="sm">120</text>
+
+  <rect x="142" y="160" width="116" height="60" class="box"/>
+  <text x="200" y="188" text-anchor="middle" class="lbl b">55</text>
+  <text x="200" y="208" text-anchor="middle" class="mono">A D E F</text>
+  <rect x="262" y="160" width="116" height="60" class="okf" style="stroke-width:2"/>
+  <text x="320" y="188" text-anchor="middle" class="lbl b ok-t">48 · cheapest</text>
+  <text x="320" y="208" text-anchor="middle" class="mono">A C D F</text>
+  <rect x="142" y="226" width="116" height="60" class="box"/>
+  <text x="200" y="254" text-anchor="middle" class="lbl b">135</text>
+  <text x="200" y="274" text-anchor="middle" class="mono">A B E F</text>
+  <rect x="262" y="226" width="116" height="60" class="box"/>
+  <text x="320" y="254" text-anchor="middle" class="lbl b">128</text>
+  <text x="320" y="274" text-anchor="middle" class="mono">A B C F</text>
+  <text x="10" y="140" class="sm">cost of</text><text x="10" y="156" class="sm">dropping</text>
+</svg>
+<figcaption><b>Two conflicts, four plans.</b> Every plan drops one member of each conflict (a hitting set), and its complement is what lands. A dashed rule is the textual conflict, found in milliseconds; a solid one is the validation conflict, found by running tests. Costs are illustrative line counts.</figcaption>
+</figure>
+<p>A change's <b>weight</b> is the cost of dropping it, by default its size, so the solver drops the smallest work first. To keep a particular change whatever it costs, ask for the best plan that includes it (<code>--must-include</code>), reported beside the main answer.</p>
+
+<h3 id="stacks">5. Stacked forests</h3>
+<figure>
+<svg viewBox="0 0 400 270" role="img" aria-labelledby="f4t">
+  <title id="f4t">Two stacks on one base. P1, P2, P3 form a chain; Q1 has two children, Q2 and Q3. The plan lands P1, P2, Q1 and Q3 by merging the tips P2 and Q3.</title>
+  <path d="M200,236 L100,190 M200,236 L300,190 M100,160 L100,128 M100,98 L100,66 M300,160 L250,128 M300,160 L350,128" class="ink"/>
+  <rect x="150" y="236" width="100" height="30" class="box"/><text x="200" y="257" text-anchor="middle" class="lbl b">base</text>
+  <rect x="70" y="160" width="60" height="30" class="okf"/><text x="100" y="181" text-anchor="middle" class="lbl b">P1</text>
+  <rect x="70" y="98" width="60" height="30" class="okf"/><text x="100" y="119" text-anchor="middle" class="lbl b">P2</text>
+  <rect x="70" y="36" width="60" height="30" class="unk"/><text x="100" y="57" text-anchor="middle" class="lbl">P3</text>
+  <rect x="270" y="160" width="60" height="30" class="okf"/><text x="300" y="181" text-anchor="middle" class="lbl b">Q1</text>
+  <rect x="220" y="98" width="60" height="30" class="unk"/><text x="250" y="119" text-anchor="middle" class="lbl">Q2</text>
+  <rect x="320" y="98" width="60" height="30" class="okf"/><text x="350" y="119" text-anchor="middle" class="lbl b">Q3</text>
+  <text x="140" y="118" class="sm">tip</text>
+  <text x="350" y="90" text-anchor="middle" class="sm">tip</text>
+  <text x="100" y="24" text-anchor="middle" class="sm">dropped</text>
+  <text x="250" y="90" text-anchor="middle" class="sm">dropped</text>
+</svg>
+<figcaption><b>A valid set is downward-closed.</b> A change built on another already contains it, so P2 cannot land without P1. mergeset closes every candidate set under the parent relation, merges only the tips (P2 brings P1 along), and when it must drop a change, charges the cost of everything stacked on it. On 15 changes in four stacks this leaves 576 valid sets to search instead of 32,768 <sup class="r"><a href="#ref15">[15]</a></sup>.</figcaption>
+</figure>
+
+<h3 id="tiers">6. Tiered validation: screen cheaply, confirm expensively</h3>
+<figure>
+<svg viewBox="0 0 400 298" role="img" aria-labelledby="tb">
+  <title id="tb">Sixteen sets screened by unit tests: nine fail, three pass, four pass and are maximal. Only those four run end-to-end; three pass, and the cheapest of them is the plan.</title>
+  <defs><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="fill-ink"/></marker></defs>
+  <text x="0" y="16" class="lbl b">screen <tspan class="sm" style="font-weight:400">  unit tests · ~45 s a run</tspan></text>
+  <text x="87" y="40" text-anchor="middle" class="sm">9 fail</text>
+  <text x="223" y="40" text-anchor="middle" class="sm">3 pass</text>
+  <text x="327" y="40" text-anchor="middle" class="sm ok-t" style="font-weight:600">4 maximal</text>
+  <g><rect x="0" y="48" width="14" height="14" class="failf"/><path d="M0,62 L14,48" class="slash"/><rect x="20" y="48" width="14" height="14" class="failf"/><path d="M20,62 L34,48" class="slash"/><rect x="40" y="48" width="14" height="14" class="failf"/><path d="M40,62 L54,48" class="slash"/><rect x="60" y="48" width="14" height="14" class="failf"/><path d="M60,62 L74,48" class="slash"/><rect x="80" y="48" width="14" height="14" class="failf"/><path d="M80,62 L94,48" class="slash"/><rect x="100" y="48" width="14" height="14" class="failf"/><path d="M100,62 L114,48" class="slash"/><rect x="120" y="48" width="14" height="14" class="failf"/><path d="M120,62 L134,48" class="slash"/><rect x="140" y="48" width="14" height="14" class="failf"/><path d="M140,62 L154,48" class="slash"/><rect x="160" y="48" width="14" height="14" class="failf"/><path d="M160,62 L174,48" class="slash"/></g>
+  <g><rect x="196" y="48" width="14" height="14" class="okf"/><rect x="216" y="48" width="14" height="14" class="okf"/><rect x="236" y="48" width="14" height="14" class="okf"/></g>
+  <g><rect x="272" y="48" width="14" height="14" class="okf" style="stroke-width:2.25"/><rect x="304" y="48" width="14" height="14" class="okf" style="stroke-width:2.25"/><rect x="336" y="48" width="14" height="14" class="okf" style="stroke-width:2.25"/><rect x="368" y="48" width="14" height="14" class="okf" style="stroke-width:2.25"/></g>
+  <path d="M279,63 L57,148 M311,63 L155,148 M343,63 L253,148 M375,63 L351,148" class="edge"/>
+  <rect x="10" y="148" width="94" height="22" class="okf"/>
+  <rect x="108" y="148" width="94" height="22" class="failf"/><path d="M108,170 L202,148" class="slash"/>
+  <rect x="206" y="148" width="94" height="22" class="okf" style="stroke-width:2.25"/>
+  <rect x="304" y="148" width="94" height="22" class="okf"/>
+  <text x="0" y="192" class="lbl b">confirm</text>
+  <text x="0" y="210" class="sm">end-to-end · minutes a run</text>
+  <text x="253" y="190" text-anchor="middle" class="sm ok-t b">cheapest pass</text>
+  <path d="M253,198 L253,232" class="ink" marker-end="url(#ahb)"/>
+  <rect x="113" y="236" width="280" height="30" class="okf"/>
+  <text x="253" y="256" text-anchor="middle" class="lbl">plan, verified at end-to-end</text>
+  <text x="0" y="286" class="sm">a refuted set never costs minutes</text>
+</svg>
+<figcaption><b>Illustrative counts.</b> Mark width is run time; a slash is a failure. <b>A cheap PASS is not evidence about an expensive tier,</b> so each tier keeps its own log, and a set the screen refutes is never paid for at depth. The deepest tier runs every set it recommends; a plan it could not afford to run is labelled <b>NOT VERIFIED</b>, and a tier that aborted is reported as not reached <sup class="r"><a href="#ref16">[16]</a></sup>. The search is anytime: a budget cut short still returns the best answer so far, labelled partial. Uber's SubmitQueue <sup class="r"><a href="#ref17">[17]</a></sup> and Google's TAP <sup class="r"><a href="#ref18">[18]</a></sup> make the same trade of cheap evidence first at far larger scale.</figcaption>
+</figure>
+
+<h3 id="log">7. The evaluation log</h3>
+<p>Every evaluation is one appended row: the base and head commits merged, how they were merged, the validator's fingerprint, the verdict, the seconds spent. The log is the single source of truth. A row is reused only for the same commits and the same validator, so a re-run costs nothing and a rewritten branch never answers from its old tree. Reports regenerate from it.</p>
+<figure>
+<svg viewBox="0 0 400 300" role="img" aria-labelledby="f6t">
+  <title id="f6t">The eight subsets of A, B and C. One run of A and B passed, which marks A, B and the empty set as passing. One run of B and C failed, which marks A, B and C as failing. A and C, and C alone, are still unknown.</title>
+  <path d="M200,44 L80,104 M200,44 L200,104 M200,44 L320,104 M80,134 L80,184 M80,134 L200,184 M200,134 L80,184 M200,134 L320,184 M320,134 L200,184 M320,134 L320,184 M80,214 L200,262 M200,214 L200,262 M320,214 L200,262" class="edge"/>
+  <rect x="160" y="14" width="80" height="30" class="failx"/><text x="200" y="35" text-anchor="middle" class="lbl">A B C</text>
+  <rect x="40" y="104" width="80" height="30" class="okf"/><text x="80" y="125" text-anchor="middle" class="lbl b">A B</text>
+  <rect x="160" y="104" width="80" height="30" class="unk"/><text x="200" y="125" text-anchor="middle" class="lbl">A C</text>
+  <rect x="280" y="104" width="80" height="30" class="failf"/><text x="320" y="125" text-anchor="middle" class="lbl b">B C</text>
+  <rect x="40" y="184" width="80" height="30" class="okx"/><text x="80" y="205" text-anchor="middle" class="lbl">A</text>
+  <rect x="160" y="184" width="80" height="30" class="okx"/><text x="200" y="205" text-anchor="middle" class="lbl">B</text>
+  <rect x="280" y="184" width="80" height="30" class="unk"/><text x="320" y="205" text-anchor="middle" class="lbl">C</text>
+  <rect x="160" y="262" width="80" height="30" class="okx"/><text x="200" y="283" text-anchor="middle" class="lbl">base</text>
+  <text x="12" y="35" class="sm">a failure's</text><text x="12" y="52" class="sm">supersets fail</text>
+  <text x="388" y="262" text-anchor="end" class="sm">a pass's</text><text x="388" y="279" text-anchor="end" class="sm">subsets pass</text>
+</svg>
+<ul class="legend">
+  <li><span class="sw ok"></span>ran, passed</li>
+  <li><span class="sw okx"></span>inferred pass</li>
+  <li><span class="sw fail"></span>ran, failed</li>
+  <li><span class="sw failx"></span>inferred fail</li>
+  <li><span class="sw unk"></span>unknown</li>
+</ul>
+<figcaption><b>Monotone closure.</b> Two runs settle six of eight sets. Monotonicity is a prior, not a law: a change that fixes another, or a flaky test, breaks it, and a violation is reported loudly rather than trusted. The base is validated alone before anything else: if it fails, every later failure would be meaningless, so the run refuses to start.</figcaption>
+</figure>
+
+<h2 id="situations">Dependency situations</h2>
+<p>Changes interact in a handful of ways. Each needs a different oracle, and some need more than mergeset has today.</p>
+<div class="grid">
+  <figure>
+    <h3>Textual conflict</h3>
+    <svg viewBox="0 0 240 120" role="img" aria-label="A and B edit the same line of one file.">
+      <rect x="70" y="8" width="100" height="104" class="box"/>
+      <rect x="82" y="20" width="76" height="8" class="fill-muted"/><rect x="82" y="36" width="60" height="8" class="fill-muted"/><rect x="82" y="52" width="76" height="8" class="failx"/><rect x="82" y="68" width="68" height="8" class="fill-muted"/><rect x="82" y="84" width="72" height="8" class="fill-muted"/>
+      <text x="30" y="61" text-anchor="middle" class="lbl b">A</text><path d="M42,56 L76,56" class="ink"/>
+      <text x="210" y="61" text-anchor="middle" class="lbl b">B</text><path d="M198,56 L164,56" class="ink"/>
+    </svg>
+    <figcaption>Both edit the same lines (dashed: a textual conflict). <code>git merge-tree</code> finds it in milliseconds; no test runs.</figcaption>
+  </figure>
+  <figure>
+    <h3>Shared file, separate hunks</h3>
+    <svg viewBox="0 0 240 120" role="img" aria-label="A and B edit different lines of the same file.">
+      <rect x="70" y="8" width="100" height="104" class="box"/>
+      <rect x="82" y="20" width="76" height="8" class="fill-ink"/><rect x="82" y="36" width="60" height="8" class="fill-muted"/><rect x="82" y="52" width="76" height="8" class="fill-muted"/><rect x="82" y="68" width="68" height="8" class="fill-muted"/><rect x="82" y="84" width="72" height="8" class="fill-ink"/>
+      <text x="30" y="29" text-anchor="middle" class="lbl b">A</text><path d="M42,24 L76,24" class="ink"/>
+      <text x="210" y="93" text-anchor="middle" class="lbl b">B</text><path d="M198,88 L164,88" class="ink"/>
+    </svg>
+    <figcaption>It merges cleanly, and the two still share a component: they are validated together, never assumed independent.</figcaption>
+  </figure>
+  <figure>
+    <h3>Interaction failure</h3>
+    <svg viewBox="0 0 240 120" role="img" aria-label="A passes alone, B passes alone, A and B together fail.">
+      <rect x="10" y="14" width="60" height="30" class="okf"/><text x="40" y="35" text-anchor="middle" class="lbl b">A</text>
+      <rect x="90" y="14" width="60" height="30" class="okf"/><text x="120" y="35" text-anchor="middle" class="lbl b">B</text>
+      <rect x="170" y="14" width="60" height="30" class="failf"/><text x="200" y="35" text-anchor="middle" class="lbl b">A + B</text>
+      <text x="40" y="66" text-anchor="middle" class="sm">passes</text><text x="120" y="66" text-anchor="middle" class="sm">passes</text><text x="200" y="66" text-anchor="middle" class="sm fail-t">fails</text>
+      <text x="120" y="102" text-anchor="middle" class="sm">no shared line needed</text>
+    </svg>
+    <figcaption>A semantic conflict: a renamed function and a new caller of the old name. Only a run of the union sees it, which is why the union is what gets validated.</figcaption>
+  </figure>
+  <figure>
+    <h3>Stacked changes</h3>
+    <svg viewBox="0 0 240 120" role="img" aria-label="B is built on A, which is built on the base.">
+      <rect x="80" y="84" width="80" height="28" class="box"/><text x="120" y="104" text-anchor="middle" class="lbl">base</text>
+      <rect x="90" y="46" width="60" height="28" class="chip"/><text x="120" y="66" text-anchor="middle" class="lbl b">A</text>
+      <rect x="90" y="8" width="60" height="28" class="chip"/><text x="120" y="28" text-anchor="middle" class="lbl b">B</text>
+      <path d="M120,84 L120,74 M120,46 L120,36" class="ink"/>
+      <text x="160" y="27" class="sm">contains A</text>
+    </svg>
+    <figcaption>B was cut from A's branch. Sets are closed downward, tips are merged, and the stack lands bottom-up.</figcaption>
+  </figure>
+  <figure>
+    <h3>Stale base</h3>
+    <svg viewBox="0 0 240 120" role="img" aria-label="A change was cut from an old commit of main; main has moved on since.">
+      <path d="M10,90 L230,90" class="ink"/>
+      <circle cx="40" cy="90" r="6" class="box"/><circle cx="100" cy="90" r="6" class="box"/><circle cx="160" cy="90" r="6" class="box"/><circle cx="210" cy="90" r="6" class="box"/>
+      <text x="236" y="114" text-anchor="end" class="sm">main today</text>
+      <path d="M40,84 C 50,40 80,36 110,36" class="ink"/>
+      <rect x="110" y="22" width="40" height="28" class="okf"/><text x="130" y="42" text-anchor="middle" class="lbl b">A</text>
+      <text x="6" y="114" class="sm">A's base</text>
+      <text x="156" y="40" class="sm">green there</text>
+    </svg>
+    <figcaption>A forge reports CI against the change's own base. When that is not the base being merged onto, mergeset ignores the badge and merges for real.</figcaption>
+  </figure>
+  <figure>
+    <h3>Cross-repo dependency</h3>
+    <svg viewBox="0 0 240 120" role="img" aria-label="A change in an app needs a change in a library; the library lands first.">
+      <text x="0" y="34" class="sm">library</text><path d="M60,30 L230,30" class="hair"/>
+      <text x="0" y="94" class="sm">app</text><path d="M60,90 L230,90" class="hair"/>
+      <rect x="100" y="16" width="44" height="28" class="chip"/><text x="122" y="36" text-anchor="middle" class="lbl b">L</text>
+      <rect x="160" y="76" width="44" height="28" class="chip"/><text x="182" y="96" text-anchor="middle" class="lbl b">P</text>
+      <path d="M176,76 L136,46" class="ink" marker-end="url(#ah7)"/>
+      <defs><marker id="ah7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="fill-ink"/></marker></defs>
+      <text x="178" y="60" class="sm">needs</text>
+    </svg>
+    <figcaption>P only works once L is in. Today mergeset works within one repository; declaring, testing together and landing in order across repositories is a planned mode (<a href="https://github.com/thorwhalen/crowsnest/issues/309">thorwhalen/crowsnest#309</a>), after Zuul's <code>Depends-On</code> <sup class="r"><a href="#ref3">[3]</a></sup>.</figcaption>
+  </figure>
+</div>
+
+<h2 id="modes">Integration modes</h2>
+<p>mergeset is the engine. Around it, a set of independent modes decides <i>when</i> to ask it, each switchable on its own, along the life of a change. One is in use; the rest wait on an evidence pass that measures where concurrent landing actually hurts and which mode should come first (<a href="https://github.com/thorwhalen/crowsnest/issues/301">thorwhalen/crowsnest#301</a>). The umbrella is <a href="https://github.com/thorwhalen/crowsnest/issues/300">thorwhalen/crowsnest#300</a>.</p>
+<ol class="modes">
+  <li><span class="stage">before work starts</span><span class="mode-name">Overlap check at dispatch</span><span class="tag">planned</span><br>When work is handed out, compare the files it will touch with work already in flight, and warn before two changes collide. <a href="https://github.com/thorwhalen/crowsnest/issues/306">crowsnest#306</a>; its cheap input is a declared "files I touch" field (<a href="https://github.com/thorwhalen/crowsnest/issues/302">crowsnest#302</a>).</li>
+  <li><span class="stage">when a PR opens</span><span class="mode-name">Early conflict warning</span><span class="tag">planned</span><br>Run the textual oracle against the other open changes the moment one is proposed, while it is still cheap to adjust. <a href="https://github.com/thorwhalen/crowsnest/issues/305">crowsnest#305</a>.</li>
+  <li><span class="stage">when changes are ready</span><span class="mode-name">Standing per-repo lander (merge train)</span><span class="tag">planned</span><br>Batch the ready changes of one repository, validate the batch once with mergeset, land the plan change by change in order. <a href="https://github.com/thorwhalen/crowsnest/issues/304">crowsnest#304</a>.</li>
+  <li class="built"><span class="stage">on request, or in a backlog sweep</span><span class="mode-name">Coupled changes resolved together</span><span class="tag on">in use</span><br>When three or more unmerged changes in one repository are stacked or share files, an agent runs mergeset on the cluster (free checks first) and lands the plan.</li>
+  <li><span class="stage">every night</span><span class="mode-name">Nightly merge sweep</span><span class="tag">planned</span><br>A safety net for whatever no other mode landed: find the stuck changes and resolve them as clusters. <a href="https://github.com/thorwhalen/crowsnest/issues/307">crowsnest#307</a>.</li>
+  <li><span class="stage">continuously</span><span class="mode-name">Rolling integration branch and staging</span><span class="tag">planned, later</span><br>Keep a branch holding every change that is ready, deployed to its own environment, so the combination is exercised before it ships. <a href="https://github.com/thorwhalen/crowsnest/issues/308">crowsnest#308</a>.</li>
+  <li><span class="stage">across repositories</span><span class="mode-name">Cross-repo order</span><span class="tag">planned</span><br>Declare dependencies between changes in different repositories, test the set together, land in dependency order. <a href="https://github.com/thorwhalen/crowsnest/issues/309">crowsnest#309</a>.</li>
+</ol>
+<div class="callout">
+  <p><b>What the modes share.</b> The textual oracle on <code>git merge-tree --write-tree</code>; the evaluation log, which every mode reads and writes; detection of coupled changes (stacked, sharing files, declared dependencies); and validation of the base before any change is blamed for a failure already on it (<a href="https://github.com/i2mint/mergeset/issues/68">i2mint/mergeset#68</a>).</p>
+</div>
+
+<h2 id="numbers">What has been measured</h2>
+<p>Numbers from mergeset's own design records, measured on real repositories of 15 to 18 changes. The failure rate observed on real repositories joins them when the evidence pass lands.</p>
+<ul>
+  <li>A pairwise <code>git merge-tree</code> sweep reported <b>13 conflicting pairs where 2 were real</b>: eleven false positives from one stale branch. Chaining every merge through the base removed them <sup class="r"><a href="#ref4">[4]</a></sup>.</li>
+  <li>On 15 changes in four stacks, closing sets downward leaves <b>576 valid sets of 32,768</b> <sup class="r"><a href="#ref15">[15]</a></sup>.</li>
+  <li>A 2-change conflict among 15 takes QuickXplain <b>about 6 runs instead of 15</b>; at 45 seconds a run, about seven minutes saved per conflict <sup class="r"><a href="#ref19">[19]</a></sup>.</li>
+  <li>On an 18-change run, the frontier of maximal screen-passing sets held <b>4 sets</b>, and sixteen evaluations held monotone throughout <sup class="r"><a href="#ref16">[16]</a></sup>.</li>
+</ul>
+
+<h2 id="limits">What a result does not mean</h2>
+<ul>
+  <li><b>A green CI badge</b> is a verdict against the change's own base. If that is not the base being merged onto, it says nothing.</li>
+  <li><b>"Mergeable with assisted resolution"</b> is not a clean merge. A resolver may settle only mechanical conflicts (two added imports, two changelog entries); its diff is kept and the set is flagged.</li>
+  <li><b>Disjoint files</b> do not prove independence. A whole-repository test can fail on changes that share no file.</li>
+  <li><b>ABORTED</b> means the run did not happen (a wrong command or path), not that the changes conflict. The command exits 3 and prints what was established.</li>
+  <li>mergeset never lands anything. It hands back a plan; each change then lands on its own, in order, through the repository's usual gate.</li>
+</ul>
+
+<h2 id="refs">References</h2>
+<ol class="refs">
+  <li id="ref1">Dorfman R. The detection of defective members of large populations. <i>Annals of Mathematical Statistics</i>. 1943;14(4):436-440. <a href="https://projecteuclid.org/journals/annals-of-mathematical-statistics/volume-14/issue-4/The-Detection-of-Defective-Members-of-Large-Populations/10.1214/aoms/1177731363.full">Project Euclid</a></li>
+  <li id="ref2">Gerrit Code Review. Changes. <a href="https://gerrit-review.googlesource.com/Documentation/concept-changes.html">Gerrit documentation</a></li>
+  <li id="ref3">Zuul project. Project gating, and cross-project dependencies (<code>Depends-On</code>). <a href="https://zuul-ci.org/docs/zuul/latest/gating.html">Zuul documentation</a></li>
+  <li id="ref4">mergeset. ADR 0013: git merge-tree is always chained through base; ADR 0016: a forge's CI verdict is only trusted when the bases agree. <a href="https://github.com/i2mint/mergeset/blob/main/docs/adr/0013-git-merge-tree-is-always-chained-through-base.md">0013</a> · <a href="https://github.com/i2mint/mergeset/blob/main/docs/adr/0016-a-forge-s-ci-verdict-is-only-trusted-when-the-bases-agree.md">0016</a></li>
+  <li id="ref5">Git project. git-merge-tree(1). <a href="https://git-scm.com/docs/git-merge-tree">git-scm.com</a></li>
+  <li id="ref6">bors-ng. Batching, and bisection on failure. <a href="https://bors.tech/">bors.tech</a></li>
+  <li id="ref7">GitHub. Managing a merge queue. <a href="https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue">GitHub Docs</a> · GitLab. Merge trains. <a href="https://docs.gitlab.com/ci/pipelines/merge_trains/">GitLab Docs</a></li>
+  <li id="ref8">mergeset. The math of batching: expected validation runs against failure rate and batch size, with mergeset's search simulated. 2026. <a href="https://github.com/i2mint/mergeset/issues/70#issuecomment-7386539353">i2mint/mergeset#70</a></li>
+  <li id="ref9">Junker U. QUICKXPLAIN: preferred explanations and relaxations for over-constrained problems. In: <i>Proc. AAAI-04</i>. 2004:167-172. <a href="https://cdn.aaai.org/AAAI/2004/AAAI04-027.pdf">AAAI</a></li>
+  <li id="ref10">Zeller A, Hildebrandt R. Simplifying and isolating failure-inducing input. <i>IEEE Trans. Software Engineering</i>. 2002;28(2):183-200. <a href="https://www.debuggingbook.org/html/DeltaDebugger.html">The Debugging Book</a></li>
+  <li id="ref11">Waeber R, Frazier PI, Henderson SG. Bisection search with noisy responses. <i>SIAM J. Control and Optimization</i>. 2013;51(3):2261-2279. <a href="https://epubs.siam.org/doi/10.1137/120861898">SIAM</a></li>
+  <li id="ref12">Henderson TAD, Dorward B, Nickell E, Johnston C, Kondareddy A. Flake aware culprit finding. In: <i>Proc. ICST 2023, Industry track</i>. <a href="https://research.google/pubs/flake-aware-culprit-finding/">Google Research</a></li>
+  <li id="ref13">Reiter R. A theory of diagnosis from first principles. <i>Artificial Intelligence</i>. 1987;32(1):57-95. <a href="https://www.sciencedirect.com/science/article/pii/0004370287900622">ScienceDirect</a></li>
+  <li id="ref14">Liffiton MH, Previti A, Malik A, Marques-Silva J. Fast, flexible MUS enumeration. <i>Constraints</i>. 2016;21(2):223-250. <a href="https://link.springer.com/article/10.1007/s10601-015-9183-0">Springer</a></li>
+  <li id="ref15">mergeset. ADR 0015: stacks are a forest and the constraint lives in the core; <code>count_closed_subsets</code>. <a href="https://github.com/i2mint/mergeset/blob/main/docs/adr/0015-stacks-are-a-forest-and-the-constraint-lives-in-the-core.md">0015</a> · <a href="https://github.com/i2mint/mergeset/blob/main/mergeset/stacks.py">stacks.py</a></li>
+  <li id="ref16">mergeset. ADR 0026: cost-aware tiered validation; ADR 0039: a tier that aborts has not been reached; ADR 0041: the deepest tier runs the plan it vouches for. <a href="https://github.com/i2mint/mergeset/blob/main/docs/adr/0026-cost-aware-tiered-validation.md">0026</a> · <a href="https://github.com/i2mint/mergeset/blob/main/docs/adr/0039-a-tier-that-aborts-has-not-been-reached.md">0039</a> · <a href="https://github.com/i2mint/mergeset/blob/main/docs/adr/0041-the-deepest-tier-runs-the-plan-it-vouches-for.md">0041</a></li>
+  <li id="ref17">Ananthanarayanan S, Ardekani MS, Haenikel D, et al. Keeping master green at scale. In: <i>Proc. EuroSys 2019</i>. <a href="https://dl.acm.org/doi/pdf/10.1145/3302424.3303970">ACM</a></li>
+  <li id="ref18">Memon A, Gao Z, Nguyen B, Dhanda S, Nickell E, Siemborski R, Micco J. Taming Google-scale continuous testing. In: <i>Proc. ICSE-SEIP 2017</i>:233-242. <a href="https://research.google/pubs/taming-google-scale-continuous-testing/">Google Research</a></li>
+  <li id="ref19">mergeset. Research notes: the MUS/MSS and merge-queue literature, and what was not depended on. <a href="https://github.com/i2mint/mergeset/blob/main/docs/RESEARCH.md">RESEARCH.md</a></li>
+</ol>
+
+<footer>Part 1 of this explainer (<a href="https://github.com/i2mint/mergeset/issues/69">i2mint/mergeset#69</a>). Part 2 adds the modes as they are built and the measured failure rate. Source: <a href="https://github.com/i2mint/mergeset">i2mint/mergeset</a>.</footer>
+</main>
+</div>
+</div>
+</body>
+</html>
