@@ -1,4 +1,4 @@
-> built 2026-12-03 19:03 UTC from f940ac1 (main) · mergeset 0.0.44. Details: build_info.json
+> built 2026-12-03 19:42 UTC from d0d40a4 (main) · mergeset 0.0.45. Details: build_info.json
 
 # index.html.md
 
@@ -38,14 +38,14 @@ You get a merge plan: merge these, in this order, and here is what you lose — 
 
 The unit is a **change**, as Gerrit [1] and Zuul [2] use the word: something proposed for the base that is kept or dropped as a whole. What finally merges is always commits; the word stays the same at every grain.
 
-| grain                 | what it is                                                                          | source in `mergeset`                 |
-|-----------------------|-------------------------------------------------------------------------------------|--------------------------------------|
-| hunk                  | a contiguous run of changed lines in one file; where git reports a textual conflict | (found by the merge, not a unit yet) |
-| commit                | one or more hunks with a parent and a message; what actually merges                 | `commit_changes`                     |
-| branch                | an ordered line of commits with a name                                              | `branch_changes`                     |
-| pull request          | a branch plus what a forge adds: description, review, CI status, target base        | `pr_changes`                         |
-| stack                 | changes built on one another, landing bottom-up; it can fork, so it is a forest     | detected from the changes’ ancestry  |
-| cross-repo change set | changes in several repositories that only work together (Zuul’s `Depends-On` [2])   | not yet                              |
+| grain                 | what it is                                                                          | source in `mergeset`                                                                                |
+|-----------------------|-------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
+| hunk                  | a contiguous run of changed lines in one file; where git reports a textual conflict | (found by the merge, not a unit yet)                                                                |
+| commit                | one or more hunks with a parent and a message; what actually merges                 | `commit_changes`                                                                                    |
+| branch                | an ordered line of commits with a name                                              | `branch_changes`                                                                                    |
+| pull request          | a branch plus what a forge adds: description, review, CI status, target base        | `pr_changes`                                                                                        |
+| stack                 | changes built on one another, landing bottom-up; it can fork, so it is a forest     | detected from the changes’ ancestry                                                                 |
+| cross-repo change set | changes in several repositories that only work together (Zuul’s `Depends-On` [2])   | declared with `Depends-On:`, checked and ordered by `mergeset.depends`; validated together: not yet |
 
 “PR” in these docs means the forge object and nothing else.
 
@@ -62,6 +62,38 @@ Evaluating a subset means merging it and running a test suite. That is minutes, 
 **Merge all, validate once, split only on failure.** This is group testing [9]: when failures are rare, one run of the union replaces many runs of single changes, and the union run is the only one that sees two changes that pass alone but fail together. Merge queues batch the same way (bors, GitLab merge trains, Uber’s SubmitQueue [10]); when batching pays, measured against real failure rates, is tracked in [#70](https://github.com/i2mint/mergeset/issues/70).
 
 **Weights mean “cost of dropping this”.** When something has to go, the tool drops the cheapest work, not the first thing it thought of.
+
+## Across repositories: `Depends-On`
+
+A change in one repository can need a change in another: an app calls a function its library gains in a change of its own. Git cannot see that, because the two changes live in different repositories, and nothing in either one’s CI says “wait”. Land the app first and its CI runs against the old library and fails; worse, it passes against a stale copy and breaks after landing. And when the app installs the library from a package registry, *landed* is not enough: the app sees the library’s change only once a release contains it.
+
+So the change says it, as Zuul does [2]: one line in its description per change it needs.
+
+```default
+Depends-On: https://github.com/owner/lib/pull/12
+Depends-On: owner/lib#12
+Depends-On: #12
+Depends-On: owner/lib#12 (landed)
+```
+
+`#12` is in the same repository. A dependency is ready when it has landed and, if its repository makes releases, when one contains it; `(landed)` says merged is enough (the consumer installs from the default branch), `(released)` insists on a release. Lines in code blocks or quotes are examples, not declarations.
+
+```default
+mergeset depends owner/app#5            # may it land? exits 4 if not
+mergeset depends owner/app#5 --wait 1800  # ask every 30 s for up to 30 minutes
+```
+
+```python
+from mergeset import ChangeRef, check_dependencies, declared_dependencies, landing_order
+
+refs = declared_dependencies(pr_body, repo="owner/app")
+report = check_dependencies(refs, change="owner/app#5")
+order = landing_order({ChangeRef("owner/app", 5): refs})   # each change after what it needs
+```
+
+Each dependency is **ready**, **waiting** (open, or landed and not yet released: time fixes it), **blocked** (closed without landing: a person re-points or removes the line) or **unknown** (its state could not be read, never taken as ready). Where the state and the release come from are two keyword arguments: `state_of=` (default: `gh pr view`) and `released=` (default: the repository’s newest tag, by commit date, contains the merge commit; no tags means the repository makes no releases). Two cases a tag cannot tell, and `tag_release` says so rather than guess: a repository whose newest tag is much older than the merge (it publishes to a registry without tagging) makes the dependency unknown, and a repository of several packages tagged per package (`name@1.2.3`) reads any package’s later release as this one’s. Both want a `released=` that asks the registry for the package’s version. A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a `Depends-On` line that cannot be read is never taken as no line.
+
+Nothing here merges anything: a lander (a hook before a merge, a merge queue, a sweep of open changes) asks and refuses or waits. Validating the set together, each consumer installed against the others’ heads before any of them lands, is the next step ([crowsnest#314](https://github.com/thorwhalen/crowsnest/issues/314)).
 
 ## Where the output goes
 
@@ -1043,21 +1075,24 @@ decide that `--max-seconds` is a float rather than the string `"600"`.
 
 | [`EXIT_ABORTED`](_autosummary/mergeset.cli.html.md#mergeset.cli.EXIT_ABORTED)   | the report is printed and is not an answer.   |
 |-----------------------------------------------------------------|-----------------------------------------------|
+| [`EXIT_NOT_READY`](_autosummary/mergeset.cli.html.md#mergeset.cli.EXIT_NOT_READY) | the change must not land yet.                 |
 
 ### Functions
 
-| [`branches`](_autosummary/mergeset.cli.html.md#mergeset.cli.branches)(branch, \*[, repo, base, ...])            | Find maximal mergeable sets among the given branches.                        |
-|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
-| [`collisions`](_autosummary/mergeset.cli.html.md#mergeset.cli.collisions)(repo_spec, pr, \*[, repo, remote, ...]) | Which open pull requests one pull request collides with, and on which files. |
-| [`install_skills`](_autosummary/mergeset.cli.html.md#mergeset.cli.install_skills)([target, copy, overwrite])          | Install the agent skill bundled in this package into an agent host.          |
-| [`main`](_autosummary/mergeset.cli.html.md#mergeset.cli.main)([argv])                                       | Entry point: project `_dispatch_funcs` onto a command line parser.           |
-| [`prs`](_autosummary/mergeset.cli.html.md#mergeset.cli.prs)(repo_spec, \*[, repo, author, ...])            | Find maximal mergeable sets among a repository's open pull requests.         |
-| [`show_log`](_autosummary/mergeset.cli.html.md#mergeset.cli.show_log)(\*[, log_path, repo])                     | Print what the evaluation log already knows, without evaluating anything.    |
+| [`branches`](_autosummary/mergeset.cli.html.md#mergeset.cli.branches)(branch, \*[, repo, base, ...])            | Find maximal mergeable sets among the given branches.                            |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`collisions`](_autosummary/mergeset.cli.html.md#mergeset.cli.collisions)(repo_spec, pr, \*[, repo, remote, ...]) | Which open pull requests one pull request collides with, and on which files.     |
+| [`depends`](_autosummary/mergeset.cli.html.md#mergeset.cli.depends)(pr, \*[, repo_spec, wait, interval, json]) | Whether a pull request may land: are the changes its description declares ready? |
+| [`install_skills`](_autosummary/mergeset.cli.html.md#mergeset.cli.install_skills)([target, copy, overwrite])          | Install the agent skill bundled in this package into an agent host.              |
+| [`main`](_autosummary/mergeset.cli.html.md#mergeset.cli.main)([argv])                                       | Entry point: project `_dispatch_funcs` onto a command line parser.               |
+| [`prs`](_autosummary/mergeset.cli.html.md#mergeset.cli.prs)(repo_spec, \*[, repo, author, ...])            | Find maximal mergeable sets among a repository's open pull requests.             |
+| [`show_log`](_autosummary/mergeset.cli.html.md#mergeset.cli.show_log)(\*[, log_path, repo])                     | Print what the evaluation log already knows, without evaluating anything.        |
 
 ### Classes
 
-| [`AbortedReport`](_autosummary/mergeset.cli.html.md#mergeset.cli.AbortedReport)   | The report of a run that aborted.   |
-|------------------------------------------------------------------|-------------------------------------|
+| [`AbortedReport`](_autosummary/mergeset.cli.html.md#mergeset.cli.AbortedReport)   | The report of a run that aborted.                                                                                                            |
+|------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
+| [`NotReadyReport`](_autosummary/mergeset.cli.html.md#mergeset.cli.NotReadyReport)  | A `depends` report saying the change must not land yet; the CLI exits [`EXIT_NOT_READY`](_autosummary/mergeset.cli.html.md#mergeset.cli.EXIT_NOT_READY) on it. |
 
 ### *class* mergeset.cli.AbortedReport
 
@@ -1074,6 +1109,21 @@ report is printed and is not an answer. 1 and 2 stay with Python and argparse.
 
 * **Type:**
   Exit status of a run that aborted (a search met an ERROR, ADR 0036)
+
+### mergeset.cli.EXIT_NOT_READY *= 4*
+
+the change
+must not land yet.
+
+* **Type:**
+  Exit status of `depends` when a declared dependency is not ready
+
+### *class* mergeset.cli.NotReadyReport
+
+Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+A `depends` report saying the change must not land yet; the CLI exits
+[`EXIT_NOT_READY`](_autosummary/mergeset.cli.html.md#mergeset.cli.EXIT_NOT_READY) on it.
 
 ### mergeset.cli.branches(branch, , repo='.', base='HEAD', validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False)
 
@@ -1189,6 +1239,26 @@ Every merge is chained through the base, in the object database: no checkout.
   * **repo** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Local clone of `repo_spec`.
   * **remote** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The remote of `repo` that is `repo_spec`, not a fork of it.
   * **no_fetch** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Do not fetch the base and the missing PR heads first.
+  * **json** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Print the report as JSON.
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### mergeset.cli.depends(pr, , repo_spec='', wait=0.0, interval=30.0, json=False)
+
+Whether a pull request may land: are the changes its description declares ready?
+
+A line `Depends-On: owner/name#N` (or a pull request url, or `#N`) in the
+description declares a change in another repository that must land first, and
+be in a release when that repository makes releases; `(landed)` after the
+reference says merged is enough. Exits 4 when the change must not land yet, so
+a script can refuse on it.
+
+* **Parameters:**
+  * **pr** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The pull request asking: `owner/name#N`, its url, or `N` with `--repo-spec`.
+  * **repo_spec** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – GitHub `owner/name`, when `pr` is a bare number.
+  * **wait** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to keep asking until every dependency is ready (0: ask once).
+    A dependency closed without landing ends the wait at once.
+  * **interval** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds between two looks while waiting.
   * **json** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Print the report as JSON.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -1857,6 +1927,371 @@ having: most sets never reach the second term.
 
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+
+# _autosummary/mergeset.depends.html.md
+
+# mergeset.depends
+
+Cross-repo dependencies: a change that needs changes in other repositories.
+
+A change in one repository can need a change in another: a consumer calls a function
+its library gains in a change of its own. Land the consumer first and its CI runs
+against the old library and fails, or, worse, passes against a stale copy and breaks
+after landing. Git cannot see this: the two changes live in different object
+databases. So the change says it, the way Zuul’s `Depends-On` does [1]: one line
+in its description per change it needs:
+
+```default
+Depends-On: https://github.com/owner/lib/pull/12
+Depends-On: owner/lib#12
+Depends-On: #12                       (this repository)
+Depends-On: owner/lib#12 (landed)     (merged is enough: no release needed)
+```
+
+A dependency is **ready** when it has landed and, where consumers install releases
+rather than the default branch, when a release contains it. That second half is what
+makes a cross-repo order more than “merge A before C”: a package consumer installs
+`lib` from its registry, so C’s CI sees A only once A is *published*. Unless a line
+says `(landed)` or `(released)`, [`check()`](_autosummary/mergeset.depends.html.md#mergeset.depends.check) asks the `released` strategy, and
+a repository that makes no releases needs only the merge.
+
+Four facts are told apart, because each wants a different action:
+
+- **waiting**: open, or landed and not yet released. Time fixes it; land later
+  ([`wait_until_ready()`](_autosummary/mergeset.depends.html.md#mergeset.depends.wait_until_ready)) or let a sweep come back.
+- **blocked**: closed without landing. Time will not fix it; a person re-points or
+  removes the line.
+- **unknown**: its state could not be read. Never taken as ready.
+- **ready**: landed (and released where that is asked).
+
+Nothing here merges anything. A lander (a person, a hook before a merge, a sweep)
+asks [`check()`](_autosummary/mergeset.depends.html.md#mergeset.depends.check) and refuses or waits; [`landing_order()`](_autosummary/mergeset.depends.html.md#mergeset.depends.landing_order) orders a set of changes
+across repositories so each lands after what it needs.
+
+Lines inside fenced code blocks and quoted lines are not declarations: a description
+that *explains* `Depends-On` does not depend on its example.
+
+### References
+
+1. Zuul project. Cross-project dependencies (`Depends-On`).
+   [https://zuul-ci.org/docs/zuul/latest/gating.html#cross-project-dependencies](https://zuul-ci.org/docs/zuul/latest/gating.html#cross-project-dependencies)
+
+```pycon
+>>> declared('Fixes the reader.\nDepends-On: owner/lib#12', repo='owner/app')
+(ChangeRef(repo='owner/lib', number=12, needs=None),)
+```
+
+### Module Attributes
+
+| [`TRAILER`](_autosummary/mergeset.depends.html.md#mergeset.depends.TRAILER)        | The trailer a description declares a dependency with (Zuul's word).                                                                                                                                                     |
+|-----------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`LANDED`](_autosummary/mergeset.depends.html.md#mergeset.depends.LANDED)         | merged is enough, or a release must contain it.                                                                                                                                                                         |
+| [`READY`](_autosummary/mergeset.depends.html.md#mergeset.depends.READY)          | The four states a dependency is reported in.                                                                                                                                                                            |
+| [`CALL_TIMEOUT`](_autosummary/mergeset.depends.html.md#mergeset.depends.CALL_TIMEOUT)   | Seconds one `gh` call may take.                                                                                                                                                                                         |
+| [`POLL_SECONDS`](_autosummary/mergeset.depends.html.md#mergeset.depends.POLL_SECONDS)   | Default seconds between two looks in [`wait_until_ready()`](_autosummary/mergeset.depends.html.md#mergeset.depends.wait_until_ready).                                                                                                               |
+| [`StateOf`](_autosummary/mergeset.depends.html.md#mergeset.depends.StateOf)        | 'OPEN'|'MERGED'|'CLOSED', 'merge_commit': sha | None, 'title': str, 'body': str, 'base': branch, 'default_branch': branch}\`\` (`base` and `default_branch` optional); raises `CapabilityError` when it cannot be read. |
+| [`Released`](_autosummary/mergeset.depends.html.md#mergeset.depends.Released)       | `(ref, merge_commit) -> str | bool | None`.                                                                                                                                                                             |
+| [`STALE_TAG_DAYS`](_autosummary/mergeset.depends.html.md#mergeset.depends.STALE_TAG_DAYS) | A newest tag older than the merge by more than this many days says the repository no longer tags its releases (it publishes without a tag), so a tag cannot tell.                                                       |
+
+### Functions
+
+| [`check`](_autosummary/mergeset.depends.html.md#mergeset.depends.check)(refs, \*[, change, state_of, released, ...])   | Whether a change that declares `refs` may land now.                                                             |
+|-------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| [`check_change`](_autosummary/mergeset.depends.html.md#mergeset.depends.check_change)(ref, \*[, body, state_of, released])    | Read change `ref`'s description (or take `body`) and check what it declares: the one entry point a lander asks. |
+| [`declared`](_autosummary/mergeset.depends.html.md#mergeset.depends.declared)(text, \*[, repo])                           | The changes a description declares it depends on, in order, without repeats.                                    |
+| [`dependency_state`](_autosummary/mergeset.depends.html.md#mergeset.depends.dependency_state)(ref, \*[, state_of, released])      | Where one dependency stands.                                                                                    |
+| [`describe`](_autosummary/mergeset.depends.html.md#mergeset.depends.describe)(report)                                     | The report in a few lines, for a person or a model.                                                             |
+| [`gh_state`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_state)(ref)                                        | The default `state_of`: the pull request and its repository's default branch, in one GraphQL call.              |
+| [`landing_order`](_autosummary/mergeset.depends.html.md#mergeset.depends.landing_order)(needs)                                 | Every change in `needs` (and every change they need), each after what it needs.                                 |
+| [`parse_ref`](_autosummary/mergeset.depends.html.md#mergeset.depends.parse_ref)(text, \*[, repo])                          | One reference: a PR url, `owner/name#N`, or `#N` in `repo`.                                                     |
+| [`tag_release`](_autosummary/mergeset.depends.html.md#mergeset.depends.tag_release)(ref, merge_commit)                       | The default `released`: the newest tag (by commit date) contains the merge.                                     |
+| [`wait_until_ready`](_autosummary/mergeset.depends.html.md#mergeset.depends.wait_until_ready)(ask, \*, timeout[, ...])            | Ask again every `interval` seconds until ready, blocked, or `timeout`.                                          |
+
+### Classes
+
+| [`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef)(repo, number[, needs])              | A change in a repository on the forge, as a dependency names it.           |
+|------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
+| [`DependencyState`](_autosummary/mergeset.depends.html.md#mergeset.depends.DependencyState)(ref, status, reason[, ...])   | One declared dependency, and whether the change that declares it may land. |
+| [`DependsReport`](_autosummary/mergeset.depends.html.md#mergeset.depends.DependsReport)(change[, dependencies, errors]) | Every declared dependency of one change, and whether it may land now.      |
+
+### mergeset.depends.CALL_TIMEOUT *= 30.0*
+
+Seconds one `gh` call may take.
+
+### *class* mergeset.depends.ChangeRef(repo, number, needs=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A change in a repository on the forge, as a dependency names it.
+
+`needs` is what the declaring line asked: [`LANDED`](_autosummary/mergeset.depends.html.md#mergeset.depends.LANDED), `RELEASED`, or
+`None` (let the `released` strategy decide). The repository is compared without
+case, as the forge does.
+
+```pycon
+>>> str(ChangeRef('Owner/Lib', 12))
+'owner/lib#12'
+>>> ChangeRef('owner/lib', 12).url
+'https://github.com/owner/lib/pull/12'
+```
+
+### *class* mergeset.depends.DependencyState(ref, status, reason, title='', merge_commit=None, release=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One declared dependency, and whether the change that declares it may land.
+
+### *class* mergeset.depends.DependsReport(change, dependencies=(), errors=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Every declared dependency of one change, and whether it may land now.
+
+#### errors *: [Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+the change must not land on them unread.
+
+* **Type:**
+  Declarations that could not be read
+
+### mergeset.depends.LANDED *= 'landed'*
+
+merged is enough, or a
+release must contain it. Absent, the `released` strategy decides.
+
+* **Type:**
+  What a line may ask of a dependency, after the reference
+
+### mergeset.depends.POLL_SECONDS *= 30.0*
+
+Default seconds between two looks in [`wait_until_ready()`](_autosummary/mergeset.depends.html.md#mergeset.depends.wait_until_ready).
+
+### mergeset.depends.READY *= 'ready'*
+
+The four states a dependency is reported in.
+
+### mergeset.depends.Released
+
+`(ref, merge_commit) -> str | bool | None`.
+A release name (a tag) or `True`: released. `False` or `''`: the repository
+makes releases and none contains it yet. `None`: the repository makes no
+releases, so landing is all a consumer can wait for.
+
+* **Type:**
+  Whether a landed change is released
+
+alias of `Callable`[[[`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### mergeset.depends.STALE_TAG_DAYS *= 30*
+
+A newest tag older than the merge by more than this many days says the repository
+no longer tags its releases (it publishes without a tag), so a tag cannot tell.
+
+### mergeset.depends.StateOf
+
+‘OPEN’|’MERGED’|’CLOSED’,
+‘merge_commit’: sha | None, ‘title’: str, ‘body’: str, ‘base’: branch,
+‘default_branch’: branch}\`\` (`base` and `default_branch` optional); raises
+`CapabilityError` when it cannot be read.
+
+* **Type:**
+  Where a change’s state comes from
+* **Type:**
+  ```
+  ``
+  ```
+
+  ref -> {‘state’
+
+alias of `Callable`[[[`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef)], [`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)]
+
+### mergeset.depends.TRAILER *= 'Depends-On'*
+
+The trailer a description declares a dependency with (Zuul’s word).
+
+### mergeset.depends.check(refs, \*, change='', state_of=<function gh_state>, released=<function tag_release>, workers=8)
+
+Whether a change that declares `refs` may land now. The dependencies are read
+in parallel (`workers` at a time), and reported in the order given.
+
+```pycon
+>>> states = {1: 'MERGED', 2: 'OPEN'}
+>>> state_of = lambda r: {'state': states[r.number], 'merge_commit': 'c'}
+>>> r = check([ChangeRef('a/b', 1), ChangeRef('a/b', 2)], change='me/app#5',
+...           state_of=state_of, released=lambda ref, sha: None)
+>>> r.ready, [str(d.ref) for d in r.waiting]
+(False, ['a/b#2'])
+```
+
+* **Return type:**
+  [`DependsReport`](_autosummary/mergeset.depends.html.md#mergeset.depends.DependsReport)
+
+### mergeset.depends.check_change(ref, \*, body=None, state_of=<function gh_state>, released=<function tag_release>)
+
+Read change `ref`’s description (or take `body`) and check what it declares:
+the one entry point a lander asks.
+
+Reading the change itself raises (`CapabilityError`): its caller decides what an
+unreadable change means. A declaration that cannot be read is in the report’s
+`errors`, and the report is not ready.
+
+```pycon
+>>> check_change(ChangeRef('o/app', 5), body='Depends-On: the library').errors
+("cannot read 'the library' in a Depends-On line: write a pull request url, owner/name#N or #N, optionally followed by (landed) or (released), one or more per line separated by commas",)
+```
+
+* **Return type:**
+  [`DependsReport`](_autosummary/mergeset.depends.html.md#mergeset.depends.DependsReport)
+
+### mergeset.depends.declared(text, , repo=None)
+
+The changes a description declares it depends on, in order, without repeats.
+
+`repo` (`owner/name`) is the repository the description belongs to, for `#N`.
+A reference that cannot be read raises `ValueError`: a declaration nobody can
+check must not pass as no declaration. Lines in HTML comments, code blocks and
+quotes are examples, not declarations. Declared twice, a change keeps its
+strongest ask.
+
+```pycon
+>>> declared('''Body.
+... Depends-On: a/b#1, https://github.com/c/d/pull/2
+... depends-on: #3 (landed) and e/f#4.
+... > Depends-On: q/q#9
+... <!-- Depends-On: q/q#8 -->
+... ````
+... ```
+... Depends-On: x/y#4
+... ````
+... Depends-On: a/b#1 (released)''', repo='me/app')
+(ChangeRef(repo='a/b', number=1, needs='released'),
+ ChangeRef(repo='c/d', number=2, needs=None),
+ ChangeRef(repo='me/app', number=3, needs='landed'),
+ ChangeRef(repo='e/f', number=4, needs=None))
+>>> declared('Depends-On: a/b#1 (follows a/b#0)')
+Traceback (most recent call last):
+  ...
+ValueError: cannot read '(follows a/b#0)' in a Depends-On line: write a pull request url, owner/name#N or #N, optionally followed by (landed) or (released), one or more per line separated by commas
+>>> declared(None)
+()
+```
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### mergeset.depends.dependency_state(ref, \*, state_of=<function gh_state>, released=<function tag_release>)
+
+Where one dependency stands. Never raises for a dependency it cannot read:
+that is `UNKNOWN`, which is not ready.
+
+```pycon
+>>> merged = lambda ref: {'state': 'MERGED', 'merge_commit': 'abc', 'title': 't'}
+>>> dependency_state(ChangeRef('a/b', 1), state_of=merged,
+...                  released=lambda ref, sha: None).status
+'ready'
+>>> dependency_state(ChangeRef('a/b', 1), state_of=merged,
+...                  released=lambda ref, sha: False).reason
+'landed, not yet in a release'
+```
+
+* **Return type:**
+  [`DependencyState`](_autosummary/mergeset.depends.html.md#mergeset.depends.DependencyState)
+
+### mergeset.depends.describe(report)
+
+The report in a few lines, for a person or a model.
+
+```pycon
+>>> print(describe(DependsReport('me/app#5')))
+me/app#5 declares no dependency (no Depends-On line): nothing to wait for.
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### mergeset.depends.gh_state(ref)
+
+The default `state_of`: the pull request and its repository’s default branch,
+in one GraphQL call.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### mergeset.depends.landing_order(needs)
+
+Every change in `needs` (and every change they need), each after what it needs.
+
+`needs` maps a change to the changes it declares. A cycle cannot be landed in
+any order; it raises a `MergesetError` naming it.
+
+```pycon
+>>> a, b, c = ChangeRef('o/a', 1), ChangeRef('o/b', 2), ChangeRef('o/c', 3)
+>>> [str(r) for r in landing_order({c: [a, b], b: [a]})]
+['o/a#1', 'o/b#2', 'o/c#3']
+>>> landing_order({a: [b], b: [a]})
+Traceback (most recent call last):
+  ...
+mergeset.base.MergesetError: these changes depend on each other in a cycle, so no order lands them: o/a#1 -> o/b#2 -> o/a#1
+```
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### mergeset.depends.parse_ref(text, , repo=None)
+
+One reference: a PR url, `owner/name#N`, or `#N` in `repo`.
+
+```pycon
+>>> parse_ref('https://github.com/a/b/pull/7')
+ChangeRef(repo='a/b', number=7, needs=None)
+>>> parse_ref('#7', repo='a/b')
+ChangeRef(repo='a/b', number=7, needs=None)
+>>> parse_ref('#7')
+Traceback (most recent call last):
+  ...
+ValueError: '#7' names no repository; write owner/name#7
+```
+
+* **Return type:**
+  [`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef)
+
+### mergeset.depends.tag_release(ref, merge_commit)
+
+The default `released`: the newest tag (by commit date) contains the merge.
+
+A repository with no tags makes no releases (`None`). Otherwise its newest tag
+either contains the merge commit (its name is returned) or does not (`False`):
+a release made after the merge contains it, one made before does not.
+
+This reads a tag as a release, which a release workflow that tags what it
+publishes makes true. Two cases it cannot tell, and says so rather than guess: a
+newest tag much older than the merge ([`STALE_TAG_DAYS`](_autosummary/mergeset.depends.html.md#mergeset.depends.STALE_TAG_DAYS)), from a repository
+that publishes without tagging, raises `ValueError` (the dependency is then
+unknown, never ready). A repository holding several packages, tagged per package
+(`name@1.2.3`), reads any package’s later release as one; both need a
+registry-aware `released=` that asks for the package’s version.
+
+* **Return type:**
+  [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### mergeset.depends.wait_until_ready(ask, \*, timeout, interval=30.0, sleep=<built-in function sleep>, clock=<built-in function monotonic>)
+
+Ask again every `interval` seconds until ready, blocked, or `timeout`.
+
+A blocked dependency ends the wait at once: no amount of time lands a change that
+was closed. The last report is returned either way; read its `ready`.
+
+```pycon
+>>> answers = iter([False, False, True])
+>>> ask = lambda: DependsReport('x', (DependencyState(
+...     ChangeRef('a/b', 1), READY if next(answers) else WAITING, ''),))
+>>> wait_until_ready(ask, timeout=60, interval=1, sleep=lambda s: None).ready
+True
+```
+
+* **Return type:**
+  [`DependsReport`](_autosummary/mergeset.depends.html.md#mergeset.depends.DependsReport)
 
 
 # _autosummary/mergeset.gitops.html.md
@@ -4759,6 +5194,7 @@ Merging these brings the rest along for free.
 | [`cli`](_autosummary/mergeset.cli.html.md#module-mergeset.cli)                 | Command line surface.                                                                                         |
 | [`collide`](_autosummary/mergeset.collide.html.md#module-mergeset.collide)         | Collisions: which other changes one change will run into, and on which files.                                 |
 | [`cost`](_autosummary/mergeset.cost.html.md#module-mergeset.cost)               | What an evaluation costs — per validation tier, and per change.                                               |
+| [`depends`](_autosummary/mergeset.depends.html.md#module-mergeset.depends)         | Cross-repo dependencies: a change that needs changes in other repositories.                                   |
 | [`gitops`](_autosummary/mergeset.gitops.html.md#module-mergeset.gitops)           | Git primitives: the cheap pre-oracles and the isolated merge.                                                 |
 | [`log`](_autosummary/mergeset.log.html.md#module-mergeset.log)                 | The evaluation log: append-only JSONL, and the single source of truth.                                        |
 | [`oracle`](_autosummary/mergeset.oracle.html.md#module-mergeset.oracle)           | The oracle: turn a change set into a verdict by merging, then validating.                                     |
@@ -7344,7 +7780,7 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-03 19:03 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/f940ac184a4348ad5b154ae9c366402f907a219a"><code>f940ac1</code></a> on branch <code>main</code>, for **mergeset 0.0.44** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-03 19:42 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/d0d40a4782b40ebb01086ed8c89242c7569328dc"><code>d0d40a4</code></a> on branch <code>main</code>, for **mergeset 0.0.45** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -7353,7 +7789,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/f940ac184a4348ad5b154ae9c366402f907a219a"><code>f940ac184a4348ad5b154ae9c366402f907a219a</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/d0d40a4782b40ebb01086ed8c89242c7569328dc"><code>d0d40a4782b40ebb01086ed8c89242c7569328dc</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -7364,9 +7800,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47180407258">47180407258</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47187608861">47187608861</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>f940ac184a4348ad5b154ae9c366402f907a219a</code> (in the history of the built commit) |
+| Event commit | <code>d0d40a4782b40ebb01086ed8c89242c7569328dc</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7391,13 +7827,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.44/">0.0.44</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.45/">0.0.45</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout f940ac184a4348ad5b154ae9c366402f907a219a
+git checkout d0d40a4782b40ebb01086ed8c89242c7569328dc
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
@@ -7421,7 +7857,7 @@ Skills are folders holding a `SKILL.md` (the [Agent Skills](https://agentskills.
 
 ### `mergeset`
 
-Work out which changes (commits, branches, pull requests, stacks) can be merged together, and in what order. Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also use to read or explain an existing mergeset report or evaluation log.
+Work out which changes (commits, branches, pull requests, stacks) can be merged together, and in what order, including changes that need changes in other repositories (Depends-On). Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also use when a pull request says Depends-On, or someone asks whether a change may land before another repository’s change lands or is released. Also use to read or explain an existing mergeset report or evaluation log.
 
 ```bash
 gh skill install i2mint/mergeset mergeset --agent claude-code

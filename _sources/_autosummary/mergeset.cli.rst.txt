@@ -9,6 +9,7 @@ mergeset.cli
    .. autosummary::
    
       EXIT_ABORTED
+      EXIT_NOT_READY
    
    .. rubric:: Functions
 
@@ -16,6 +17,7 @@ mergeset.cli
    
       branches
       collisions
+      depends
       install_skills
       main
       prs
@@ -26,4 +28,5 @@ mergeset.cli
    .. autosummary::
    
       AbortedReport
+      NotReadyReport
    

@@ -12,7 +12,7 @@ Skills are folders holding a `SKILL.md` (the [Agent Skills](https://agentskills.
 
 ### `mergeset`
 
-Work out which changes (commits, branches, pull requests, stacks) can be merged together, and in what order. Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also use to read or explain an existing mergeset report or evaluation log.
+Work out which changes (commits, branches, pull requests, stacks) can be merged together, and in what order, including changes that need changes in other repositories (Depends-On). Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also use when a pull request says Depends-On, or someone asks whether a change may land before another repository’s change lands or is released. Also use to read or explain an existing mergeset report or evaluation log.
 
 ```bash
 gh skill install i2mint/mergeset mergeset --agent claude-code

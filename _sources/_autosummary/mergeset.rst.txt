@@ -121,6 +121,7 @@
    cli
    collide
    cost
+   depends
    gitops
    log
    oracle

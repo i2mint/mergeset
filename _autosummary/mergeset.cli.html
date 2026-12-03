@@ -72,6 +72,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3 current"><a class="current reference internal" href="#">mergeset.cli</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.collide.html">mergeset.collide</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.cost.html">mergeset.cost</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.depends.html">mergeset.depends</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.gitops.html">mergeset.gitops</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.log.html">mergeset.log</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.oracle.html">mergeset.oracle</a></li>
@@ -102,8 +103,11 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#mergeset.cli.AbortedReport"><code class="docutils literal notranslate"><span class="pre">AbortedReport</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.cli.EXIT_ABORTED"><code class="docutils literal notranslate"><span class="pre">EXIT_ABORTED</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.cli.EXIT_NOT_READY"><code class="docutils literal notranslate"><span class="pre">EXIT_NOT_READY</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.cli.NotReadyReport"><code class="docutils literal notranslate"><span class="pre">NotReadyReport</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.cli.branches"><code class="docutils literal notranslate"><span class="pre">branches()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.cli.collisions"><code class="docutils literal notranslate"><span class="pre">collisions()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.cli.depends"><code class="docutils literal notranslate"><span class="pre">depends()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.cli.install_skills"><code class="docutils literal notranslate"><span class="pre">install_skills()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.cli.main"><code class="docutils literal notranslate"><span class="pre">main()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.cli.prs"><code class="docutils literal notranslate"><span class="pre">prs()</span></code></a></li>
@@ -162,6 +166,9 @@ decide that <code class="docutils literal notranslate"><span class="pre">--max-s
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.cli.EXIT_ABORTED" title="mergeset.cli.EXIT_ABORTED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EXIT_ABORTED</span></code></a></p></td>
 <td><p>the report is printed and is not an answer.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.cli.EXIT_NOT_READY" title="mergeset.cli.EXIT_NOT_READY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EXIT_NOT_READY</span></code></a></p></td>
+<td><p>the change must not land yet.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -175,16 +182,19 @@ decide that <code class="docutils literal notranslate"><span class="pre">--max-s
 <tr class="row-even"><td><p><a class="reference internal" href="#mergeset.cli.collisions" title="mergeset.cli.collisions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">collisions</span></code></a>(repo_spec, pr, *[, repo, remote, ...])</p></td>
 <td><p>Which open pull requests one pull request collides with, and on which files.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.cli.install_skills" title="mergeset.cli.install_skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">install_skills</span></code></a>([target, copy, overwrite])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.cli.depends" title="mergeset.cli.depends"><code class="xref py py-obj docutils literal notranslate"><span class="pre">depends</span></code></a>(pr, *[, repo_spec, wait, interval, json])</p></td>
+<td><p>Whether a pull request may land: are the changes its description declares ready?</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.cli.install_skills" title="mergeset.cli.install_skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">install_skills</span></code></a>([target, copy, overwrite])</p></td>
 <td><p>Install the agent skill bundled in this package into an agent host.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.cli.main" title="mergeset.cli.main"><code class="xref py py-obj docutils literal notranslate"><span class="pre">main</span></code></a>([argv])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.cli.main" title="mergeset.cli.main"><code class="xref py py-obj docutils literal notranslate"><span class="pre">main</span></code></a>([argv])</p></td>
 <td><p>Entry point: project <code class="docutils literal notranslate"><span class="pre">_dispatch_funcs</span></code> onto a command line parser.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.cli.prs" title="mergeset.cli.prs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prs</span></code></a>(repo_spec, *[, repo, author, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.cli.prs" title="mergeset.cli.prs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prs</span></code></a>(repo_spec, *[, repo, author, ...])</p></td>
 <td><p>Find maximal mergeable sets among a repository's open pull requests.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.cli.show_log" title="mergeset.cli.show_log"><code class="xref py py-obj docutils literal notranslate"><span class="pre">show_log</span></code></a>(*[, log_path, repo])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.cli.show_log" title="mergeset.cli.show_log"><code class="xref py py-obj docutils literal notranslate"><span class="pre">show_log</span></code></a>(*[, log_path, repo])</p></td>
 <td><p>Print what the evaluation log already knows, without evaluating anything.</p></td>
 </tr>
 </tbody>
@@ -196,6 +206,9 @@ decide that <code class="docutils literal notranslate"><span class="pre">--max-s
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.cli.AbortedReport" title="mergeset.cli.AbortedReport"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AbortedReport</span></code></a></p></td>
 <td><p>The report of a run that aborted.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.cli.NotReadyReport" title="mergeset.cli.NotReadyReport"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NotReadyReport</span></code></a></p></td>
+<td><p>A <code class="docutils literal notranslate"><span class="pre">depends</span></code> report saying the change must not land yet; the CLI exits <a class="reference internal" href="#mergeset.cli.EXIT_NOT_READY" title="mergeset.cli.EXIT_NOT_READY"><code class="xref py py-data docutils literal notranslate"><span class="pre">EXIT_NOT_READY</span></code></a> on it.</p></td>
 </tr>
 </tbody>
 </table>
@@ -219,6 +232,26 @@ report is printed and is not an answer. 1 and 2 stay with Python and argparse.</
 <dd class="field-odd"><p>Exit status of a run that aborted (a search met an ERROR, ADR 0036)</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.cli.EXIT_NOT_READY">
+<span class="sig-prename descclassname"><span class="pre">mergeset.cli.</span></span><span class="sig-name descname"><span class="pre">EXIT_NOT_READY</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4</span></span><a class="headerlink" href="#mergeset.cli.EXIT_NOT_READY" title="Link to this definition">#</a></dt>
+<dd><p>the change
+must not land yet.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Exit status of <code class="docutils literal notranslate"><span class="pre">depends</span></code> when a declared dependency is not ready</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="mergeset.cli.NotReadyReport">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.cli.</span></span><span class="sig-name descname"><span class="pre">NotReadyReport</span></span><a class="reference internal" href="../_modules/mergeset/cli.html#NotReadyReport"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.cli.NotReadyReport" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></p>
+<p>A <code class="docutils literal notranslate"><span class="pre">depends</span></code> report saying the change must not land yet; the CLI exits
+<a class="reference internal" href="#mergeset.cli.EXIT_NOT_READY" title="mergeset.cli.EXIT_NOT_READY"><code class="xref py py-data docutils literal notranslate"><span class="pre">EXIT_NOT_READY</span></code></a> on it.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -343,6 +376,32 @@ Every merge is chained through the base, in the object database: no checkout.</p
 <li><p><strong>repo</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Local clone of <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code>.</p></li>
 <li><p><strong>remote</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – The remote of <code class="docutils literal notranslate"><span class="pre">repo</span></code> that is <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code>, not a fork of it.</p></li>
 <li><p><strong>no_fetch</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Do not fetch the base and the missing PR heads first.</p></li>
+<li><p><strong>json</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Print the report as JSON.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.cli.depends">
+<span class="sig-prename descclassname"><span class="pre">mergeset.cli.</span></span><span class="sig-name descname"><span class="pre">depends</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pr</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo_spec</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">wait</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interval</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">json</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/cli.html#depends"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.cli.depends" title="Link to this definition">#</a></dt>
+<dd><p>Whether a pull request may land: are the changes its description declares ready?</p>
+<p>A line <code class="docutils literal notranslate"><span class="pre">Depends-On:</span> <span class="pre">owner/name#N</span></code> (or a pull request url, or <code class="docutils literal notranslate"><span class="pre">#N</span></code>) in the
+description declares a change in another repository that must land first, and
+be in a release when that repository makes releases; <code class="docutils literal notranslate"><span class="pre">(landed)</span></code> after the
+reference says merged is enough. Exits 4 when the change must not land yet, so
+a script can refuse on it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>pr</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – The pull request asking: <code class="docutils literal notranslate"><span class="pre">owner/name#N</span></code>, its url, or <code class="docutils literal notranslate"><span class="pre">N</span></code> with <code class="docutils literal notranslate"><span class="pre">--repo-spec</span></code>.</p></li>
+<li><p><strong>repo_spec</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – GitHub <code class="docutils literal notranslate"><span class="pre">owner/name</span></code>, when <code class="docutils literal notranslate"><span class="pre">pr</span></code> is a bare number.</p></li>
+<li><p><strong>wait</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span>) – Seconds to keep asking until every dependency is ready (0: ask once).
+A dependency closed without landing ends the wait at once.</p></li>
+<li><p><strong>interval</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span>) – Seconds between two looks while waiting.</p></li>
 <li><p><strong>json</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Print the report as JSON.</p></li>
 </ul>
 </dd>
@@ -501,7 +560,7 @@ not a command that could pretend the log alone is enough.)</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=78cc6f98"></script>
+      <script src="../_static/documentation_options.js?v=dcb4eb81"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

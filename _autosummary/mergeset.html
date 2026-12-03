@@ -72,6 +72,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="mergeset.cli.html">mergeset.cli</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.collide.html">mergeset.collide</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.cost.html">mergeset.cost</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.depends.html">mergeset.depends</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.gitops.html">mergeset.gitops</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.log.html">mergeset.log</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.oracle.html">mergeset.oracle</a></li>
@@ -3723,37 +3724,40 @@ exists to prevent — so both halves of the key are slugified.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="mergeset.cost.html#module-mergeset.cost" title="mergeset.cost"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cost</span></code></a></p></td>
 <td><p>What an evaluation costs — per validation tier, and per change.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="mergeset.gitops.html#module-mergeset.gitops" title="mergeset.gitops"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gitops</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="mergeset.depends.html#module-mergeset.depends" title="mergeset.depends"><code class="xref py py-obj docutils literal notranslate"><span class="pre">depends</span></code></a></p></td>
+<td><p>Cross-repo dependencies: a change that needs changes in other repositories.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="mergeset.gitops.html#module-mergeset.gitops" title="mergeset.gitops"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gitops</span></code></a></p></td>
 <td><p>Git primitives: the cheap pre-oracles and the isolated merge.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="mergeset.log.html#module-mergeset.log" title="mergeset.log"><code class="xref py py-obj docutils literal notranslate"><span class="pre">log</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="mergeset.log.html#module-mergeset.log" title="mergeset.log"><code class="xref py py-obj docutils literal notranslate"><span class="pre">log</span></code></a></p></td>
 <td><p>The evaluation log: append-only JSONL, and the single source of truth.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="mergeset.oracle.html#module-mergeset.oracle" title="mergeset.oracle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">oracle</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="mergeset.oracle.html#module-mergeset.oracle" title="mergeset.oracle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">oracle</span></code></a></p></td>
 <td><p>The oracle: turn a change set into a verdict by merging, then validating.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="mergeset.report.html#module-mergeset.report" title="mergeset.report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="mergeset.report.html#module-mergeset.report" title="mergeset.report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report</span></code></a></p></td>
 <td><p>Rendering an <a class="reference internal" href="mergeset.analysis.html#mergeset.analysis.Analysis" title="mergeset.analysis.Analysis"><code class="xref py py-class docutils literal notranslate"><span class="pre">Analysis</span></code></a> for humans.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="mergeset.skills.html#module-mergeset.skills" title="mergeset.skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="mergeset.skills.html#module-mergeset.skills" title="mergeset.skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
 <td><p>The agent skill that ships inside the package, and how to install it.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="mergeset.solve.html#module-mergeset.solve" title="mergeset.solve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">solve</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="mergeset.solve.html#module-mergeset.solve" title="mergeset.solve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">solve</span></code></a></p></td>
 <td><p>The search: from expensive yes/no evaluations to maximal good sets.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="mergeset.sources.html#module-mergeset.sources" title="mergeset.sources"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sources</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="mergeset.sources.html#module-mergeset.sources" title="mergeset.sources"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sources</span></code></a></p></td>
 <td><p>Change sources: where the candidate changes come from.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="mergeset.stacks.html#module-mergeset.stacks" title="mergeset.stacks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stacks</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="mergeset.stacks.html#module-mergeset.stacks" title="mergeset.stacks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stacks</span></code></a></p></td>
 <td><p>Stacked changes: when the candidates are not independent.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="mergeset.storage.html#module-mergeset.storage" title="mergeset.storage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">storage</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="mergeset.storage.html#module-mergeset.storage" title="mergeset.storage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">storage</span></code></a></p></td>
 <td><p>Where mergeset's artifacts live, and how code reaches them.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="mergeset.tiers.html#module-mergeset.tiers" title="mergeset.tiers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tiers</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="mergeset.tiers.html#module-mergeset.tiers" title="mergeset.tiers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tiers</span></code></a></p></td>
 <td><p>Tiered validation: a cheap oracle screens, an expensive one confirms.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="mergeset.validation.html#module-mergeset.validation" title="mergeset.validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validation</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="mergeset.validation.html#module-mergeset.validation" title="mergeset.validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validation</span></code></a></p></td>
 <td><p>Validation functions: does this merged tree actually work?</p></td>
 </tr>
 </tbody>
@@ -3801,7 +3805,7 @@ exists to prevent — so both halves of the key are slugified.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=78cc6f98"></script>
+      <script src="../_static/documentation_options.js?v=dcb4eb81"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

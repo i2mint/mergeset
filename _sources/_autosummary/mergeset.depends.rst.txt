@@ -1,0 +1,42 @@
+mergeset.depends
+================
+
+.. automodule:: mergeset.depends
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      TRAILER
+      LANDED
+      READY
+      CALL_TIMEOUT
+      POLL_SECONDS
+      StateOf
+      Released
+      STALE_TAG_DAYS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      check
+      check_change
+      declared
+      dependency_state
+      describe
+      gh_state
+      landing_order
+      parse_ref
+      tag_release
+      wait_until_ready
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      ChangeRef
+      DependencyState
+      DependsReport
+   

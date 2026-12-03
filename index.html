@@ -72,6 +72,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.cli.html">mergeset.cli</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.collide.html">mergeset.collide</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.cost.html">mergeset.cost</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.depends.html">mergeset.depends</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.gitops.html">mergeset.gitops</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.log.html">mergeset.log</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.oracle.html">mergeset.oracle</a></li>
@@ -102,6 +103,7 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#what-a-change-is">What a change is</a></li>
 <li><a class="reference internal" href="#why-it-is-not-just-try-every-subset">Why it is not just &#8220;try every subset&#8221;</a></li>
+<li><a class="reference internal" href="#across-repositories-depends-on">Across repositories: <code class="docutils literal notranslate"><span class="pre">Depends-On</span></code></a></li>
 <li><a class="reference internal" href="#where-the-output-goes">Where the output goes</a></li>
 <li><a class="reference internal" href="#progressive-disclosure">Progressive disclosure</a></li>
 <li><a class="reference internal" href="#real-repositories-are-messier-than-the-theory">Real repositories are messier than the theory</a></li>
@@ -194,7 +196,7 @@ data-aria-dark="Switch to auto color mode">
 </tr>
 <tr class="row-odd"><td><p>cross-repo change set</p></td>
 <td><p>changes in several repositories that only work together (Zuul’s <code class="docutils literal notranslate"><span class="pre">Depends-On</span></code> [2])</p></td>
-<td><p>not yet</p></td>
+<td><p>declared with <code class="docutils literal notranslate"><span class="pre">Depends-On:</span></code>, checked and ordered by <code class="docutils literal notranslate"><span class="pre">mergeset.depends</span></code>; validated together: not yet</p></td>
 </tr>
 </tbody>
 </table>
@@ -209,6 +211,31 @@ data-aria-dark="Switch to auto color mode">
 <p><strong>Search like a SAT solver, not like a loop</strong> (the MARCO scheme [4]). A failure is shrunk to a minimal conflict by QuickXplain [5] (<code class="docutils literal notranslate"><span class="pre">O(k</span> <span class="pre">log(n/k))</span></code> evaluations instead of <code class="docutils literal notranslate"><span class="pre">O(n)</span></code>; about 6 instead of 15 for a 2-change conflict among 15 [6]), and the next candidate to try is the complement of the cheapest minimal hitting set of all conflicts found so far — Reiter’s hitting-set duality [7], which says exactly that complements of maximal good sets <em>are</em> the minimal hitting sets of the conflicts. Delta debugging [8] solves the same shrinking problem; it is the fallback when monotonicity fails.</p>
 <p><strong>Merge all, validate once, split only on failure.</strong> This is group testing [9]: when failures are rare, one run of the union replaces many runs of single changes, and the union run is the only one that sees two changes that pass alone but fail together. Merge queues batch the same way (bors, GitLab merge trains, Uber’s SubmitQueue [10]); when batching pays, measured against real failure rates, is tracked in <a class="reference external" href="https://github.com/i2mint/mergeset/issues/70">#70</a>.</p>
 <p><strong>Weights mean “cost of dropping this”.</strong> When something has to go, the tool drops the cheapest work, not the first thing it thought of.</p>
+</section>
+<section id="across-repositories-depends-on">
+<h2>Across repositories: <code class="docutils literal notranslate"><span class="pre">Depends-On</span></code><a class="headerlink" href="#across-repositories-depends-on" title="Link to this heading">#</a></h2>
+<p>A change in one repository can need a change in another: an app calls a function its library gains in a change of its own. Git cannot see that, because the two changes live in different repositories, and nothing in either one’s CI says “wait”. Land the app first and its CI runs against the old library and fails; worse, it passes against a stale copy and breaks after landing. And when the app installs the library from a package registry, <em>landed</em> is not enough: the app sees the library’s change only once a release contains it.</p>
+<p>So the change says it, as Zuul does [2]: one line in its description per change it needs.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">Depends</span><span class="o">-</span><span class="n">On</span><span class="p">:</span> <span class="n">https</span><span class="p">:</span><span class="o">//</span><span class="n">github</span><span class="o">.</span><span class="n">com</span><span class="o">/</span><span class="n">owner</span><span class="o">/</span><span class="n">lib</span><span class="o">/</span><span class="n">pull</span><span class="o">/</span><span class="mi">12</span>
+</span><span data-line="2"><span class="n">Depends</span><span class="o">-</span><span class="n">On</span><span class="p">:</span> <span class="n">owner</span><span class="o">/</span><span class="n">lib</span><span class="c1">#12</span>
+</span><span data-line="3"><span class="n">Depends</span><span class="o">-</span><span class="n">On</span><span class="p">:</span> <span class="c1">#12</span>
+</span><span data-line="4"><span class="n">Depends</span><span class="o">-</span><span class="n">On</span><span class="p">:</span> <span class="n">owner</span><span class="o">/</span><span class="n">lib</span><span class="c1">#12 (landed)</span>
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">#12</span></code> is in the same repository. A dependency is ready when it has landed and, if its repository makes releases, when one contains it; <code class="docutils literal notranslate"><span class="pre">(landed)</span></code> says merged is enough (the consumer installs from the default branch), <code class="docutils literal notranslate"><span class="pre">(released)</span></code> insists on a release. Lines in code blocks or quotes are examples, not declarations.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">mergeset</span> <span class="n">depends</span> <span class="n">owner</span><span class="o">/</span><span class="n">app</span><span class="c1">#5            # may it land? exits 4 if not</span>
+</span><span data-line="2"><span class="n">mergeset</span> <span class="n">depends</span> <span class="n">owner</span><span class="o">/</span><span class="n">app</span><span class="c1">#5 --wait 1800  # ask every 30 s for up to 30 minutes</span>
+</span></pre></div>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChangeRef</span><span class="p">,</span> <span class="n">check_dependencies</span><span class="p">,</span> <span class="n">declared_dependencies</span><span class="p">,</span> <span class="n">landing_order</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="n">refs</span> <span class="o">=</span> <span class="n">declared_dependencies</span><span class="p">(</span><span class="n">pr_body</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="s2">"owner/app"</span><span class="p">)</span>
+</span><span data-line="4"><span class="n">report</span> <span class="o">=</span> <span class="n">check_dependencies</span><span class="p">(</span><span class="n">refs</span><span class="p">,</span> <span class="n">change</span><span class="o">=</span><span class="s2">"owner/app#5"</span><span class="p">)</span>
+</span><span data-line="5"><span class="n">order</span> <span class="o">=</span> <span class="n">landing_order</span><span class="p">({</span><span class="n">ChangeRef</span><span class="p">(</span><span class="s2">"owner/app"</span><span class="p">,</span> <span class="mi">5</span><span class="p">):</span> <span class="n">refs</span><span class="p">})</span>   <span class="c1"># each change after what it needs</span>
+</span></pre></div>
+</div>
+<p>Each dependency is <strong>ready</strong>, <strong>waiting</strong> (open, or landed and not yet released: time fixes it), <strong>blocked</strong> (closed without landing: a person re-points or removes the line) or <strong>unknown</strong> (its state could not be read, never taken as ready). Where the state and the release come from are two keyword arguments: <code class="docutils literal notranslate"><span class="pre">state_of=</span></code> (default: <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">view</span></code>) and <code class="docutils literal notranslate"><span class="pre">released=</span></code> (default: the repository’s newest tag, by commit date, contains the merge commit; no tags means the repository makes no releases). Two cases a tag cannot tell, and <code class="docutils literal notranslate"><span class="pre">tag_release</span></code> says so rather than guess: a repository whose newest tag is much older than the merge (it publishes to a registry without tagging) makes the dependency unknown, and a repository of several packages tagged per package (<code class="docutils literal notranslate"><span class="pre">name&#64;1.2.3</span></code>) reads any package’s later release as this one’s. Both want a <code class="docutils literal notranslate"><span class="pre">released=</span></code> that asks the registry for the package’s version. A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a <code class="docutils literal notranslate"><span class="pre">Depends-On</span></code> line that cannot be read is never taken as no line.</p>
+<p>Nothing here merges anything: a lander (a hook before a merge, a merge queue, a sweep of open changes) asks and refuses or waits. Validating the set together, each consumer installed against the others’ heads before any of them lands, is the next step (<a class="reference external" href="https://github.com/thorwhalen/crowsnest/issues/314">crowsnest#314</a>).</p>
 </section>
 <section id="where-the-output-goes">
 <h2>Where the output goes<a class="headerlink" href="#where-the-output-goes" title="Link to this heading">#</a></h2>
@@ -394,7 +421,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-03 19:03 UTC from <a href="https://github.com/i2mint/mergeset/commit/f940ac184a4348ad5b154ae9c366402f907a219a">f940ac1</a> (main) · mergeset 0.0.44 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-03 19:42 UTC from <a href="https://github.com/i2mint/mergeset/commit/d0d40a4782b40ebb01086ed8c89242c7569328dc">d0d40a4</a> (main) · mergeset 0.0.45 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -429,7 +456,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=78cc6f98"></script>
+      <script src="_static/documentation_options.js?v=dcb4eb81"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

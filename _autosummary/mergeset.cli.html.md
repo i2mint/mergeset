@@ -14,21 +14,24 @@ decide that `--max-seconds` is a float rather than the string `"600"`.
 
 | [`EXIT_ABORTED`](#mergeset.cli.EXIT_ABORTED)   | the report is printed and is not an answer.   |
 |-----------------------------------------------------------------|-----------------------------------------------|
+| [`EXIT_NOT_READY`](#mergeset.cli.EXIT_NOT_READY) | the change must not land yet.                 |
 
 ### Functions
 
-| [`branches`](#mergeset.cli.branches)(branch, \*[, repo, base, ...])            | Find maximal mergeable sets among the given branches.                        |
-|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
-| [`collisions`](#mergeset.cli.collisions)(repo_spec, pr, \*[, repo, remote, ...]) | Which open pull requests one pull request collides with, and on which files. |
-| [`install_skills`](#mergeset.cli.install_skills)([target, copy, overwrite])          | Install the agent skill bundled in this package into an agent host.          |
-| [`main`](#mergeset.cli.main)([argv])                                       | Entry point: project `_dispatch_funcs` onto a command line parser.           |
-| [`prs`](#mergeset.cli.prs)(repo_spec, \*[, repo, author, ...])            | Find maximal mergeable sets among a repository's open pull requests.         |
-| [`show_log`](#mergeset.cli.show_log)(\*[, log_path, repo])                     | Print what the evaluation log already knows, without evaluating anything.    |
+| [`branches`](#mergeset.cli.branches)(branch, \*[, repo, base, ...])            | Find maximal mergeable sets among the given branches.                            |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`collisions`](#mergeset.cli.collisions)(repo_spec, pr, \*[, repo, remote, ...]) | Which open pull requests one pull request collides with, and on which files.     |
+| [`depends`](#mergeset.cli.depends)(pr, \*[, repo_spec, wait, interval, json]) | Whether a pull request may land: are the changes its description declares ready? |
+| [`install_skills`](#mergeset.cli.install_skills)([target, copy, overwrite])          | Install the agent skill bundled in this package into an agent host.              |
+| [`main`](#mergeset.cli.main)([argv])                                       | Entry point: project `_dispatch_funcs` onto a command line parser.               |
+| [`prs`](#mergeset.cli.prs)(repo_spec, \*[, repo, author, ...])            | Find maximal mergeable sets among a repository's open pull requests.             |
+| [`show_log`](#mergeset.cli.show_log)(\*[, log_path, repo])                     | Print what the evaluation log already knows, without evaluating anything.        |
 
 ### Classes
 
-| [`AbortedReport`](#mergeset.cli.AbortedReport)   | The report of a run that aborted.   |
-|------------------------------------------------------------------|-------------------------------------|
+| [`AbortedReport`](#mergeset.cli.AbortedReport)   | The report of a run that aborted.                                                                                                            |
+|------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
+| [`NotReadyReport`](#mergeset.cli.NotReadyReport)  | A `depends` report saying the change must not land yet; the CLI exits [`EXIT_NOT_READY`](#mergeset.cli.EXIT_NOT_READY) on it. |
 
 ### *class* mergeset.cli.AbortedReport
 
@@ -45,6 +48,21 @@ report is printed and is not an answer. 1 and 2 stay with Python and argparse.
 
 * **Type:**
   Exit status of a run that aborted (a search met an ERROR, ADR 0036)
+
+### mergeset.cli.EXIT_NOT_READY *= 4*
+
+the change
+must not land yet.
+
+* **Type:**
+  Exit status of `depends` when a declared dependency is not ready
+
+### *class* mergeset.cli.NotReadyReport
+
+Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+A `depends` report saying the change must not land yet; the CLI exits
+[`EXIT_NOT_READY`](#mergeset.cli.EXIT_NOT_READY) on it.
 
 ### mergeset.cli.branches(branch, , repo='.', base='HEAD', validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False)
 
@@ -160,6 +178,26 @@ Every merge is chained through the base, in the object database: no checkout.
   * **repo** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Local clone of `repo_spec`.
   * **remote** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The remote of `repo` that is `repo_spec`, not a fork of it.
   * **no_fetch** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Do not fetch the base and the missing PR heads first.
+  * **json** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Print the report as JSON.
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### mergeset.cli.depends(pr, , repo_spec='', wait=0.0, interval=30.0, json=False)
+
+Whether a pull request may land: are the changes its description declares ready?
+
+A line `Depends-On: owner/name#N` (or a pull request url, or `#N`) in the
+description declares a change in another repository that must land first, and
+be in a release when that repository makes releases; `(landed)` after the
+reference says merged is enough. Exits 4 when the change must not land yet, so
+a script can refuse on it.
+
+* **Parameters:**
+  * **pr** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The pull request asking: `owner/name#N`, its url, or `N` with `--repo-spec`.
+  * **repo_spec** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – GitHub `owner/name`, when `pr` is a bare number.
+  * **wait** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to keep asking until every dependency is ready (0: ask once).
+    A dependency closed without landing ends the wait at once.
+  * **interval** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds between two looks while waiting.
   * **json** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Print the report as JSON.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

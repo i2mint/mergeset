@@ -69,6 +69,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.cli.html">mergeset.cli</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.collide.html">mergeset.collide</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.cost.html">mergeset.cost</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.depends.html">mergeset.depends</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.gitops.html">mergeset.gitops</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.log.html">mergeset.log</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.oracle.html">mergeset.oracle</a></li>
@@ -1296,77 +1297,134 @@ data-aria-dark="Switch to auto color mode">
 
 </span><span data-line="1153">
 </span><span data-line="1154">
+<div class="viewcode-block" id="depends">
+<a class="viewcode-back" href="../../_autosummary/mergeset.cli.html#mergeset.cli.depends">[docs]</a>
+</span><span data-line="1155"><span class="k">def</span><span class="w"> </span><span class="nf">depends</span><span class="p">(</span>
+</span><span data-line="1156">    <span class="n">pr</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="1157">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="1158">    <span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="1159">    <span class="n">wait</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
+</span><span data-line="1160">    <span class="n">interval</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">30.0</span><span class="p">,</span>
+</span><span data-line="1161">    <span class="n">json</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="1162"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="1163"><span class="w">    </span><span class="sd">"""Whether a pull request may land: are the changes its description declares ready?</span>
+</span><span data-line="1164">
+</span><span data-line="1165"><span class="sd">    A line ``Depends-On: owner/name#N`` (or a pull request url, or ``#N``) in the</span>
+</span><span data-line="1166"><span class="sd">    description declares a change in another repository that must land first, and</span>
+</span><span data-line="1167"><span class="sd">    be in a release when that repository makes releases; ``(landed)`` after the</span>
+</span><span data-line="1168"><span class="sd">    reference says merged is enough. Exits 4 when the change must not land yet, so</span>
+</span><span data-line="1169"><span class="sd">    a script can refuse on it.</span>
+</span><span data-line="1170">
+</span><span data-line="1171"><span class="sd">    Args:</span>
+</span><span data-line="1172"><span class="sd">        pr: The pull request asking: ``owner/name#N``, its url, or ``N`` with ``--repo-spec``.</span>
+</span><span data-line="1173"><span class="sd">        repo_spec: GitHub ``owner/name``, when ``pr`` is a bare number.</span>
+</span><span data-line="1174"><span class="sd">        wait: Seconds to keep asking until every dependency is ready (0: ask once).</span>
+</span><span data-line="1175"><span class="sd">            A dependency closed without landing ends the wait at once.</span>
+</span><span data-line="1176"><span class="sd">        interval: Seconds between two looks while waiting.</span>
+</span><span data-line="1177"><span class="sd">        json: Print the report as JSON.</span>
+</span><span data-line="1178"><span class="sd">    """</span>
+</span><span data-line="1179">    <span class="kn">import</span><span class="w"> </span><span class="nn">json</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_json</span>
+</span><span data-line="1180">
+</span><span data-line="1181">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.depends</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_change</span><span class="p">,</span> <span class="n">describe</span><span class="p">,</span> <span class="n">parse_ref</span><span class="p">,</span> <span class="n">wait_until_ready</span>
+</span><span data-line="1182">
+</span><span data-line="1183">    <span class="n">text</span> <span class="o">=</span> <span class="n">pr</span> <span class="k">if</span> <span class="p">(</span><span class="s2">"#"</span> <span class="ow">in</span> <span class="n">pr</span> <span class="ow">or</span> <span class="s2">"/"</span> <span class="ow">in</span> <span class="n">pr</span><span class="p">)</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">pr</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="1184">    <span class="n">ref</span> <span class="o">=</span> <span class="n">parse_ref</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo_spec</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="1185">
+</span><span data-line="1186">    <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">():</span>
+</span><span data-line="1187">        <span class="k">return</span> <span class="n">check_change</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+</span><span data-line="1188">
+</span><span data-line="1189">    <span class="n">report</span> <span class="o">=</span> <span class="n">wait_until_ready</span><span class="p">(</span><span class="n">ask</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">wait</span><span class="p">,</span> <span class="n">interval</span><span class="o">=</span><span class="n">interval</span><span class="p">)</span> <span class="k">if</span> <span class="n">wait</span> <span class="k">else</span> <span class="n">ask</span><span class="p">()</span>
+</span><span data-line="1190">    <span class="n">out</span> <span class="o">=</span> <span class="n">_json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">(),</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="k">if</span> <span class="n">json</span> <span class="k">else</span> <span class="n">describe</span><span class="p">(</span><span class="n">report</span><span class="p">)</span>
+</span><span data-line="1191">    <span class="k">return</span> <span class="n">out</span> <span class="k">if</span> <span class="n">report</span><span class="o">.</span><span class="n">ready</span> <span class="k">else</span> <span class="n">NotReadyReport</span><span class="p">(</span><span class="n">out</span><span class="p">)</span></div>
+
+</span><span data-line="1192">
+</span><span data-line="1193">
 <div class="viewcode-block" id="install_skills">
 <a class="viewcode-back" href="../../_autosummary/mergeset.cli.html#mergeset.cli.install_skills">[docs]</a>
-</span><span data-line="1155"><span class="k">def</span><span class="w"> </span><span class="nf">install_skills</span><span class="p">(</span>
-</span><span data-line="1156">    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"~/.claude/skills"</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">copy</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">overwrite</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span data-line="1157"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="1158"><span class="w">    </span><span class="sd">"""Install the agent skill bundled in this package into an agent host.</span>
-</span><span data-line="1159">
-</span><span data-line="1160"><span class="sd">    ``pip install mergeset`` already ships the skill inside the package; agent</span>
-</span><span data-line="1161"><span class="sd">    hosts read their own directory, so this links one to the other. A symlink by</span>
-</span><span data-line="1162"><span class="sd">    default, so upgrading the package upgrades the skill; ``--copy`` for hosts</span>
-</span><span data-line="1163"><span class="sd">    or filesystems that cannot follow one. An existing skill is left alone;</span>
-</span><span data-line="1164"><span class="sd">    ``--overwrite`` replaces whatever is at the destination.</span>
-</span><span data-line="1165"><span class="sd">    """</span>
-</span><span data-line="1166">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="1167">        <span class="n">installed</span> <span class="o">=</span> <span class="n">_install_skills</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">link</span><span class="o">=</span><span class="ow">not</span> <span class="n">copy</span><span class="p">,</span> <span class="n">overwrite</span><span class="o">=</span><span class="n">overwrite</span><span class="p">)</span>
-</span><span data-line="1168">    <span class="k">except</span> <span class="n">MergesetError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-</span><span data-line="1169">        <span class="c1"># Same shape as every other refusal here: a message, not a traceback.</span>
-</span><span data-line="1170">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"mergeset refused to install:</span><span class="se">\n\n</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="1171">    <span class="k">if</span> <span class="ow">not</span> <span class="n">installed</span><span class="p">:</span>
-</span><span data-line="1172">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"Already installed in </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2"> (nothing to do)."</span>
-</span><span data-line="1173">    <span class="k">return</span> <span class="s2">"Installed:</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">installed</span><span class="p">)</span></div>
-
-</span><span data-line="1174">
-</span><span data-line="1175">
-</span><span data-line="1176"><span class="c1">#: Exit status of a run that aborted (a search met an ERROR, ADR 0036): the</span>
-</span><span data-line="1177"><span class="c1">#: report is printed and is not an answer. 1 and 2 stay with Python and argparse.</span>
-</span><span data-line="1178"><span class="n">EXIT_ABORTED</span> <span class="o">=</span> <span class="mi">3</span>
-</span><span data-line="1179">
-</span><span data-line="1180">
-<div class="viewcode-block" id="AbortedReport">
-<a class="viewcode-back" href="../../_autosummary/mergeset.cli.html#mergeset.cli.AbortedReport">[docs]</a>
-</span><span data-line="1181"><span class="k">class</span><span class="w"> </span><span class="nc">AbortedReport</span><span class="p">(</span><span class="nb">str</span><span class="p">):</span>
-</span><span data-line="1182"><span class="w">    </span><span class="sd">"""The report of a run that aborted. A ``str`` everywhere, but the CLI exits</span>
-</span><span data-line="1183"><span class="sd">    :data:`EXIT_ABORTED` on it, so a script or CI step cannot read it as a</span>
-</span><span data-line="1184"><span class="sd">    finished run (#53)."""</span></div>
-
-</span><span data-line="1185">
-</span><span data-line="1186">
-</span><span data-line="1187"><span class="k">def</span><span class="w"> </span><span class="nf">_egress</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">err</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span data-line="1188"><span class="w">    </span><span class="sd">"""cw's default egress, with the exit status an aborted report carries."""</span>
-</span><span data-line="1189">    <span class="kn">import</span><span class="w"> </span><span class="nn">cw</span>
-</span><span data-line="1190">
-</span><span data-line="1191">    <span class="n">status</span> <span class="o">=</span> <span class="n">cw</span><span class="o">.</span><span class="n">ARGH</span><span class="o">.</span><span class="n">egress</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">out</span><span class="p">,</span> <span class="n">err</span><span class="o">=</span><span class="n">err</span><span class="p">)</span>
-</span><span data-line="1192">    <span class="k">return</span> <span class="n">EXIT_ABORTED</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">AbortedReport</span><span class="p">)</span> <span class="k">else</span> <span class="n">status</span>
-</span><span data-line="1193">
-</span><span data-line="1194">
-</span><span data-line="1195"><span class="c1">#: SSOT of the CLI surface. Any adapter (cw, HTTP, MCP) consumes this list.</span>
-</span><span data-line="1196"><span class="n">_dispatch_funcs</span> <span class="o">=</span> <span class="p">[</span><span class="n">branches</span><span class="p">,</span> <span class="n">prs</span><span class="p">,</span> <span class="n">collisions</span><span class="p">,</span> <span class="n">show_log</span><span class="p">,</span> <span class="n">install_skills</span><span class="p">]</span>
-</span><span data-line="1197">
+</span><span data-line="1194"><span class="k">def</span><span class="w"> </span><span class="nf">install_skills</span><span class="p">(</span>
+</span><span data-line="1195">    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"~/.claude/skills"</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">copy</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">overwrite</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="1196"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="1197"><span class="w">    </span><span class="sd">"""Install the agent skill bundled in this package into an agent host.</span>
 </span><span data-line="1198">
-<div class="viewcode-block" id="main">
-<a class="viewcode-back" href="../../_autosummary/mergeset.cli.html#mergeset.cli.main">[docs]</a>
-</span><span data-line="1199"><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">argv</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span data-line="1200"><span class="w">    </span><span class="sd">"""Entry point: project ``_dispatch_funcs`` onto a command line parser.</span>
-</span><span data-line="1201">
-</span><span data-line="1202"><span class="sd">    cw's default convention stops reading a function's annotations as soon as</span>
-</span><span data-line="1203"><span class="sd">    it declares any parameter (argh's rule), which would turn ``--max-seconds</span>
-</span><span data-line="1204"><span class="sd">    60`` into the string ``"60"``. ``hints_when_declared`` keeps the hints and</span>
-</span><span data-line="1205"><span class="sd">    merges the declarations on top.</span>
-</span><span data-line="1206"><span class="sd">    """</span>
-</span><span data-line="1207">    <span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
-</span><span data-line="1208">
-</span><span data-line="1209">    <span class="kn">import</span><span class="w"> </span><span class="nn">cw</span>
-</span><span data-line="1210">
-</span><span data-line="1211">    <span class="n">convention</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">cw</span><span class="o">.</span><span class="n">ARGH</span><span class="p">,</span> <span class="n">hints_when_declared</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">egress</span><span class="o">=</span><span class="n">_egress</span><span class="p">)</span>
-</span><span data-line="1212">    <span class="k">return</span> <span class="n">cw</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">_dispatch_funcs</span><span class="p">,</span> <span class="n">argv</span><span class="o">=</span><span class="n">argv</span><span class="p">,</span> <span class="n">convention</span><span class="o">=</span><span class="n">convention</span><span class="p">)</span></div>
+</span><span data-line="1199"><span class="sd">    ``pip install mergeset`` already ships the skill inside the package; agent</span>
+</span><span data-line="1200"><span class="sd">    hosts read their own directory, so this links one to the other. A symlink by</span>
+</span><span data-line="1201"><span class="sd">    default, so upgrading the package upgrades the skill; ``--copy`` for hosts</span>
+</span><span data-line="1202"><span class="sd">    or filesystems that cannot follow one. An existing skill is left alone;</span>
+</span><span data-line="1203"><span class="sd">    ``--overwrite`` replaces whatever is at the destination.</span>
+</span><span data-line="1204"><span class="sd">    """</span>
+</span><span data-line="1205">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="1206">        <span class="n">installed</span> <span class="o">=</span> <span class="n">_install_skills</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">link</span><span class="o">=</span><span class="ow">not</span> <span class="n">copy</span><span class="p">,</span> <span class="n">overwrite</span><span class="o">=</span><span class="n">overwrite</span><span class="p">)</span>
+</span><span data-line="1207">    <span class="k">except</span> <span class="n">MergesetError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span data-line="1208">        <span class="c1"># Same shape as every other refusal here: a message, not a traceback.</span>
+</span><span data-line="1209">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"mergeset refused to install:</span><span class="se">\n\n</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="1210">    <span class="k">if</span> <span class="ow">not</span> <span class="n">installed</span><span class="p">:</span>
+</span><span data-line="1211">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"Already installed in </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2"> (nothing to do)."</span>
+</span><span data-line="1212">    <span class="k">return</span> <span class="s2">"Installed:</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">installed</span><span class="p">)</span></div>
 
 </span><span data-line="1213">
 </span><span data-line="1214">
-</span><span data-line="1215"><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
-</span><span data-line="1216">    <span class="k">raise</span> <span class="ne">SystemExit</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
+</span><span data-line="1215"><span class="c1">#: Exit status of a run that aborted (a search met an ERROR, ADR 0036): the</span>
+</span><span data-line="1216"><span class="c1">#: report is printed and is not an answer. 1 and 2 stay with Python and argparse.</span>
+</span><span data-line="1217"><span class="n">EXIT_ABORTED</span> <span class="o">=</span> <span class="mi">3</span>
+</span><span data-line="1218">
+</span><span data-line="1219">
+<div class="viewcode-block" id="AbortedReport">
+<a class="viewcode-back" href="../../_autosummary/mergeset.cli.html#mergeset.cli.AbortedReport">[docs]</a>
+</span><span data-line="1220"><span class="k">class</span><span class="w"> </span><span class="nc">AbortedReport</span><span class="p">(</span><span class="nb">str</span><span class="p">):</span>
+</span><span data-line="1221"><span class="w">    </span><span class="sd">"""The report of a run that aborted. A ``str`` everywhere, but the CLI exits</span>
+</span><span data-line="1222"><span class="sd">    :data:`EXIT_ABORTED` on it, so a script or CI step cannot read it as a</span>
+</span><span data-line="1223"><span class="sd">    finished run (#53)."""</span></div>
+
+</span><span data-line="1224">
+</span><span data-line="1225">
+</span><span data-line="1226"><span class="c1">#: Exit status of ``depends`` when a declared dependency is not ready: the change</span>
+</span><span data-line="1227"><span class="c1">#: must not land yet.</span>
+</span><span data-line="1228"><span class="n">EXIT_NOT_READY</span> <span class="o">=</span> <span class="mi">4</span>
+</span><span data-line="1229">
+</span><span data-line="1230">
+<div class="viewcode-block" id="NotReadyReport">
+<a class="viewcode-back" href="../../_autosummary/mergeset.cli.html#mergeset.cli.NotReadyReport">[docs]</a>
+</span><span data-line="1231"><span class="k">class</span><span class="w"> </span><span class="nc">NotReadyReport</span><span class="p">(</span><span class="nb">str</span><span class="p">):</span>
+</span><span data-line="1232"><span class="w">    </span><span class="sd">"""A ``depends`` report saying the change must not land yet; the CLI exits</span>
+</span><span data-line="1233"><span class="sd">    :data:`EXIT_NOT_READY` on it."""</span></div>
+
+</span><span data-line="1234">
+</span><span data-line="1235">
+</span><span data-line="1236"><span class="k">def</span><span class="w"> </span><span class="nf">_egress</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">err</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span data-line="1237"><span class="w">    </span><span class="sd">"""cw's default egress, with the exit status an aborted or not-ready report carries."""</span>
+</span><span data-line="1238">    <span class="kn">import</span><span class="w"> </span><span class="nn">cw</span>
+</span><span data-line="1239">
+</span><span data-line="1240">    <span class="n">status</span> <span class="o">=</span> <span class="n">cw</span><span class="o">.</span><span class="n">ARGH</span><span class="o">.</span><span class="n">egress</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">out</span><span class="p">,</span> <span class="n">err</span><span class="o">=</span><span class="n">err</span><span class="p">)</span>
+</span><span data-line="1241">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">AbortedReport</span><span class="p">):</span>
+</span><span data-line="1242">        <span class="k">return</span> <span class="n">EXIT_ABORTED</span>
+</span><span data-line="1243">    <span class="k">return</span> <span class="n">EXIT_NOT_READY</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">NotReadyReport</span><span class="p">)</span> <span class="k">else</span> <span class="n">status</span>
+</span><span data-line="1244">
+</span><span data-line="1245">
+</span><span data-line="1246"><span class="c1">#: SSOT of the CLI surface. Any adapter (cw, HTTP, MCP) consumes this list.</span>
+</span><span data-line="1247"><span class="n">_dispatch_funcs</span> <span class="o">=</span> <span class="p">[</span><span class="n">branches</span><span class="p">,</span> <span class="n">prs</span><span class="p">,</span> <span class="n">collisions</span><span class="p">,</span> <span class="n">depends</span><span class="p">,</span> <span class="n">show_log</span><span class="p">,</span> <span class="n">install_skills</span><span class="p">]</span>
+</span><span data-line="1248">
+</span><span data-line="1249">
+<div class="viewcode-block" id="main">
+<a class="viewcode-back" href="../../_autosummary/mergeset.cli.html#mergeset.cli.main">[docs]</a>
+</span><span data-line="1250"><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">argv</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span data-line="1251"><span class="w">    </span><span class="sd">"""Entry point: project ``_dispatch_funcs`` onto a command line parser.</span>
+</span><span data-line="1252">
+</span><span data-line="1253"><span class="sd">    cw's default convention stops reading a function's annotations as soon as</span>
+</span><span data-line="1254"><span class="sd">    it declares any parameter (argh's rule), which would turn ``--max-seconds</span>
+</span><span data-line="1255"><span class="sd">    60`` into the string ``"60"``. ``hints_when_declared`` keeps the hints and</span>
+</span><span data-line="1256"><span class="sd">    merges the declarations on top.</span>
+</span><span data-line="1257"><span class="sd">    """</span>
+</span><span data-line="1258">    <span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
+</span><span data-line="1259">
+</span><span data-line="1260">    <span class="kn">import</span><span class="w"> </span><span class="nn">cw</span>
+</span><span data-line="1261">
+</span><span data-line="1262">    <span class="n">convention</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">cw</span><span class="o">.</span><span class="n">ARGH</span><span class="p">,</span> <span class="n">hints_when_declared</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">egress</span><span class="o">=</span><span class="n">_egress</span><span class="p">)</span>
+</span><span data-line="1263">    <span class="k">return</span> <span class="n">cw</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">_dispatch_funcs</span><span class="p">,</span> <span class="n">argv</span><span class="o">=</span><span class="n">argv</span><span class="p">,</span> <span class="n">convention</span><span class="o">=</span><span class="n">convention</span><span class="p">)</span></div>
+
+</span><span data-line="1264">
+</span><span data-line="1265">
+</span><span data-line="1266"><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+</span><span data-line="1267">    <span class="k">raise</span> <span class="ne">SystemExit</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -1394,7 +1452,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=78cc6f98"></script>
+      <script src="../../_static/documentation_options.js?v=dcb4eb81"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

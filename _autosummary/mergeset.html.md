@@ -2654,6 +2654,7 @@ Merging these brings the rest along for free.
 | [`cli`](mergeset.cli.html.md#module-mergeset.cli)                 | Command line surface.                                                                                         |
 | [`collide`](mergeset.collide.html.md#module-mergeset.collide)         | Collisions: which other changes one change will run into, and on which files.                                 |
 | [`cost`](mergeset.cost.html.md#module-mergeset.cost)               | What an evaluation costs — per validation tier, and per change.                                               |
+| [`depends`](mergeset.depends.html.md#module-mergeset.depends)         | Cross-repo dependencies: a change that needs changes in other repositories.                                   |
 | [`gitops`](mergeset.gitops.html.md#module-mergeset.gitops)           | Git primitives: the cheap pre-oracles and the isolated merge.                                                 |
 | [`log`](mergeset.log.html.md#module-mergeset.log)                 | The evaluation log: append-only JSONL, and the single source of truth.                                        |
 | [`oracle`](mergeset.oracle.html.md#module-mergeset.oracle)           | The oracle: turn a change set into a verdict by merging, then validating.                                     |

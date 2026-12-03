@@ -12,6 +12,7 @@
 - [mergeset.cli](mergeset.cli.html.md): Command line surface.
 - [mergeset.collide](mergeset.collide.html.md): Collisions: which other changes one change will run into, and on which files.
 - [mergeset.cost](mergeset.cost.html.md): What an evaluation costs — per validation tier, and per change.
+- [mergeset.depends](mergeset.depends.html.md): Cross-repo dependencies: a change that needs changes in other repositories.
 - [mergeset.gitops](mergeset.gitops.html.md): Git primitives: the cheap pre-oracles and the isolated merge.
 - [mergeset.log](mergeset.log.html.md): The evaluation log: append-only JSONL, and the single source of truth.
 - [mergeset.oracle](mergeset.oracle.html.md): The oracle: turn a change set into a verdict by merging, then validating.
