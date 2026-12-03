@@ -178,6 +178,9 @@ class SearchState:
     conflicts: List[ChangeSet] = field(default_factory=list)
     maximal_good_sets: List[ChangeSet] = field(default_factory=list)
     evaluations: int = 0
+    #: Of ``evaluations``, how many ran a narrowed check (only the failing
+    #: tests, #72) rather than the full validation.
+    narrowed_evaluations: int = 0
     elapsed: float = 0.0
     exhausted: bool = False  # search space fully covered (not budget-truncated)
     stopped_because: str = ""
@@ -206,6 +209,7 @@ def find_maximal_good_sets(
     max_sets: Optional[int] = None,
     shrink: Callable[..., ChangeSet] = quickxplain,
     suspects: Optional[Callable[[Evaluation, ChangeSet], ChangeSet]] = None,
+    narrow: Optional[Callable[[Evaluation, ChangeSet], Optional[Evaluate]]] = None,
     on_event: Optional[Callable[[str, dict], None]] = None,
 ) -> SearchState:
     """Enumerate maximal good subsets of ``changes``, cheapest-dropped first.
@@ -228,6 +232,15 @@ def find_maximal_good_sets(
             Lets the search shrink within the implicated changes instead of
             halving the whole set. A wrong hint costs one wasted check and then
             falls back; see :mod:`mergeset.attribution`.
+        narrow: ``(failed evaluation, the set) -> a cheaper oracle, or None``.
+            The cheaper oracle checks only what reproduces that failure (the
+            failing tests); the failure is shrunk with it, and the conflict it
+            finds is recorded only once ``evaluate`` confirms it is a minimal
+            conflict (it fails, and every set one change smaller passes). The
+            narrowed check is used only if it fails on the set and passes on
+            the base; otherwise, or if the confirmation fails, the failure is
+            shrunk with ``evaluate`` (i2mint/mergeset#72). Sets of two changes
+            or fewer are never narrowed: there is nothing to save.
         on_event: ``(event_name, payload)`` progress callback.
 
     Returns:
@@ -265,7 +278,7 @@ def find_maximal_good_sets(
             return f"max_sets ({max_sets}) reached"
         return None
 
-    def counted_evaluate(subset: ChangeSet) -> Evaluation:
+    def counted_evaluate(subset: ChangeSet, oracle: Evaluate = evaluate) -> Evaluation:
         # Shrinking proposes arbitrary subsets, and an arbitrary subset of a
         # stack is a fiction: merging a tip brings its ancestors whether or not
         # they were named. Evaluating the closure means the log records what was
@@ -274,9 +287,11 @@ def find_maximal_good_sets(
         # duplicates for exactly this reason.
         if parents:
             subset = close_down(subset, parents)
-        result = evaluate(subset)
+        result = oracle(subset)
         if not result.cached:
             state.evaluations += 1  # only real runs cost anything
+            if oracle is not evaluate:
+                state.narrowed_evaluations += 1
         emit(
             "evaluated",
             {
@@ -297,6 +312,61 @@ def find_maximal_good_sets(
             why = result.note or "an evaluation could not be performed"
             raise _Aborted(subset, why)
         return result
+
+    def explain(oracle: Evaluate, candidate: ChangeSet, hint) -> ChangeSet:
+        """A minimal conflict inside the failing ``candidate``, looked for in ``hint`` first."""
+        conflict = shrink(oracle, sorted(hint or candidate))
+        if hint and conflict and not _is_bad(oracle, conflict):
+            # The hint was wrong; fall back to the whole candidate.
+            conflict = shrink(oracle, sorted(candidate))
+        return conflict
+
+    def is_minimal_conflict(conflict: ChangeSet) -> bool:
+        """The full check fails on ``conflict`` and passes on every set one change smaller.
+
+        One full run per change in the conflict (fewer when the log already
+        holds them): the price of believing a conflict a cheaper check found.
+        A set whose closure puts the dropped change back is not smaller.
+        """
+        if not _is_bad(counted_evaluate, conflict):
+            return False
+        for change in conflict:
+            smaller = conflict - {change}
+            if parents and close_down(smaller, parents) == conflict:
+                continue
+            if _is_bad(counted_evaluate, smaller):
+                return False
+        return True
+
+    def _explain_narrowed(narrowed: Evaluate, candidate: ChangeSet, hint):
+        """The conflict a narrowed check finds, once the full check confirms it; else ``None``.
+
+        The narrowed check is used only when it reproduces the failure on
+        ``candidate`` and passes on the base: a check that cannot tell the
+        failing set from the base would steer the shrink anywhere. What it
+        finds must then be a *minimal* conflict for the full check -- failing
+        is not enough, since a narrowed false PASS makes the shrink keep
+        innocent changes. A conflict that fails but is not minimal is shrunk
+        again with the full check, inside that (small) set.
+        """
+
+        def check(subset: ChangeSet) -> Evaluation:
+            return counted_evaluate(subset, narrowed)
+
+        if not _is_bad(check, candidate) or _is_bad(check, frozenset()):
+            emit("narrowing_unreproduced", {"candidate": set_key(candidate)})
+            return None
+        found = explain(check, candidate, hint)
+        if found and is_minimal_conflict(found):
+            emit("narrowed", {"subset": set_key(found)})
+            return found
+        emit(
+            "narrowing_unconfirmed",
+            {"subset": set_key(found), "candidate": set_key(candidate)},
+        )
+        if found and _is_bad(counted_evaluate, found):
+            return shrink(counted_evaluate, sorted(found))
+        return None
 
     # Complements of minimal hitting sets are the only candidates worth trying.
     # The conflict list grows as we go, so the enumeration is restarted each
@@ -336,10 +406,16 @@ def find_maximal_good_sets(
                 hint = _suspects(result, candidate)
                 if not hint and suspects is not None:
                     hint = suspects(result, candidate) or frozenset()
-                conflict = shrink(counted_evaluate, sorted(hint or candidate))
-                if hint and conflict and not _is_bad(counted_evaluate, conflict):
-                    # The hint was wrong; fall back to the whole candidate.
-                    conflict = shrink(counted_evaluate, sorted(candidate))
+                conflict = None
+                narrowed = (
+                    narrow(result, candidate)
+                    if narrow is not None and len(candidate) > 2
+                    else None
+                )
+                if narrowed is not None:
+                    conflict = _explain_narrowed(narrowed, candidate, hint)
+                if conflict is None:
+                    conflict = explain(counted_evaluate, candidate, hint)
                 state.add_conflict(conflict)
                 emit("conflict", {"subset": set_key(conflict)})
         except _Aborted as stop:

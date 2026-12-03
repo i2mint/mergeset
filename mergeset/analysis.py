@@ -49,7 +49,7 @@ from mergeset.gitops import (
     resolve,
 )
 from mergeset.attribution import git_diff_reader, suspects as attribute_suspects
-from mergeset.log import EvaluationLog
+from mergeset.log import EvaluationLog, MemoryLines
 from mergeset.oracle import Resolver, git_oracle, merge_order, resolver_fingerprint_of
 from mergeset.solve import (
     SearchState,
@@ -60,7 +60,12 @@ from mergeset.solve import (
 from mergeset.stacks import close_down
 from mergeset.sources import detect_stacks, size_weight
 from mergeset.storage import evaluation_lines
-from mergeset.validation import pytest_validation, recorded_fingerprint
+from mergeset.validation import (
+    fingerprint_of,
+    narrowed_validation,
+    pytest_validation,
+    recorded_fingerprint,
+)
 from mergeset.stacks import (
     close_up,
     cone_weights,
@@ -118,6 +123,10 @@ class Analysis:
     #: Empty otherwise. What reports read to show every tier's work, not only
     #: the screen's (i2mint/mergeset#29).
     tier_logs: Dict[str, EvaluationLog] = field(default_factory=dict)
+    #: The narrowed checks' own log, when the search narrowed failures to the
+    #: failing tests (``analyze(narrow_to_failing=True)``, i2mint/mergeset#72).
+    #: Kept apart from ``log``: a narrowed PASS is no answer to the full check.
+    narrowed_log: Optional[EvaluationLog] = None
     searches: List[SearchState] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
     #: Why the base itself failed validation, when it did and the run was asked
@@ -180,6 +189,14 @@ class Analysis:
             for e in log
             if e.verdict in (Verdict.PASS, Verdict.FAIL) and e.subset <= ids
         )
+
+    @property
+    def narrowed_evaluations(self) -> int:
+        """Evaluations this run that ran only a narrowed check (the failing tests).
+
+        Not part of :attr:`evaluations`, which counts full validations.
+        """
+        return sum(state.narrowed_evaluations for state in self.searches)
 
     @property
     def evaluations_this_run(self) -> int:
@@ -268,6 +285,7 @@ def analyze(
     use_ci_status: bool = True,
     check_base: bool = True,
     base_failure: str = "raise",
+    narrow_to_failing: bool = False,
     max_evaluations: Optional[int] = None,
     max_seconds: Optional[float] = None,
     max_sets: Optional[int] = None,
@@ -331,9 +349,20 @@ def analyze(
             with :attr:`Analysis.pre_existing` set, blames no change, runs no
             culprit search, and leaves the base row in the evaluation log
             (i2mint/mergeset#68).
+        narrow_to_failing: Once a set fails, shrink it to a conflict with
+            only the check that reproduces that failure (the failing tests;
+            the stages up to the failing one), when the validator can narrow
+            itself (:func:`~mergeset.validation.narrowed_validation`). Each
+            narrowed check is first run on the base (a test that fails alone
+            is no culprit test); the conflict it finds is confirmed with the
+            full validator before it is recorded, and the recommended sets are
+            always full validations. Narrowed verdicts go to their own log
+            (:attr:`Analysis.narrowed_log`). A narrowed run that fails with
+            *other* tests is a failure, never a pass, and is noted
+            (i2mint/mergeset#72).
         use_ci_status: Treat a change whose own CI is red as a size-1 conflict.
         max_evaluations, max_seconds, max_sets: Budgets; partial results are
-            always returned.
+            always returned. Narrowed runs count against them.
         reuse_worktree: Reuse one worktree for every evaluation instead of a
             fresh one, so an expensive setup step (``npm install``, a build
             cache) is paid once rather than per evaluation. Pair it with
@@ -352,6 +381,7 @@ def analyze(
     base = base or _common_base(repo, changes)
     base_sha = resolve(repo, base)
     head_shas = {c.id: resolve(repo, c.head) for c in changes}
+    caller_log = log is not None
     if log is None:
         # Default to the artifact store, never inside the repository being
         # analysed: the log captures that repository's internals, and a repo is
@@ -564,6 +594,41 @@ def analyze(
 
     diff_of = git_diff_reader(repo, base_sha, heads_by_id)
 
+    narrow_failure = None
+    if narrow_to_failing and resolver is not None:
+        # Each narrowed check would get its own oracle, and resolve every
+        # conflicting merge again: paid again, and possibly a different tree.
+        analysis.notes.append(
+            "Narrowing is off when a resolver is in use: a narrowed check would "
+            "resolve each conflicting merge again, at a cost, and could judge "
+            "a different tree than the full check did."
+        )
+    elif narrow_to_failing:
+        analysis.narrowed_log = _narrowed_log(
+            log_path, repo, artifacts, caller_log=caller_log
+        )
+        narrow_failure = _narrowing(
+            analysis,
+            validate,
+            oracle=lambda narrowed: git_oracle(
+                repo,
+                base_sha,
+                analysis.pinned_changes,
+                validate=narrowed,
+                resolver=resolver,
+                depends_on=analysis.merged_through,
+                reuse_worktree=reuse_worktree,
+                worktree_root=worktree_root,
+                on_event=on_event,
+            ),
+            pins=dict(
+                base=base_sha,
+                heads=head_shas,
+                resolver=resolver_fingerprint_of(resolver),
+                trust_unpinned=trust_unpinned,
+            ),
+        )
+
     def suspects_from_failure(result, subset: ChangeSet) -> ChangeSet:
         """Which changes in ``subset`` the failure output points at."""
         if result.validation is None:
@@ -591,6 +656,7 @@ def analyze(
             max_seconds=max_seconds,
             max_sets=max_sets,
             suspects=suspects_from_failure,
+            narrow=narrow_failure,
             on_event=on_event,
         )
         analysis.searches.append(state)
@@ -629,6 +695,7 @@ def analyze(
                 max_seconds=max_seconds,
                 max_sets=max_sets,
                 suspects=suspects_from_failure,
+                narrow=narrow_failure,
                 on_event=on_event,
             )
             analysis.searches.append(global_state)
@@ -646,6 +713,18 @@ def analyze(
                 "established before that point; they are not an answer."
             )
     _mark_unverified(analysis, log, trusted=component_local)
+    if analysis.narrowed_evaluations:
+        analysis.notes.append(
+            f"Narrowing: {analysis.narrowed_evaluations} runs this run checked only "
+            "the failing tests (kept in their own log); every conflict was "
+            "confirmed minimal, and every recommended set validated, with the "
+            "full check."
+        )
+    more = getattr(narrow_failure, "other_failures", {}).get("more", 0)
+    if more:
+        analysis.notes.append(
+            f"... and {more} more sets failed differently while narrowing."
+        )
 
     violations = log.monotonicity_violations()
     for good, bad in violations:
@@ -904,6 +983,137 @@ def _dedupe_conflicts(conflicts: Sequence[ChangeSet]) -> List[ChangeSet]:
         (c for c in unique if not any(other < c for other in unique)),
         key=lambda c: (len(c), set_key(c)),
     )
+
+
+def _narrowed_log(
+    log_path: Optional[str],
+    repo: str,
+    artifacts: Optional[Mapping[str, MutableMapping]],
+    *,
+    caller_log: bool,
+) -> EvaluationLog:
+    """The narrowed checks' own log.
+
+    Beside an explicit log path; in memory when the caller passed its own log
+    object (whose store we cannot see, so we do not write elsewhere behind its
+    back); otherwise its own key in the artifact store.
+    """
+    if log_path:
+        stem, ext = os.path.splitext(str(log_path))
+        return EvaluationLog(f"{stem}.narrowed{ext or '.jsonl'}")
+    if caller_log:
+        return EvaluationLog(MemoryLines())
+    from mergeset.tiers import tier_lines  # tiers builds on this module
+
+    return EvaluationLog(
+        tier_lines(
+            repo,
+            NARROWED_LOG_KEY,
+            store=artifacts["evaluations"] if artifacts else None,
+        )
+    )
+
+
+#: The artifact-store key of the narrowed checks' log. Not a valid tier name
+#: (tiers are identifiers), so it cannot collide with one.
+NARROWED_LOG_KEY = "narrowed-checks"
+
+#: At most this many "failed differently" notes per run; the rest are counted.
+_MAX_OTHER_FAILURE_NOTES = 5
+
+
+def _narrowing(
+    analysis: Analysis,
+    validate: Callable,
+    *,
+    oracle: Callable[[Callable], Callable[[ChangeSet], Evaluation]],
+    pins: dict,
+) -> Callable[[Evaluation, ChangeSet], Optional[Callable]]:
+    """``(failed evaluation, set) -> a cached oracle running only the failing check``, or ``None``.
+
+    One cached oracle per distinct narrowed check, answered from its own
+    pinned view of :attr:`Analysis.narrowed_log`. The search decides whether
+    to use it (it must fail on the set and pass on the base, both counted
+    against the budget) and confirms what it finds with the full check; see
+    :func:`mergeset.solve.find_maximal_good_sets`.
+
+    A narrowed check with no fingerprint is never used: its verdicts could not
+    be told apart from another narrowed check's in the log.
+    """
+    made: Dict[str, Callable] = {}
+    said = set()
+    other_failures = {"noted": 0, "more": 0}
+
+    def say_once(key: str, text: str) -> None:
+        if key not in said:
+            said.add(key)
+            analysis.notes.append(text)
+
+    def narrow(failed: Evaluation, subset: ChangeSet) -> Optional[Callable]:
+        if failed.validation is None:
+            return None  # a textual conflict: there is no test to narrow to
+        narrowed = narrowed_validation(validate, failed.validation)
+        if narrowed is None:
+            say_once(
+                "cannot",
+                "Narrowing was asked for, but the validator could not narrow "
+                f"the failure of {set_key(subset)} (no failing tests named, or "
+                "no narrow template for it); it was shrunk with the full check.",
+            )
+            return None
+        key = fingerprint_of(narrowed)
+        if key is None:
+            say_once(
+                "unfingerprinted",
+                "Narrowing skipped: the narrowed check has no fingerprint, so "
+                "its verdicts could not be kept apart from other checks'.",
+            )
+            return None
+        if key not in made:
+            made[key] = analysis.narrowed_log.pinned(validator=key, **pins).caching(
+                oracle(narrowed)
+            )
+        return _noting_other_failures(analysis, made[key], failed, other_failures)
+
+    narrow.other_failures = other_failures
+    return narrow
+
+
+def _noting_other_failures(
+    analysis: Analysis,
+    evaluate: Callable,
+    failed: Evaluation,
+    tally: dict,
+) -> Callable[[ChangeSet], Evaluation]:
+    """``evaluate``, noting sets whose narrowed run fails with other tests than ``failed``'s.
+
+    Such a set is bad all the same (a narrowed FAIL is a FAIL of the full
+    check), so it stays a FAIL to the search; it is only never a PASS. The
+    conflict the search ends with is confirmed by the full check and reported
+    under its own failure. ``tally`` is shared across failures, to cap notes.
+    """
+    target = set(failed.validation.failing_tests or ())
+    noted = set()
+
+    def evaluate_noting(subset: ChangeSet) -> Evaluation:
+        result = evaluate(subset)
+        if result.verdict is Verdict.FAIL and result.validation is not None:
+            seen = set(result.validation.failing_tests or ())
+            if target and not seen & target and subset not in noted:
+                noted.add(subset)
+                if tally["noted"] < _MAX_OTHER_FAILURE_NOTES:
+                    tally["noted"] += 1
+                    analysis.notes.append(
+                        f"While narrowing a failure of {', '.join(sorted(target))}, "
+                        f"{set_key(subset)} failed differently "
+                        f"({_failure_detail(result)}): counted as failing, never "
+                        "as passing; the conflict it leads to is reported on its own."
+                    )
+                else:
+                    tally["more"] += 1
+        return result
+
+    return evaluate_noting
 
 
 def base_failure_of(evaluate: Callable) -> Optional[str]:

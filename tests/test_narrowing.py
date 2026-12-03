@@ -1,0 +1,424 @@
+"""Narrowing a failure to the check that reproduces it (i2mint/mergeset#72).
+
+Once a set fails, the culprit search can run only the failing tests (or the
+stages up to the failing one) on each subset it tries. Three things must hold,
+and each has a test here:
+
+- the conflict found that way is confirmed with the full check before it is
+  believed, and a narrowed check that is wrong (a test that fails only when run
+  alone) falls back to the full check instead of recording a false conflict;
+- a narrowed run that fails *differently* is a failure, never a pass;
+- narrowed verdicts live in their own log, apart from the full check's.
+"""
+
+from mergeset.analysis import analyze
+from mergeset.base import Evaluation, StageRun, ValidationOutcome, Verdict
+from mergeset.log import EvaluationLog, MemoryLines
+from mergeset.solve import find_maximal_good_sets
+from mergeset.sources import branch_changes
+from mergeset.validation import (
+    ValidationStage,
+    command_validation,
+    fingerprint_of,
+    flake_tolerant,
+    narrowed_validation,
+    pytest_validation,
+    staged_validation,
+)
+from conftest import py_command
+
+# --------------------------------------------------------------------------
+# The search, with fake oracles
+# --------------------------------------------------------------------------
+
+
+def _oracle(bad_sets, calls):
+    """An evaluator failing every superset of a set in ``bad_sets``; logs its calls."""
+
+    def evaluate(subset):
+        calls.append(frozenset(subset))
+        bad = any(b <= subset for b in bad_sets)
+        return Evaluation(frozenset(subset), Verdict.FAIL if bad else Verdict.PASS)
+
+    return evaluate
+
+
+def test_a_failure_is_shrunk_with_the_narrowed_check_and_confirmed_with_the_full_one():
+    conflict = frozenset("cf")
+    full_calls, narrowed_calls = [], []
+    full = _oracle([conflict], full_calls)
+    narrowed = _oracle([conflict], narrowed_calls)
+
+    state = find_maximal_good_sets(
+        "abcdefgh", full, narrow=lambda failed, subset: narrowed
+    )
+
+    assert state.conflicts == [conflict]
+    assert narrowed_calls, "the shrink should have used the narrowed check"
+    assert state.narrowed_evaluations == len(narrowed_calls)
+    # The conflict itself was checked by the full validator before it was kept.
+    assert conflict in full_calls
+    assert {frozenset(s) for s in state.maximal_good_sets} == {
+        frozenset("abcdegh"),
+        frozenset("abdefgh"),
+    }
+
+
+def test_a_narrowed_conflict_the_full_check_does_not_confirm_falls_back():
+    """A test that fails only when run alone must not frame a change."""
+    real = frozenset("cf")
+    events = []
+    full = _oracle([real], [])
+    # Wrong in isolation: says any set holding `a` fails.
+    misleading = _oracle([frozenset("a")], [])
+
+    state = find_maximal_good_sets(
+        "abcdefgh",
+        full,
+        narrow=lambda failed, subset: misleading,
+        on_event=lambda name, payload: events.append(name),
+    )
+
+    assert state.conflicts == [real]
+    assert "narrowing_unconfirmed" in events
+    assert any("a" in s for s in state.maximal_good_sets)
+
+
+def test_a_different_failure_while_narrowing_is_never_a_pass():
+    """Two conflicts; narrowing the first also trips over the second.
+
+    The narrowed check for the first failure sees the second one too (say it
+    breaks the build both checks share). It must count as failing, so neither
+    conflict ever ends up inside a recommended set, and both are reported.
+    """
+    first, second = frozenset("ab"), frozenset("cd")
+    full = _oracle([first, second], [])
+    narrowed = _oracle([first, second], [])
+
+    state = find_maximal_good_sets(
+        "abcdef", full, narrow=lambda failed, subset: narrowed
+    )
+
+    assert set(state.conflicts) == {first, second}
+    for good in state.maximal_good_sets:
+        assert not first <= good and not second <= good
+
+
+def test_without_narrow_the_search_is_unchanged():
+    calls_without, calls_with_none = [], []
+    a = find_maximal_good_sets("abcdefgh", _oracle([frozenset("cf")], calls_without))
+    b = find_maximal_good_sets(
+        "abcdefgh",
+        _oracle([frozenset("cf")], calls_with_none),
+        narrow=lambda failed, subset: None,
+    )
+    assert calls_without == calls_with_none
+    assert a.conflicts == b.conflicts and b.narrowed_evaluations == 0
+
+
+# --------------------------------------------------------------------------
+# Validators that can narrow themselves
+# --------------------------------------------------------------------------
+
+
+def test_pytest_narrows_to_the_failing_tests_under_its_own_fingerprint():
+    full = pytest_validation()
+    failed = ValidationOutcome(False, failing_tests=["tests/t.py::test_x"])
+    narrowed = narrowed_validation(full, failed)
+    assert narrowed is not None
+    assert fingerprint_of(narrowed).startswith("pytest-narrowed:")
+    assert fingerprint_of(narrowed) != fingerprint_of(full)
+    other = narrowed_validation(
+        full, ValidationOutcome(False, failing_tests=["tests/t.py::test_y"])
+    )
+    assert fingerprint_of(other) != fingerprint_of(narrowed)
+
+
+def test_nothing_to_narrow_to_gives_none():
+    full = pytest_validation()
+    assert narrowed_validation(full, ValidationOutcome(False)) is None
+    assert narrowed_validation(full, ValidationOutcome(True)) is None
+    # A plain command cannot narrow itself without a template.
+    assert (
+        narrowed_validation(
+            command_validation("make test"),
+            ValidationOutcome(False, failing_tests=["x"]),
+        )
+        is None
+    )
+
+
+def test_a_command_template_is_filled_with_the_failing_tests(tmp_path):
+    out = tmp_path / "ran.txt"
+    record = py_command(
+        tmp_path,
+        "record",
+        f"import sys; open({str(out)!r}, 'w').write(' '.join(sys.argv[1:]))",
+    )
+    full = command_validation("false", narrow=record + " {tests}")
+    narrowed = narrowed_validation(
+        full, ValidationOutcome(False, failing_tests=["t.py::a b", "t.py::c"])
+    )
+    assert narrowed(str(tmp_path)).ok
+    assert out.read_text() == "t.py::a b t.py::c"
+    assert fingerprint_of(narrowed).startswith("command-narrowed:")
+
+
+def test_a_staged_check_narrows_to_the_stages_up_to_the_failing_one(tmp_path):
+    marks = tmp_path / "marks"
+    marks.mkdir()
+
+    def mark(name, code=0):
+        return py_command(
+            tmp_path,
+            name,
+            f"import sys; open({str(marks / name)!r}, 'w').write('x'); sys.exit({code})",
+        )
+
+    full = staged_validation(
+        [
+            ValidationStage("build", mark("build")),
+            ValidationStage("test", mark("test", 1)),
+            ValidationStage("lint", mark("lint"), required=False),
+        ]
+    )
+    failed = full(str(tmp_path))
+    assert not failed.ok
+    narrowed = narrowed_validation(full, failed)
+    for f in marks.iterdir():
+        f.unlink()
+    assert not narrowed(str(tmp_path)).ok
+    assert sorted(f.name for f in marks.iterdir()) == ["build", "test"]  # no lint
+
+
+def test_a_stage_template_reruns_only_the_failing_files(tmp_path):
+    out = tmp_path / "ran.txt"
+    record = py_command(
+        tmp_path,
+        "record",
+        f"import sys; open({str(out)!r}, 'w').write(' '.join(sys.argv[1:]))",
+    )
+    full = staged_validation(
+        [ValidationStage("test", "false", narrow=record + " {files}")]
+    )
+    failed = ValidationOutcome(
+        False,
+        failing_tests=["test: <test failed>"],
+        failing_files=["src/a.test.ts"],
+        stages=[StageRun("test", 1.0, 1)],
+    )
+    narrowed = narrowed_validation(full, failed)
+    assert narrowed(str(tmp_path)).ok
+    assert out.read_text() == "src/a.test.ts"
+
+
+def test_a_staged_check_with_nothing_narrower_gives_none(tmp_path):
+    full = staged_validation([ValidationStage("test", "false")])
+    failed = ValidationOutcome(False, stages=[StageRun("test", 1.0, 1)])
+    assert narrowed_validation(full, failed) is None
+
+
+def test_retries_carry_over_to_the_narrowed_check():
+    full = flake_tolerant(pytest_validation(), retries=2)
+    narrowed = narrowed_validation(
+        full, ValidationOutcome(False, failing_tests=["t.py::x"])
+    )
+    assert narrowed is not None
+    assert "retried" in fingerprint_of(narrowed)
+
+
+# --------------------------------------------------------------------------
+# End to end, on a real repository
+# --------------------------------------------------------------------------
+
+_CHECK = r"""
+import os, sys
+tests = sys.argv[1:] or ["t.py::test_ok", "t.py::test_bd"]
+log = os.environ.get("NARROW_LOG")
+if log:
+    with open(log, "a") as f:
+        f.write(" ".join(sys.argv[1:]) + "\n")
+failed = []
+for t in tests:
+    if t == "t.py::test_bd":
+        b = "changed by b" in open("other.txt").read()
+        if b and os.path.exists("new-d.txt"):
+            failed.append(t)
+for t in failed:
+    print("FAILED " + t)
+sys.exit(1 if failed else 0)
+"""
+
+
+def test_analyze_narrows_confirms_and_keeps_the_logs_apart(repo, tmp_path, monkeypatch):
+    runs = tmp_path / "runs.txt"
+    monkeypatch.setenv("NARROW_LOG", str(runs))
+    check = py_command(tmp_path, "check", _CHECK)
+    validate = command_validation(check, narrow=check + " {tests}")
+    changes = list(branch_changes(repo, ["feat-a", "feat-b", "feat-d"], base="main"))
+    log = EvaluationLog(MemoryLines())
+
+    analysis = analyze(
+        repo,
+        changes,
+        base="main",
+        validate=validate,
+        log=log,
+        decompose=False,
+        narrow_to_failing=True,
+    )
+
+    assert [set(c) for c in analysis.conflicts] == [{"feat-b", "feat-d"}]
+    sets = {tuple(sorted(s)) for s in analysis.maximal_sets}
+    assert sets == {("feat-a", "feat-b"), ("feat-a", "feat-d")}
+    # Narrowed runs happened, only the failing test, and in their own log.
+    narrowed_lines = [l for l in runs.read_text().splitlines() if l]
+    assert narrowed_lines and set(narrowed_lines) == {"t.py::test_bd"}
+    assert analysis.narrowed_evaluations > 0
+    full_fp = fingerprint_of(validate)
+    assert all(e.validator == full_fp for e in analysis.log)
+    assert all(e.validator != full_fp for e in analysis.narrowed_log)
+    # The conflict was confirmed by the full check: a full FAIL row exists for it.
+    assert any(
+        e.subset == frozenset({"feat-b", "feat-d"}) and e.verdict is Verdict.FAIL
+        for e in analysis.log
+    )
+    assert any(n.startswith("Narrowing:") for n in analysis.notes)
+
+
+# --------------------------------------------------------------------------
+# What the adversarial review found
+# --------------------------------------------------------------------------
+
+
+def _counting(oracle, counter, key):
+    def evaluate(subset):
+        counter[key] += 1
+        return oracle(subset)
+
+    return evaluate
+
+
+def test_a_narrowed_check_that_never_reproduces_costs_nothing_extra():
+    """A narrowed false PASS everywhere must not blow up the full runs."""
+    for n in (8, 12):
+        changes = "abcdefghijkl"[:n]
+        baseline = []
+        find_maximal_good_sets(changes, _oracle([frozenset("cf")], baseline))
+        full = []
+        state = find_maximal_good_sets(
+            changes,
+            _oracle([frozenset("cf")], full),
+            narrow=lambda failed, subset: _oracle([], []),
+        )
+        assert state.conflicts == [frozenset("cf")]
+        assert len(full) <= len(baseline) + 1
+
+
+def test_a_partly_wrong_narrowed_check_never_frames_an_innocent_change():
+    """The narrowed check reproduces only when `a` is also present."""
+    events = []
+    state = find_maximal_good_sets(
+        "abcdefgh",
+        _oracle([frozenset("cf")], []),
+        narrow=lambda failed, subset: _oracle([frozenset("acf")], []),
+        on_event=lambda name, payload: events.append(name),
+    )
+    assert state.conflicts == [frozenset("cf")]
+    assert "narrowing_unconfirmed" in events
+    assert frozenset("abdefgh") in {frozenset(s) for s in state.maximal_good_sets}
+
+
+def test_small_sets_are_not_narrowed():
+    calls = []
+    find_maximal_good_sets(
+        "ab",
+        _oracle([frozenset("ab")], []),
+        narrow=lambda failed, subset: _oracle([frozenset("ab")], calls),
+    )
+    assert calls == []
+
+
+def test_a_bad_template_is_refused_when_the_validator_is_made():
+    import pytest
+
+    with pytest.raises(ValueError, match=r"\{test\}"):
+        command_validation("make test", narrow="pytest {test}")
+    with pytest.raises(ValueError):
+        ValidationStage("test", "make test", narrow="x | awk '{print $1}'")
+    command_validation("make test", narrow="x | awk '{{print $1}}' {files}")
+
+
+def test_a_wrapper_with_its_own_fingerprint_does_not_inherit_narrowing():
+    import functools
+
+    from mergeset.validation import FINGERPRINT_ATTR
+
+    inner = pytest_validation()
+
+    @functools.wraps(inner)
+    def wrapper(worktree):
+        return inner(worktree)
+
+    failed = ValidationOutcome(False, failing_tests=["t.py::x"])
+    assert narrowed_validation(wrapper, failed) is not None  # same check
+    setattr(wrapper, FINGERPRINT_ATTR, "mine:1")
+    assert narrowed_validation(wrapper, failed) is None
+
+
+def test_a_narrowed_stage_does_not_mark_the_full_stage_done(tmp_path):
+    marks = tmp_path / "marks"
+    marks.mkdir()
+    full_test = py_command(
+        tmp_path,
+        "full",
+        f"open({str(marks / 'full')!r}, 'a').write('x')",
+    )
+    narrowed_test = py_command(tmp_path, "narrow", "pass")
+    validate = staged_validation(
+        [
+            ValidationStage(
+                "test",
+                full_test,
+                fingerprint=lambda worktree: "same",
+                narrow=narrowed_test + " {files}",
+            )
+        ]
+    )
+    failed = ValidationOutcome(
+        False,
+        failing_tests=["test: <test failed>"],
+        failing_files=["a.test.ts"],
+        stages=[StageRun("test", 1.0, 1)],
+    )
+    narrowed = narrowed_validation(validate, failed)
+    assert narrowed(str(tmp_path)).ok
+    validate(str(tmp_path))
+    assert (marks / "full").exists(), "the full stage was skipped"
+
+
+def test_pytest_narrowed_runs_tests_in_fingerprint_order():
+    a = narrowed_validation(
+        pytest_validation(), ValidationOutcome(False, failing_tests=["t::b", "t::a"])
+    )
+    b = narrowed_validation(
+        pytest_validation(), ValidationOutcome(False, failing_tests=["t::a", "t::b"])
+    )
+    assert fingerprint_of(a) == fingerprint_of(b)
+
+
+def test_tiers_refuse_narrowing(repo):
+    import pytest
+
+    from mergeset.base import MergesetError
+    from mergeset.tiers import Tier, analyze_tiered
+
+    changes = list(branch_changes(repo, ["feat-a", "feat-b"], base="main"))
+    with pytest.raises(MergesetError, match="narrow_to_failing"):
+        analyze_tiered(
+            repo,
+            changes,
+            tiers=[Tier("unit", pytest_validation())],
+            base="main",
+            narrow_to_failing=True,
+        )

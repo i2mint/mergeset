@@ -70,6 +70,7 @@ def _staged(
     optional: Sequence[str],
     timeout: Optional[float],
     inputs: Sequence[str] = (),
+    narrow: Sequence[str] = (),
 ):
     """Build a staged validator from the repeatable CLI flags.
 
@@ -84,9 +85,17 @@ def _staged(
         _split_pair(f, "--validate-fingerprint") for f in fingerprints
     )
     optional_names = {name.strip() for name in optional}
+    narrow_templates = dict(_split_pair(n, "--validate-narrow") for n in narrow)
+    advisory = sorted(set(narrow_templates) & optional_names)
+    if advisory:
+        raise ValueError(
+            f"--validate-narrow names {advisory[0]!r}, an optional stage: its "
+            "failure never fails a set, so there is nothing to narrow. Drop it."
+        )
     for label, names in (
         ("--validate-fingerprint", set(fingerprint_paths)),
         ("--validate-optional", optional_names),
+        ("--validate-narrow", set(narrow_templates)),
     ):
         unknown = names - set(stage_names)
         if unknown:
@@ -105,6 +114,7 @@ def _staged(
                 fingerprint=file_fingerprint(path) if path else None,
                 timeout=timeout,
                 required=name not in optional_names,
+                narrow=narrow_templates.get(name),
             )
         )
     return staged_validation(built, inputs=inputs)
@@ -120,8 +130,14 @@ def _validator(
     validate_fingerprint: Sequence[str] = (),
     validate_optional: Sequence[str] = (),
     validate_input: Sequence[str] = (),
+    validate_narrow: Sequence[str] = (),
 ):
     if merge_only:
+        if validate_narrow:
+            raise ValueError(
+                "--validate-narrow says how to rerun only failing tests, but "
+                "--merge-only runs no tests. Drop one of them."
+            )
         return merge_only_validation()
     if validate_stage:
         validate = _staged(
@@ -130,12 +146,27 @@ def _validator(
             validate_optional,
             timeout,
             inputs=validate_input,
+            narrow=validate_narrow,
         )
     elif validate_command:
+        if len(validate_narrow) > 1:
+            raise ValueError(
+                "--validate-narrow takes one template with --validate-command "
+                f"(got {len(validate_narrow)}); 'stage:template' pairs are for "
+                "--validate-stage."
+            )
         validate = command_validation(
-            validate_command, timeout=timeout, inputs=validate_input
+            validate_command,
+            timeout=timeout,
+            inputs=validate_input,
+            narrow=validate_narrow[0] if validate_narrow else None,
         )
     else:
+        if validate_narrow:
+            raise ValueError(
+                "--validate-narrow is for --validate-command or --validate-stage; "
+                "the default pytest validator already narrows to its failing tests."
+            )
         validate = pytest_validation(timeout=timeout, inputs=validate_input)
     return flake_tolerant(validate, retries=retries) if retries else validate
 
@@ -159,6 +190,7 @@ _VALIDATOR_FLAGS = {
     "validate_stage": "--validate-stage",
     "validate_fingerprint": "--validate-fingerprint",
     "validate_optional": "--validate-optional",
+    "validate_narrow": "--validate-narrow",
     "merge_only": "--merge-only",
 }
 
@@ -390,6 +422,7 @@ _LIST_FLAGS = (
     "validate_fingerprint",
     "validate_optional",
     "validate_input",
+    "validate_narrow",
     "tier",
     "tier_cost",
     "must_include",
@@ -408,7 +441,9 @@ def branches(
     validate_fingerprint: list = None,
     validate_optional: list = None,
     validate_input: list = None,
+    validate_narrow: list = None,
     merge_only: bool = False,
+    narrow_to_failing: bool = False,
     tier: list = None,
     tier_cost: list = None,
     timeout: Optional[float] = None,
@@ -458,6 +493,16 @@ def branches(
             old version gave; without it, only the command's text counts. Files
             inside the repository need no flag: the commits pin them. Applies
             to every tier.
+        validate_narrow: Repeatable. With --validate-stage, ``'stage:template'``;
+            with --validate-command, one template. The template reruns only
+            what failed, with ``{tests}`` and/or ``{files}``, e.g.
+            ``'test:pnpm vitest run {files}'``. Used by --narrow-to-failing; the
+            default pytest validator needs none.
+        narrow_to_failing: Once a set fails, look for the culprit with only the
+            failing tests (or the stages up to the failing one), then confirm
+            the conflict with the full check. Narrowed verdicts get their own
+            log; a narrowed run that fails differently counts as failing, never
+            as passing (i2mint/mergeset#72).
         merge_only: Skip validation entirely; only textual mergeability counts.
         tier: ``'name:command'``, repeatable, ordered cheapest-first — tiered
             validation: the first tier screens every candidate set, and each
@@ -527,7 +572,9 @@ def branches(
         validate_fingerprint=validate_fingerprint or (),
         validate_optional=validate_optional or (),
         validate_input=validate_input or (),
+        validate_narrow=validate_narrow or (),
         merge_only=merge_only,
+        narrow_to_failing=narrow_to_failing,
         tier=tier,
         tier_cost=tier_cost,
         timeout=timeout,
@@ -567,7 +614,9 @@ def prs(
     validate_fingerprint: list = None,
     validate_optional: list = None,
     validate_input: list = None,
+    validate_narrow: list = None,
     merge_only: bool = False,
+    narrow_to_failing: bool = False,
     tier: list = None,
     tier_cost: list = None,
     timeout: Optional[float] = None,
@@ -607,6 +656,16 @@ def prs(
         validate_input: Path, repeatable — a file outside the repository the
             validation runs; its contents join the fingerprint. See
             ``mergeset branches --help``.
+        validate_narrow: Repeatable. With --validate-stage, ``'stage:template'``;
+            with --validate-command, one template. The template reruns only
+            what failed, with ``{tests}`` and/or ``{files}``, e.g.
+            ``'test:pnpm vitest run {files}'``. Used by --narrow-to-failing; the
+            default pytest validator needs none.
+        narrow_to_failing: Once a set fails, look for the culprit with only the
+            failing tests (or the stages up to the failing one), then confirm
+            the conflict with the full check. Narrowed verdicts get their own
+            log; a narrowed run that fails differently counts as failing, never
+            as passing (i2mint/mergeset#72).
         tier: ``'name:command'``, repeatable, cheapest-first — tiered validation;
             a bare name is the tier the --validate-* flags describe. See
             ``mergeset branches --help`` for how tiers and stages compose.
@@ -654,7 +713,9 @@ def prs(
         validate_fingerprint=validate_fingerprint or (),
         validate_optional=validate_optional or (),
         validate_input=validate_input or (),
+        validate_narrow=validate_narrow or (),
         merge_only=merge_only,
+        narrow_to_failing=narrow_to_failing,
         tier=tier,
         tier_cost=tier_cost,
         timeout=timeout,
@@ -690,7 +751,9 @@ def _run(
     validate_fingerprint,
     validate_optional,
     validate_input,
+    validate_narrow,
     merge_only,
+    narrow_to_failing,
     tier,
     tier_cost,
     timeout,
@@ -718,6 +781,22 @@ def _run(
         return f"Unknown resolver {resolver!r}; expected 'none' or 'claude'."
     given = locals()
     try:
+        if validate_narrow and not narrow_to_failing:
+            raise ValueError(
+                "--validate-narrow says how to rerun only the failing tests, but "
+                "nothing narrows without --narrow-to-failing. Add it, or drop "
+                "--validate-narrow."
+            )
+        if narrow_to_failing and tier:
+            raise ValueError(
+                "--narrow-to-failing is not supported with --tier yet: the deeper "
+                "tiers, where narrowing pays most, would not narrow. Drop one."
+            )
+        if narrow_to_failing and merge_only:
+            raise ValueError(
+                "--narrow-to-failing narrows failing tests, and --merge-only runs "
+                "none. Drop one of them."
+            )
         # Built only when something runs it: a tiered run whose tiers all have
         # a command never does, and building it digests every input (#42).
         make_validator = functools.partial(
@@ -730,6 +809,7 @@ def _run(
             validate_fingerprint=validate_fingerprint,
             validate_optional=validate_optional,
             validate_input=validate_input,
+            validate_narrow=validate_narrow,
         )
         candidates = {c.id for c in changes}
         missing = [
@@ -851,6 +931,7 @@ def _run(
             max_evaluations=max_evaluations,
             max_seconds=max_seconds,
             max_sets=max_sets,
+            narrow_to_failing=narrow_to_failing,
             on_event=None if quiet else _progress,
         )
         if tier:
