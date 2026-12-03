@@ -2,7 +2,7 @@
 
 # About this build
 
-This documentation was built on **2026-12-03 18:00 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/045a3c0a45c57ea1a37016792822c9cd10257943"><code>045a3c0</code></a> on branch <code>main</code>, for **mergeset 0.0.41** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-03 18:21 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/07adc472b8130fa281e9086e711266c478ffbbec"><code>07adc47</code></a> on branch <code>main</code>, for **mergeset 0.0.42** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11,7 +11,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/045a3c0a45c57ea1a37016792822c9cd10257943"><code>045a3c0a45c57ea1a37016792822c9cd10257943</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/07adc472b8130fa281e9086e711266c478ffbbec"><code>07adc472b8130fa281e9086e711266c478ffbbec</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -22,9 +22,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47168581224">47168581224</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47172557564">47172557564</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>045a3c0a45c57ea1a37016792822c9cd10257943</code> (in the history of the built commit) |
+| Event commit | <code>07adc472b8130fa281e9086e711266c478ffbbec</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.41/">0.0.41</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.42/">0.0.42</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 045a3c0a45c57ea1a37016792822c9cd10257943
+git checkout 07adc472b8130fa281e9086e711266c478ffbbec
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

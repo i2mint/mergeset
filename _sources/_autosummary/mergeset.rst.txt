@@ -33,6 +33,7 @@
       callable_validation
       merge_only_validation
       flake_tolerant
+      narrowed_validation
       staged_validation
       js_validation
       file_fingerprint

@@ -9,6 +9,7 @@ mergeset.validation
    .. autosummary::
    
       DEFAULT_PYTEST_ARGS
+      NARROW_ATTR
       FINGERPRINT_ATTR
       RACY_SECONDS
       MAX_CACHED_DIGESTS
@@ -20,6 +21,7 @@ mergeset.validation
    
       act_validation
       callable_validation
+      check_narrow_template
       check_validation_capability
       command_validation
       detect_runner
@@ -29,6 +31,7 @@ mergeset.validation
       inputs_digest
       js_validation
       merge_only_validation
+      narrowed_validation
       pytest_validation
       recorded_fingerprint
       staged_validation

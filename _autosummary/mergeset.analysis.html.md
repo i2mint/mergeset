@@ -14,6 +14,11 @@ The order of operations is the whole point, because it is the order of *cost*:
 3. milliseconds: file-overlap components — independent subproblems;
 4. minutes each: the real merge-and-test oracle, only on what is left.
 
+### Module Attributes
+
+| [`NARROWED_LOG_KEY`](#mergeset.analysis.NARROWED_LOG_KEY)   | The artifact-store key of the narrowed checks' log.   |
+|---------------------------------------------------------------------|-------------------------------------------------------|
+
 ### Functions
 
 | [`analyze`](#mergeset.analysis.analyze)(repo, changes, \*[, base, validate, ...])   | Find the maximal sets of `changes` that merge and validate on `base`.   |
@@ -26,7 +31,7 @@ The order of operations is the whole point, because it is the order of *cost*:
 | [`Analysis`](#mergeset.analysis.Analysis)(repo, base, base_sha, changes[, ...])   | Everything a run learned.   |
 |---------------------------------------------------------------------------------------------------|-----------------------------|
 
-### *class* mergeset.analysis.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), searches=list(), notes=list(), pre_existing=None)
+### *class* mergeset.analysis.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, searches=list(), notes=list(), pre_existing=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -118,6 +123,18 @@ so merging the child brings the parent along. Only these let the oracle
 merge a tip alone; any other parent is merged explicitly, or the row
 would name a parent head that was never in the tree (#23).
 
+#### *property* narrowed_evaluations *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+
+Evaluations this run that ran only a narrowed check (the failing tests).
+
+Not part of [`evaluations`](#mergeset.analysis.Analysis.evaluations), which counts full validations.
+
+#### narrowed_log *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[EvaluationLog](mergeset.log.html.md#mergeset.log.EvaluationLog)]* *= None*
+
+The narrowed checks’ own log, when the search narrowed failures to the
+failing tests (`analyze(narrow_to_failing=True)`, i2mint/mergeset#72).
+Kept apart from `log`: a narrowed PASS is no answer to the full check.
+
 #### own_weights *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]*
 
 Cost of the change on its own, before the cone is accounted for.
@@ -156,7 +173,12 @@ normal case. See [`merge_plan()`](#mergeset.analysis.Analysis.merge_plan)’s `v
 
 Cost of dropping each change *including its descendant cone*.
 
-### mergeset.analysis.analyze(repo, changes, , base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, on_event=None)
+### mergeset.analysis.NARROWED_LOG_KEY *= 'narrowed-checks'*
+
+The artifact-store key of the narrowed checks’ log. Not a valid tier name
+(tiers are identifiers), so it cannot collide with one.
+
+### mergeset.analysis.analyze(repo, changes, , base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', narrow_to_failing=False, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -214,13 +236,24 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     with [`Analysis.pre_existing`](#mergeset.analysis.Analysis.pre_existing) set, blames no change, runs no
     culprit search, and leaves the base row in the evaluation log
     (i2mint/mergeset#68).
+  * **narrow_to_failing** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Once a set fails, shrink it to a conflict with
+    only the check that reproduces that failure (the failing tests;
+    the stages up to the failing one), when the validator can narrow
+    itself ([`narrowed_validation()`](mergeset.validation.html.md#mergeset.validation.narrowed_validation)). Each
+    narrowed check is first run on the base (a test that fails alone
+    is no culprit test); the conflict it finds is confirmed with the
+    full validator before it is recorded, and the recommended sets are
+    always full validations. Narrowed verdicts go to their own log
+    ([`Analysis.narrowed_log`](#mergeset.analysis.Analysis.narrowed_log)). A narrowed run that fails with
+    *other* tests is a failure, never a pass, and is noted
+    (i2mint/mergeset#72).
   * **use_ci_status** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Treat a change whose own CI is red as a size-1 conflict.
   * **max_evaluations** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; partial results are
-    always returned.
+    always returned. Narrowed runs count against them.
   * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets; partial results are
-    always returned.
+    always returned. Narrowed runs count against them.
   * **max_sets** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; partial results are
-    always returned.
+    always returned. Narrowed runs count against them.
   * **reuse_worktree** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Reuse one worktree for every evaluation instead of a
     fresh one, so an expensive setup step (`npm install`, a build
     cache) is paid once rather than per evaluation. Pair it with

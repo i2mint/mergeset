@@ -33,7 +33,7 @@ Evaluation`, which is why the whole package is testable without a repository.
 | [`SearchState`](#mergeset.solve.SearchState)([conflicts, maximal_good_sets, ...])   | Everything the search accumulated.   |
 |-----------------------------------------------------------------------------------------------------|--------------------------------------|
 
-### *class* mergeset.solve.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, elapsed=0.0, exhausted=False, stopped_because='', error='')
+### *class* mergeset.solve.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, stopped_because='', error='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -52,6 +52,11 @@ Set when an evaluation could not be performed at all. The results below
 are not wrong so much as unfinished, and must not be presented as an
 answer: “we could not run the experiment” is not “the experiment failed”.
 
+#### narrowed_evaluations *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+Of `evaluations`, how many ran a narrowed check (only the failing
+tests, #72) rather than the full validation.
+
 ### mergeset.solve.combine_components(per_component)
 
 Cartesian-combine per-component maximal sets into global ones.
@@ -64,7 +69,7 @@ Cartesian-combine per-component maximal sets into global ones.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.solve.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, on_event=None)
+### mergeset.solve.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, narrow=None, on_event=None)
 
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
@@ -90,6 +95,15 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     Lets the search shrink within the implicated changes instead of
     halving the whole set. A wrong hint costs one wasted check and then
     falls back; see [`mergeset.attribution`](mergeset.attribution.html.md#module-mergeset.attribution).
+  * **narrow** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Evaluation`](mergeset.base.html.md#mergeset.base.Evaluation), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Evaluation`](mergeset.base.html.md#mergeset.base.Evaluation)]]]]) – `(failed evaluation, the set) -> a cheaper oracle, or None`.
+    The cheaper oracle checks only what reproduces that failure (the
+    failing tests); the failure is shrunk with it, and the conflict it
+    finds is recorded only once `evaluate` confirms it is a minimal
+    conflict (it fails, and every set one change smaller passes). The
+    narrowed check is used only if it fails on the set and passes on
+    the base; otherwise, or if the confirmation fails, the failure is
+    shrunk with `evaluate` (i2mint/mergeset#72). Sets of two changes
+    or fewer are never narrowed: there is nothing to save.
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback.
 * **Return type:**
   [`SearchState`](#mergeset.solve.SearchState)

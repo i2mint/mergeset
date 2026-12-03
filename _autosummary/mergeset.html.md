@@ -61,6 +61,7 @@ changes.
 | [`callable_validation`](#mergeset.callable_validation)(func)                           | Adapt a plain user callable into a validator.                                                                              |
 | [`merge_only_validation`](#mergeset.merge_only_validation)()                             | A validator that accepts anything that merged cleanly.                                                                     |
 | [`flake_tolerant`](#mergeset.flake_tolerant)(validate, \*[, retries])             | Re-run a failing validation `retries` times before believing it.                                                           |
+| [`narrowed_validation`](#mergeset.narrowed_validation)(validate, outcome)              | The cheapest check that reproduces the failure in `outcome`, or `None`.                                                    |
 | [`staged_validation`](#mergeset.staged_validation)(stages, \*[, env, inputs])        | Run an ordered list of [`ValidationStage`](#mergeset.ValidationStage) steps, reporting which one failed. |
 | [`js_validation`](#mergeset.js_validation)(\*[, install, build, test, ...])      | A staged validator shaped like a JavaScript project.                                                                       |
 | [`file_fingerprint`](#mergeset.file_fingerprint)(\*paths)                           | A fingerprint function over the contents of the given repo-relative files.                                                 |
@@ -129,7 +130,7 @@ changes.
 | [`EvaluationAborted`](#mergeset.EvaluationAborted)(why[, conflicts, best_so_far]) | An evaluation could not be performed (`Verdict.ERROR`, ADR 0017).          |
 | [`CapabilityError`](#mergeset.CapabilityError)                                  | A required external capability is missing; the message says how to fix it. |
 
-### *class* mergeset.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), searches=list(), notes=list(), pre_existing=None)
+### *class* mergeset.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, searches=list(), notes=list(), pre_existing=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -220,6 +221,18 @@ The `stacks` edges whose child head really contains the parent’s head,
 so merging the child brings the parent along. Only these let the oracle
 merge a tip alone; any other parent is merged explicitly, or the row
 would name a parent head that was never in the tree (#23).
+
+#### *property* narrowed_evaluations *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+
+Evaluations this run that ran only a narrowed check (the failing tests).
+
+Not part of [`evaluations`](#mergeset.Analysis.evaluations), which counts full validations.
+
+#### narrowed_log *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[EvaluationLog](mergeset.log.html.md#mergeset.log.EvaluationLog)]* *= None*
+
+The narrowed checks’ own log, when the search narrowed failures to the
+failing tests (`analyze(narrow_to_failing=True)`, i2mint/mergeset#72).
+Kept apart from `log`: a narrowed PASS is no answer to the full check.
 
 #### own_weights *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]*
 
@@ -1230,7 +1243,7 @@ JSON-able view.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### *class* mergeset.ValidationStage(name, command, fingerprint=None, timeout=None, required=True)
+### *class* mergeset.ValidationStage(name, command, fingerprint=None, timeout=None, required=True, narrow=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1253,6 +1266,11 @@ One step of a staged validation.
     recorded in `failing_tests` and the set still counts as good —
     for an advisory pass, such as a lint the project runs as a separate
     CI job rather than a gate.
+  * **narrow** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – A command template that reruns only what failed in this
+    stage, with `{tests}` and/or `{files}`, e.g.
+    `'pnpm vitest run {files}'` (i2mint/mergeset#72). Without it a
+    narrowed check still stops after this stage when it is the one that
+    failed, but reruns it whole.
 
 ### *class* mergeset.Verdict(\*values)
 
@@ -1270,7 +1288,7 @@ A validator that runs the repository’s GitHub Actions locally with `act`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.analyze(repo, changes, , base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, on_event=None)
+### mergeset.analyze(repo, changes, , base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', narrow_to_failing=False, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -1328,13 +1346,24 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     with [`Analysis.pre_existing`](#mergeset.Analysis.pre_existing) set, blames no change, runs no
     culprit search, and leaves the base row in the evaluation log
     (i2mint/mergeset#68).
+  * **narrow_to_failing** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Once a set fails, shrink it to a conflict with
+    only the check that reproduces that failure (the failing tests;
+    the stages up to the failing one), when the validator can narrow
+    itself ([`narrowed_validation()`](mergeset.validation.html.md#mergeset.validation.narrowed_validation)). Each
+    narrowed check is first run on the base (a test that fails alone
+    is no culprit test); the conflict it finds is confirmed with the
+    full validator before it is recorded, and the recommended sets are
+    always full validations. Narrowed verdicts go to their own log
+    ([`Analysis.narrowed_log`](#mergeset.Analysis.narrowed_log)). A narrowed run that fails with
+    *other* tests is a failure, never a pass, and is noted
+    (i2mint/mergeset#72).
   * **use_ci_status** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Treat a change whose own CI is red as a size-1 conflict.
   * **max_evaluations** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; partial results are
-    always returned.
+    always returned. Narrowed runs count against them.
   * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets; partial results are
-    always returned.
+    always returned. Narrowed runs count against them.
   * **max_sets** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; partial results are
-    always returned.
+    always returned. Narrowed runs count against them.
   * **reuse_worktree** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Reuse one worktree for every evaluation instead of a
     fresh one, so an expensive setup step (`npm install`, a build
     cache) is paid once rather than per evaluation. Pair it with
@@ -1708,7 +1737,7 @@ Cartesian-combine per-component maximal sets into global ones.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.command_validation(command, , timeout=None, env=None, inputs=())
+### mergeset.command_validation(command, , timeout=None, env=None, inputs=(), narrow=None)
 
 A validator that runs an arbitrary shell command in the merged worktree.
 
@@ -1716,6 +1745,11 @@ A validator that runs an arbitrary shell command in the merged worktree.
 the script in `python ~/checks/smoke.py`: their contents join the
 validator’s fingerprint, so an edited script is not answered by the old
 script’s verdicts (see [`inputs_digest()`](#mergeset.inputs_digest)).
+
+`narrow`: a command template that reruns only what failed, with
+`{tests}` and/or `{files}` (shell-quoted failing test ids and files),
+e.g. `'pnpm vitest run {files}'`. It lets a culprit search narrow to the
+failing tests (i2mint/mergeset#72); without it this validator cannot narrow.
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]
@@ -1891,7 +1925,7 @@ The canonical use is a lockfile: install dependencies again only when
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, on_event=None)
+### mergeset.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, narrow=None, on_event=None)
 
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
@@ -1917,6 +1951,15 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     Lets the search shrink within the implicated changes instead of
     halving the whole set. A wrong hint costs one wasted check and then
     falls back; see [`mergeset.attribution`](mergeset.attribution.html.md#module-mergeset.attribution).
+  * **narrow** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Evaluation`](mergeset.base.html.md#mergeset.base.Evaluation), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Evaluation`](mergeset.base.html.md#mergeset.base.Evaluation)]]]]) – `(failed evaluation, the set) -> a cheaper oracle, or None`.
+    The cheaper oracle checks only what reproduces that failure (the
+    failing tests); the failure is shrunk with it, and the conflict it
+    finds is recorded only once `evaluate` confirms it is a minimal
+    conflict (it fails, and every set one change smaller passes). The
+    narrowed check is used only if it fails on the set and passes on
+    the base; otherwise, or if the confirmation fails, the failure is
+    shrunk with `evaluate` (i2mint/mergeset#72). Sets of two changes
+    or fewer are never narrowed: there is nothing to save.
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback.
 * **Return type:**
   [`SearchState`](mergeset.solve.html.md#mergeset.solve.SearchState)
@@ -2227,6 +2270,25 @@ the solver proposes dropping the *least valuable* changes first.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+### mergeset.narrowed_validation(validate, outcome)
+
+The cheapest check that reproduces the failure in `outcome`, or `None`.
+
+`None` when the validator cannot narrow itself (it has no `narrow`
+attribute), when there is no failure, or when nothing narrower than the
+full check exists for it. A narrowed check is a *screen* for one failure:
+its FAIL means the set is bad, its PASS only that this failure is absent,
+which is why it has its own fingerprint and why a conflict found with it
+is confirmed with the full validator before it is believed.
+
+```pycon
+>>> narrowed_validation(lambda worktree: None, ValidationOutcome(False)) is None
+True
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]]
 
 ### mergeset.pairwise_textual_conflicts(repo, base, heads)
 

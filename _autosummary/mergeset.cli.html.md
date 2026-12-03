@@ -45,7 +45,7 @@ report is printed and is not an answer. 1 and 2 stay with Python and argparse.
 * **Type:**
   Exit status of a run that aborted (a search met an ERROR, ADR 0036)
 
-### mergeset.cli.branches(branch, , repo='.', base='HEAD', validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, merge_only=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False)
+### mergeset.cli.branches(branch, , repo='.', base='HEAD', validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False)
 
 Find maximal mergeable sets among the given branches.
 
@@ -74,6 +74,16 @@ Find maximal mergeable sets among the given branches.
     old version gave; without it, only the command’s text counts. Files
     inside the repository need no flag: the commits pin them. Applies
     to every tier.
+  * **validate_narrow** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)) – Repeatable. With –validate-stage, `'stage:template'`;
+    with –validate-command, one template. The template reruns only
+    what failed, with `{tests}` and/or `{files}`, e.g.
+    `'test:pnpm vitest run {files}'`. Used by –narrow-to-failing; the
+    default pytest validator needs none.
+  * **narrow_to_failing** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Once a set fails, look for the culprit with only the
+    failing tests (or the stages up to the failing one), then confirm
+    the conflict with the full check. Narrowed verdicts get their own
+    log; a narrowed run that fails differently counts as failing, never
+    as passing (i2mint/mergeset#72).
   * **merge_only** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Skip validation entirely; only textual mergeability counts.
   * **tier** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)) – `'name:command'`, repeatable, ordered cheapest-first — tiered
     validation: the first tier screens every candidate set, and each
@@ -160,7 +170,7 @@ merges the declarations on top.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### mergeset.cli.prs(repo_spec, , repo='.', author=None, updated_within_hours=None, base=None, include_drafts=False, validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, merge_only=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False)
+### mergeset.cli.prs(repo_spec, , repo='.', author=None, updated_within_hours=None, base=None, include_drafts=False, validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False)
 
 Find maximal mergeable sets among a repository’s open pull requests.
 
@@ -179,6 +189,16 @@ Find maximal mergeable sets among a repository’s open pull requests.
   * **validate_input** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)) – Path, repeatable — a file outside the repository the
     validation runs; its contents join the fingerprint. See
     `mergeset branches --help`.
+  * **validate_narrow** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)) – Repeatable. With –validate-stage, `'stage:template'`;
+    with –validate-command, one template. The template reruns only
+    what failed, with `{tests}` and/or `{files}`, e.g.
+    `'test:pnpm vitest run {files}'`. Used by –narrow-to-failing; the
+    default pytest validator needs none.
+  * **narrow_to_failing** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Once a set fails, look for the culprit with only the
+    failing tests (or the stages up to the failing one), then confirm
+    the conflict with the full check. Narrowed verdicts get their own
+    log; a narrowed run that fails differently counts as failing, never
+    as passing (i2mint/mergeset#72).
   * **tier** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)) – `'name:command'`, repeatable, cheapest-first — tiered validation;
     a bare name is the tier the –validate-\* flags describe. See
     `mergeset branches --help` for how tiers and stages compose.

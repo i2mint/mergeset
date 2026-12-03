@@ -24,6 +24,13 @@ author knows what changes its verdicts:
 with `functools.wraps` copies the wrapped validator’s fingerprint along with
 its `__dict__`; a wrapper that changes what is checked must set its own.
 
+A validator may also know how to **narrow** itself (i2mint/mergeset#72): a
+`narrow` attribute, `outcome -> validator or None`, returning the cheapest
+check that reproduces one failure – only the failing tests, only the stages up
+to the one that failed. [`narrowed_validation()`](#mergeset.validation.narrowed_validation) asks for it. The narrowed
+check carries its own fingerprint, so its verdicts are never mistaken for the
+full validator’s: a narrowed PASS says only that *this* failure is absent.
+
 A fingerprint covers the command’s *text*. When the command runs a script that
 lives outside the analysed repository (`python ~/checks/smoke.py`), the
 script’s contents are not in it: files inside the repository are pinned by the
@@ -35,6 +42,7 @@ gave (i2mint/mergeset#39).
 
 | [`DEFAULT_PYTEST_ARGS`](#mergeset.validation.DEFAULT_PYTEST_ARGS)   | the answer we need is a bit, and the first failure has it.                                                                                                            |
 |------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`NARROW_ATTR`](#mergeset.validation.NARROW_ATTR)           | The attribute a validator carries when it can narrow itself (#72).                                                                                                    |
 | [`FINGERPRINT_ATTR`](#mergeset.validation.FINGERPRINT_ATTR)      | The attribute a validator carries to say what it runs (i2mint/mergeset#32).                                                                                           |
 | [`RACY_SECONDS`](#mergeset.validation.RACY_SECONDS)          | How old a file's last change must be before its stat may vouch for its contents.                                                                                      |
 | [`MAX_CACHED_DIGESTS`](#mergeset.validation.MAX_CACHED_DIGESTS)    | How many file digests [`FILE_DIGESTS`](#mergeset.validation.FILE_DIGESTS) holds before it starts over: about 110 MiB, room for a large virtual environment. |
@@ -45,6 +53,7 @@ gave (i2mint/mergeset#39).
 | [`act_validation`](#mergeset.validation.act_validation)(\*[, job, timeout, env, inputs])   | A validator that runs the repository's GitHub Actions locally with `act`.                                                  |
 |----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
 | [`callable_validation`](#mergeset.validation.callable_validation)(func)                         | Adapt a plain user callable into a validator.                                                                              |
+| [`check_narrow_template`](#mergeset.validation.check_narrow_template)(template)                   | `template` if it names only `{tests}` and `{files}`; else `ValueError`.                                                    |
 | [`check_validation_capability`](#mergeset.validation.check_validation_capability)(path[, runner])       | Raise a *fixable* error if `runner` cannot work on `path`.                                                                 |
 | [`command_validation`](#mergeset.validation.command_validation)(command, \*[, timeout, ...])   | A validator that runs an arbitrary shell command in the merged worktree.                                                   |
 | [`detect_runner`](#mergeset.validation.detect_runner)(path)                               | Guess how this project is tested; `None` if nothing is recognizable.                                                       |
@@ -54,6 +63,7 @@ gave (i2mint/mergeset#39).
 | [`inputs_digest`](#mergeset.validation.inputs_digest)(paths, \*[, cache])                 | A digest of each path's current contents, keyed by its real path.                                                          |
 | [`js_validation`](#mergeset.validation.js_validation)(\*[, install, build, test, ...])    | A staged validator shaped like a JavaScript project.                                                                       |
 | [`merge_only_validation`](#mergeset.validation.merge_only_validation)()                           | A validator that accepts anything that merged cleanly.                                                                     |
+| [`narrowed_validation`](#mergeset.validation.narrowed_validation)(validate, outcome)            | The cheapest check that reproduces the failure in `outcome`, or `None`.                                                    |
 | [`pytest_validation`](#mergeset.validation.pytest_validation)(\*[, args, timeout, env, ...])  | A validator that runs the project's pytest suite, fail-fast by default.                                                    |
 | [`recorded_fingerprint`](#mergeset.validation.recorded_fingerprint)(validate)                    | The fingerprint a log row records for `validate`: never `None`.                                                            |
 | [`staged_validation`](#mergeset.validation.staged_validation)(stages, \*[, env, inputs])      | Run an ordered list of [`ValidationStage`](#mergeset.validation.ValidationStage) steps, reporting which one failed. |
@@ -86,6 +96,10 @@ The attribute a validator carries to say what it runs (i2mint/mergeset#32).
 How many file digests [`FILE_DIGESTS`](#mergeset.validation.FILE_DIGESTS) holds before it starts over:
 about 110 MiB, room for a large virtual environment.
 
+### mergeset.validation.NARROW_ATTR *= 'narrow'*
+
+The attribute a validator carries when it can narrow itself (#72).
+
 ### mergeset.validation.RACY_SECONDS *= 2.0*
 
 How old a file’s last change must be before its stat may vouch for its
@@ -93,7 +107,7 @@ contents. An edit within one timestamp tick of a read leaves size and mtime
 as they were (git’s “racy clean” problem); 2 s covers the coarsest common
 filesystem timestamps (FAT). Younger files are always read.
 
-### *class* mergeset.validation.ValidationStage(name, command, fingerprint=None, timeout=None, required=True)
+### *class* mergeset.validation.ValidationStage(name, command, fingerprint=None, timeout=None, required=True, narrow=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -116,6 +130,11 @@ One step of a staged validation.
     recorded in `failing_tests` and the set still counts as good —
     for an advisory pass, such as a lint the project runs as a separate
     CI job rather than a gate.
+  * **narrow** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – A command template that reruns only what failed in this
+    stage, with `{tests}` and/or `{files}`, e.g.
+    `'pnpm vitest run {files}'` (i2mint/mergeset#72). Without it a
+    narrowed check still stops after this stage when it is the one that
+    failed, but reruns it whole.
 
 ### mergeset.validation.act_validation(, job=None, timeout=None, env=None, inputs=())
 
@@ -137,6 +156,25 @@ anything truthy/falsy (interpreted as pass/fail).
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
+### mergeset.validation.check_narrow_template(template)
+
+`template` if it names only `{tests}` and `{files}`; else `ValueError`.
+
+Checked when the validator is made, not at the first failure mid-run.
+Literal braces are written doubled, as in [`str.format()`](https://docs.python.org/3/builtins/stdtypes.html#str.format).
+
+```pycon
+>>> check_narrow_template('pnpm vitest run {files}')
+'pnpm vitest run {files}'
+>>> check_narrow_template('pytest {test}')
+Traceback (most recent call last):
+...
+ValueError: A narrow template may name only {tests} and {files}; 'pytest {test}' names {test}. Write a literal brace as {{ or }}.
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### mergeset.validation.check_validation_capability(path, runner='pytest')
 
 Raise a *fixable* error if `runner` cannot work on `path`.
@@ -144,7 +182,7 @@ Raise a *fixable* error if `runner` cannot work on `path`.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### mergeset.validation.command_validation(command, , timeout=None, env=None, inputs=())
+### mergeset.validation.command_validation(command, , timeout=None, env=None, inputs=(), narrow=None)
 
 A validator that runs an arbitrary shell command in the merged worktree.
 
@@ -152,6 +190,11 @@ A validator that runs an arbitrary shell command in the merged worktree.
 the script in `python ~/checks/smoke.py`: their contents join the
 validator’s fingerprint, so an edited script is not answered by the old
 script’s verdicts (see [`inputs_digest()`](#mergeset.validation.inputs_digest)).
+
+`narrow`: a command template that reruns only what failed, with
+`{tests}` and/or `{files}` (shell-quoted failing test ids and files),
+e.g. `'pnpm vitest run {files}'`. It lets a culprit search narrow to the
+failing tests (i2mint/mergeset#72); without it this validator cannot narrow.
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]
@@ -289,6 +332,25 @@ conflict, which on real branch sets is most of them.
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]
+
+### mergeset.validation.narrowed_validation(validate, outcome)
+
+The cheapest check that reproduces the failure in `outcome`, or `None`.
+
+`None` when the validator cannot narrow itself (it has no `narrow`
+attribute), when there is no failure, or when nothing narrower than the
+full check exists for it. A narrowed check is a *screen* for one failure:
+its FAIL means the set is bad, its PASS only that this failure is absent,
+which is why it has its own fingerprint and why a conflict found with it
+is confirmed with the full validator before it is believed.
+
+```pycon
+>>> narrowed_validation(lambda worktree: None, ValidationOutcome(False)) is None
+True
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]]
 
 ### mergeset.validation.pytest_validation(, args=('-x', '-q', '--tb=short', '-p', 'no:cacheprovider'), timeout=None, env=None, select_paths=None, inputs=())
 

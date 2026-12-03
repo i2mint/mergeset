@@ -4,6 +4,12 @@ mergeset.analysis
 .. automodule:: mergeset.analysis
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      NARROWED_LOG_KEY
+   
    .. rubric:: Functions
 
    .. autosummary::
