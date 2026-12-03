@@ -129,7 +129,7 @@ changes.
 | [`EvaluationAborted`](#mergeset.EvaluationAborted)(why[, conflicts, best_so_far]) | An evaluation could not be performed (`Verdict.ERROR`, ADR 0017).          |
 | [`CapabilityError`](#mergeset.CapabilityError)                                  | A required external capability is missing; the message says how to fix it. |
 
-### *class* mergeset.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), searches=list(), notes=list())
+### *class* mergeset.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), searches=list(), notes=list(), pre_existing=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -231,6 +231,13 @@ The changes with `head` replaced by the sha it resolved to.
 
 A branch that moves mid-run must not have its new commits merged under
 a row pinned to the old ones; merging the resolved shas rules that out.
+
+#### pre_existing *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= None*
+
+Why the base itself failed validation, when it did and the run was asked
+to report that (`analyze(base_failure="report")`). `None` otherwise.
+A failure here is *pre-existing*: it belongs to the base, no change is
+blamed for it, and no culprit search ran (i2mint/mergeset#68).
 
 #### singleton_conflicts *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [List](https://docs.python.org/3/library/typing.html#typing.List)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
@@ -1263,7 +1270,7 @@ A validator that runs the repository’s GitHub Actions locally with `act`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.analyze(repo, changes, , base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, on_event=None)
+### mergeset.analyze(repo, changes, , base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -1316,6 +1323,11 @@ Find the maximal sets of `changes` that merge and validate on `base`.
   * **check_base** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Evaluate the base commit on its own before anything else, so
     a broken base or a misconfigured validator is a refusal rather than
     15 confident failures.
+  * **base_failure** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – What to do when the base fails its own check: `"raise"`
+    (default) refuses with an error; `"report"` returns an analysis
+    with [`Analysis.pre_existing`](#mergeset.Analysis.pre_existing) set, blames no change, runs no
+    culprit search, and leaves the base row in the evaluation log
+    (i2mint/mergeset#68).
   * **use_ci_status** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Treat a change whose own CI is red as a size-1 conflict.
   * **max_evaluations** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; partial results are
     always returned.

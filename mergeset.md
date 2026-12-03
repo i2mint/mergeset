@@ -1,4 +1,4 @@
-> built 2026-11-24 00:43 UTC from cce4da4 (main) · mergeset 0.0.39. Details: build_info.json
+> built 2026-12-03 17:30 UTC from 05d6e97 (main) · mergeset 0.0.40. Details: build_info.json
 
 # index.html.md
 
@@ -208,6 +208,7 @@ The order of operations is the whole point, because it is the order of *cost*:
 
 | [`analyze`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.analyze)(repo, changes, \*[, base, validate, ...])   | Find the maximal sets of `changes` that merge and validate on `base`.   |
 |------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
+| [`base_failure_of`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.base_failure_of)(evaluate)                           | Run `evaluate` on the base alone (the empty change set).                |
 | [`unmatched_log_notes`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.       |
 
 ### Classes
@@ -215,7 +216,7 @@ The order of operations is the whole point, because it is the order of *cost*:
 | [`Analysis`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis)(repo, base, base_sha, changes[, ...])   | Everything a run learned.   |
 |---------------------------------------------------------------------------------------------------|-----------------------------|
 
-### *class* mergeset.analysis.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), searches=list(), notes=list())
+### *class* mergeset.analysis.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), searches=list(), notes=list(), pre_existing=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -318,6 +319,13 @@ The changes with `head` replaced by the sha it resolved to.
 A branch that moves mid-run must not have its new commits merged under
 a row pinned to the old ones; merging the resolved shas rules that out.
 
+#### pre_existing *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= None*
+
+Why the base itself failed validation, when it did and the run was asked
+to report that (`analyze(base_failure="report")`). `None` otherwise.
+A failure here is *pre-existing*: it belongs to the base, no change is
+blamed for it, and no culprit search ran (i2mint/mergeset#68).
+
 #### singleton_conflicts *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [List](https://docs.python.org/3/library/typing.html#typing.List)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
 Changes that will not even merge onto base alone -> conflicting files.
@@ -338,7 +346,7 @@ normal case. See [`merge_plan()`](_autosummary/mergeset.analysis.html.md#mergese
 
 Cost of dropping each change *including its descendant cone*.
 
-### mergeset.analysis.analyze(repo, changes, , base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, on_event=None)
+### mergeset.analysis.analyze(repo, changes, , base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -391,6 +399,11 @@ Find the maximal sets of `changes` that merge and validate on `base`.
   * **check_base** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Evaluate the base commit on its own before anything else, so
     a broken base or a misconfigured validator is a refusal rather than
     15 confident failures.
+  * **base_failure** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – What to do when the base fails its own check: `"raise"`
+    (default) refuses with an error; `"report"` returns an analysis
+    with [`Analysis.pre_existing`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis.pre_existing) set, blames no change, runs no
+    culprit search, and leaves the base row in the evaluation log
+    (i2mint/mergeset#68).
   * **use_ci_status** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Treat a change whose own CI is red as a size-1 conflict.
   * **max_evaluations** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; partial results are
     always returned.
@@ -407,6 +420,18 @@ Find the maximal sets of `changes` that merge and validate on `base`.
   [`Analysis`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis)
 * **Returns:**
   An [`Analysis`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis).
+
+### mergeset.analysis.base_failure_of(evaluate)
+
+Run `evaluate` on the base alone (the empty change set).
+
+Returns `None` when the base passes, otherwise the most specific detail
+of why it does not: that failure is *pre-existing*, the base’s, never a
+change’s. The row lands in the evaluation log like any other. This is the
+base check [`analyze()`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.analyze) makes, callable on its own (i2mint/mergeset#68).
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### mergeset.analysis.unmatched_log_notes(log, , label='')
 
@@ -1837,7 +1862,7 @@ changes.
 | [`EvaluationAborted`](_autosummary/mergeset.html.md#mergeset.EvaluationAborted)(why[, conflicts, best_so_far]) | An evaluation could not be performed (`Verdict.ERROR`, ADR 0017).          |
 | [`CapabilityError`](_autosummary/mergeset.html.md#mergeset.CapabilityError)                                  | A required external capability is missing; the message says how to fix it. |
 
-### *class* mergeset.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), searches=list(), notes=list())
+### *class* mergeset.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), searches=list(), notes=list(), pre_existing=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1939,6 +1964,13 @@ The changes with `head` replaced by the sha it resolved to.
 
 A branch that moves mid-run must not have its new commits merged under
 a row pinned to the old ones; merging the resolved shas rules that out.
+
+#### pre_existing *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= None*
+
+Why the base itself failed validation, when it did and the run was asked
+to report that (`analyze(base_failure="report")`). `None` otherwise.
+A failure here is *pre-existing*: it belongs to the base, no change is
+blamed for it, and no culprit search ran (i2mint/mergeset#68).
 
 #### singleton_conflicts *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [List](https://docs.python.org/3/library/typing.html#typing.List)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
@@ -2971,7 +3003,7 @@ A validator that runs the repository’s GitHub Actions locally with `act`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.analyze(repo, changes, , base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, on_event=None)
+### mergeset.analyze(repo, changes, , base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -3024,6 +3056,11 @@ Find the maximal sets of `changes` that merge and validate on `base`.
   * **check_base** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Evaluate the base commit on its own before anything else, so
     a broken base or a misconfigured validator is a refusal rather than
     15 confident failures.
+  * **base_failure** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – What to do when the base fails its own check: `"raise"`
+    (default) refuses with an error; `"report"` returns an analysis
+    with [`Analysis.pre_existing`](_autosummary/mergeset.html.md#mergeset.Analysis.pre_existing) set, blames no change, runs no
+    culprit search, and leaves the base row in the evaluation log
+    (i2mint/mergeset#68).
   * **use_ci_status** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Treat a change whose own CI is red as a size-1 conflict.
   * **max_evaluations** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; partial results are
     always returned.
@@ -6695,16 +6732,18 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-11-24 00:43 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/cce4da4b65ad901bd57cc545c356227e68035c5a"><code>cce4da4</code></a> on branch <code>main</code>, for **mergeset 0.0.39** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-03 17:30 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/05d6e977baf2356e26dc27a695204b35c508f9d4"><code>05d6e97</code></a> on branch <code>main</code>, for **mergeset 0.0.40** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.40) is behind the latest release on PyPI (0.0.41): `pip install mergeset` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/cce4da4b65ad901bd57cc545c356227e68035c5a"><code>cce4da4b65ad901bd57cc545c356227e68035c5a</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/05d6e977baf2356e26dc27a695204b35c508f9d4"><code>05d6e977baf2356e26dc27a695204b35c508f9d4</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -6715,9 +6754,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/45299260068">45299260068</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47162875518">47162875518</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>cce4da4b65ad901bd57cc545c356227e68035c5a</code> (in the history of the built commit) |
+| Event commit | <code>05d6e977baf2356e26dc27a695204b35c508f9d4</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -6742,13 +6781,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.39/">0.0.39</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.41/">0.0.41</a>, newer than the documented version (0.0.40).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout cce4da4b65ad901bd57cc545c356227e68035c5a
+git checkout 05d6e977baf2356e26dc27a695204b35c508f9d4
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
