@@ -9,8 +9,10 @@ from mergeset.base import Change
 from mergeset.collide import (
     CONFLICT,
     OTHER_BASE,
+    OUT_OF_TIME,
     OVERLAP,
     STACKED,
+    UNREADABLE,
     collisions,
     declared_overlaps,
     describe,
@@ -214,3 +216,44 @@ def test_pr_collisions_fetches_heads_it_does_not_have(lanes, tmp_path):
 def test_pr_number_refuses_what_is_not_one():
     with pytest.raises(ValueError):
         pr_number("main")
+
+
+def test_an_other_change_that_cannot_be_read_is_skipped_and_the_rest_stands(lanes):
+    gone = Change(id="gone", head="0" * 40, base="main")
+    report = collisions(lanes, _change("opened"), [gone, _change("clash")])
+    assert report.skipped == {"gone": UNREADABLE}
+    assert [c.other for c in report.conflicts] == ["clash"]
+
+
+def test_a_spent_budget_skips_what_it_left_no_time_for(lanes):
+    report = collisions(lanes, _change("opened"), [_change("clash")], deadline=0.0)
+    assert report.collisions == () and report.skipped == {"clash": OUT_OF_TIME}
+
+
+def test_the_caller_s_head_beats_a_forge_that_has_not_caught_up(lanes):
+    """A push resolved the conflict; GitHub's headRefOid still names the old commit."""
+    resolved = _branch(lanes, "resolved", {"app.py": _edit(2, "clash")}, start="opened")
+    stale = run(lanes, "rev-parse", "opened")
+    prs = [
+        _pr(1, "opened", stale),
+        _pr(2, "clash", run(lanes, "rev-parse", "clash")),
+    ]
+    run(lanes, "update-ref", "refs/remotes/origin/main", "main")
+    before = pr_collisions("o/r", 1, repo=lanes, fetch=False, pull_requests=prs)
+    after = pr_collisions(
+        "o/r", 1, repo=lanes, fetch=False, pull_requests=prs, head=resolved
+    )
+    assert [c.kind for c in before.collisions] == [CONFLICT]
+    assert [c.kind for c in after.collisions] == [OVERLAP]
+
+
+def test_the_base_is_read_from_the_named_remote(lanes):
+    prs = [
+        _pr(1, "opened", run(lanes, "rev-parse", "opened")),
+        _pr(2, "clash", run(lanes, "rev-parse", "clash")),
+    ]
+    run(lanes, "update-ref", "refs/remotes/upstream/main", "main")
+    report = pr_collisions(
+        "o/r", 1, repo=lanes, fetch=False, pull_requests=prs, remote="upstream"
+    )
+    assert [c.kind for c in report.collisions] == [CONFLICT]

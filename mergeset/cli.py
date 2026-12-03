@@ -1128,6 +1128,7 @@ def collisions(
     pr: str,
     *,
     repo: str = ".",
+    remote: str = "origin",
     no_fetch: bool = False,
     json: bool = False,
 ) -> str:
@@ -1141,12 +1142,13 @@ def collisions(
         repo_spec: GitHub ``owner/name``.
         pr: The pull request asking: its number, ``#N`` or url.
         repo: Local clone of ``repo_spec``.
+        remote: The remote of ``repo`` that is ``repo_spec``, not a fork of it.
         no_fetch: Do not fetch the base and the missing PR heads first.
         json: Print the report as JSON.
     """
     from mergeset.collide import describe, pr_collisions, report_json
 
-    report = pr_collisions(repo_spec, pr, repo=repo, fetch=not no_fetch)
+    report = pr_collisions(repo_spec, pr, repo=repo, remote=remote, fetch=not no_fetch)
     return report_json(report) if json else describe(report)
 
 

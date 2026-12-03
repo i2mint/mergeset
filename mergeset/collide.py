@@ -23,7 +23,9 @@ The cases a pairwise answer cannot honestly give are said, not guessed:
   one is reported as an overlap with a note, never as a conflict it may not cause;
 - the two are stacked (one contains the other): they share files by construction,
   so the pair is skipped, with the reason;
-- the other change targets a different base: skipped, with the reason.
+- the other change targets a different base: skipped, with the reason;
+- the other change's commits cannot be read: skipped, with the reason, and the
+  rest of the answer stands.
 
 Three callers share this oracle: a warning when a change opens (crowsnest#305),
 an overlap check before work is dispatched, from the files a session declares it
@@ -37,8 +39,11 @@ orders its queue (crowsnest#304).
 from __future__ import annotations
 
 import json
+import os
 import re
-from dataclasses import dataclass, field
+import subprocess
+import time
+from dataclasses import dataclass, field, replace
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from mergeset.base import CapabilityError, Change, ChangeId
@@ -54,6 +59,7 @@ OVERLAP = "overlap"
 STACKED = "stacked: one contains the other"
 OTHER_BASE = "targets a different base"
 UNREADABLE = "its commits could not be read"
+OUT_OF_TIME = "not compared: the time budget ran out"
 
 #: What a change's files are read with: ``(repo, base, head) -> [path]``.
 FilesOf = Callable[[str, str, str], Sequence[str]]
@@ -160,6 +166,7 @@ def collisions(
     *,
     base: Optional[str] = None,
     files_of: FilesOf = changed_files,
+    deadline: Optional[float] = None,
 ) -> CollisionReport:
     """Which of ``others`` ``change`` collides with, and on which files.
 
@@ -171,11 +178,18 @@ def collisions(
             and another change is compared only if its own base is the same commit.
         files_of: How a change's files are read, ``(repo, base, head) -> paths``.
             Default: ``git diff --name-only base...head``.
+        deadline: A ``time.monotonic()`` value; the others not compared by then are
+            skipped as :data:`OUT_OF_TIME`, so a caller with a budget gets a partial
+            answer rather than none.
 
-    Conflicts come first, then overlaps, each in the order ``others`` gave them.
+    Raises :class:`~mergeset.base.CapabilityError` when the base or ``change`` itself
+    cannot be read; an *other* change that cannot be read is skipped as
+    :data:`UNREADABLE`. Conflicts come first, then overlaps, each in the order
+    ``others`` gave them.
     """
     target = base or change.base
     base_sha = resolve(repo, target)
+    resolve(repo, change.head)
     mine = tuple(files_of(repo, base_sha, change.head))
     base_conflict = _merges_alone(repo, base_sha, change)
     found: List[Collision] = []
@@ -184,7 +198,11 @@ def collisions(
     for other in others:
         if other.id == change.id:
             continue
+        if deadline is not None and time.monotonic() > deadline:
+            skipped[other.id] = OUT_OF_TIME
+            continue
         try:
+            resolve(repo, other.head)
             if _stacked(repo, change, other):
                 skipped[other.id] = STACKED
                 continue
@@ -194,13 +212,14 @@ def collisions(
                 skipped[other.id] = OTHER_BASE
                 continue
             theirs = set(files_of(repo, base_sha, other.head))
+            shared = tuple(p for p in mine if p in theirs)
+            found.extend(
+                _pair(
+                    repo, base_sha, change, other, shared, mine_ok=base_conflict is None
+                )
+            )
         except CapabilityError:
             skipped[other.id] = UNREADABLE
-            continue
-        shared = tuple(p for p in mine if p in theirs)
-        found.extend(
-            _pair(repo, base_sha, change, other, shared, mine_ok=base_conflict is None)
-        )
     found.sort(key=lambda c: c.kind != CONFLICT)
     return CollisionReport(
         change=change.id,
@@ -300,12 +319,85 @@ def pr_number(spec) -> int:
 
 
 def _fetch(repo: str, *refspecs: str, remote: str = "origin") -> None:
-    """``git fetch`` the refspecs; a failure is a :class:`CapabilityError`."""
-    git(repo, "fetch", "--quiet", remote, *refspecs, check=True, timeout=FETCH_TIMEOUT)
+    """``git fetch`` the refspecs, never prompting; a failure or a timeout is a
+    :class:`CapabilityError`, so a caller with a turn to finish is never held by a
+    password prompt."""
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo), "fetch", "--quiet", remote, *refspecs],
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            env=env,
+            timeout=FETCH_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired:
+        raise CapabilityError(
+            f"git fetch {remote} took longer than {FETCH_TIMEOUT:.0f}s in {repo}"
+        ) from None
+    if proc.returncode != 0:
+        raise CapabilityError(
+            f"git fetch {remote} {' '.join(refspecs)} failed in {repo}:\n"
+            f"{proc.stderr.strip()}"
+        )
 
 
 def _missing(repo: str, sha: str) -> bool:
     return not git(repo, "cat-file", "-e", f"{sha}^{{commit}}").ok
+
+
+def open_changes(
+    repo_spec: str,
+    *,
+    repo: str = ".",
+    fetch: bool = True,
+    pull_requests: Optional[Sequence[dict]] = None,
+    remote: str = "origin",
+    limit: int = 200,
+    timeout: Optional[float] = None,
+) -> List[Change]:
+    """The open PRs of ``repo_spec`` as changes whose commits are in ``repo``.
+
+    Args:
+        repo_spec: GitHub ``owner/name``.
+        repo: A local clone of ``repo_spec``.
+        fetch: Bring the base branches and any missing PR heads into ``repo`` first.
+            The heads are fetched by sha from ``refs/pull/N/head`` and no local ref
+            is written for them; a base updates its remote-tracking branch, as any
+            ``git fetch`` does. Never prompts.
+        pull_requests: The open PRs as ``gh pr list --json`` records (with
+            ``headRefOid``). Default: read with ``gh``.
+        remote: The remote of ``repo`` that is ``repo_spec`` (not a fork of it).
+        limit: At most this many open PRs are read.
+        timeout: Seconds ``gh`` may take.
+
+    Each change's head is the PR's ``headRefOid``, its base ``<remote>/<baseRefName>``.
+    Drafts are included: a draft is work in flight.
+    """
+    prs = list(
+        pull_requests
+        if pull_requests is not None
+        else fetch_pull_requests(repo_spec, limit=limit, timeout=timeout)
+    )
+    if fetch and prs:
+        bases = sorted({p.get("baseRefName") or "main" for p in prs})
+        _fetch(repo, *bases, remote=remote)
+        absent = [
+            p for p in prs if p.get("headRefOid") and _missing(repo, p["headRefOid"])
+        ]
+        if absent:
+            _fetch(
+                repo, *(f"refs/pull/{p['number']}/head" for p in absent), remote=remote
+            )
+    return [
+        replace(c, base=f"{remote}/{c.meta.get('base_ref') or 'main'}")
+        for c in pr_changes(
+            repo,
+            prs,
+            ref_of=lambda pr: pr.get("headRefOid") or f"{remote}/{pr['headRefName']}",
+        )
+    ]
 
 
 def pr_collisions(
@@ -313,53 +405,40 @@ def pr_collisions(
     number,
     *,
     repo: str = ".",
+    head: Optional[str] = None,
     fetch: bool = True,
     pull_requests: Optional[Sequence[dict]] = None,
+    remote: str = "origin",
     files_of: FilesOf = changed_files,
     limit: int = 200,
+    budget: Optional[float] = None,
 ) -> CollisionReport:
     """:func:`collisions` for one open PR of ``repo_spec`` against the others open.
 
-    Args:
-        repo_spec: GitHub ``owner/name``.
-        number: The PR asking: a number, ``'#N'`` or its url.
-        repo: A local clone of ``repo_spec``.
-        fetch: Bring the base branch and any missing PR heads into ``repo`` first.
-            The heads are fetched by sha from ``refs/pull/N/head`` and no local ref
-            is written for them; the base updates its remote-tracking branch, as
-            any ``git fetch`` does.
-        pull_requests: The open PRs as ``gh pr list --json`` records (with
-            ``headRefOid``). Default: fetched with ``gh``.
-        limit: At most this many open PRs are read.
-
-    Drafts are compared too: a draft is work in flight.
+    ``head`` is the asking PR's commit when the caller knows it better than the forge
+    does (a push GitHub has not caught up with yet): default, its ``headRefOid``.
+    ``budget`` is the seconds the whole call may take, ``gh`` and fetches included;
+    what it leaves no time for is skipped as :data:`OUT_OF_TIME`. The other
+    arguments are :func:`open_changes`'s.
     """
+    start = time.monotonic()
     number = pr_number(number)
-    prs = list(
-        pull_requests
-        if pull_requests is not None
-        else fetch_pull_requests(repo_spec, limit=limit)
+    changes = open_changes(
+        repo_spec,
+        repo=repo,
+        fetch=fetch,
+        pull_requests=pull_requests,
+        remote=remote,
+        limit=limit,
+        timeout=budget,
     )
-    mine = next((p for p in prs if p.get("number") == number), None)
-    if mine is None:
+    me = next((c for c in changes if c.meta.get("number") == number), None)
+    if me is None:
         raise CapabilityError(f"{repo_spec}#{number} is not among the open PRs read")
-    if fetch:
-        bases = sorted({p.get("baseRefName") or "main" for p in prs})
-        _fetch(repo, *bases)
-        absent = [
-            p for p in prs if p.get("headRefOid") and _missing(repo, p["headRefOid"])
-        ]
-        if absent:
-            _fetch(repo, *(f"refs/pull/{p['number']}/head" for p in absent))
-    changes = list(
-        pr_changes(
-            repo,
-            prs,
-            ref_of=lambda pr: pr.get("headRefOid") or f"origin/{pr['headRefName']}",
-        )
-    )
-    me = next(c for c in changes if c.meta.get("number") == number)
-    return collisions(repo, me, changes, files_of=files_of)
+    if head:
+        me = replace(me, head=head)
+    deadline = None if budget is None else start + budget
+    return collisions(repo, me, changes, files_of=files_of, deadline=deadline)
 
 
 def describe(report: CollisionReport, *, max_files: int = 5) -> str:
