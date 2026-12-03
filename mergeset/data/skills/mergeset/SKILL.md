@@ -51,6 +51,8 @@ A bare `--tier NAME` is the validator the `--validate-*` flags describe; `'name:
 
 Read a tiered report by its labels. The deepest tier runs every set it recommends, so a plan is either verified at a named tier or marked **NOT VERIFIED** (the budget could not afford the run). A tier that aborted "was not reached": only the tier before it is claimed, and nothing it did not finish counts against a set.
 
+When a failing set is being shrunk, a full suite per step is mostly spent on tests that passed. Add `--narrow-to-failing`: the culprit search reruns only the failing tests and records a conflict only after the full check confirms it. The default pytest validator needs nothing more; another runner needs a template with `{tests}` or `{files}`, such as `--validate-narrow 'test:pnpm vitest run {files}'` beside `--validate-stage` (or one template with `--validate-command`). It is refused with `--tier` or `--merge-only`, and off with `--resolver`.
+
 Do not chain a sequence into one `--validate-command` string. It costs you the three things that matter: the setup stage stops being skippable (a dependency install on every evaluation), build and test failures collapse into one exit code, and an advisory lint becomes a veto.
 
 `--merge-only` costs seconds and usually finds most of the conflicts. Read that report before spending anything.

@@ -292,7 +292,7 @@ footer { margin-top: 3em; padding-top: 1em; border-top: 1px solid var(--border);
 <p>The older rule of thumb, about 30%, is Dorfman's break-even for pools of three <sup class="r"><a href="#ref1">[1]</a></sup>. mergeset breaks even lower because it shrinks every failure with QuickXplain, which is the right tool when two changes fail only together and costlier than plain halving when several changes fail alone; improvements are tracked from <a href="https://github.com/i2mint/mergeset/issues/70">i2mint/mergeset#70</a>.</p>
 
 <h3 id="qx">3. QuickXplain: shrink a failure to a minimal conflict</h3>
-<p>A failing set says something is wrong, not what. QuickXplain <sup class="r"><a href="#ref9">[9]</a></sup> halves it recursively until what remains is a <b>minimal conflict</b>: a set that fails, every proper subset of which passes. For a conflict of <i>k</i> changes among <i>n</i> it needs on the order of <i>k</i> log(<i>n</i>/<i>k</i>) runs instead of <i>n</i>.</p>
+<p>A failing set says something is wrong, not what. QuickXplain <sup class="r"><a href="#ref9">[9]</a></sup> halves it recursively until what remains is a <b>minimal conflict</b>: a set that fails, every proper subset of which passes. For a conflict of <i>k</i> changes among <i>n</i> it needs on the order of <i>k</i> log(<i>n</i>/<i>k</i>) runs instead of <i>n</i>. With <code>--narrow-to-failing</code>, each of those runs reruns only the tests that failed, and the conflict is confirmed once with the full check.</p>
 <figure>
 <svg viewBox="0 0 400 290" role="img" aria-labelledby="f2t">
   <title id="f2t">Six runs on eight changes isolate the minimal conflict made of changes 3 and 6.</title>
