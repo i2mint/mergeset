@@ -22,6 +22,13 @@ author knows what changes its verdicts:
 with ``functools.wraps`` copies the wrapped validator's fingerprint along with
 its ``__dict__``; a wrapper that changes what is checked must set its own.
 
+A validator may also know how to **narrow** itself (i2mint/mergeset#72): a
+``narrow`` attribute, ``outcome -> validator or None``, returning the cheapest
+check that reproduces one failure -- only the failing tests, only the stages up
+to the one that failed. :func:`narrowed_validation` asks for it. The narrowed
+check carries its own fingerprint, so its verdicts are never mistaken for the
+full validator's: a narrowed PASS says only that *this* failure is absent.
+
 A fingerprint covers the command's *text*. When the command runs a script that
 lives outside the analysed repository (``python ~/checks/smoke.py``), the
 script's contents are not in it: files inside the repository are pinned by the
@@ -37,9 +44,12 @@ import hashlib
 import json
 import os
 import re
+import shlex
+import string
 import shutil
 import subprocess
 import time
+import dataclasses
 from dataclasses import dataclass
 from stat import S_ISDIR, S_ISREG
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
@@ -55,6 +65,15 @@ from mergeset.base import (
 DEFAULT_PYTEST_ARGS = ("-x", "-q", "--tb=short", "-p", "no:cacheprovider")
 
 _FAILED_LINE = re.compile(r"^(?:FAILED|ERROR)\s+(\S+)", re.MULTILINE)
+
+#: A JavaScript test runner's failing-file line (vitest, jest): ``FAIL  path``.
+#: ``FAIL`` then whitespace, so pytest's ``FAILED`` never matches.
+_JS_FAIL_LINE = re.compile(
+    r"^\s*FAIL\s+(\S+\.(?:test|spec)\.[cm]?[jt]sx?)\b", re.MULTILINE
+)
+
+#: The attribute a validator carries when it can narrow itself (#72).
+NARROW_ATTR = "narrow"
 
 
 #: Files that *identify* an ecosystem, in decreasing order of how much they
@@ -420,6 +439,109 @@ def _failing_test_ids(output: str) -> list:
     return list(dict.fromkeys(_FAILED_LINE.findall(output)))
 
 
+def _js_failing_files(output: str) -> list:
+    """Test files a vitest or jest run reported as failing.
+
+    >>> _js_failing_files(' FAIL  src/a.test.ts > suite > case\\nFAILED x.py::t')
+    ['src/a.test.ts']
+    """
+    return list(dict.fromkeys(_JS_FAIL_LINE.findall(output)))
+
+
+_NARROW_FIELDS = ("tests", "files")
+
+
+def check_narrow_template(template: str) -> str:
+    """``template`` if it names only ``{tests}`` and ``{files}``; else ``ValueError``.
+
+    Checked when the validator is made, not at the first failure mid-run.
+    Literal braces are written doubled, as in :meth:`str.format`.
+
+    >>> check_narrow_template('pnpm vitest run {files}')
+    'pnpm vitest run {files}'
+    >>> check_narrow_template('pytest {test}')
+    Traceback (most recent call last):
+    ...
+    ValueError: A narrow template may name only {tests} and {files}; 'pytest {test}' names {test}. Write a literal brace as {{ or }}.
+    """
+    try:
+        named = [
+            f for _, f, _, _ in string.Formatter().parse(template) if f is not None
+        ]
+    except ValueError as error:
+        raise ValueError(
+            f"Narrow template {template!r} is not a valid format string ({error}). "
+            "Write a literal brace as {{ or }}."
+        ) from None
+    unknown = [f for f in named if f not in _NARROW_FIELDS]
+    if unknown:
+        raise ValueError(
+            "A narrow template may name only {tests} and {files}; "
+            f"{template!r} names {{{unknown[0]}}}. Write a literal brace as {{{{ or }}}}."
+        )
+    return template
+
+
+def _bind_narrow(validate: Callable) -> Callable:
+    """Tie ``validate``'s ``narrow`` to ``validate``'s own fingerprint; return ``validate``.
+
+    A wrapper that copies ``__dict__`` (``functools.wraps`` does) inherits
+    ``narrow``; if it then sets a fingerprint of its own, it checks something
+    else, and narrowing to the inner validator's tests would be wrong.
+    :func:`narrowed_validation` refuses in that case.
+    """
+    narrow = getattr(validate, NARROW_ATTR, None)
+    if narrow is not None:
+        narrow.made_for = fingerprint_of(validate)
+    return validate
+
+
+def _fill(
+    template: str, *, tests: Sequence[str], files: Sequence[str]
+) -> Optional[str]:
+    """``template`` with ``{tests}`` and ``{files}`` filled, shell-quoted; ``None`` if one it names is empty.
+
+    >>> _fill('pytest {tests}', tests=['t.py::a b'], files=[])
+    "pytest 't.py::a b'"
+    >>> _fill('vitest run {files}', tests=['x'], files=[]) is None
+    True
+    """
+    values = {"tests": tests, "files": files}
+    for name, items in values.items():
+        if "{" + name + "}" in template and not items:
+            return None
+    return template.format(
+        **{
+            name: " ".join(shlex.quote(i) for i in items)
+            for name, items in values.items()
+        }
+    )
+
+
+def narrowed_validation(
+    validate: Optional[Callable], outcome: Optional[ValidationOutcome]
+) -> Optional[Callable[[str], ValidationOutcome]]:
+    """The cheapest check that reproduces the failure in ``outcome``, or ``None``.
+
+    ``None`` when the validator cannot narrow itself (it has no ``narrow``
+    attribute), when there is no failure, or when nothing narrower than the
+    full check exists for it. A narrowed check is a *screen* for one failure:
+    its FAIL means the set is bad, its PASS only that this failure is absent,
+    which is why it has its own fingerprint and why a conflict found with it
+    is confirmed with the full validator before it is believed.
+
+    >>> narrowed_validation(lambda worktree: None, ValidationOutcome(False)) is None
+    True
+    """
+    narrow = getattr(validate, NARROW_ATTR, None)
+    if narrow is None or outcome is None or outcome.ok:
+        return None
+    made_for = getattr(narrow, "made_for", None)
+    if made_for is not None and made_for != fingerprint_of(validate):
+        return None  # inherited by a wrapper that checks something else
+    return narrow(outcome)
+
+
 def _files_of(test_ids: Iterable[str]) -> list:
     """The files the failing tests live in.
 
@@ -482,7 +604,9 @@ def _run(
     return ValidationOutcome(
         ok=returncode == 0,
         failing_tests=failing,
-        failing_files=_files_of(failing),
+        failing_files=list(
+            dict.fromkeys(_files_of(failing) + _js_failing_files(output))
+        ),
         duration=time.time() - started,
         stdout_tail=output[-tail_chars:],
         returncode=returncode,
@@ -515,6 +639,28 @@ def pytest_validation(
         paths = list(select_paths(worktree)) if select_paths else []
         return _run(["pytest", *args, *paths], worktree, timeout=timeout, env=env)
 
+    def narrow(outcome: ValidationOutcome) -> Optional[Callable]:
+        """Only the tests that failed (#72); ``None`` when none were named."""
+        # Run in the order the fingerprint names them, so one fingerprint is
+        # one run even for order-dependent tests.
+        tests = sorted(outcome.failing_tests)
+        if not tests:
+            return None
+
+        def validate_failing(worktree: str) -> ValidationOutcome:
+            return _run(["pytest", *args, *tests], worktree, timeout=timeout, env=env)
+
+        return _fingerprinted(
+            validate_failing,
+            "pytest-narrowed",
+            args=list(args),
+            tests=tests,
+            timeout=timeout,
+            env=env,
+            inputs=inputs,
+        )
+
+    setattr(validate, NARROW_ATTR, narrow)
     if select_paths is not None:
         # Which tests run is now decided by a callable, and a callable's name
         # says nothing about what it selects: leave the fingerprint unknown.
@@ -526,8 +672,10 @@ def pytest_validation(
                 "returned validator yourself."
             )
         return validate
-    return _fingerprinted(
-        validate, "pytest", args=list(args), timeout=timeout, env=env, inputs=inputs
+    return _bind_narrow(
+        _fingerprinted(
+            validate, "pytest", args=list(args), timeout=timeout, env=env, inputs=inputs
+        )
     )
 
 
@@ -537,6 +685,7 @@ def command_validation(
     timeout: Optional[float] = None,
     env: Optional[dict] = None,
     inputs: Sequence[str] = (),
+    narrow: Optional[str] = None,
 ) -> Callable[[str], ValidationOutcome]:
     """A validator that runs an arbitrary shell command in the merged worktree.
 
@@ -544,13 +693,61 @@ def command_validation(
     the script in ``python ~/checks/smoke.py``: their contents join the
     validator's fingerprint, so an edited script is not answered by the old
     script's verdicts (see :func:`inputs_digest`).
+
+    ``narrow``: a command template that reruns only what failed, with
+    ``{tests}`` and/or ``{files}`` (shell-quoted failing test ids and files),
+    e.g. ``'pnpm vitest run {files}'``. It lets a culprit search narrow to the
+    failing tests (i2mint/mergeset#72); without it this validator cannot narrow.
     """
 
     def validate(worktree: str) -> ValidationOutcome:
         return _run([command], worktree, timeout=timeout, env=env, shell=True)
 
+    if narrow is not None:
+        check_narrow_template(narrow)
+        setattr(
+            validate,
+            NARROW_ATTR,
+            lambda outcome: _narrowed_command(
+                narrow, outcome, timeout=timeout, env=env, inputs=inputs
+            ),
+        )
+    return _bind_narrow(
+        _fingerprinted(
+            validate,
+            "command",
+            command=command,
+            timeout=timeout,
+            env=env,
+            inputs=inputs,
+        )
+    )
+
+
+def _narrowed_command(
+    template: str,
+    outcome: ValidationOutcome,
+    *,
+    timeout: Optional[float],
+    env: Optional[dict],
+    inputs: Sequence[str],
+) -> Optional[Callable[[str], ValidationOutcome]]:
+    command = _fill(
+        template, tests=list(outcome.failing_tests), files=list(outcome.failing_files)
+    )
+    if command is None:
+        return None
+
+    def validate_failing(worktree: str) -> ValidationOutcome:
+        return _run([command], worktree, timeout=timeout, env=env, shell=True)
+
     return _fingerprinted(
-        validate, "command", command=command, timeout=timeout, env=env, inputs=inputs
+        validate_failing,
+        "command-narrowed",
+        command=command,
+        timeout=timeout,
+        env=env,
+        inputs=inputs,
     )
 
 
@@ -637,11 +834,23 @@ def flake_tolerant(
             outcome = validate(worktree)
         return outcome
 
+    narrow = getattr(validate, NARROW_ATTR, None)
+    if narrow is not None:
+        # The narrowed check is retried too: a flake while narrowing would
+        # otherwise record a conflict the full, retried check never would.
+        def narrow_with_retries(outcome: ValidationOutcome):
+            narrowed = narrow(outcome)
+            return (
+                None if narrowed is None else flake_tolerant(narrowed, retries=retries)
+            )
+
+        setattr(validate_with_retries, NARROW_ATTR, narrow_with_retries)
+
     inner = fingerprint_of(validate)
     if inner is None:
         return validate_with_retries
-    return _fingerprinted(
-        validate_with_retries, "retried", inner=inner, retries=retries
+    return _bind_narrow(
+        _fingerprinted(validate_with_retries, "retried", inner=inner, retries=retries)
     )
 
 
@@ -671,6 +880,11 @@ class ValidationStage:
             recorded in ``failing_tests`` and the set still counts as good —
             for an advisory pass, such as a lint the project runs as a separate
             CI job rather than a gate.
+        narrow: A command template that reruns only what failed in this
+            stage, with ``{tests}`` and/or ``{files}``, e.g.
+            ``'pnpm vitest run {files}'`` (i2mint/mergeset#72). Without it a
+            narrowed check still stops after this stage when it is the one that
+            failed, but reruns it whole.
     """
 
     name: str
@@ -678,6 +892,11 @@ class ValidationStage:
     fingerprint: Optional[Callable[[str], str]] = None
     timeout: Optional[float] = None
     required: bool = True
+    narrow: Optional[str] = None
+
+    def __post_init__(self):
+        if self.narrow is not None:
+            check_narrow_template(self.narrow)
 
 
 def file_fingerprint(*paths: str) -> Callable[[str], str]:
@@ -724,7 +943,9 @@ def staged_validation(
     """
     done: Dict[str, Dict[str, str]] = {}
 
-    def validate(worktree: str) -> ValidationOutcome:
+    def run_stages(
+        stages: Sequence[ValidationStage], worktree: str
+    ) -> ValidationOutcome:
         started = time.time()
         failures: List[str] = []
         files: List[str] = []
@@ -771,22 +992,73 @@ def staged_validation(
             stages=runs,
         )
 
-    # A stage's own `fingerprint` is left out: it decides whether a setup step
-    # that already ran in this worktree runs again, not what the verdict is.
-    return _fingerprinted(
-        validate,
-        "staged",
-        stages=[
+    def validate(worktree: str) -> ValidationOutcome:
+        return run_stages(stages, worktree)
+
+    def spec_of(stage_list: Sequence[ValidationStage]) -> list:
+        # A stage's own `fingerprint` is left out: it decides whether a setup
+        # step that already ran in this worktree runs again, not the verdict.
+        return [
             [
                 s.name,
                 s.command,
                 _same_verdicts(timeout=s.timeout)["timeout"],
                 s.required,
             ]
-            for s in stages
-        ],
-        env=env,
-        inputs=inputs,
+            for s in stage_list
+        ]
+
+    def narrow(outcome: ValidationOutcome) -> Optional[Callable]:
+        """The stages up to the one that failed, that one narrowed if it can be (#72).
+
+        The setup stage's fingerprint cache is shared with the full check, so a
+        narrowed run in a reused worktree does not reinstall.
+        """
+        position = len(outcome.stages) - 1
+        if outcome.ok or position < 0 or position >= len(stages):
+            return None
+        failed = stages[position]
+        if failed.name != outcome.stages[position].name:
+            return None  # an outcome from some other sequence of stages
+        prefix = f"{failed.name}: "
+        tests = [
+            f[len(prefix) :]
+            for f in outcome.failing_tests
+            if f.startswith(prefix) and not f[len(prefix) :].startswith("<")
+        ]
+        command = (
+            _fill(failed.narrow, tests=tests, files=list(outcome.failing_files))
+            if failed.narrow
+            else None
+        )
+        narrowed = list(stages[:position]) + [
+            # Without the stage's own `fingerprint`: a narrowed run that passes
+            # must not mark the full stage as done in a reused worktree.
+            (
+                dataclasses.replace(failed, command=command, fingerprint=None)
+                if command
+                else failed
+            )
+        ]
+        if command is None and len(narrowed) == len(stages):
+            return None  # nothing narrower than the full check exists
+
+        def validate_failing(worktree: str) -> ValidationOutcome:
+            return run_stages(narrowed, worktree)
+
+        return _fingerprinted(
+            validate_failing,
+            "staged-narrowed",
+            stages=spec_of(narrowed),
+            env=env,
+            inputs=inputs,
+        )
+
+    setattr(validate, NARROW_ATTR, narrow)
+    return _bind_narrow(
+        _fingerprinted(
+            validate, "staged", stages=spec_of(stages), env=env, inputs=inputs
+        )
     )
 
 

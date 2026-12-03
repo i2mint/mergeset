@@ -921,6 +921,12 @@ def analyze_tiered(
     # one shared cache entry this design exists to prevent -- and since the
     # screen's log is passed explicitly below, `analyze` would ignore it in
     # silence. An argument that is quietly discarded is worse than one refused.
+    if analyze_kwargs.get("narrow_to_failing"):
+        raise MergesetError(
+            "narrow_to_failing is not supported with tiers yet: only the screen "
+            "would narrow, and the deeper tiers, where narrowing pays most, "
+            "would not. Run without tiers to narrow, or without narrowing."
+        )
     for reserved in ("validate", "log", "log_path"):
         if reserved in analyze_kwargs:
             raise MergesetError(
