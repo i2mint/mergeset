@@ -7,7 +7,8 @@ thing. These tests read the documents as an agent would and check each command
 against the CLI's own ``--help`` and each library call against the function's
 signature, so the documents cannot drift from the code without a red test.
 
-What is checked, in every document of :data:`AGENT_DOCS`:
+What is checked, in every document of :data:`AGENT_DOCS` (the skill, the
+analyst agent and the README):
 
 - every ``mergeset <subcommand> ...`` command, in a fenced block or an inline
   code span (line continuations joined): the subcommand exists, and every flag
@@ -42,6 +43,7 @@ REPO = Path(__file__).resolve().parent.parent
 AGENT_DOCS = [
     REPO / "mergeset" / "data" / "skills" / "mergeset" / "SKILL.md",
     REPO / ".claude" / "agents" / "mergeset-analyst.md",
+    REPO / "README.md",  # agents read it too, and copy its commands
 ]
 
 _EXTRA = [
@@ -52,7 +54,7 @@ _EXTRA = [
 
 _FENCE = re.compile(r"^```(\w*)\n(.*?)^```", re.M | re.S)
 _INLINE = re.compile(r"`([^`\n]+)`")
-_COMMAND = re.compile(r"\bmergeset\s+([a-z][a-z-]*)")
+_COMMAND = re.compile(r"(?<![/\w-])mergeset\s+([a-z][a-z-]*)")  # not a path like owner/mergeset
 _FLAG = re.compile(r"^--?[A-Za-z][\w-]*")
 
 

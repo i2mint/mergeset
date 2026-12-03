@@ -179,6 +179,23 @@ python -m mergeset prs OWNER/REPO --repo . \
 
 `--tier 'name:command'` is a tier that runs one command. A bare name (`unit` above) is the tier the `--validate-*` flags describe: stages compose *inside* a validator, tiers compose *across* validators. `--tier-cost` declares what an untimed tier costs per run, so it is not scheduled as if it were cheap; `--confirm-budget-seconds` and `--confirm-max-runs` bound what the deeper tiers may spend, admitting runs on the pessimistic estimate. `--must-include` also reports the best plan that keeps a given change, which is a different question from the maximal sets and is answered alongside them. The report says how deep validation got, what each tier spent, and whether each price was measured or declared. The library entry point is `analyze_tiered`.
 
+## Narrowing: rerun only what failed
+
+Once a set fails, finding the culprit means running the check again on smaller sets, and a full suite each time is mostly spent on tests that already passed. `--narrow-to-failing` makes the culprit search rerun only the failing tests (or the stages up to the failing one), and records a conflict only once the full check confirms it minimal. A narrowed check is used only if it fails on the set and passes on the base, and a narrowed run that fails differently counts as failing, never as passing. Narrowed verdicts have their own fingerprint and their own log.
+
+```bash
+# the default pytest validator needs no template
+python -m mergeset branches feat-a feat-b feat-c --base main --narrow-to-failing
+
+# any other runner: say how to rerun a subset, with {tests} and/or {files}
+python -m mergeset prs OWNER/REPO --repo . \
+    --validate-stage 'setup:pnpm install --frozen-lockfile' 'test:pnpm vitest run' \
+    --validate-narrow 'test:pnpm vitest run {files}' \
+    --narrow-to-failing
+```
+
+With `--validate-command`, give one template. In the library: `analyze(..., narrow_to_failing=True)`, with the template on `ValidationStage(..., narrow=...)` or `command_validation(..., narrow=...)`; `narrowed_validation` builds the narrowed check from a failed outcome. Not yet combined with `--tier` or `--merge-only`, and `--validate-narrow` without `--narrow-to-failing` is refused; with `--resolver` narrowing is off. Follow-ups: [#81](https://github.com/i2mint/mergeset/issues/81).
+
 ## Output
 
 - **Markdown report** — the merge plans first, then what stops the rest, then the evidence.
