@@ -1,0 +1,35 @@
+mergeset.collide
+================
+
+.. automodule:: mergeset.collide
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      CONFLICT
+      OVERLAP
+      STACKED
+      FilesOf
+      FETCH_TIMEOUT
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      collisions
+      declared_overlaps
+      describe
+      open_changes
+      pr_collisions
+      pr_number
+      report_json
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Collision
+      CollisionReport
+   

@@ -8,6 +8,9 @@
 
    .. autosummary::
    
+      collisions
+      declared_overlaps
+      pr_collisions
       analyze
       skills_dir
       install_skills
@@ -77,6 +80,8 @@
 
    .. autosummary::
    
+      Collision
+      CollisionReport
       Analysis
       TieredAnalysis
       Tier
@@ -114,6 +119,7 @@
    attribution
    base
    cli
+   collide
    cost
    gitops
    log

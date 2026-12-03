@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="lime" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>mergeset.cli - mergeset</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="mergeset.cost" href="mergeset.cost.html" /><link rel="prev" title="mergeset.base" href="mergeset.base.html" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>mergeset.cli - mergeset</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="mergeset.collide" href="mergeset.collide.html" /><link rel="prev" title="mergeset.base" href="mergeset.base.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
@@ -70,6 +70,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="mergeset.attribution.html">mergeset.attribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.base.html">mergeset.base</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">mergeset.cli</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.collide.html">mergeset.collide</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.cost.html">mergeset.cost</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.gitops.html">mergeset.gitops</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.log.html">mergeset.log</a></li>
@@ -102,6 +103,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.cli.AbortedReport"><code class="docutils literal notranslate"><span class="pre">AbortedReport</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.cli.EXIT_ABORTED"><code class="docutils literal notranslate"><span class="pre">EXIT_ABORTED</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.cli.branches"><code class="docutils literal notranslate"><span class="pre">branches()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.cli.collisions"><code class="docutils literal notranslate"><span class="pre">collisions()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.cli.install_skills"><code class="docutils literal notranslate"><span class="pre">install_skills()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.cli.main"><code class="docutils literal notranslate"><span class="pre">main()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.cli.prs"><code class="docutils literal notranslate"><span class="pre">prs()</span></code></a></li>
@@ -170,16 +172,19 @@ decide that <code class="docutils literal notranslate"><span class="pre">--max-s
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.cli.branches" title="mergeset.cli.branches"><code class="xref py py-obj docutils literal notranslate"><span class="pre">branches</span></code></a>(branch, *[, repo, base, ...])</p></td>
 <td><p>Find maximal mergeable sets among the given branches.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.cli.install_skills" title="mergeset.cli.install_skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">install_skills</span></code></a>([target, copy, overwrite])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.cli.collisions" title="mergeset.cli.collisions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">collisions</span></code></a>(repo_spec, pr, *[, repo, remote, ...])</p></td>
+<td><p>Which open pull requests one pull request collides with, and on which files.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.cli.install_skills" title="mergeset.cli.install_skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">install_skills</span></code></a>([target, copy, overwrite])</p></td>
 <td><p>Install the agent skill bundled in this package into an agent host.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.cli.main" title="mergeset.cli.main"><code class="xref py py-obj docutils literal notranslate"><span class="pre">main</span></code></a>([argv])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.cli.main" title="mergeset.cli.main"><code class="xref py py-obj docutils literal notranslate"><span class="pre">main</span></code></a>([argv])</p></td>
 <td><p>Entry point: project <code class="docutils literal notranslate"><span class="pre">_dispatch_funcs</span></code> onto a command line parser.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.cli.prs" title="mergeset.cli.prs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prs</span></code></a>(repo_spec, *[, repo, author, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.cli.prs" title="mergeset.cli.prs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prs</span></code></a>(repo_spec, *[, repo, author, ...])</p></td>
 <td><p>Find maximal mergeable sets among a repository's open pull requests.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.cli.show_log" title="mergeset.cli.show_log"><code class="xref py py-obj docutils literal notranslate"><span class="pre">show_log</span></code></a>(*[, log_path, repo])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.cli.show_log" title="mergeset.cli.show_log"><code class="xref py py-obj docutils literal notranslate"><span class="pre">show_log</span></code></a>(*[, log_path, repo])</p></td>
 <td><p>Print what the evaluation log already knows, without evaluating anything.</p></td>
 </tr>
 </tbody>
@@ -324,6 +329,30 @@ the resolver once, up front, instead of excluding it.</p></li>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="mergeset.cli.collisions">
+<span class="sig-prename descclassname"><span class="pre">mergeset.cli.</span></span><span class="sig-name descname"><span class="pre">collisions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo_spec</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pr</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'.'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">remote</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'origin'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">no_fetch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">json</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/cli.html#collisions"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.cli.collisions" title="Link to this definition">#</a></dt>
+<dd><p>Which open pull requests one pull request collides with, and on which files.</p>
+<p>A <code class="docutils literal notranslate"><span class="pre">conflict</span></code> is certain: merging both onto the base conflicts textually. An
+<code class="docutils literal notranslate"><span class="pre">overlap</span></code> shares files and merges cleanly, so the two may still interact.
+Every merge is chained through the base, in the object database: no checkout.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>repo_spec</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – GitHub <code class="docutils literal notranslate"><span class="pre">owner/name</span></code>.</p></li>
+<li><p><strong>pr</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – The pull request asking: its number, <code class="docutils literal notranslate"><span class="pre">#N</span></code> or url.</p></li>
+<li><p><strong>repo</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Local clone of <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code>.</p></li>
+<li><p><strong>remote</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – The remote of <code class="docutils literal notranslate"><span class="pre">repo</span></code> that is <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code>, not a fork of it.</p></li>
+<li><p><strong>no_fetch</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Do not fetch the base and the missing PR heads first.</p></li>
+<li><p><strong>json</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Print the report as JSON.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="mergeset.cli.install_skills">
 <span class="sig-prename descclassname"><span class="pre">mergeset.cli.</span></span><span class="sig-name descname"><span class="pre">install_skills</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">target</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'~/.claude/skills'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">copy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overwrite</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/cli.html#install_skills"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.cli.install_skills" title="Link to this definition">#</a></dt>
 <dd><p>Install the agent skill bundled in this package into an agent host.</p>
@@ -444,10 +473,10 @@ not a command that could pretend the log alone is enough.)</p>
         <span>Previous</span><div class="title">mergeset.base</div></div>
     </a>
   </div><div class="navigation-next">
-    <a href="mergeset.cost.html">
+    <a href="mergeset.collide.html">
       <div class="page-info">
         <span>Next</span>
-        <div class="title">mergeset.cost</div>
+        <div class="title">mergeset.collide</div>
       </div>
       <i class="i-lucide chevron-right"></i>
     </a>
@@ -472,7 +501,7 @@ not a command that could pretend the log alone is enough.)</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=b345ff55"></script>
+      <script src="../_static/documentation_options.js?v=78cc6f98"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

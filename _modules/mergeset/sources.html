@@ -67,6 +67,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.attribution.html">mergeset.attribution</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.base.html">mergeset.base</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.cli.html">mergeset.cli</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.collide.html">mergeset.collide</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.cost.html">mergeset.cost</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.gitops.html">mergeset.gitops</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.log.html">mergeset.log</a></li>
@@ -154,7 +155,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="23">
 </span><span data-line="24"><span class="c1">#: Fields worth asking `gh` for; anything else is noise in the report.</span>
 </span><span data-line="25"><span class="n">PR_FIELDS</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="26">    <span class="s2">"number,title,author,headRefName,baseRefName,isDraft,updatedAt,createdAt,"</span>
+</span><span data-line="26">    <span class="s2">"number,title,author,headRefName,headRefOid,baseRefName,isCrossRepository,isDraft,updatedAt,createdAt,"</span>
 </span><span data-line="27">    <span class="s2">"state,mergeable,statusCheckRollup,url,additions,deletions,changedFiles"</span>
 </span><span data-line="28"><span class="p">)</span>
 </span><span data-line="29">
@@ -242,147 +243,155 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="97">    <span class="n">state</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"open"</span><span class="p">,</span>
 </span><span data-line="98">    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100</span><span class="p">,</span>
 </span><span data-line="99">    <span class="n">extra_args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span data-line="100"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="101"><span class="w">    </span><span class="sd">"""Raw ``gh pr list`` records for ``repo_spec`` (``owner/name``)."""</span>
-</span><span data-line="102">    <span class="n">check_gh_capability</span><span class="p">()</span>
-</span><span data-line="103">    <span class="n">cmd</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="104">        <span class="s2">"gh"</span><span class="p">,</span>
-</span><span data-line="105">        <span class="s2">"pr"</span><span class="p">,</span>
-</span><span data-line="106">        <span class="s2">"list"</span><span class="p">,</span>
-</span><span data-line="107">        <span class="s2">"--repo"</span><span class="p">,</span>
-</span><span data-line="108">        <span class="n">repo_spec</span><span class="p">,</span>
-</span><span data-line="109">        <span class="s2">"--state"</span><span class="p">,</span>
-</span><span data-line="110">        <span class="n">state</span><span class="p">,</span>
-</span><span data-line="111">        <span class="s2">"--limit"</span><span class="p">,</span>
-</span><span data-line="112">        <span class="nb">str</span><span class="p">(</span><span class="n">limit</span><span class="p">),</span>
-</span><span data-line="113">        <span class="s2">"--json"</span><span class="p">,</span>
-</span><span data-line="114">        <span class="n">PR_FIELDS</span><span class="p">,</span>
-</span><span data-line="115">    <span class="p">]</span>
-</span><span data-line="116">    <span class="k">if</span> <span class="n">author</span><span class="p">:</span>
-</span><span data-line="117">        <span class="n">cmd</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--author"</span><span class="p">,</span> <span class="n">author</span><span class="p">]</span>
-</span><span data-line="118">    <span class="n">cmd</span> <span class="o">+=</span> <span class="nb">list</span><span class="p">(</span><span class="n">extra_args</span><span class="p">)</span>
-</span><span data-line="119">    <span class="n">proc</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="120">    <span class="k">if</span> <span class="n">proc</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span data-line="121">        <span class="k">raise</span> <span class="n">CapabilityError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"`gh pr list` failed: </span><span class="si">{</span><span class="n">proc</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="122">    <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">stdout</span> <span class="ow">or</span> <span class="s2">"[]"</span><span class="p">)</span></div>
+</span><span data-line="100">    <span class="n">timeout</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="101"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="102"><span class="w">    </span><span class="sd">"""Raw ``gh pr list`` records for ``repo_spec`` (``owner/name``).</span>
+</span><span data-line="103">
+</span><span data-line="104"><span class="sd">    ``timeout`` is the seconds ``gh`` may take; past it, a :class:`CapabilityError`.</span>
+</span><span data-line="105"><span class="sd">    """</span>
+</span><span data-line="106">    <span class="n">check_gh_capability</span><span class="p">()</span>
+</span><span data-line="107">    <span class="n">cmd</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="108">        <span class="s2">"gh"</span><span class="p">,</span>
+</span><span data-line="109">        <span class="s2">"pr"</span><span class="p">,</span>
+</span><span data-line="110">        <span class="s2">"list"</span><span class="p">,</span>
+</span><span data-line="111">        <span class="s2">"--repo"</span><span class="p">,</span>
+</span><span data-line="112">        <span class="n">repo_spec</span><span class="p">,</span>
+</span><span data-line="113">        <span class="s2">"--state"</span><span class="p">,</span>
+</span><span data-line="114">        <span class="n">state</span><span class="p">,</span>
+</span><span data-line="115">        <span class="s2">"--limit"</span><span class="p">,</span>
+</span><span data-line="116">        <span class="nb">str</span><span class="p">(</span><span class="n">limit</span><span class="p">),</span>
+</span><span data-line="117">        <span class="s2">"--json"</span><span class="p">,</span>
+</span><span data-line="118">        <span class="n">PR_FIELDS</span><span class="p">,</span>
+</span><span data-line="119">    <span class="p">]</span>
+</span><span data-line="120">    <span class="k">if</span> <span class="n">author</span><span class="p">:</span>
+</span><span data-line="121">        <span class="n">cmd</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--author"</span><span class="p">,</span> <span class="n">author</span><span class="p">]</span>
+</span><span data-line="122">    <span class="n">cmd</span> <span class="o">+=</span> <span class="nb">list</span><span class="p">(</span><span class="n">extra_args</span><span class="p">)</span>
+</span><span data-line="123">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="124">        <span class="n">proc</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
+</span><span data-line="125">    <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">:</span>
+</span><span data-line="126">        <span class="k">raise</span> <span class="n">CapabilityError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"`gh pr list` took longer than </span><span class="si">{</span><span class="n">timeout</span><span class="si">}</span><span class="s2">s"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span data-line="127">    <span class="k">if</span> <span class="n">proc</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span data-line="128">        <span class="k">raise</span> <span class="n">CapabilityError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"`gh pr list` failed: </span><span class="si">{</span><span class="n">proc</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="129">    <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">stdout</span> <span class="ow">or</span> <span class="s2">"[]"</span><span class="p">)</span></div>
 
-</span><span data-line="123">
-</span><span data-line="124">
+</span><span data-line="130">
+</span><span data-line="131">
 <div class="viewcode-block" id="pr_changes">
 <a class="viewcode-back" href="../../_autosummary/mergeset.sources.html#mergeset.pr_changes">[docs]</a>
-</span><span data-line="125"><span class="k">def</span><span class="w"> </span><span class="nf">pr_changes</span><span class="p">(</span>
-</span><span data-line="126">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="127">    <span class="n">pull_requests</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">dict</span><span class="p">],</span>
-</span><span data-line="128">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="129">    <span class="n">base</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="130">    <span class="n">ref_of</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">dict</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="131"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">Change</span><span class="p">]:</span>
-</span><span data-line="132"><span class="w">    </span><span class="sd">"""Turn ``gh pr list`` records into changes.</span>
-</span><span data-line="133">
-</span><span data-line="134"><span class="sd">    Args:</span>
-</span><span data-line="135"><span class="sd">        repo: Local clone the refs live in.</span>
-</span><span data-line="136"><span class="sd">        pull_requests: Records as produced by :func:`fetch_pull_requests`.</span>
-</span><span data-line="137"><span class="sd">        base: Override base for every change. Default: each PR's own base ref,</span>
-</span><span data-line="138"><span class="sd">            which is what makes stacked PRs visible rather than silently wrong.</span>
-</span><span data-line="139"><span class="sd">        ref_of: How to name a PR's head ref locally. Default ``origin/&lt;headRef&gt;``.</span>
-</span><span data-line="140"><span class="sd">    """</span>
-</span><span data-line="141">    <span class="n">ref_of</span> <span class="o">=</span> <span class="n">ref_of</span> <span class="ow">or</span> <span class="p">(</span><span class="k">lambda</span> <span class="n">pr</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"origin/</span><span class="si">{</span><span class="n">pr</span><span class="p">[</span><span class="s1">'headRefName'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="142">    <span class="k">for</span> <span class="n">pr</span> <span class="ow">in</span> <span class="n">pull_requests</span><span class="p">:</span>
-</span><span data-line="143">        <span class="n">checks</span> <span class="o">=</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"statusCheckRollup"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
-</span><span data-line="144">        <span class="k">yield</span> <span class="n">Change</span><span class="p">(</span>
-</span><span data-line="145">            <span class="nb">id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"pr</span><span class="si">{</span><span class="n">pr</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="146">            <span class="n">head</span><span class="o">=</span><span class="n">ref_of</span><span class="p">(</span><span class="n">pr</span><span class="p">),</span>
-</span><span data-line="147">            <span class="n">base</span><span class="o">=</span><span class="n">base</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"origin/</span><span class="si">{</span><span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'baseRefName'</span><span class="p">,</span><span class="w"> </span><span class="s1">'main'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="148">            <span class="n">source</span><span class="o">=</span><span class="s2">"pr"</span><span class="p">,</span>
-</span><span data-line="149">            <span class="n">meta</span><span class="o">=</span><span class="p">{</span>
-</span><span data-line="150">                <span class="s2">"number"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">),</span>
-</span><span data-line="151">                <span class="s2">"title"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">),</span>
-</span><span data-line="152">                <span class="s2">"author"</span><span class="p">:</span> <span class="p">(</span><span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"author"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"login"</span><span class="p">),</span>
-</span><span data-line="153">                <span class="s2">"url"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">),</span>
-</span><span data-line="154">                <span class="s2">"head_ref"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"headRefName"</span><span class="p">),</span>
-</span><span data-line="155">                <span class="s2">"base_ref"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"baseRefName"</span><span class="p">),</span>
-</span><span data-line="156">                <span class="s2">"draft"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"isDraft"</span><span class="p">),</span>
-</span><span data-line="157">                <span class="s2">"updated_at"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updatedAt"</span><span class="p">),</span>
-</span><span data-line="158">                <span class="s2">"state"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">),</span>
-</span><span data-line="159">                <span class="s2">"mergeable"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mergeable"</span><span class="p">),</span>
-</span><span data-line="160">                <span class="s2">"ci"</span><span class="p">:</span> <span class="n">_rollup_state</span><span class="p">(</span><span class="n">checks</span><span class="p">),</span>
-</span><span data-line="161">                <span class="s2">"additions"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"additions"</span><span class="p">),</span>
-</span><span data-line="162">                <span class="s2">"deletions"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deletions"</span><span class="p">),</span>
-</span><span data-line="163">                <span class="s2">"changed_files"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"changedFiles"</span><span class="p">),</span>
-</span><span data-line="164">            <span class="p">},</span>
-</span><span data-line="165">        <span class="p">)</span></div>
+</span><span data-line="132"><span class="k">def</span><span class="w"> </span><span class="nf">pr_changes</span><span class="p">(</span>
+</span><span data-line="133">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="134">    <span class="n">pull_requests</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">dict</span><span class="p">],</span>
+</span><span data-line="135">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="136">    <span class="n">base</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="137">    <span class="n">ref_of</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">dict</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="138"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">Change</span><span class="p">]:</span>
+</span><span data-line="139"><span class="w">    </span><span class="sd">"""Turn ``gh pr list`` records into changes.</span>
+</span><span data-line="140">
+</span><span data-line="141"><span class="sd">    Args:</span>
+</span><span data-line="142"><span class="sd">        repo: Local clone the refs live in.</span>
+</span><span data-line="143"><span class="sd">        pull_requests: Records as produced by :func:`fetch_pull_requests`.</span>
+</span><span data-line="144"><span class="sd">        base: Override base for every change. Default: each PR's own base ref,</span>
+</span><span data-line="145"><span class="sd">            which is what makes stacked PRs visible rather than silently wrong.</span>
+</span><span data-line="146"><span class="sd">        ref_of: How to name a PR's head ref locally. Default ``origin/&lt;headRef&gt;``.</span>
+</span><span data-line="147"><span class="sd">    """</span>
+</span><span data-line="148">    <span class="n">ref_of</span> <span class="o">=</span> <span class="n">ref_of</span> <span class="ow">or</span> <span class="p">(</span><span class="k">lambda</span> <span class="n">pr</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"origin/</span><span class="si">{</span><span class="n">pr</span><span class="p">[</span><span class="s1">'headRefName'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="149">    <span class="k">for</span> <span class="n">pr</span> <span class="ow">in</span> <span class="n">pull_requests</span><span class="p">:</span>
+</span><span data-line="150">        <span class="n">checks</span> <span class="o">=</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"statusCheckRollup"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
+</span><span data-line="151">        <span class="k">yield</span> <span class="n">Change</span><span class="p">(</span>
+</span><span data-line="152">            <span class="nb">id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"pr</span><span class="si">{</span><span class="n">pr</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="153">            <span class="n">head</span><span class="o">=</span><span class="n">ref_of</span><span class="p">(</span><span class="n">pr</span><span class="p">),</span>
+</span><span data-line="154">            <span class="n">base</span><span class="o">=</span><span class="n">base</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"origin/</span><span class="si">{</span><span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'baseRefName'</span><span class="p">,</span><span class="w"> </span><span class="s1">'main'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="155">            <span class="n">source</span><span class="o">=</span><span class="s2">"pr"</span><span class="p">,</span>
+</span><span data-line="156">            <span class="n">meta</span><span class="o">=</span><span class="p">{</span>
+</span><span data-line="157">                <span class="s2">"number"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"number"</span><span class="p">),</span>
+</span><span data-line="158">                <span class="s2">"title"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">),</span>
+</span><span data-line="159">                <span class="s2">"author"</span><span class="p">:</span> <span class="p">(</span><span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"author"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"login"</span><span class="p">),</span>
+</span><span data-line="160">                <span class="s2">"url"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">),</span>
+</span><span data-line="161">                <span class="s2">"head_ref"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"headRefName"</span><span class="p">),</span>
+</span><span data-line="162">                <span class="s2">"base_ref"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"baseRefName"</span><span class="p">),</span>
+</span><span data-line="163">                <span class="s2">"cross_repository"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"isCrossRepository"</span><span class="p">),</span>
+</span><span data-line="164">                <span class="s2">"draft"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"isDraft"</span><span class="p">),</span>
+</span><span data-line="165">                <span class="s2">"updated_at"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updatedAt"</span><span class="p">),</span>
+</span><span data-line="166">                <span class="s2">"state"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">),</span>
+</span><span data-line="167">                <span class="s2">"mergeable"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mergeable"</span><span class="p">),</span>
+</span><span data-line="168">                <span class="s2">"ci"</span><span class="p">:</span> <span class="n">_rollup_state</span><span class="p">(</span><span class="n">checks</span><span class="p">),</span>
+</span><span data-line="169">                <span class="s2">"additions"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"additions"</span><span class="p">),</span>
+</span><span data-line="170">                <span class="s2">"deletions"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deletions"</span><span class="p">),</span>
+</span><span data-line="171">                <span class="s2">"changed_files"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"changedFiles"</span><span class="p">),</span>
+</span><span data-line="172">            <span class="p">},</span>
+</span><span data-line="173">        <span class="p">)</span></div>
 
-</span><span data-line="166">
-</span><span data-line="167">
-</span><span data-line="168"><span class="k">def</span><span class="w"> </span><span class="nf">_rollup_state</span><span class="p">(</span><span class="n">checks</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="169"><span class="w">    </span><span class="sd">"""Reduce a ``statusCheckRollup`` to one word.</span>
-</span><span data-line="170">
-</span><span data-line="171"><span class="sd">    &gt;&gt;&gt; _rollup_state([{'conclusion': 'SUCCESS'}, {'conclusion': 'FAILURE'}])</span>
-</span><span data-line="172"><span class="sd">    'failure'</span>
-</span><span data-line="173"><span class="sd">    &gt;&gt;&gt; _rollup_state([]) is None</span>
-</span><span data-line="174"><span class="sd">    True</span>
-</span><span data-line="175"><span class="sd">    """</span>
-</span><span data-line="176">    <span class="k">if</span> <span class="ow">not</span> <span class="n">checks</span><span class="p">:</span>
-</span><span data-line="177">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="178">    <span class="n">states</span> <span class="o">=</span> <span class="p">{(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"conclusion"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">checks</span><span class="p">}</span>
-</span><span data-line="179">    <span class="k">if</span> <span class="p">{</span><span class="s2">"FAILURE"</span><span class="p">,</span> <span class="s2">"ERROR"</span><span class="p">,</span> <span class="s2">"TIMED_OUT"</span><span class="p">,</span> <span class="s2">"CANCELLED"</span><span class="p">}</span> <span class="o">&amp;</span> <span class="n">states</span><span class="p">:</span>
-</span><span data-line="180">        <span class="k">return</span> <span class="s2">"failure"</span>
-</span><span data-line="181">    <span class="k">if</span> <span class="p">{</span><span class="s2">"PENDING"</span><span class="p">,</span> <span class="s2">"IN_PROGRESS"</span><span class="p">,</span> <span class="s2">"QUEUED"</span><span class="p">,</span> <span class="s2">""</span><span class="p">}</span> <span class="o">&amp;</span> <span class="n">states</span><span class="p">:</span>
-</span><span data-line="182">        <span class="k">return</span> <span class="s2">"pending"</span>
-</span><span data-line="183">    <span class="k">return</span> <span class="s2">"success"</span>
-</span><span data-line="184">
-</span><span data-line="185">
+</span><span data-line="174">
+</span><span data-line="175">
+</span><span data-line="176"><span class="k">def</span><span class="w"> </span><span class="nf">_rollup_state</span><span class="p">(</span><span class="n">checks</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="177"><span class="w">    </span><span class="sd">"""Reduce a ``statusCheckRollup`` to one word.</span>
+</span><span data-line="178">
+</span><span data-line="179"><span class="sd">    &gt;&gt;&gt; _rollup_state([{'conclusion': 'SUCCESS'}, {'conclusion': 'FAILURE'}])</span>
+</span><span data-line="180"><span class="sd">    'failure'</span>
+</span><span data-line="181"><span class="sd">    &gt;&gt;&gt; _rollup_state([]) is None</span>
+</span><span data-line="182"><span class="sd">    True</span>
+</span><span data-line="183"><span class="sd">    """</span>
+</span><span data-line="184">    <span class="k">if</span> <span class="ow">not</span> <span class="n">checks</span><span class="p">:</span>
+</span><span data-line="185">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="186">    <span class="n">states</span> <span class="o">=</span> <span class="p">{(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"conclusion"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">checks</span><span class="p">}</span>
+</span><span data-line="187">    <span class="k">if</span> <span class="p">{</span><span class="s2">"FAILURE"</span><span class="p">,</span> <span class="s2">"ERROR"</span><span class="p">,</span> <span class="s2">"TIMED_OUT"</span><span class="p">,</span> <span class="s2">"CANCELLED"</span><span class="p">}</span> <span class="o">&amp;</span> <span class="n">states</span><span class="p">:</span>
+</span><span data-line="188">        <span class="k">return</span> <span class="s2">"failure"</span>
+</span><span data-line="189">    <span class="k">if</span> <span class="p">{</span><span class="s2">"PENDING"</span><span class="p">,</span> <span class="s2">"IN_PROGRESS"</span><span class="p">,</span> <span class="s2">"QUEUED"</span><span class="p">,</span> <span class="s2">""</span><span class="p">}</span> <span class="o">&amp;</span> <span class="n">states</span><span class="p">:</span>
+</span><span data-line="190">        <span class="k">return</span> <span class="s2">"pending"</span>
+</span><span data-line="191">    <span class="k">return</span> <span class="s2">"success"</span>
+</span><span data-line="192">
+</span><span data-line="193">
 <div class="viewcode-block" id="detect_stacks">
 <a class="viewcode-back" href="../../_autosummary/mergeset.sources.html#mergeset.detect_stacks">[docs]</a>
-</span><span data-line="186"><span class="k">def</span><span class="w"> </span><span class="nf">detect_stacks</span><span class="p">(</span><span class="n">changes</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Change</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="187"><span class="w">    </span><span class="sd">"""Map change id -&gt; the change id it is stacked on, for PR stacks.</span>
-</span><span data-line="188">
-</span><span data-line="189"><span class="sd">    A PR whose base ref is another candidate's head ref is *stacked*: only</span>
-</span><span data-line="190"><span class="sd">    prefixes of the chain make sense as a merge set, because the child contains</span>
-</span><span data-line="191"><span class="sd">    the parent. Recorded so the report can say so and the solver can be told.</span>
-</span><span data-line="192">
-</span><span data-line="193"><span class="sd">    &gt;&gt;&gt; a = Change(id='pr1', head='origin/a', base='origin/main', source='pr',</span>
-</span><span data-line="194"><span class="sd">    ...            meta={'head_ref': 'a', 'base_ref': 'main'})</span>
-</span><span data-line="195"><span class="sd">    &gt;&gt;&gt; b = Change(id='pr2', head='origin/b', base='origin/a', source='pr',</span>
-</span><span data-line="196"><span class="sd">    ...            meta={'head_ref': 'b', 'base_ref': 'a'})</span>
-</span><span data-line="197"><span class="sd">    &gt;&gt;&gt; detect_stacks([a, b])</span>
-</span><span data-line="198"><span class="sd">    {'pr2': 'pr1'}</span>
-</span><span data-line="199"><span class="sd">    """</span>
-</span><span data-line="200">    <span class="n">by_head_ref</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="201">        <span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"head_ref"</span><span class="p">):</span> <span class="n">c</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">changes</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"head_ref"</span><span class="p">)</span>
-</span><span data-line="202">    <span class="p">}</span>
-</span><span data-line="203">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="204">        <span class="n">c</span><span class="o">.</span><span class="n">id</span><span class="p">:</span> <span class="n">by_head_ref</span><span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="p">[</span><span class="s2">"base_ref"</span><span class="p">]]</span>
-</span><span data-line="205">        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">changes</span>
-</span><span data-line="206">        <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"base_ref"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">by_head_ref</span>
-</span><span data-line="207">        <span class="ow">and</span> <span class="n">by_head_ref</span><span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="p">[</span><span class="s2">"base_ref"</span><span class="p">]]</span> <span class="o">!=</span> <span class="n">c</span><span class="o">.</span><span class="n">id</span>
-</span><span data-line="208">    <span class="p">}</span></div>
+</span><span data-line="194"><span class="k">def</span><span class="w"> </span><span class="nf">detect_stacks</span><span class="p">(</span><span class="n">changes</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Change</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="195"><span class="w">    </span><span class="sd">"""Map change id -&gt; the change id it is stacked on, for PR stacks.</span>
+</span><span data-line="196">
+</span><span data-line="197"><span class="sd">    A PR whose base ref is another candidate's head ref is *stacked*: only</span>
+</span><span data-line="198"><span class="sd">    prefixes of the chain make sense as a merge set, because the child contains</span>
+</span><span data-line="199"><span class="sd">    the parent. Recorded so the report can say so and the solver can be told.</span>
+</span><span data-line="200">
+</span><span data-line="201"><span class="sd">    &gt;&gt;&gt; a = Change(id='pr1', head='origin/a', base='origin/main', source='pr',</span>
+</span><span data-line="202"><span class="sd">    ...            meta={'head_ref': 'a', 'base_ref': 'main'})</span>
+</span><span data-line="203"><span class="sd">    &gt;&gt;&gt; b = Change(id='pr2', head='origin/b', base='origin/a', source='pr',</span>
+</span><span data-line="204"><span class="sd">    ...            meta={'head_ref': 'b', 'base_ref': 'a'})</span>
+</span><span data-line="205"><span class="sd">    &gt;&gt;&gt; detect_stacks([a, b])</span>
+</span><span data-line="206"><span class="sd">    {'pr2': 'pr1'}</span>
+</span><span data-line="207"><span class="sd">    """</span>
+</span><span data-line="208">    <span class="n">by_head_ref</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="209">        <span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"head_ref"</span><span class="p">):</span> <span class="n">c</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">changes</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"head_ref"</span><span class="p">)</span>
+</span><span data-line="210">    <span class="p">}</span>
+</span><span data-line="211">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="212">        <span class="n">c</span><span class="o">.</span><span class="n">id</span><span class="p">:</span> <span class="n">by_head_ref</span><span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="p">[</span><span class="s2">"base_ref"</span><span class="p">]]</span>
+</span><span data-line="213">        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">changes</span>
+</span><span data-line="214">        <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"base_ref"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">by_head_ref</span>
+</span><span data-line="215">        <span class="ow">and</span> <span class="n">by_head_ref</span><span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="p">[</span><span class="s2">"base_ref"</span><span class="p">]]</span> <span class="o">!=</span> <span class="n">c</span><span class="o">.</span><span class="n">id</span>
+</span><span data-line="216">    <span class="p">}</span></div>
 
-</span><span data-line="209">
-</span><span data-line="210">
+</span><span data-line="217">
+</span><span data-line="218">
 <div class="viewcode-block" id="size_weight">
 <a class="viewcode-back" href="../../_autosummary/mergeset.sources.html#mergeset.size_weight">[docs]</a>
-</span><span data-line="211"><span class="k">def</span><span class="w"> </span><span class="nf">size_weight</span><span class="p">(</span><span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">change</span><span class="p">:</span> <span class="n">Change</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span data-line="212"><span class="w">    </span><span class="sd">"""Default weight: how much it costs to drop this change.</span>
-</span><span data-line="213">
-</span><span data-line="214"><span class="sd">    Bigger changes are worth more (dropping a 900-line PR wastes more work than</span>
-</span><span data-line="215"><span class="sd">    dropping a typo fix), so the weighted hitting set prefers to drop the small</span>
-</span><span data-line="216"><span class="sd">    ones. ``log``-shaped so one huge branch does not dominate everything.</span>
-</span><span data-line="217">
-</span><span data-line="218"><span class="sd">    Override with any ``Change -&gt; float``; PR metadata (priority labels,</span>
-</span><span data-line="219"><span class="sd">    author, age) is right there in ``change.meta`` for the taking.</span>
-</span><span data-line="220"><span class="sd">    """</span>
-</span><span data-line="221">    <span class="kn">from</span><span class="w"> </span><span class="nn">math</span><span class="w"> </span><span class="kn">import</span> <span class="n">log1p</span>
-</span><span data-line="222">
-</span><span data-line="223">    <span class="n">added</span> <span class="o">=</span> <span class="n">change</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"additions"</span><span class="p">)</span>
-</span><span data-line="224">    <span class="n">deleted</span> <span class="o">=</span> <span class="n">change</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deletions"</span><span class="p">)</span>
-</span><span data-line="225">    <span class="k">if</span> <span class="n">added</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="226">        <span class="n">stat</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"diff"</span><span class="p">,</span> <span class="s2">"--shortstat"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">change</span><span class="o">.</span><span class="n">base</span><span class="si">}</span><span class="s2">...</span><span class="si">{</span><span class="n">change</span><span class="o">.</span><span class="n">head</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">stdout</span>
-</span><span data-line="227">        <span class="n">numbers</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">stat</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">","</span><span class="p">,</span> <span class="s2">" "</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()]</span>
-</span><span data-line="228">        <span class="n">size</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">numbers</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">numbers</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">numbers</span><span class="p">)</span>
-</span><span data-line="229">    <span class="k">else</span><span class="p">:</span>
-</span><span data-line="230">        <span class="n">size</span> <span class="o">=</span> <span class="p">(</span><span class="n">added</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="n">deleted</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
-</span><span data-line="231">    <span class="k">return</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="n">log1p</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">size</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span></div>
+</span><span data-line="219"><span class="k">def</span><span class="w"> </span><span class="nf">size_weight</span><span class="p">(</span><span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">change</span><span class="p">:</span> <span class="n">Change</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span data-line="220"><span class="w">    </span><span class="sd">"""Default weight: how much it costs to drop this change.</span>
+</span><span data-line="221">
+</span><span data-line="222"><span class="sd">    Bigger changes are worth more (dropping a 900-line PR wastes more work than</span>
+</span><span data-line="223"><span class="sd">    dropping a typo fix), so the weighted hitting set prefers to drop the small</span>
+</span><span data-line="224"><span class="sd">    ones. ``log``-shaped so one huge branch does not dominate everything.</span>
+</span><span data-line="225">
+</span><span data-line="226"><span class="sd">    Override with any ``Change -&gt; float``; PR metadata (priority labels,</span>
+</span><span data-line="227"><span class="sd">    author, age) is right there in ``change.meta`` for the taking.</span>
+</span><span data-line="228"><span class="sd">    """</span>
+</span><span data-line="229">    <span class="kn">from</span><span class="w"> </span><span class="nn">math</span><span class="w"> </span><span class="kn">import</span> <span class="n">log1p</span>
+</span><span data-line="230">
+</span><span data-line="231">    <span class="n">added</span> <span class="o">=</span> <span class="n">change</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"additions"</span><span class="p">)</span>
+</span><span data-line="232">    <span class="n">deleted</span> <span class="o">=</span> <span class="n">change</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deletions"</span><span class="p">)</span>
+</span><span data-line="233">    <span class="k">if</span> <span class="n">added</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="234">        <span class="n">stat</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"diff"</span><span class="p">,</span> <span class="s2">"--shortstat"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">change</span><span class="o">.</span><span class="n">base</span><span class="si">}</span><span class="s2">...</span><span class="si">{</span><span class="n">change</span><span class="o">.</span><span class="n">head</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">stdout</span>
+</span><span data-line="235">        <span class="n">numbers</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">stat</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">","</span><span class="p">,</span> <span class="s2">" "</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()]</span>
+</span><span data-line="236">        <span class="n">size</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">numbers</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">numbers</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">numbers</span><span class="p">)</span>
+</span><span data-line="237">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="238">        <span class="n">size</span> <span class="o">=</span> <span class="p">(</span><span class="n">added</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="n">deleted</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
+</span><span data-line="239">    <span class="k">return</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="n">log1p</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">size</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -411,7 +420,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=b345ff55"></script>
+      <script src="../../_static/documentation_options.js?v=78cc6f98"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

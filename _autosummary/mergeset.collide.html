@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="lime" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>mergeset.collide - mergeset</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="mergeset.cost" href="mergeset.cost.html" /><link rel="prev" title="mergeset.cli" href="mergeset.cli.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="mergeset.collide"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="mergeset.collide.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>mergeset</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/i2mint/mergeset" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="mergeset.html">mergeset</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="mergeset.analysis.html">mergeset.analysis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.attribution.html">mergeset.attribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.base.html">mergeset.base</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.cli.html">mergeset.cli</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">mergeset.collide</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.cost.html">mergeset.cost</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.gitops.html">mergeset.gitops</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.log.html">mergeset.log</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.oracle.html">mergeset.oracle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.report.html">mergeset.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.skills.html">mergeset.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.solve.html">mergeset.solve</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.sources.html">mergeset.sources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.stacks.html">mergeset.stacks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.storage.html">mergeset.storage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.tiers.html">mergeset.tiers</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.validation.html">mergeset.validation</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#mergeset.collide.CONFLICT"><code class="docutils literal notranslate"><span class="pre">CONFLICT</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.collide.Collision"><code class="docutils literal notranslate"><span class="pre">Collision</span></code></a><ul>
+<li><a class="reference internal" href="#mergeset.collide.Collision.to_jdict"><code class="docutils literal notranslate"><span class="pre">Collision.to_jdict()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#mergeset.collide.CollisionReport"><code class="docutils literal notranslate"><span class="pre">CollisionReport</span></code></a><ul>
+<li><a class="reference internal" href="#mergeset.collide.CollisionReport.conflicts"><code class="docutils literal notranslate"><span class="pre">CollisionReport.conflicts</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.collide.CollisionReport.overlaps"><code class="docutils literal notranslate"><span class="pre">CollisionReport.overlaps</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.collide.CollisionReport.to_jdict"><code class="docutils literal notranslate"><span class="pre">CollisionReport.to_jdict()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#mergeset.collide.FETCH_TIMEOUT"><code class="docutils literal notranslate"><span class="pre">FETCH_TIMEOUT</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.collide.FilesOf"><code class="docutils literal notranslate"><span class="pre">FilesOf</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.collide.OVERLAP"><code class="docutils literal notranslate"><span class="pre">OVERLAP</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.collide.STACKED"><code class="docutils literal notranslate"><span class="pre">STACKED</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.collide.collisions"><code class="docutils literal notranslate"><span class="pre">collisions()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.collide.declared_overlaps"><code class="docutils literal notranslate"><span class="pre">declared_overlaps()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.collide.describe"><code class="docutils literal notranslate"><span class="pre">describe()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.collide.open_changes"><code class="docutils literal notranslate"><span class="pre">open_changes()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.collide.pr_collisions"><code class="docutils literal notranslate"><span class="pre">pr_collisions()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.collide.pr_number"><code class="docutils literal notranslate"><span class="pre">pr_number()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.collide.report_json"><code class="docutils literal notranslate"><span class="pre">report_json()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">mergeset</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="mergeset.html"><span itemprop="name">mergeset</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">mergeset.collide</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-mergeset.collide">
+<span id="mergeset-collide"></span><h1>mergeset.collide<a class="headerlink" href="#module-mergeset.collide" title="Link to this heading">#</a></h1>
+<p>Collisions: which other changes one change will run into, and on which files.</p>
+<p>The question a change asks when it opens, before anyone has merged anything: *of
+the other changes in flight on this repository, which will I collide with?* Two
+answers are told apart, because one is a fact and the other a warning:</p>
+<ul class="simple">
+<li><p><strong>conflict</strong> (certain): merging both onto the base is a textual conflict.
+<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">merge-tree</span> <span class="pre">--write-tree</span></code> says so, and names the files.</p></li>
+<li><p><strong>overlap</strong> (may interact): both change the same files and yet merge cleanly.
+Nothing textual stops them; whether the result still works is for a test to
+say (the semantic conflicts the README warns about).</p></li>
+</ul>
+<p>Every merge is chained through the base (<a class="reference internal" href="mergeset.gitops.html#mergeset.gitops.merge_sequence" title="mergeset.gitops.merge_sequence"><code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.gitops.merge_sequence()</span></code></a>,
+ADR 0013), never <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">merge-tree</span> <span class="pre">A</span> <span class="pre">B</span></code>, so a stale change does not manufacture
+conflicts out of the base’s own history. No worktree and no checkout: a pair costs
+two <code class="docutils literal notranslate"><span class="pre">merge-tree</span></code> calls of a few milliseconds.</p>
+<p>The cases a pairwise answer cannot honestly give are said, not guessed:</p>
+<ul class="simple">
+<li><p>the change does not merge onto its base by itself (<code class="docutils literal notranslate"><span class="pre">base_conflict</span></code>): every
+pairwise conflict would be its own, so only overlaps are reported;</p></li>
+<li><p>the other change does not merge onto the base by itself: its collision with this
+one is reported as an overlap with a note, never as a conflict it may not cause;</p></li>
+<li><p>the two are stacked (one contains the other): they share files by construction,
+so the pair is skipped, with the reason;</p></li>
+<li><p>the other change targets a different base: skipped, with the reason;</p></li>
+<li><p>the other change’s commits cannot be read: skipped, with the reason, and the
+rest of the answer stands.</p></li>
+</ul>
+<p>Three callers share this oracle: a warning when a change opens (crowsnest#305),
+an overlap check before work is dispatched, from the files a session declares it
+will touch (<a class="reference internal" href="#mergeset.collide.declared_overlaps" title="mergeset.collide.declared_overlaps"><code class="xref py py-func docutils literal notranslate"><span class="pre">declared_overlaps()</span></code></a>, crowsnest#306), and a standing lander that
+orders its queue (crowsnest#304).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">Collision</span><span class="p">(</span><span class="s1">'pr7'</span><span class="p">,</span> <span class="n">CONFLICT</span><span class="p">,</span> <span class="p">(</span><span class="s1">'a.py'</span><span class="p">,),</span> <span class="p">(</span><span class="s1">'a.py'</span><span class="p">,</span> <span class="s1">'b.py'</span><span class="p">))</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">()[</span><span class="s1">'kind'</span><span class="p">]</span>
+</span><span data-line="2"><span class="go">'conflict'</span>
+</span></pre></div>
+</div>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.collide.CONFLICT" title="mergeset.collide.CONFLICT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONFLICT</span></code></a></p></td>
+<td><p>certain.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.collide.OVERLAP" title="mergeset.collide.OVERLAP"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OVERLAP</span></code></a></p></td>
+<td><p>they may interact.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.collide.STACKED" title="mergeset.collide.STACKED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STACKED</span></code></a></p></td>
+<td><p>Why a pair was not compared (the values of <code class="xref py py-attr docutils literal notranslate"><span class="pre">CollisionReport.skipped</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.collide.FilesOf" title="mergeset.collide.FilesOf"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FilesOf</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(repo,</span> <span class="pre">base,</span> <span class="pre">head)</span> <span class="pre">-&gt;</span> <span class="pre">[path]</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.collide.FETCH_TIMEOUT" title="mergeset.collide.FETCH_TIMEOUT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FETCH_TIMEOUT</span></code></a></p></td>
+<td><p>Seconds a <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">fetch</span></code> may take before <a class="reference internal" href="#mergeset.collide.pr_collisions" title="mergeset.collide.pr_collisions"><code class="xref py py-func docutils literal notranslate"><span class="pre">pr_collisions()</span></code></a> gives up on it.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.collide.collisions" title="mergeset.collide.collisions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">collisions</span></code></a>(repo, change, others, *[, base, ...])</p></td>
+<td><p>Which of <code class="docutils literal notranslate"><span class="pre">others</span></code> <code class="docutils literal notranslate"><span class="pre">change</span></code> collides with, and on which files.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.collide.declared_overlaps" title="mergeset.collide.declared_overlaps"><code class="xref py py-obj docutils literal notranslate"><span class="pre">declared_overlaps</span></code></a>(repo, files, others, *[, ...])</p></td>
+<td><p>The changes in flight that touch any of <code class="docutils literal notranslate"><span class="pre">files</span></code>: work not yet written.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.collide.describe" title="mergeset.collide.describe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">describe</span></code></a>(report, *[, max_files])</p></td>
+<td><p>The report as a few plain lines, for a person or a session to read.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.collide.open_changes" title="mergeset.collide.open_changes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">open_changes</span></code></a>(repo_spec, *[, repo, fetch, ...])</p></td>
+<td><p>The open PRs of <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code> as changes whose commits are in <code class="docutils literal notranslate"><span class="pre">repo</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.collide.pr_collisions" title="mergeset.collide.pr_collisions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pr_collisions</span></code></a>(repo_spec, number, *[, repo, ...])</p></td>
+<td><p><a class="reference internal" href="#mergeset.collide.collisions" title="mergeset.collide.collisions"><code class="xref py py-func docutils literal notranslate"><span class="pre">collisions()</span></code></a> for one open PR of <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code> against the others open.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.collide.pr_number" title="mergeset.collide.pr_number"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pr_number</span></code></a>(spec)</p></td>
+<td><p>The PR number in <code class="docutils literal notranslate"><span class="pre">spec</span></code>: <code class="docutils literal notranslate"><span class="pre">12</span></code>, <code class="docutils literal notranslate"><span class="pre">'#12'</span></code>, or a PR url.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.collide.report_json" title="mergeset.collide.report_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report_json</span></code></a>(report)</p></td>
+<td><p>The report as a JSON string.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Classes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.collide.Collision" title="mergeset.collide.Collision"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Collision</span></code></a>(other, kind, files[, shared, ...])</p></td>
+<td><p>One other change this change will run into.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.collide.CollisionReport" title="mergeset.collide.CollisionReport"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CollisionReport</span></code></a>(change, base, files[, ...])</p></td>
+<td><p>What <a class="reference internal" href="#mergeset.collide.collisions" title="mergeset.collide.collisions"><code class="xref py py-func docutils literal notranslate"><span class="pre">collisions()</span></code></a> found for one change.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.collide.CONFLICT">
+<span class="sig-prename descclassname"><span class="pre">mergeset.collide.</span></span><span class="sig-name descname"><span class="pre">CONFLICT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'conflict'</span></span><a class="headerlink" href="#mergeset.collide.CONFLICT" title="Link to this definition">#</a></dt>
+<dd><p>certain.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Merging both onto the base is a textual conflict</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="mergeset.collide.Collision">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.collide.</span></span><span class="sig-name descname"><span class="pre">Collision</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">other</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">files</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shared</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">note</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">meta</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/collide.html#Collision"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.collide.Collision" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>One other change this change will run into.</p>
+<p><code class="docutils literal notranslate"><span class="pre">files</span></code> is what to look at: the conflicted paths for a <code class="docutils literal notranslate"><span class="pre">conflict</span></code> (git’s
+own list), the shared paths for an <code class="docutils literal notranslate"><span class="pre">overlap</span></code>. <code class="docutils literal notranslate"><span class="pre">shared</span></code> is every path both
+change, whichever the kind. <code class="docutils literal notranslate"><span class="pre">note</span></code> says when a verdict is weaker than its
+kind suggests. <code class="docutils literal notranslate"><span class="pre">meta</span></code> is the other change’s source metadata (a PR’s number,
+url, author and head ref).</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.collide.Collision.to_jdict">
+<span class="sig-name descname"><span class="pre">to_jdict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/collide.html#Collision.to_jdict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.collide.Collision.to_jdict" title="Link to this definition">#</a></dt>
+<dd><p>JSON-able view.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="mergeset.collide.CollisionReport">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.collide.</span></span><span class="sig-name descname"><span class="pre">CollisionReport</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">change</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">files</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">collisions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base_conflict</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skipped</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">meta</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/collide.html#CollisionReport"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.collide.CollisionReport" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>What <a class="reference internal" href="#mergeset.collide.collisions" title="mergeset.collide.collisions"><code class="xref py py-func docutils literal notranslate"><span class="pre">collisions()</span></code></a> found for one change.</p>
+<p><code class="docutils literal notranslate"><span class="pre">base_conflict</span></code> is <code class="docutils literal notranslate"><span class="pre">None</span></code> when the change merges onto its base by itself,
+else the files it conflicts on (it needs an update before any pairwise
+conflict can be told). <code class="docutils literal notranslate"><span class="pre">skipped</span></code> maps the other changes that were not
+compared to the reason.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="mergeset.collide.CollisionReport.conflicts">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">conflicts</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><span class="pre">Tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#mergeset.collide.Collision" title="mergeset.collide.Collision"><span class="pre">Collision</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#mergeset.collide.CollisionReport.conflicts" title="Link to this definition">#</a></dt>
+<dd><p>The certain ones.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="mergeset.collide.CollisionReport.overlaps">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">overlaps</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><span class="pre">Tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#mergeset.collide.Collision" title="mergeset.collide.Collision"><span class="pre">Collision</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#mergeset.collide.CollisionReport.overlaps" title="Link to this definition">#</a></dt>
+<dd><p>The ones that may interact.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.collide.CollisionReport.to_jdict">
+<span class="sig-name descname"><span class="pre">to_jdict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/collide.html#CollisionReport.to_jdict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.collide.CollisionReport.to_jdict" title="Link to this definition">#</a></dt>
+<dd><p>JSON-able view.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.collide.FETCH_TIMEOUT">
+<span class="sig-prename descclassname"><span class="pre">mergeset.collide.</span></span><span class="sig-name descname"><span class="pre">FETCH_TIMEOUT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">60.0</span></span><a class="headerlink" href="#mergeset.collide.FETCH_TIMEOUT" title="Link to this definition">#</a></dt>
+<dd><p>Seconds a <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">fetch</span></code> may take before <a class="reference internal" href="#mergeset.collide.pr_collisions" title="mergeset.collide.pr_collisions"><code class="xref py py-func docutils literal notranslate"><span class="pre">pr_collisions()</span></code></a> gives up on it.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.collide.FilesOf">
+<span class="sig-prename descclassname"><span class="pre">mergeset.collide.</span></span><span class="sig-name descname"><span class="pre">FilesOf</span></span><a class="headerlink" href="#mergeset.collide.FilesOf" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(repo,</span> <span class="pre">base,</span> <span class="pre">head)</span> <span class="pre">-&gt;</span> <span class="pre">[path]</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>What a change’s files are read with</p>
+</dd>
+</dl>
+<p>alias of <code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.collide.OVERLAP">
+<span class="sig-prename descclassname"><span class="pre">mergeset.collide.</span></span><span class="sig-name descname"><span class="pre">OVERLAP</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'overlap'</span></span><a class="headerlink" href="#mergeset.collide.OVERLAP" title="Link to this definition">#</a></dt>
+<dd><p>they may interact.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Both change the same files and merge cleanly</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.collide.STACKED">
+<span class="sig-prename descclassname"><span class="pre">mergeset.collide.</span></span><span class="sig-name descname"><span class="pre">STACKED</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'stacked:</span> <span class="pre">one</span> <span class="pre">contains</span> <span class="pre">the</span> <span class="pre">other'</span></span><a class="headerlink" href="#mergeset.collide.STACKED" title="Link to this definition">#</a></dt>
+<dd><p>Why a pair was not compared (the values of <code class="xref py py-attr docutils literal notranslate"><span class="pre">CollisionReport.skipped</span></code>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.collide.collisions">
+<span class="sig-prename descclassname"><span class="pre">mergeset.collide.</span></span><span class="sig-name descname"><span class="pre">collisions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">change</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">others</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">files_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">changed_files&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deadline</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/collide.html#collisions"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.collide.collisions" title="Link to this definition">#</a></dt>
+<dd><p>Which of <code class="docutils literal notranslate"><span class="pre">others</span></code> <code class="docutils literal notranslate"><span class="pre">change</span></code> collides with, and on which files.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>repo</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – The clone holding every change’s commits and the base.</p></li>
+<li><p><strong>change</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="mergeset.base.html#mergeset.base.Change" title="mergeset.base.Change"><code class="xref py py-class docutils literal notranslate"><span class="pre">Change</span></code></a></span>) – The change asking (a PR that just opened, a branch just pushed).</p></li>
+<li><p><strong>others</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterable</span></code></a>[<a class="reference internal" href="mergeset.base.html#mergeset.base.Change" title="mergeset.base.Change"><code class="xref py py-class docutils literal notranslate"><span class="pre">Change</span></code></a>]</span>) – The other changes in flight; <code class="docutils literal notranslate"><span class="pre">change</span></code> itself is ignored if listed.</p></li>
+<li><p><strong>base</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – The base to merge onto, for every change. Default: <code class="docutils literal notranslate"><span class="pre">change.base</span></code>,
+and another change is compared only if its own base is the same commit.</p></li>
+<li><p><strong>files_of</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span>) – How a change’s files are read, <code class="docutils literal notranslate"><span class="pre">(repo,</span> <span class="pre">base,</span> <span class="pre">head)</span> <span class="pre">-&gt;</span> <span class="pre">paths</span></code>.
+Default: <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">diff</span> <span class="pre">--name-only</span> <span class="pre">base...head</span></code>.</p></li>
+<li><p><strong>deadline</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a>]</span>) – A <code class="docutils literal notranslate"><span class="pre">time.monotonic()</span></code> value; the others not compared by then are
+skipped as <code class="xref py py-data docutils literal notranslate"><span class="pre">OUT_OF_TIME</span></code>, so a caller with a budget gets a partial
+answer rather than none.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#mergeset.collide.CollisionReport" title="mergeset.collide.CollisionReport"><code class="xref py py-class docutils literal notranslate"><span class="pre">CollisionReport</span></code></a></span></p>
+</dd>
+</dl>
+<p>Raises <a class="reference internal" href="mergeset.base.html#mergeset.base.CapabilityError" title="mergeset.base.CapabilityError"><code class="xref py py-class docutils literal notranslate"><span class="pre">CapabilityError</span></code></a> when the base or <code class="docutils literal notranslate"><span class="pre">change</span></code> itself
+cannot be read; an <em>other</em> change that cannot be read is skipped as
+<code class="xref py py-data docutils literal notranslate"><span class="pre">UNREADABLE</span></code>. Conflicts come first, then overlaps, each in the order
+<code class="docutils literal notranslate"><span class="pre">others</span></code> gave them.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.collide.declared_overlaps">
+<span class="sig-prename descclassname"><span class="pre">mergeset.collide.</span></span><span class="sig-name descname"><span class="pre">declared_overlaps</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">files</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">others</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">files_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">changed_files&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/collide.html#declared_overlaps"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.collide.declared_overlaps" title="Link to this definition">#</a></dt>
+<dd><p>The changes in flight that touch any of <code class="docutils literal notranslate"><span class="pre">files</span></code>: work not yet written.</p>
+<p>For a change that has no commits yet (a task about to be dispatched, from the
+files it declares it will touch), only overlap can be known. Each other change
+is read against <code class="docutils literal notranslate"><span class="pre">base</span></code> (default: its own base).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference internal" href="#mergeset.collide.Collision" title="mergeset.collide.Collision"><code class="xref py py-class docutils literal notranslate"><span class="pre">Collision</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.collide.describe">
+<span class="sig-prename descclassname"><span class="pre">mergeset.collide.</span></span><span class="sig-name descname"><span class="pre">describe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">report</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_files</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/collide.html#describe"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.collide.describe" title="Link to this definition">#</a></dt>
+<dd><p>The report as a few plain lines, for a person or a session to read.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">describe</span><span class="p">(</span><span class="n">CollisionReport</span><span class="p">(</span><span class="s1">'pr1'</span><span class="p">,</span> <span class="s1">'abc'</span><span class="p">,</span> <span class="p">(</span><span class="s1">'a.py'</span><span class="p">,)))</span>
+</span><span data-line="2"><span class="go">'pr1 collides with no other open change.'</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.collide.open_changes">
+<span class="sig-prename descclassname"><span class="pre">mergeset.collide.</span></span><span class="sig-name descname"><span class="pre">open_changes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo_spec</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'.'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fetch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pull_requests</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">remote</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'origin'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">200</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/collide.html#open_changes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.collide.open_changes" title="Link to this definition">#</a></dt>
+<dd><p>The open PRs of <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code> as changes whose commits are in <code class="docutils literal notranslate"><span class="pre">repo</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>repo_spec</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – GitHub <code class="docutils literal notranslate"><span class="pre">owner/name</span></code>.</p></li>
+<li><p><strong>repo</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – A local clone of <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code>.</p></li>
+<li><p><strong>fetch</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Bring the base branches and any missing PR heads into <code class="docutils literal notranslate"><span class="pre">repo</span></code> first.
+The heads are fetched by sha from <code class="docutils literal notranslate"><span class="pre">refs/pull/N/head</span></code> and no local ref
+is written for them; a base updates its remote-tracking branch, as any
+<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">fetch</span></code> does. Never prompts.</p></li>
+<li><p><strong>pull_requests</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]]</span>) – The open PRs as <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">list</span> <span class="pre">--json</span></code> records (with
+<code class="docutils literal notranslate"><span class="pre">headRefOid</span></code>). Default: read with <code class="docutils literal notranslate"><span class="pre">gh</span></code>.</p></li>
+<li><p><strong>remote</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – The remote of <code class="docutils literal notranslate"><span class="pre">repo</span></code> that is <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code> (not a fork of it).</p></li>
+<li><p><strong>limit</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span>) – At most this many open PRs are read.</p></li>
+<li><p><strong>timeout</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a>]</span>) – Seconds <code class="docutils literal notranslate"><span class="pre">gh</span></code> may take.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference internal" href="mergeset.base.html#mergeset.base.Change" title="mergeset.base.Change"><code class="xref py py-class docutils literal notranslate"><span class="pre">Change</span></code></a>]</span></p>
+</dd>
+</dl>
+<p>Each change’s head is the PR’s <code class="docutils literal notranslate"><span class="pre">headRefOid</span></code>, its base <code class="docutils literal notranslate"><span class="pre">&lt;remote&gt;/&lt;baseRefName&gt;</span></code>.
+Drafts are included: a draft is work in flight.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.collide.pr_collisions">
+<span class="sig-prename descclassname"><span class="pre">mergeset.collide.</span></span><span class="sig-name descname"><span class="pre">pr_collisions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo_spec</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">number</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'.'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">head</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fetch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pull_requests</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">remote</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'origin'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">files_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">changed_files&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">200</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">budget</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/collide.html#pr_collisions"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.collide.pr_collisions" title="Link to this definition">#</a></dt>
+<dd><p><a class="reference internal" href="#mergeset.collide.collisions" title="mergeset.collide.collisions"><code class="xref py py-func docutils literal notranslate"><span class="pre">collisions()</span></code></a> for one open PR of <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code> against the others open.</p>
+<p><code class="docutils literal notranslate"><span class="pre">head</span></code> is the asking PR’s commit when the caller knows it better than the forge
+does (a push GitHub has not caught up with yet): default, its <code class="docutils literal notranslate"><span class="pre">headRefOid</span></code>.
+<code class="docutils literal notranslate"><span class="pre">budget</span></code> is the seconds the whole call may take, <code class="docutils literal notranslate"><span class="pre">gh</span></code> and fetches included;
+what it leaves no time for is skipped as <code class="xref py py-data docutils literal notranslate"><span class="pre">OUT_OF_TIME</span></code>. The other
+arguments are <a class="reference internal" href="#mergeset.collide.open_changes" title="mergeset.collide.open_changes"><code class="xref py py-func docutils literal notranslate"><span class="pre">open_changes()</span></code></a>’s.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#mergeset.collide.CollisionReport" title="mergeset.collide.CollisionReport"><code class="xref py py-class docutils literal notranslate"><span class="pre">CollisionReport</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.collide.pr_number">
+<span class="sig-prename descclassname"><span class="pre">mergeset.collide.</span></span><span class="sig-name descname"><span class="pre">pr_number</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spec</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/collide.html#pr_number"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.collide.pr_number" title="Link to this definition">#</a></dt>
+<dd><p>The PR number in <code class="docutils literal notranslate"><span class="pre">spec</span></code>: <code class="docutils literal notranslate"><span class="pre">12</span></code>, <code class="docutils literal notranslate"><span class="pre">'#12'</span></code>, or a PR url.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">pr_number</span><span class="p">(</span><span class="s1">'https://github.com/o/r/pull/12'</span><span class="p">),</span> <span class="n">pr_number</span><span class="p">(</span><span class="s1">'#7'</span><span class="p">),</span> <span class="n">pr_number</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">(12, 7, 3)</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.collide.report_json">
+<span class="sig-prename descclassname"><span class="pre">mergeset.collide.</span></span><span class="sig-name descname"><span class="pre">report_json</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">report</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/collide.html#report_json"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.collide.report_json" title="Link to this definition">#</a></dt>
+<dd><p>The report as a JSON string.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="mergeset.cli.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">mergeset.cli</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="mergeset.cost.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">mergeset.cost</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/i2mint/mergeset" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=78cc6f98"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

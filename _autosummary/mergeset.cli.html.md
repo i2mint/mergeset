@@ -17,12 +17,13 @@ decide that `--max-seconds` is a float rather than the string `"600"`.
 
 ### Functions
 
-| [`branches`](#mergeset.cli.branches)(branch, \*[, repo, base, ...])   | Find maximal mergeable sets among the given branches.                     |
-|--------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
-| [`install_skills`](#mergeset.cli.install_skills)([target, copy, overwrite]) | Install the agent skill bundled in this package into an agent host.       |
-| [`main`](#mergeset.cli.main)([argv])                              | Entry point: project `_dispatch_funcs` onto a command line parser.        |
-| [`prs`](#mergeset.cli.prs)(repo_spec, \*[, repo, author, ...])   | Find maximal mergeable sets among a repository's open pull requests.      |
-| [`show_log`](#mergeset.cli.show_log)(\*[, log_path, repo])            | Print what the evaluation log already knows, without evaluating anything. |
+| [`branches`](#mergeset.cli.branches)(branch, \*[, repo, base, ...])            | Find maximal mergeable sets among the given branches.                        |
+|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
+| [`collisions`](#mergeset.cli.collisions)(repo_spec, pr, \*[, repo, remote, ...]) | Which open pull requests one pull request collides with, and on which files. |
+| [`install_skills`](#mergeset.cli.install_skills)([target, copy, overwrite])          | Install the agent skill bundled in this package into an agent host.          |
+| [`main`](#mergeset.cli.main)([argv])                                       | Entry point: project `_dispatch_funcs` onto a command line parser.           |
+| [`prs`](#mergeset.cli.prs)(repo_spec, \*[, repo, author, ...])            | Find maximal mergeable sets among a repository's open pull requests.         |
+| [`show_log`](#mergeset.cli.show_log)(\*[, log_path, repo])                     | Print what the evaluation log already knows, without evaluating anything.    |
 
 ### Classes
 
@@ -142,6 +143,24 @@ Find maximal mergeable sets among the given branches.
     the resolver once, up front, instead of excluding it.
   * **no_decompose** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Do not split into independent file-overlap components.
   * **quiet** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Suppress progress output.
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### mergeset.cli.collisions(repo_spec, pr, , repo='.', remote='origin', no_fetch=False, json=False)
+
+Which open pull requests one pull request collides with, and on which files.
+
+A `conflict` is certain: merging both onto the base conflicts textually. An
+`overlap` shares files and merges cleanly, so the two may still interact.
+Every merge is chained through the base, in the object database: no checkout.
+
+* **Parameters:**
+  * **repo_spec** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – GitHub `owner/name`.
+  * **pr** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The pull request asking: its number, `#N` or url.
+  * **repo** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Local clone of `repo_spec`.
+  * **remote** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The remote of `repo` that is `repo_spec`, not a fork of it.
+  * **no_fetch** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Do not fetch the base and the missing PR heads first.
+  * **json** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Print the report as JSON.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 

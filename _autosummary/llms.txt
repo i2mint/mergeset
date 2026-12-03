@@ -10,6 +10,7 @@
 - [mergeset.attribution](mergeset.attribution.html.md): From a failure to the changes that probably caused it.
 - [mergeset.base](mergeset.base.html.md): Core data structures and vocabulary of &#96;mergeset&#96;.
 - [mergeset.cli](mergeset.cli.html.md): Command line surface.
+- [mergeset.collide](mergeset.collide.html.md): Collisions: which other changes one change will run into, and on which files.
 - [mergeset.cost](mergeset.cost.html.md): What an evaluation costs — per validation tier, and per change.
 - [mergeset.gitops](mergeset.gitops.html.md): Git primitives: the cheap pre-oracles and the isolated merge.
 - [mergeset.log](mergeset.log.html.md): The evaluation log: append-only JSONL, and the single source of truth.

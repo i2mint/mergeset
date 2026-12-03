@@ -15,6 +15,7 @@ mergeset.cli
    .. autosummary::
    
       branches
+      collisions
       install_skills
       main
       prs

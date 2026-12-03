@@ -35,8 +35,11 @@ changes.
 
 ### Functions
 
-| [`analyze`](#mergeset.analyze)(repo, changes, \*[, base, validate, ...])   | Find the maximal sets of `changes` that merge and validate on `base`.                                                      |
+| [`collisions`](#mergeset.collisions)(repo, change, others, \*[, base, ...])   | Which of `others` `change` collides with, and on which files.                                                              |
 |------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| [`declared_overlaps`](#mergeset.declared_overlaps)(repo, files, others, \*[, ...])   | The changes in flight that touch any of `files`: work not yet written.                                                     |
+| [`pr_collisions`](#mergeset.pr_collisions)(repo_spec, number, \*[, repo, ...])   | [`collisions()`](#mergeset.collisions) for one open PR of `repo_spec` against the others open.      |
+| [`analyze`](#mergeset.analyze)(repo, changes, \*[, base, validate, ...])   | Find the maximal sets of `changes` that merge and validate on `base`.                                                      |
 | [`skills_dir`](#mergeset.skills_dir)()                                        | The directory of skills bundled inside the installed package.                                                              |
 | [`install_skills`](#mergeset.install_skills)([target, skills_root, link, ...])    | Put the bundled skills where an agent host will find them.                                                                 |
 | [`bundled_skills`](#mergeset.bundled_skills)([skills_root])                       | Yield the directory of every bundled skill (each holding a `SKILL.md`).                                                    |
@@ -103,8 +106,10 @@ changes.
 
 ### Classes
 
-| [`Analysis`](#mergeset.Analysis)(repo, base, base_sha, changes[, ...])    | Everything a run learned.                                                                             |
+| [`Collision`](#mergeset.Collision)(other, kind, files[, shared, ...])      | One other change this change will run into.                                                           |
 |----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| [`CollisionReport`](#mergeset.CollisionReport)(change, base, files[, ...])       | What [`collisions()`](#mergeset.collisions) found for one change.              |
+| [`Analysis`](#mergeset.Analysis)(repo, base, base_sha, changes[, ...])    | Everything a run learned.                                                                             |
 | [`TieredAnalysis`](#mergeset.TieredAnalysis)(tiers, analysis, logs, cost_model) | Result of a tiered run.                                                                               |
 | [`Tier`](#mergeset.Tier)(name, validate[, cost, available])           | One rung of validation, from cheapest to dearest.                                                     |
 | [`AnytimeAnswer`](#mergeset.AnytimeAnswer)(best, best_weight, best_tier, ...)  | The best answer so far, and how much better an answer could still be.                                 |
@@ -420,6 +425,51 @@ A copy of this change carrying `weight`.
 ### mergeset.ChangeSet
 
 alias of [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### *class* mergeset.Collision(other, kind, files, shared=(), note='', meta=dict())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One other change this change will run into.
+
+`files` is what to look at: the conflicted paths for a `conflict` (git’s
+own list), the shared paths for an `overlap`. `shared` is every path both
+change, whichever the kind. `note` says when a verdict is weaker than its
+kind suggests. `meta` is the other change’s source metadata (a PR’s number,
+url, author and head ref).
+
+#### to_jdict()
+
+JSON-able view.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### *class* mergeset.CollisionReport(change, base, files, collisions=(), base_conflict=None, skipped=dict(), meta=dict())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What [`collisions()`](#mergeset.collisions) found for one change.
+
+`base_conflict` is `None` when the change merges onto its base by itself,
+else the files it conflicts on (it needs an update before any pairwise
+conflict can be told). `skipped` maps the other changes that were not
+compared to the reason.
+
+#### *property* conflicts *: [Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[Collision](mergeset.collide.html.md#mergeset.collide.Collision), ...]*
+
+The certain ones.
+
+#### *property* overlaps *: [Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[Collision](mergeset.collide.html.md#mergeset.collide.Collision), ...]*
+
+The ones that may interact.
+
+#### to_jdict()
+
+JSON-able view.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### *class* mergeset.CostModel(\*args, \*\*kwargs)
 
@@ -1725,6 +1775,29 @@ Add every descendant — what dropping these changes actually costs.
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
 
+### mergeset.collisions(repo, change, others, \*, base=None, files_of=<function changed_files>, deadline=None)
+
+Which of `others` `change` collides with, and on which files.
+
+* **Parameters:**
+  * **repo** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The clone holding every change’s commits and the base.
+  * **change** ([`Change`](mergeset.base.html.md#mergeset.base.Change)) – The change asking (a PR that just opened, a branch just pushed).
+  * **others** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Change`](mergeset.base.html.md#mergeset.base.Change)]) – The other changes in flight; `change` itself is ignored if listed.
+  * **base** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – The base to merge onto, for every change. Default: `change.base`,
+    and another change is compared only if its own base is the same commit.
+  * **files_of** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – How a change’s files are read, `(repo, base, head) -> paths`.
+    Default: `git diff --name-only base...head`.
+  * **deadline** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – A `time.monotonic()` value; the others not compared by then are
+    skipped as `OUT_OF_TIME`, so a caller with a budget gets a partial
+    answer rather than none.
+* **Return type:**
+  [`CollisionReport`](mergeset.collide.html.md#mergeset.collide.CollisionReport)
+
+Raises [`CapabilityError`](mergeset.base.html.md#mergeset.base.CapabilityError) when the base or `change` itself
+cannot be read; an *other* change that cannot be read is skipped as
+`UNREADABLE`. Conflicts come first, then overlaps, each in the order
+`others` gave them.
+
 ### mergeset.combine_components(per_component)
 
 Cartesian-combine per-component maximal sets into global ones.
@@ -1829,6 +1902,17 @@ unless `force` is passed explicitly, and never pushes anything.
 * **Returns:**
   `(created, message)`.
 
+### mergeset.declared_overlaps(repo, files, others, \*, base=None, files_of=<function changed_files>)
+
+The changes in flight that touch any of `files`: work not yet written.
+
+For a change that has no commits yet (a task about to be dispatched, from the
+files it declares it will touch), only overlap can be known. Each other change
+is read against `base` (default: its own base).
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`Collision`](mergeset.collide.html.md#mergeset.collide.Collision), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
 ### mergeset.descendants(change, parents)
 
 Every change stacked on `change`, transitively — its *cone*.
@@ -1908,9 +1992,11 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.fetch_pull_requests(repo_spec, , author=None, state='open', limit=100, extra_args=())
+### mergeset.fetch_pull_requests(repo_spec, , author=None, state='open', limit=100, extra_args=(), timeout=None)
 
 Raw `gh pr list` records for `repo_spec` (`owner/name`).
+
+`timeout` is the seconds `gh` may take; past it, a [`CapabilityError`](#mergeset.CapabilityError).
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -2326,6 +2412,19 @@ Turn `gh pr list` records into changes.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`Change`](mergeset.base.html.md#mergeset.base.Change)]
 
+### mergeset.pr_collisions(repo_spec, number, \*, repo='.', head=None, fetch=True, pull_requests=None, remote='origin', files_of=<function changed_files>, limit=200, budget=None)
+
+[`collisions()`](#mergeset.collisions) for one open PR of `repo_spec` against the others open.
+
+`head` is the asking PR’s commit when the caller knows it better than the forge
+does (a push GitHub has not caught up with yet): default, its `headRefOid`.
+`budget` is the seconds the whole call may take, `gh` and fetches included;
+what it leaves no time for is skipped as `OUT_OF_TIME`. The other
+arguments are `open_changes()`’s.
+
+* **Return type:**
+  [`CollisionReport`](mergeset.collide.html.md#mergeset.collide.CollisionReport)
+
 ### mergeset.pytest_validation(, args=('-x', '-q', '--tb=short', '-p', 'no:cacheprovider'), timeout=None, env=None, select_paths=None, inputs=())
 
 A validator that runs the project’s pytest suite, fail-fast by default.
@@ -2553,6 +2652,7 @@ Merging these brings the rest along for free.
 | [`attribution`](mergeset.attribution.html.md#module-mergeset.attribution) | From a failure to the changes that probably caused it.                                                        |
 | [`base`](mergeset.base.html.md#module-mergeset.base)               | Core data structures and vocabulary of `mergeset`.                                                            |
 | [`cli`](mergeset.cli.html.md#module-mergeset.cli)                 | Command line surface.                                                                                         |
+| [`collide`](mergeset.collide.html.md#module-mergeset.collide)         | Collisions: which other changes one change will run into, and on which files.                                 |
 | [`cost`](mergeset.cost.html.md#module-mergeset.cost)               | What an evaluation costs — per validation tier, and per change.                                               |
 | [`gitops`](mergeset.gitops.html.md#module-mergeset.gitops)           | Git primitives: the cheap pre-oracles and the isolated merge.                                                 |
 | [`log`](mergeset.log.html.md#module-mergeset.log)                 | The evaluation log: append-only JSONL, and the single source of truth.                                        |

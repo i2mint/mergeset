@@ -29,7 +29,7 @@ solver.
 | [`pr_changes`](#mergeset.sources.pr_changes)(repo, pull_requests, \*[, base, ...])     | Turn `gh pr list` records into changes.                               |
 | [`size_weight`](#mergeset.sources.size_weight)(repo, change)                            | Default weight: how much it costs to drop this change.                |
 
-### mergeset.sources.PR_FIELDS *= 'number,title,author,headRefName,baseRefName,isDraft,updatedAt,createdAt,state,mergeable,statusCheckRollup,url,additions,deletions,changedFiles'*
+### mergeset.sources.PR_FIELDS *= 'number,title,author,headRefName,headRefOid,baseRefName,isCrossRepository,isDraft,updatedAt,createdAt,state,mergeable,statusCheckRollup,url,additions,deletions,changedFiles'*
 
 Fields worth asking `gh` for; anything else is noise in the report.
 
@@ -79,9 +79,11 @@ the parent. Recorded so the report can say so and the solver can be told.
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.sources.fetch_pull_requests(repo_spec, , author=None, state='open', limit=100, extra_args=())
+### mergeset.sources.fetch_pull_requests(repo_spec, , author=None, state='open', limit=100, extra_args=(), timeout=None)
 
 Raw `gh pr list` records for `repo_spec` (`owner/name`).
+
+`timeout` is the seconds `gh` may take; past it, a `CapabilityError`.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
