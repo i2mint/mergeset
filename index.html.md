@@ -4,7 +4,9 @@
 
 Which of these branches can be merged together?
 
-Given a base commit and *n* candidate changes — branches, pull requests, commits — `mergeset` finds the **maximal sets** that merge cleanly and still pass validation, and the minimal **conflicts** that stop the rest.
+Given a base commit and *n* candidate **changes** — commits, branches, pull requests, stacks of them — `mergeset` finds the **maximal sets** that merge cleanly and still pass validation, and the minimal **conflicts** that stop the rest. It merges everything and validates once; only when that fails does it search, at as few test runs as it can.
+
+**[See how it works, in pictures →](https://raw.githack.com/i2mint/mergeset/main/docs/explainer/index.html)** the mechanisms, the dependency situations it handles, and the integration modes built on it ([source]()).
 
 ```bash
 pip install mergeset
@@ -28,15 +30,32 @@ print(markdown_report(analyze(".", changes)))
 
 You get a merge plan: merge these, in this order, and here is what you lose — plus, for everything dropped, whether it was a textual conflict (and in which files) or a test failure (and which tests).
 
+## What a change is
+
+The unit is a **change**, as Gerrit [1] and Zuul [2] use the word: something proposed for the base that is kept or dropped as a whole. What finally merges is always commits; the word stays the same at every grain.
+
+| grain                 | what it is                                                                          | source in `mergeset`                 |
+|-----------------------|-------------------------------------------------------------------------------------|--------------------------------------|
+| hunk                  | a contiguous run of changed lines in one file; where git reports a textual conflict | (found by the merge, not a unit yet) |
+| commit                | one or more hunks with a parent and a message; what actually merges                 | `commit_changes`                     |
+| branch                | an ordered line of commits with a name                                              | `branch_changes`                     |
+| pull request          | a branch plus what a forge adds: description, review, CI status, target base        | `pr_changes`                         |
+| stack                 | changes built on one another, landing bottom-up; it can fork, so it is a forest     | detected from the changes’ ancestry  |
+| cross-repo change set | changes in several repositories that only work together (Zuul’s `Depends-On` [2])   | not yet                              |
+
+“PR” in these docs means the forge object and nothing else.
+
 ## Why it is not just “try every subset”
 
 Evaluating a subset means merging it and running a test suite. That is minutes, and there are `2**n` subsets. So `mergeset` spends its evaluations the way a person would if each one cost real money.
 
-**Ask the cheap oracles first.** Nothing expensive runs until everything free has had its say: a change whose own CI is red is a conflict of size one; `git merge-tree --write-tree` finds textual conflicts in milliseconds without ever creating a working tree; and changes touching disjoint files form independent subproblems that are solved separately and combined.
+**Ask the cheap oracles first.** Nothing expensive runs until everything free has had its say: a change whose own CI is red is a conflict of size one; `git merge-tree --write-tree` [3] finds textual conflicts in milliseconds without ever creating a working tree; and changes touching disjoint files form independent subproblems that are solved separately and combined.
 
 **Never evaluate the same set twice.** Every evaluation is appended to `~/.local/share/mergeset/evaluations/<repo>.jsonl`, which is the single source of truth. Each row records the base and head shas it was merged at, and only rows about the current commits are reused, so rewriting a branch never answers from its old tree. Re-running is nearly free, a crashed run resumes, and reports regenerate without re-running anything. The log also propagates monotonicity: a passing set marks all its subsets good, a failing set marks all its supersets bad.
 
-**Search like a SAT solver, not like a loop.** A failure is shrunk to a minimal conflict by QuickXplain (`O(k log n)` evaluations instead of `O(n)`), and the next candidate to try is the complement of the cheapest minimal hitting set of all conflicts found so far — Reiter’s hitting-set duality, which says exactly that complements of maximal good sets *are* the minimal hitting sets of the conflicts.
+**Search like a SAT solver, not like a loop** (the MARCO scheme [4]). A failure is shrunk to a minimal conflict by QuickXplain [5] (`O(k log(n/k))` evaluations instead of `O(n)`; about 6 instead of 15 for a 2-change conflict among 15 [6]), and the next candidate to try is the complement of the cheapest minimal hitting set of all conflicts found so far — Reiter’s hitting-set duality [7], which says exactly that complements of maximal good sets *are* the minimal hitting sets of the conflicts. Delta debugging [8] solves the same shrinking problem; it is the fallback when monotonicity fails.
+
+**Merge all, validate once, split only on failure.** This is group testing [9]: when failures are rare, one run of the union replaces many runs of single changes, and the union run is the only one that sees two changes that pass alone but fail together. Merge queues batch the same way (bors, GitLab merge trains, Uber’s SubmitQueue [10]); when batching pays, measured against real failure rates, is tracked in [#70](https://github.com/i2mint/mergeset/issues/70).
 
 **Weights mean “cost of dropping this”.** When something has to go, the tool drops the cheapest work, not the first thing it thought of.
 
@@ -97,11 +116,11 @@ The call above takes no configuration and works. Every piece of it is one keywor
 
 Three things break the clean picture, and `mergeset` handles each explicitly rather than pretending.
 
-**Stacked PRs.** A PR opened against another PR’s branch already contains it, so subsets are not free: a valid set must be *downward-closed* under the parent relation — and stacks branch, so this is a forest, not a chain. `mergeset` closes sets before evaluating them, merges only the *tips* (merging a tip brings its ancestors), and charges the cost of a change’s whole descendant cone when deciding what to drop. On a 15-PR forest this also cuts the search space from 32768 subsets to 576.
+**Stacked changes.** A change cut from another change’s branch already contains it, so subsets are not free: a valid set must be *downward-closed* under the parent relation — and stacks branch, so this is a forest, not a chain. `mergeset` closes sets before evaluating them, merges only the *tips* (merging a tip brings its ancestors), and charges the cost of a change’s whole descendant cone when deciding what to drop. On 15 changes in four stacks this also cuts the search space from 32768 subsets to 576 [11].
 
-**A green PR that will not land.** GitHub’s `mergeable` and CI status are computed against the PR’s *own* base branch. If that branch has moved on, a PR can be green and “CLEAN” on GitHub and still refuse to merge onto `main`. `mergeset` ignores the forge’s verdict whenever the bases disagree, and checks by actually merging.
+**A green PR that will not land.** GitHub’s `mergeable` and CI status are computed against the PR’s *own* base branch (measured once: a pairwise sweep that trusted stale bases reported 13 conflicting pairs where 2 were real [12]). If that branch has moved on, a PR can be green and “CLEAN” on GitHub and still refuse to merge onto `main`. `mergeset` ignores the forge’s verdict whenever the bases disagree, and checks by actually merging.
 
-**Monotonicity is a prior, not a law.** A change can contain the fix that makes another one work, and flaky tests break closure outright. Violations are detected and reported loudly rather than silently trusted; `flake_tolerant(validate, retries=1)` is the cheap mitigation.
+**Monotonicity is a prior, not a law.** A change can contain the fix that makes another one work, and flaky tests break closure outright. Violations are detected and reported loudly rather than silently trusted; `flake_tolerant(validate, retries=1)` is the cheap mitigation. Large CI systems treat the same noise statistically: probabilistic bisection [13] and Google’s flake-aware culprit finding [14] weigh repeated noisy answers instead of trusting one, against a backdrop where very few tests ever fail [15].
 
 ## Validation is a sequence, not a command
 
@@ -177,6 +196,24 @@ python -m mergeset prs OWNER/REPO --repo . \
 
 ## Reading further
 
-[`docs/adr/`]() records every non-obvious design choice and why — one numbered ADR per decision, with an index. [`docs/RESEARCH.md`]() covers the MUS/MSS literature this is built on, the merge-queue prior art, and what was deliberately not depended on.
+[The explainer](https://raw.githack.com/i2mint/mergeset/main/docs/explainer/index.html) draws the mechanisms and modes. [`docs/adr/`]() records every non-obvious design choice and why — one numbered ADR per decision, with an index. [`docs/RESEARCH.md`]() covers the MUS/MSS literature this is built on, the merge-queue prior art, and what was deliberately not depended on.
+
+## References
+
+1. Gerrit Code Review. Changes. [Gerrit documentation](https://gerrit-review.googlesource.com/Documentation/concept-changes.html)
+2. Zuul project. Project gating, and cross-project dependencies (`Depends-On`). [Zuul documentation](https://zuul-ci.org/docs/zuul/latest/gating.html)
+3. Git project. git-merge-tree(1). [git-scm.com](https://git-scm.com/docs/git-merge-tree)
+4. Liffiton MH, Previti A, Malik A, Marques-Silva J. Fast, flexible MUS enumeration. *Constraints*. 2016;21(2):223-250. [Springer](https://link.springer.com/article/10.1007/s10601-015-9183-0)
+5. Junker U. QUICKXPLAIN: preferred explanations and relaxations for over-constrained problems. In: *Proc. AAAI-04*. 2004:167-172. [AAAI](https://cdn.aaai.org/AAAI/2004/AAAI04-027.pdf)
+6. mergeset. Research notes: MUS/MSS enumeration and merge-queue prior art. [docs/RESEARCH.md]()
+7. Reiter R. A theory of diagnosis from first principles. *Artificial Intelligence*. 1987;32(1):57-95. [ScienceDirect](https://www.sciencedirect.com/science/article/pii/0004370287900622)
+8. Zeller A, Hildebrandt R. Simplifying and isolating failure-inducing input. *IEEE Trans. Software Engineering*. 2002;28(2):183-200. [The Debugging Book](https://www.debuggingbook.org/html/DeltaDebugger.html)
+9. Dorfman R. The detection of defective members of large populations. *Annals of Mathematical Statistics*. 1943;14(4):436-440. [Project Euclid](https://projecteuclid.org/journals/annals-of-mathematical-statistics/volume-14/issue-4/The-Detection-of-Defective-Members-of-Large-Populations/10.1214/aoms/1177731363.full)
+10. Ananthanarayanan S, Ardekani MS, Haenikel D, et al. Keeping master green at scale. In: *Proc. EuroSys 2019*. [ACM](https://dl.acm.org/doi/pdf/10.1145/3302424.3303970)
+11. mergeset. ADR 0015: stacks are a forest and the constraint lives in the core. [docs/adr/0015]()
+12. mergeset. ADR 0013: git merge-tree is always chained through base. [docs/adr/0013]()
+13. Waeber R, Frazier PI, Henderson SG. Bisection search with noisy responses. *SIAM J. Control and Optimization*. 2013;51(3):2261-2279. [SIAM](https://epubs.siam.org/doi/10.1137/120861898)
+14. Henderson TAD, Dorward B, Nickell E, Johnston C, Kondareddy A. Flake aware culprit finding. In: *Proc. ICST 2023, Industry track*. [Google Research](https://research.google/pubs/flake-aware-culprit-finding/)
+15. Memon A, Gao Z, Nguyen B, Dhanda S, Nickell E, Siemborski R, Micco J. Taming Google-scale continuous testing. In: *Proc. ICSE-SEIP 2017*:233-242. [Google Research](https://research.google/pubs/taming-google-scale-continuous-testing/)
 
 <p class="epythet-aggregates">This documentation as a single file: <a href="mergeset.md">mergeset.md</a> (Markdown, for agents).</p>

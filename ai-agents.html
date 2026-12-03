@@ -149,7 +149,7 @@ machine-readable copies of this documentation.</p>
 <p>Skills are folders holding a <code class="docutils literal notranslate"><span class="pre">SKILL.md</span></code> (the <a class="reference external" href="https://agentskills.io">Agent Skills</a> format): a description that tells an agent when to use it and a body with the procedure. Install one into your agent with <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">skill</span></code> (any host: <code class="docutils literal notranslate"><span class="pre">--agent</span> <span class="pre">claude-code</span></code>, <code class="docutils literal notranslate"><span class="pre">copilot</span></code>, <code class="docutils literal notranslate"><span class="pre">cursor</span></code>, <code class="docutils literal notranslate"><span class="pre">codex</span></code>, <code class="docutils literal notranslate"><span class="pre">gemini</span></code>), or use the copy bundled in the wheel.</p>
 <section id="mergeset">
 <h3><code class="docutils literal notranslate"><span class="pre">mergeset</span></code><a class="headerlink" href="#mergeset" title="Link to this heading">#</a></h3>
-<p>Work out which branches or pull requests can be merged together, and in what order. Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also use to read or explain an existing mergeset report or evaluation log.</p>
+<p>Work out which changes (commits, branches, pull requests, stacks) can be merged together, and in what order. Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also use to read or explain an existing mergeset report or evaluation log.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>i2mint/mergeset<span class="w"> </span>mergeset<span class="w"> </span>--agent<span class="w"> </span>claude-code
 </span></pre></div>
 </div>
@@ -162,7 +162,7 @@ machine-readable copies of this documentation.</p>
 <p>Subagents are Markdown files with a frontmatter (<code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">description</span></code>, <code class="docutils literal notranslate"><span class="pre">tools</span></code>) and a system prompt as the body. Copy one into your project’s <code class="docutils literal notranslate"><span class="pre">.claude/agents/</span></code> (or your agent host’s equivalent) to delegate the task it describes.</p>
 <section id="mergeset-analyst">
 <h3><code class="docutils literal notranslate"><span class="pre">mergeset-analyst</span></code><a class="headerlink" href="#mergeset-analyst" title="Link to this heading">#</a></h3>
-<p>Works out which of a repository’s in-flight branches or PRs can be merged together, and explains the result. Use when asked “which of these PRs can land together”, “what conflicts with what”, “can I merge these branches”, “why can’t these two go together”, or when several PRs are open on one repo and a landing order is needed. Also use to explain an existing mergeset report.</p>
+<p>Works out which of a repository’s in-flight changes (branches, pull requests, stacks) can be merged together, and explains the result. Use when asked “which of these PRs can land together”, “what conflicts with what”, “can I merge these branches”, “why can’t these two go together”, or when several PRs are open on one repo and a landing order is needed. Also use to explain an existing mergeset report.</p>
 <p>Source: <a class="reference external" href="https://github.com/i2mint/mergeset/tree/HEAD/.claude/agents/mergeset-analyst.md"><code class="docutils literal notranslate"><span class="pre">.claude/agents/mergeset-analyst.md</span></code></a>; tools: <code class="docutils literal notranslate"><span class="pre">Bash,</span> <span class="pre">Read,</span> <span class="pre">Grep,</span> <span class="pre">Glob</span></code>.</p>
 </section>
 </section>
@@ -210,7 +210,7 @@ machine-readable copies of this documentation.</p>
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=84bd753f"></script>
+      <script src="_static/documentation_options.js?v=20c5f126"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

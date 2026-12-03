@@ -13,7 +13,7 @@ Skills are folders holding a `SKILL.md` (the [Agent Skills](https://agentskills.
 
 ### `mergeset`
 
-Work out which branches or pull requests can be merged together, and in what order. Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also use to read or explain an existing mergeset report or evaluation log.
+Work out which changes (commits, branches, pull requests, stacks) can be merged together, and in what order. Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also use to read or explain an existing mergeset report or evaluation log.
 
 ```bash
 gh skill install i2mint/mergeset mergeset --agent claude-code
@@ -30,7 +30,7 @@ Subagents are Markdown files with a frontmatter (`name`, `description`, `tools`)
 
 ### `mergeset-analyst`
 
-Works out which of a repository's in-flight branches or PRs can be merged together, and explains the result. Use when asked "which of these PRs can land together", "what conflicts with what", "can I merge these branches", "why can't these two go together", or when several PRs are open on one repo and a landing order is needed. Also use to explain an existing mergeset report.
+Works out which of a repository's in-flight changes (branches, pull requests, stacks) can be merged together, and explains the result. Use when asked "which of these PRs can land together", "what conflicts with what", "can I merge these branches", "why can't these two go together", or when several PRs are open on one repo and a landing order is needed. Also use to explain an existing mergeset report.
 
 Source: [`.claude/agents/mergeset-analyst.md`](https://github.com/i2mint/mergeset/tree/HEAD/.claude/agents/mergeset-analyst.md); tools: `Bash, Read, Grep, Glob`.
 

@@ -99,6 +99,7 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#what-a-change-is">What a change is</a></li>
 <li><a class="reference internal" href="#why-it-is-not-just-try-every-subset">Why it is not just &#8220;try every subset&#8221;</a></li>
 <li><a class="reference internal" href="#where-the-output-goes">Where the output goes</a></li>
 <li><a class="reference internal" href="#progressive-disclosure">Progressive disclosure</a></li>
@@ -108,6 +109,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#output">Output</a></li>
 <li><a class="reference internal" href="#requirements">Requirements</a></li>
 <li><a class="reference internal" href="#reading-further">Reading further</a></li>
+<li><a class="reference internal" href="#references">References</a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -138,7 +140,8 @@ data-aria-dark="Switch to auto color mode">
 <section id="mergeset">
 <h1>mergeset<a class="headerlink" href="#mergeset" title="Link to this heading">#</a></h1>
 <p>Which of these branches can be merged together?</p>
-<p>Given a base commit and <em>n</em> candidate changes — branches, pull requests, commits — <code class="docutils literal notranslate"><span class="pre">mergeset</span></code> finds the <strong>maximal sets</strong> that merge cleanly and still pass validation, and the minimal <strong>conflicts</strong> that stop the rest.</p>
+<p>Given a base commit and <em>n</em> candidate <strong>changes</strong> — commits, branches, pull requests, stacks of them — <code class="docutils literal notranslate"><span class="pre">mergeset</span></code> finds the <strong>maximal sets</strong> that merge cleanly and still pass validation, and the minimal <strong>conflicts</strong> that stop the rest. It merges everything and validates once; only when that fails does it search, at as few test runs as it can.</p>
+<p><strong><a class="reference external" href="https://raw.githack.com/i2mint/mergeset/main/docs/explainer/index.html">See how it works, in pictures →</a></strong> the mechanisms, the dependency situations it handles, and the integration modes built on it (<a class="reference external" href="https://github.com/i2mint/mergeset/blob/HEAD/docs/explainer/index.html"><span class="xref myst">source</span></a>).</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pip<span class="w"> </span>install<span class="w"> </span>mergeset
 </span><span data-line="2">python<span class="w"> </span>-m<span class="w"> </span>mergeset<span class="w"> </span>branches<span class="w"> </span>feat-a<span class="w"> </span>feat-b<span class="w"> </span>feat-c<span class="w"> </span>--base<span class="w"> </span>main
 </span></pre></div>
@@ -155,12 +158,54 @@ data-aria-dark="Switch to auto color mode">
 </span></pre></div>
 </div>
 <p>You get a merge plan: merge these, in this order, and here is what you lose — plus, for everything dropped, whether it was a textual conflict (and in which files) or a test failure (and which tests).</p>
+<section id="what-a-change-is">
+<h2>What a change is<a class="headerlink" href="#what-a-change-is" title="Link to this heading">#</a></h2>
+<p>The unit is a <strong>change</strong>, as Gerrit [1] and Zuul [2] use the word: something proposed for the base that is kept or dropped as a whole. What finally merges is always commits; the word stays the same at every grain.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>grain</p></th>
+<th class="head"><p>what it is</p></th>
+<th class="head"><p>source in <code class="docutils literal notranslate"><span class="pre">mergeset</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>hunk</p></td>
+<td><p>a contiguous run of changed lines in one file; where git reports a textual conflict</p></td>
+<td><p>(found by the merge, not a unit yet)</p></td>
+</tr>
+<tr class="row-odd"><td><p>commit</p></td>
+<td><p>one or more hunks with a parent and a message; what actually merges</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">commit_changes</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>branch</p></td>
+<td><p>an ordered line of commits with a name</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">branch_changes</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>pull request</p></td>
+<td><p>a branch plus what a forge adds: description, review, CI status, target base</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pr_changes</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>stack</p></td>
+<td><p>changes built on one another, landing bottom-up; it can fork, so it is a forest</p></td>
+<td><p>detected from the changes’ ancestry</p></td>
+</tr>
+<tr class="row-odd"><td><p>cross-repo change set</p></td>
+<td><p>changes in several repositories that only work together (Zuul’s <code class="docutils literal notranslate"><span class="pre">Depends-On</span></code> [2])</p></td>
+<td><p>not yet</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>“PR” in these docs means the forge object and nothing else.</p>
+</section>
 <section id="why-it-is-not-just-try-every-subset">
 <h2>Why it is not just “try every subset”<a class="headerlink" href="#why-it-is-not-just-try-every-subset" title="Link to this heading">#</a></h2>
 <p>Evaluating a subset means merging it and running a test suite. That is minutes, and there are <code class="docutils literal notranslate"><span class="pre">2**n</span></code> subsets. So <code class="docutils literal notranslate"><span class="pre">mergeset</span></code> spends its evaluations the way a person would if each one cost real money.</p>
-<p><strong>Ask the cheap oracles first.</strong> Nothing expensive runs until everything free has had its say: a change whose own CI is red is a conflict of size one; <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">merge-tree</span> <span class="pre">--write-tree</span></code> finds textual conflicts in milliseconds without ever creating a working tree; and changes touching disjoint files form independent subproblems that are solved separately and combined.</p>
+<p><strong>Ask the cheap oracles first.</strong> Nothing expensive runs until everything free has had its say: a change whose own CI is red is a conflict of size one; <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">merge-tree</span> <span class="pre">--write-tree</span></code> [3] finds textual conflicts in milliseconds without ever creating a working tree; and changes touching disjoint files form independent subproblems that are solved separately and combined.</p>
 <p><strong>Never evaluate the same set twice.</strong> Every evaluation is appended to <code class="docutils literal notranslate"><span class="pre">~/.local/share/mergeset/evaluations/&lt;repo&gt;.jsonl</span></code>, which is the single source of truth. Each row records the base and head shas it was merged at, and only rows about the current commits are reused, so rewriting a branch never answers from its old tree. Re-running is nearly free, a crashed run resumes, and reports regenerate without re-running anything. The log also propagates monotonicity: a passing set marks all its subsets good, a failing set marks all its supersets bad.</p>
-<p><strong>Search like a SAT solver, not like a loop.</strong> A failure is shrunk to a minimal conflict by QuickXplain (<code class="docutils literal notranslate"><span class="pre">O(k</span> <span class="pre">log</span> <span class="pre">n)</span></code> evaluations instead of <code class="docutils literal notranslate"><span class="pre">O(n)</span></code>), and the next candidate to try is the complement of the cheapest minimal hitting set of all conflicts found so far — Reiter’s hitting-set duality, which says exactly that complements of maximal good sets <em>are</em> the minimal hitting sets of the conflicts.</p>
+<p><strong>Search like a SAT solver, not like a loop</strong> (the MARCO scheme [4]). A failure is shrunk to a minimal conflict by QuickXplain [5] (<code class="docutils literal notranslate"><span class="pre">O(k</span> <span class="pre">log(n/k))</span></code> evaluations instead of <code class="docutils literal notranslate"><span class="pre">O(n)</span></code>; about 6 instead of 15 for a 2-change conflict among 15 [6]), and the next candidate to try is the complement of the cheapest minimal hitting set of all conflicts found so far — Reiter’s hitting-set duality [7], which says exactly that complements of maximal good sets <em>are</em> the minimal hitting sets of the conflicts. Delta debugging [8] solves the same shrinking problem; it is the fallback when monotonicity fails.</p>
+<p><strong>Merge all, validate once, split only on failure.</strong> This is group testing [9]: when failures are rare, one run of the union replaces many runs of single changes, and the union run is the only one that sees two changes that pass alone but fail together. Merge queues batch the same way (bors, GitLab merge trains, Uber’s SubmitQueue [10]); when batching pays, measured against real failure rates, is tracked in <a class="reference external" href="https://github.com/i2mint/mergeset/issues/70">#70</a>.</p>
 <p><strong>Weights mean “cost of dropping this”.</strong> When something has to go, the tool drops the cheapest work, not the first thing it thought of.</p>
 </section>
 <section id="where-the-output-goes">
@@ -232,9 +277,9 @@ data-aria-dark="Switch to auto color mode">
 <section id="real-repositories-are-messier-than-the-theory">
 <h2>Real repositories are messier than the theory<a class="headerlink" href="#real-repositories-are-messier-than-the-theory" title="Link to this heading">#</a></h2>
 <p>Three things break the clean picture, and <code class="docutils literal notranslate"><span class="pre">mergeset</span></code> handles each explicitly rather than pretending.</p>
-<p><strong>Stacked PRs.</strong> A PR opened against another PR’s branch already contains it, so subsets are not free: a valid set must be <em>downward-closed</em> under the parent relation — and stacks branch, so this is a forest, not a chain. <code class="docutils literal notranslate"><span class="pre">mergeset</span></code> closes sets before evaluating them, merges only the <em>tips</em> (merging a tip brings its ancestors), and charges the cost of a change’s whole descendant cone when deciding what to drop. On a 15-PR forest this also cuts the search space from 32768 subsets to 576.</p>
-<p><strong>A green PR that will not land.</strong> GitHub’s <code class="docutils literal notranslate"><span class="pre">mergeable</span></code> and CI status are computed against the PR’s <em>own</em> base branch. If that branch has moved on, a PR can be green and “CLEAN” on GitHub and still refuse to merge onto <code class="docutils literal notranslate"><span class="pre">main</span></code>. <code class="docutils literal notranslate"><span class="pre">mergeset</span></code> ignores the forge’s verdict whenever the bases disagree, and checks by actually merging.</p>
-<p><strong>Monotonicity is a prior, not a law.</strong> A change can contain the fix that makes another one work, and flaky tests break closure outright. Violations are detected and reported loudly rather than silently trusted; <code class="docutils literal notranslate"><span class="pre">flake_tolerant(validate,</span> <span class="pre">retries=1)</span></code> is the cheap mitigation.</p>
+<p><strong>Stacked changes.</strong> A change cut from another change’s branch already contains it, so subsets are not free: a valid set must be <em>downward-closed</em> under the parent relation — and stacks branch, so this is a forest, not a chain. <code class="docutils literal notranslate"><span class="pre">mergeset</span></code> closes sets before evaluating them, merges only the <em>tips</em> (merging a tip brings its ancestors), and charges the cost of a change’s whole descendant cone when deciding what to drop. On 15 changes in four stacks this also cuts the search space from 32768 subsets to 576 [11].</p>
+<p><strong>A green PR that will not land.</strong> GitHub’s <code class="docutils literal notranslate"><span class="pre">mergeable</span></code> and CI status are computed against the PR’s <em>own</em> base branch (measured once: a pairwise sweep that trusted stale bases reported 13 conflicting pairs where 2 were real [12]). If that branch has moved on, a PR can be green and “CLEAN” on GitHub and still refuse to merge onto <code class="docutils literal notranslate"><span class="pre">main</span></code>. <code class="docutils literal notranslate"><span class="pre">mergeset</span></code> ignores the forge’s verdict whenever the bases disagree, and checks by actually merging.</p>
+<p><strong>Monotonicity is a prior, not a law.</strong> A change can contain the fix that makes another one work, and flaky tests break closure outright. Violations are detected and reported loudly rather than silently trusted; <code class="docutils literal notranslate"><span class="pre">flake_tolerant(validate,</span> <span class="pre">retries=1)</span></code> is the cheap mitigation. Large CI systems treat the same noise statistically: probabilistic bisection [13] and Google’s flake-aware culprit finding [14] weigh repeated noisy answers instead of trusting one, against a backdrop where very few tests ever fail [15].</p>
 </section>
 <section id="validation-is-a-sequence-not-a-command">
 <h2>Validation is a sequence, not a command<a class="headerlink" href="#validation-is-a-sequence-not-a-command" title="Link to this heading">#</a></h2>
@@ -305,14 +350,34 @@ data-aria-dark="Switch to auto color mode">
 </section>
 <section id="reading-further">
 <h2>Reading further<a class="headerlink" href="#reading-further" title="Link to this heading">#</a></h2>
-<p><a class="reference external" href="https://github.com/i2mint/mergeset/blob/HEAD/docs/adr/README.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">docs/adr/</span></code></span></a> records every non-obvious design choice and why — one numbered ADR per decision, with an index. <a class="reference external" href="https://github.com/i2mint/mergeset/blob/HEAD/docs/RESEARCH.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">docs/RESEARCH.md</span></code></span></a> covers the MUS/MSS literature this is built on, the merge-queue prior art, and what was deliberately not depended on.</p>
+<p><a class="reference external" href="https://raw.githack.com/i2mint/mergeset/main/docs/explainer/index.html">The explainer</a> draws the mechanisms and modes. <a class="reference external" href="https://github.com/i2mint/mergeset/blob/HEAD/docs/adr/README.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">docs/adr/</span></code></span></a> records every non-obvious design choice and why — one numbered ADR per decision, with an index. <a class="reference external" href="https://github.com/i2mint/mergeset/blob/HEAD/docs/RESEARCH.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">docs/RESEARCH.md</span></code></span></a> covers the MUS/MSS literature this is built on, the merge-queue prior art, and what was deliberately not depended on.</p>
+</section>
+<section id="references">
+<h2>References<a class="headerlink" href="#references" title="Link to this heading">#</a></h2>
+<ol class="arabic simple">
+<li><p>Gerrit Code Review. Changes. <a class="reference external" href="https://gerrit-review.googlesource.com/Documentation/concept-changes.html">Gerrit documentation</a></p></li>
+<li><p>Zuul project. Project gating, and cross-project dependencies (<code class="docutils literal notranslate"><span class="pre">Depends-On</span></code>). <a class="reference external" href="https://zuul-ci.org/docs/zuul/latest/gating.html">Zuul documentation</a></p></li>
+<li><p>Git project. git-merge-tree(1). <a class="reference external" href="https://git-scm.com/docs/git-merge-tree">git-scm.com</a></p></li>
+<li><p>Liffiton MH, Previti A, Malik A, Marques-Silva J. Fast, flexible MUS enumeration. <em>Constraints</em>. 2016;21(2):223-250. <a class="reference external" href="https://link.springer.com/article/10.1007/s10601-015-9183-0">Springer</a></p></li>
+<li><p>Junker U. QUICKXPLAIN: preferred explanations and relaxations for over-constrained problems. In: <em>Proc. AAAI-04</em>. 2004:167-172. <a class="reference external" href="https://cdn.aaai.org/AAAI/2004/AAAI04-027.pdf">AAAI</a></p></li>
+<li><p>mergeset. Research notes: MUS/MSS enumeration and merge-queue prior art. <a class="reference external" href="https://github.com/i2mint/mergeset/blob/HEAD/docs/RESEARCH.md"><span class="xref myst">docs/RESEARCH.md</span></a></p></li>
+<li><p>Reiter R. A theory of diagnosis from first principles. <em>Artificial Intelligence</em>. 1987;32(1):57-95. <a class="reference external" href="https://www.sciencedirect.com/science/article/pii/0004370287900622">ScienceDirect</a></p></li>
+<li><p>Zeller A, Hildebrandt R. Simplifying and isolating failure-inducing input. <em>IEEE Trans. Software Engineering</em>. 2002;28(2):183-200. <a class="reference external" href="https://www.debuggingbook.org/html/DeltaDebugger.html">The Debugging Book</a></p></li>
+<li><p>Dorfman R. The detection of defective members of large populations. <em>Annals of Mathematical Statistics</em>. 1943;14(4):436-440. <a class="reference external" href="https://projecteuclid.org/journals/annals-of-mathematical-statistics/volume-14/issue-4/The-Detection-of-Defective-Members-of-Large-Populations/10.1214/aoms/1177731363.full">Project Euclid</a></p></li>
+<li><p>Ananthanarayanan S, Ardekani MS, Haenikel D, et al. Keeping master green at scale. In: <em>Proc. EuroSys 2019</em>. <a class="reference external" href="https://dl.acm.org/doi/pdf/10.1145/3302424.3303970">ACM</a></p></li>
+<li><p>mergeset. ADR 0015: stacks are a forest and the constraint lives in the core. <a class="reference external" href="https://github.com/i2mint/mergeset/blob/HEAD/docs/adr/0015-stacks-are-a-forest-and-the-constraint-lives-in-the-core.md"><span class="xref myst">docs/adr/0015</span></a></p></li>
+<li><p>mergeset. ADR 0013: git merge-tree is always chained through base. <a class="reference external" href="https://github.com/i2mint/mergeset/blob/HEAD/docs/adr/0013-git-merge-tree-is-always-chained-through-base.md"><span class="xref myst">docs/adr/0013</span></a></p></li>
+<li><p>Waeber R, Frazier PI, Henderson SG. Bisection search with noisy responses. <em>SIAM J. Control and Optimization</em>. 2013;51(3):2261-2279. <a class="reference external" href="https://epubs.siam.org/doi/10.1137/120861898">SIAM</a></p></li>
+<li><p>Henderson TAD, Dorward B, Nickell E, Johnston C, Kondareddy A. Flake aware culprit finding. In: <em>Proc. ICST 2023, Industry track</em>. <a class="reference external" href="https://research.google/pubs/flake-aware-culprit-finding/">Google Research</a></p></li>
+<li><p>Memon A, Gao Z, Nguyen B, Dhanda S, Nickell E, Siemborski R, Micco J. Taming Google-scale continuous testing. In: <em>Proc. ICSE-SEIP 2017</em>:233-242. <a class="reference external" href="https://research.google/pubs/taming-google-scale-continuous-testing/">Google Research</a></p></li>
+</ol>
 <p class="epythet-aggregates">This documentation as a single file: <a href="mergeset.md">mergeset.md</a> (Markdown, for agents).</p>
 <div class="toctree-wrapper compound">
 </div>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-03 17:30 UTC from <a href="https://github.com/i2mint/mergeset/commit/05d6e977baf2356e26dc27a695204b35c508f9d4">05d6e97</a> (main) · mergeset 0.0.40 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-03 18:00 UTC from <a href="https://github.com/i2mint/mergeset/commit/045a3c0a45c57ea1a37016792822c9cd10257943">045a3c0</a> (main) · mergeset 0.0.41 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -347,7 +412,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=84bd753f"></script>
+      <script src="_static/documentation_options.js?v=20c5f126"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
