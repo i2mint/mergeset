@@ -23,7 +23,7 @@ from mergeset.gitops import changed_files, git, resolve
 
 #: Fields worth asking `gh` for; anything else is noise in the report.
 PR_FIELDS = (
-    "number,title,author,headRefName,baseRefName,isDraft,updatedAt,createdAt,"
+    "number,title,author,headRefName,headRefOid,baseRefName,isDraft,updatedAt,createdAt,"
     "state,mergeable,statusCheckRollup,url,additions,deletions,changedFiles"
 )
 
