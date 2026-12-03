@@ -1123,6 +1123,35 @@ def _moved_commits(log) -> list:
     return out
 
 
+def collisions(
+    repo_spec: str,
+    pr: str,
+    *,
+    repo: str = ".",
+    remote: str = "origin",
+    no_fetch: bool = False,
+    json: bool = False,
+) -> str:
+    """Which open pull requests one pull request collides with, and on which files.
+
+    A ``conflict`` is certain: merging both onto the base conflicts textually. An
+    ``overlap`` shares files and merges cleanly, so the two may still interact.
+    Every merge is chained through the base, in the object database: no checkout.
+
+    Args:
+        repo_spec: GitHub ``owner/name``.
+        pr: The pull request asking: its number, ``#N`` or url.
+        repo: Local clone of ``repo_spec``.
+        remote: The remote of ``repo`` that is ``repo_spec``, not a fork of it.
+        no_fetch: Do not fetch the base and the missing PR heads first.
+        json: Print the report as JSON.
+    """
+    from mergeset.collide import describe, pr_collisions, report_json
+
+    report = pr_collisions(repo_spec, pr, repo=repo, remote=remote, fetch=not no_fetch)
+    return report_json(report) if json else describe(report)
+
+
 def install_skills(
     target: str = "~/.claude/skills", *, copy: bool = False, overwrite: bool = False
 ) -> str:
@@ -1164,7 +1193,7 @@ def _egress(result, *, out=None, err=None) -> int:
 
 
 #: SSOT of the CLI surface. Any adapter (cw, HTTP, MCP) consumes this list.
-_dispatch_funcs = [branches, prs, show_log, install_skills]
+_dispatch_funcs = [branches, prs, collisions, show_log, install_skills]
 
 
 def main(argv=None) -> int:

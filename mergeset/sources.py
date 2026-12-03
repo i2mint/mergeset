@@ -23,7 +23,7 @@ from mergeset.gitops import changed_files, git, resolve
 
 #: Fields worth asking `gh` for; anything else is noise in the report.
 PR_FIELDS = (
-    "number,title,author,headRefName,baseRefName,isDraft,updatedAt,createdAt,"
+    "number,title,author,headRefName,headRefOid,baseRefName,isCrossRepository,isDraft,updatedAt,createdAt,"
     "state,mergeable,statusCheckRollup,url,additions,deletions,changedFiles"
 )
 
@@ -97,8 +97,12 @@ def fetch_pull_requests(
     state: str = "open",
     limit: int = 100,
     extra_args: Sequence[str] = (),
+    timeout: Optional[float] = None,
 ) -> List[dict]:
-    """Raw ``gh pr list`` records for ``repo_spec`` (``owner/name``)."""
+    """Raw ``gh pr list`` records for ``repo_spec`` (``owner/name``).
+
+    ``timeout`` is the seconds ``gh`` may take; past it, a :class:`CapabilityError`.
+    """
     check_gh_capability()
     cmd = [
         "gh",
@@ -116,7 +120,10 @@ def fetch_pull_requests(
     if author:
         cmd += ["--author", author]
     cmd += list(extra_args)
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise CapabilityError(f"`gh pr list` took longer than {timeout}s") from None
     if proc.returncode != 0:
         raise CapabilityError(f"`gh pr list` failed: {proc.stderr.strip()}")
     return json.loads(proc.stdout or "[]")
@@ -153,6 +160,7 @@ def pr_changes(
                 "url": pr.get("url"),
                 "head_ref": pr.get("headRefName"),
                 "base_ref": pr.get("baseRefName"),
+                "cross_repository": pr.get("isCrossRepository"),
                 "draft": pr.get("isDraft"),
                 "updated_at": pr.get("updatedAt"),
                 "state": pr.get("state"),

@@ -52,6 +52,15 @@ from mergeset.solve import (
     minimal_hitting_sets,
     quickxplain,
 )
+from mergeset.collide import (
+    CONFLICT,
+    OVERLAP,
+    Collision,
+    CollisionReport,
+    collisions,
+    declared_overlaps,
+    pr_collisions,
+)
 from mergeset.gitops import (
     changed_files,
     create_integration_branch,
@@ -122,6 +131,13 @@ from mergeset.tiers import (
 from mergeset.report import html_report, markdown_report
 
 __all__ = [
+    "collisions",
+    "declared_overlaps",
+    "pr_collisions",
+    "Collision",
+    "CollisionReport",
+    "CONFLICT",
+    "OVERLAP",
     "analyze",
     "skills_dir",
     "install_skills",

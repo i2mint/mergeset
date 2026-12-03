@@ -55,6 +55,14 @@ When a failing set is being shrunk, a full suite per step is mostly spent on tes
 
 Do not chain a sequence into one `--validate-command` string. It costs you the three things that matter: the setup stage stops being skippable (a dependency install on every evaluation), build and test failures collapse into one exit code, and an advisory lint becomes a veto.
 
+**One change against the others in flight** (a PR that just opened, a branch just pushed) is a smaller question with its own command: which open PRs it will collide with, and on which files. A `conflict` is certain (merging both onto the base conflicts textually); an `overlap` shares files and merges cleanly, so the two may still interact and only a test can say. A change that does not merge onto its base by itself is said first, and its pairwise answers drop to overlaps. Stacked PRs and PRs on another base are skipped with the reason.
+
+```bash
+python -m mergeset collisions OWNER/REPO 123 --repo .          # or the PR's url; --json for the record
+```
+
+In Python: `collisions(repo, change, others)` for any changes, `pr_collisions(spec, n, repo=...)` for a forge's open PRs, and `declared_overlaps(repo, files, others)` for work not yet written (the files a task says it will touch).
+
 `--merge-only` costs seconds and usually finds most of the conflicts. Read that report before spending anything.
 
 ## Use the library when the project needs more than one command
