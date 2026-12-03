@@ -39,7 +39,7 @@ The unit is a **change**, as Gerrit [1] and Zuul [2] use the word: something pro
 | branch | an ordered line of commits with a name | `branch_changes` |
 | pull request | a branch plus what a forge adds: description, review, CI status, target base | `pr_changes` |
 | stack | changes built on one another, landing bottom-up; it can fork, so it is a forest | detected from the changes' ancestry |
-| cross-repo change set | changes in several repositories that only work together (Zuul's `Depends-On` [2]) | not yet |
+| cross-repo change set | changes in several repositories that only work together (Zuul's `Depends-On` [2]) | declared with `Depends-On:`, checked and ordered by `mergeset.depends`; validated together: not yet |
 
 "PR" in these docs means the forge object and nothing else.
 
@@ -56,6 +56,38 @@ Evaluating a subset means merging it and running a test suite. That is minutes, 
 **Merge all, validate once, split only on failure.** This is group testing [9]: when failures are rare, one run of the union replaces many runs of single changes, and the union run is the only one that sees two changes that pass alone but fail together. Merge queues batch the same way (bors, GitLab merge trains, Uber's SubmitQueue [10]); when batching pays, measured against real failure rates, is tracked in [#70](https://github.com/i2mint/mergeset/issues/70).
 
 **Weights mean "cost of dropping this".** When something has to go, the tool drops the cheapest work, not the first thing it thought of.
+
+## Across repositories: `Depends-On`
+
+A change in one repository can need a change in another: an app calls a function its library gains in a change of its own. Git cannot see that, because the two changes live in different repositories, and nothing in either one's CI says "wait". Land the app first and its CI runs against the old library and fails; worse, it passes against a stale copy and breaks after landing. And when the app installs the library from a package registry, *landed* is not enough: the app sees the library's change only once a release contains it.
+
+So the change says it, as Zuul does [2]: one line in its description per change it needs.
+
+```
+Depends-On: https://github.com/owner/lib/pull/12
+Depends-On: owner/lib#12
+Depends-On: #12
+Depends-On: owner/lib#12 (landed)
+```
+
+`#12` is in the same repository. A dependency is ready when it has landed and, if its repository makes releases, when one contains it; `(landed)` says merged is enough (the consumer installs from the default branch), `(released)` insists on a release. Lines in code blocks or quotes are examples, not declarations.
+
+```
+mergeset depends owner/app#5            # may it land? exits 4 if not
+mergeset depends owner/app#5 --wait 1800  # ask every 30 s for up to 30 minutes
+```
+
+```python
+from mergeset import ChangeRef, check_dependencies, declared_dependencies, landing_order
+
+refs = declared_dependencies(pr_body, repo="owner/app")
+report = check_dependencies(refs, change="owner/app#5")
+order = landing_order({ChangeRef("owner/app", 5): refs})   # each change after what it needs
+```
+
+Each dependency is **ready**, **waiting** (open, or landed and not yet released: time fixes it), **blocked** (closed without landing: a person re-points or removes the line) or **unknown** (its state could not be read, never taken as ready). Where the state and the release come from are two keyword arguments: `state_of=` (default: `gh pr view`) and `released=` (default: the repository's newest tag, by commit date, contains the merge commit; no tags means the repository makes no releases). Two cases a tag cannot tell, and `tag_release` says so rather than guess: a repository whose newest tag is much older than the merge (it publishes to a registry without tagging) makes the dependency unknown, and a repository of several packages tagged per package (`name@1.2.3`) reads any package's later release as this one's. Both want a `released=` that asks the registry for the package's version. A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a `Depends-On` line that cannot be read is never taken as no line.
+
+Nothing here merges anything: a lander (a hook before a merge, a merge queue, a sweep of open changes) asks and refuses or waits. Validating the set together, each consumer installed against the others' heads before any of them lands, is the next step ([crowsnest#314](https://github.com/thorwhalen/crowsnest/issues/314)).
 
 ## Where the output goes
 

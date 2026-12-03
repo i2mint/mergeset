@@ -1,0 +1,658 @@
+"""Cross-repo dependencies: a change that needs changes in other repositories.
+
+A change in one repository can need a change in another: a consumer calls a function
+its library gains in a change of its own. Land the consumer first and its CI runs
+against the old library and fails, or, worse, passes against a stale copy and breaks
+after landing. Git cannot see this: the two changes live in different object
+databases. So the change says it, the way Zuul's ``Depends-On`` does [1]: one line
+in its description per change it needs::
+
+    Depends-On: https://github.com/owner/lib/pull/12
+    Depends-On: owner/lib#12
+    Depends-On: #12                       (this repository)
+    Depends-On: owner/lib#12 (landed)     (merged is enough: no release needed)
+
+A dependency is **ready** when it has landed and, where consumers install releases
+rather than the default branch, when a release contains it. That second half is what
+makes a cross-repo order more than "merge A before C": a package consumer installs
+``lib`` from its registry, so C's CI sees A only once A is *published*. Unless a line
+says ``(landed)`` or ``(released)``, :func:`check` asks the ``released`` strategy, and
+a repository that makes no releases needs only the merge.
+
+Four facts are told apart, because each wants a different action:
+
+- **waiting**: open, or landed and not yet released. Time fixes it; land later
+  (:func:`wait_until_ready`) or let a sweep come back.
+- **blocked**: closed without landing. Time will not fix it; a person re-points or
+  removes the line.
+- **unknown**: its state could not be read. Never taken as ready.
+- **ready**: landed (and released where that is asked).
+
+Nothing here merges anything. A lander (a person, a hook before a merge, a sweep)
+asks :func:`check` and refuses or waits; :func:`landing_order` orders a set of changes
+across repositories so each lands after what it needs.
+
+Lines inside fenced code blocks and quoted lines are not declarations: a description
+that *explains* ``Depends-On`` does not depend on its example.
+
+References:
+    1. Zuul project. Cross-project dependencies (``Depends-On``).
+       https://zuul-ci.org/docs/zuul/latest/gating.html#cross-project-dependencies
+
+>>> declared('Fixes the reader.\\nDepends-On: owner/lib#12', repo='owner/app')
+(ChangeRef(repo='owner/lib', number=12, needs=None),)
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import time
+from dataclasses import dataclass, field
+from graphlib import CycleError, TopologicalSorter
+from typing import Callable, Dict, Iterable, Mapping, Optional, Sequence, Tuple, Union
+
+from mergeset.base import CapabilityError, MergesetError
+
+#: The trailer a description declares a dependency with (Zuul's word).
+TRAILER = "Depends-On"
+
+#: What a line may ask of a dependency, after the reference: merged is enough, or a
+#: release must contain it. Absent, the ``released`` strategy decides.
+LANDED = "landed"
+RELEASED = "released"
+NEEDS = (LANDED, RELEASED)
+
+#: The four states a dependency is reported in.
+READY = "ready"
+WAITING = "waiting"
+BLOCKED = "blocked"
+UNKNOWN = "unknown"
+
+#: Seconds one ``gh`` call may take.
+CALL_TIMEOUT = 30.0
+
+#: Default seconds between two looks in :func:`wait_until_ready`.
+POLL_SECONDS = 30.0
+
+_LINE = re.compile(rf"^\s*{TRAILER}\s*:\s*(?P<refs>.*?)\s*$", re.IGNORECASE)
+#: One piece of a ``Depends-On`` line: a reference, what it needs, or a separator.
+_TOKEN = re.compile(
+    r"""\s*(?:
+      (?P<url>https?://(?:www\.)?github\.com/(?P<urepo>[\w.-]+/[\w.-]+)/pull/(?P<un>\d+)/?)
+     |(?P<short>(?P<srepo>[\w.-]+/[\w.-]+)?\#(?P<sn>\d+))
+     |\(\s*(?P<needs>landed|released)\s*\)
+     |(?P<sep>,|;|\band\b)
+     |(?P<end>\.\s*$)
+    )""",
+    re.IGNORECASE | re.VERBOSE,
+)
+_FENCE = re.compile(r"^ {0,3}(?P<fence>`{3,}|~{3,})")
+_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+#: Stronger asks win when one change is declared twice.
+_STRENGTH = {LANDED: 0, None: 1, RELEASED: 2}
+
+
+@dataclass(frozen=True)
+class ChangeRef:
+    """A change in a repository on the forge, as a dependency names it.
+
+    ``needs`` is what the declaring line asked: :data:`LANDED`, :data:`RELEASED`, or
+    ``None`` (let the ``released`` strategy decide). The repository is compared without
+    case, as the forge does.
+
+    >>> str(ChangeRef('Owner/Lib', 12))
+    'owner/lib#12'
+    >>> ChangeRef('owner/lib', 12).url
+    'https://github.com/owner/lib/pull/12'
+    """
+
+    repo: str
+    number: int
+    needs: Optional[str] = field(default=None, compare=False)
+
+    def __post_init__(self):
+        object.__setattr__(self, "repo", self.repo.lower())
+
+    def __str__(self) -> str:
+        return f"{self.repo}#{self.number}"
+
+    @property
+    def url(self) -> str:
+        return f"https://github.com/{self.repo}/pull/{self.number}"
+
+
+def _refs_in(text: str, *, repo: Optional[str]) -> Tuple[ChangeRef, ...]:
+    """Every reference in the text of one ``Depends-On`` line, in order. Anything that
+    is neither a reference, a ``(landed)``/``(released)`` after one, nor a separator
+    raises ``ValueError``: a reference nobody can check must not pass unread."""
+    refs: list = []
+    at = 0
+    while at < len(text):
+        if not text[at:].strip():
+            break
+        m = _TOKEN.match(text, at)
+        if not m or m.end() == at:
+            raise ValueError(
+                f"cannot read {text[at:].strip()!r} in a {TRAILER} line: write a pull "
+                "request url, owner/name#N or #N, optionally followed by (landed) or "
+                "(released), one or more per line separated by commas"
+            )
+        at = m.end()
+        if m.group("needs"):
+            if not refs:
+                raise ValueError(
+                    f"({m.group('needs')}) follows no reference in {text!r}"
+                )
+            last = refs[-1]
+            refs[-1] = ChangeRef(last.repo, last.number, m.group("needs").lower())
+        elif m.group("url") or m.group("short"):
+            owner_repo = m.group("urepo") or m.group("srepo") or repo
+            if not owner_repo:
+                raise ValueError(
+                    f"{m.group(0).strip()!r} names no repository; write owner/name"
+                    f"{m.group(0).strip()}"
+                )
+            refs.append(ChangeRef(owner_repo, int(m.group("un") or m.group("sn"))))
+    return tuple(refs)
+
+
+def parse_ref(text: str, *, repo: Optional[str] = None) -> ChangeRef:
+    """One reference: a PR url, ``owner/name#N``, or ``#N`` in ``repo``.
+
+    >>> parse_ref('https://github.com/a/b/pull/7')
+    ChangeRef(repo='a/b', number=7, needs=None)
+    >>> parse_ref('#7', repo='a/b')
+    ChangeRef(repo='a/b', number=7, needs=None)
+    >>> parse_ref('#7')
+    Traceback (most recent call last):
+      ...
+    ValueError: '#7' names no repository; write owner/name#7
+    """
+    refs = _refs_in(text.strip(), repo=repo)
+    if len(refs) != 1:
+        raise ValueError(f"{text!r} is not one change reference")
+    return refs[0]
+
+
+def _declaring_lines(text: str):
+    """The lines of a description a person meant as prose: not inside an HTML comment,
+    a fenced or indented code block, or a quote."""
+    fence = ""
+    for line in _COMMENT.sub("", text).splitlines():
+        m = _FENCE.match(line)
+        if fence:
+            if (
+                m
+                and m.group("fence")[0] == fence[0]
+                and len(m.group("fence")) >= len(fence)
+            ):
+                fence = ""
+            continue
+        if m:
+            fence = m.group("fence")
+            continue
+        if line.startswith(("    ", "\t")) or line.lstrip().startswith(">"):
+            continue
+        yield line
+
+
+def declared(
+    text: Optional[str], *, repo: Optional[str] = None
+) -> Tuple[ChangeRef, ...]:
+    """The changes a description declares it depends on, in order, without repeats.
+
+    ``repo`` (``owner/name``) is the repository the description belongs to, for ``#N``.
+    A reference that cannot be read raises ``ValueError``: a declaration nobody can
+    check must not pass as no declaration. Lines in HTML comments, code blocks and
+    quotes are examples, not declarations. Declared twice, a change keeps its
+    strongest ask.
+
+    >>> declared('''Body.
+    ... Depends-On: a/b#1, https://github.com/c/d/pull/2
+    ... depends-on: #3 (landed) and e/f#4.
+    ... > Depends-On: q/q#9
+    ... <!-- Depends-On: q/q#8 -->
+    ... ````
+    ... ```
+    ... Depends-On: x/y#4
+    ... ````
+    ... Depends-On: a/b#1 (released)''', repo='me/app')  # doctest: +NORMALIZE_WHITESPACE
+    (ChangeRef(repo='a/b', number=1, needs='released'),
+     ChangeRef(repo='c/d', number=2, needs=None),
+     ChangeRef(repo='me/app', number=3, needs='landed'),
+     ChangeRef(repo='e/f', number=4, needs=None))
+    >>> declared('Depends-On: a/b#1 (follows a/b#0)')
+    Traceback (most recent call last):
+      ...
+    ValueError: cannot read '(follows a/b#0)' in a Depends-On line: write a pull request url, owner/name#N or #N, optionally followed by (landed) or (released), one or more per line separated by commas
+    >>> declared(None)
+    ()
+    """
+    refs: Dict[ChangeRef, ChangeRef] = {}
+    for line in _declaring_lines(text or ""):
+        match = _LINE.match(line)
+        if not match:
+            continue
+        for ref in _refs_in(match.group("refs"), repo=repo):
+            kept = refs.get(ref)
+            if kept is None or _STRENGTH[ref.needs] > _STRENGTH[kept.needs]:
+                refs[ref] = ref
+    return tuple(refs.values())
+
+
+# --- the state of a dependency --------------------------------------------------------
+
+#: Where a change's state comes from: ``ref -> {'state': 'OPEN'|'MERGED'|'CLOSED',
+#: 'merge_commit': sha | None, 'title': str, 'body': str, 'base': branch,
+#: 'default_branch': branch}`` (``base`` and ``default_branch`` optional); raises
+#: ``CapabilityError`` when it cannot be read.
+StateOf = Callable[[ChangeRef], Mapping]
+
+#: Whether a landed change is released: ``(ref, merge_commit) -> str | bool | None``.
+#: A release name (a tag) or ``True``: released. ``False`` or ``''``: the repository
+#: makes releases and none contains it yet. ``None``: the repository makes no
+#: releases, so landing is all a consumer can wait for.
+Released = Callable[[ChangeRef, str], Union[str, bool, None]]
+
+
+def _gh(*args: str, timeout: float = CALL_TIMEOUT) -> str:
+    try:
+        proc = subprocess.run(
+            ["gh", *args], capture_output=True, text=True, timeout=timeout
+        )
+    except FileNotFoundError:
+        raise CapabilityError(
+            "The GitHub CLI (`gh`) is not installed; it is how a dependency's state "
+            "is read. Install it (https://cli.github.com/) and run `gh auth login`."
+        ) from None
+    except subprocess.TimeoutExpired:
+        raise CapabilityError(f"`gh {args[0]}` took longer than {timeout}s") from None
+    if proc.returncode != 0:
+        raise CapabilityError(
+            f"`gh {' '.join(args[:2])}` failed: {proc.stderr.strip()}"
+        )
+    return proc.stdout
+
+
+_PR_STATE = """
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    defaultBranchRef { name }
+    pullRequest(number: $number) {
+      state title body baseRefName mergeCommit { oid }
+    }
+  }
+}
+"""
+
+
+def _graphql(query: str, **variables) -> dict:
+    args = ["api", "graphql", "-f", f"query={query}"]
+    for key, value in variables.items():
+        # -F types its value (a number stays a number); -f keeps a string a string,
+        # so a repository named "2048" is not sent as an Int.
+        args += ["-F" if isinstance(value, int) else "-f", f"{key}={value}"]
+    data = json.loads(_gh(*args) or "{}")
+    if data.get("errors"):
+        raise CapabilityError(data["errors"][0].get("message", "GraphQL error"))
+    return data.get("data") or {}
+
+
+def gh_state(ref: ChangeRef) -> dict:
+    """The default ``state_of``: the pull request and its repository's default branch,
+    in one GraphQL call."""
+    owner, name = ref.repo.split("/", 1)
+    repo = (
+        _graphql(_PR_STATE, owner=owner, name=name, number=ref.number).get("repository")
+        or {}
+    )
+    pr = repo.get("pullRequest")
+    if not pr:
+        raise CapabilityError(f"{ref} is not a pull request this account can read")
+    return {
+        "state": (pr.get("state") or "").upper(),
+        "merge_commit": (pr.get("mergeCommit") or {}).get("oid"),
+        "title": pr.get("title") or "",
+        "body": pr.get("body") or "",
+        "base": pr.get("baseRefName") or "",
+        "default_branch": (repo.get("defaultBranchRef") or {}).get("name") or "",
+    }
+
+
+_NEWEST_TAG = """
+query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    refs(refPrefix: "refs/tags/", first: 1,
+         orderBy: {field: TAG_COMMIT_DATE, direction: DESC}) {
+      nodes { name }
+    }
+  }
+}
+"""
+
+#: A newest tag older than the merge by more than this many days says the repository
+#: no longer tags its releases (it publishes without a tag), so a tag cannot tell.
+STALE_TAG_DAYS = 30
+
+
+def tag_release(ref: ChangeRef, merge_commit: str) -> Union[str, bool, None]:
+    """The default ``released``: the newest tag (by commit date) contains the merge.
+
+    A repository with no tags makes no releases (``None``). Otherwise its newest tag
+    either contains the merge commit (its name is returned) or does not (``False``):
+    a release made after the merge contains it, one made before does not.
+
+    This reads a tag as a release, which a release workflow that tags what it
+    publishes makes true. Two cases it cannot tell, and says so rather than guess: a
+    newest tag much older than the merge (:data:`STALE_TAG_DAYS`), from a repository
+    that publishes without tagging, raises ``ValueError`` (the dependency is then
+    unknown, never ready). A repository holding several packages, tagged per package
+    (``name@1.2.3``), reads any package's later release as one; both need a
+    registry-aware ``released=`` that asks for the package's version.
+    """
+    from datetime import datetime
+
+    owner, name = ref.repo.split("/", 1)
+    repo = _graphql(_NEWEST_TAG, owner=owner, name=name).get("repository") or {}
+    nodes = (repo.get("refs") or {}).get("nodes") or []
+    if not nodes:
+        return None
+    tag = nodes[0]["name"]
+    out = _gh(
+        "api",
+        f"repos/{ref.repo}/compare/{merge_commit}...{tag}?per_page=1",
+        "--jq",
+        "[.status, .base_commit.commit.committer.date,"
+        " (.merge_base_commit.commit.committer.date)] | @tsv",
+    ).strip()
+    status, merged_at, base_at = (out.split("\t") + ["", "", ""])[:3]
+    if status in ("ahead", "identical"):
+        return tag
+    try:
+        gap = datetime.fromisoformat(
+            merged_at.replace("Z", "+00:00")
+        ) - datetime.fromisoformat(base_at.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if gap.days > STALE_TAG_DAYS:
+        raise ValueError(
+            f"its newest tag, {tag}, is {gap.days} days older than the merge, so this "
+            "repository's tags may not be its releases: check the registry, then write "
+            "(landed) after the reference once the release is out"
+        )
+    return False
+
+
+@dataclass(frozen=True)
+class DependencyState:
+    """One declared dependency, and whether the change that declares it may land."""
+
+    ref: ChangeRef
+    status: str  # READY | WAITING | BLOCKED | UNKNOWN
+    reason: str
+    title: str = ""
+    merge_commit: Optional[str] = None
+    release: Optional[str] = None
+
+    @property
+    def ready(self) -> bool:
+        return self.status == READY
+
+    def to_jdict(self) -> dict:
+        return {
+            "ref": str(self.ref),
+            "url": self.ref.url,
+            "needs": self.ref.needs,
+            "status": self.status,
+            "reason": self.reason,
+            "title": self.title,
+            "merge_commit": self.merge_commit,
+            "release": self.release,
+        }
+
+
+def dependency_state(
+    ref: ChangeRef,
+    *,
+    state_of: StateOf = gh_state,
+    released: Released = tag_release,
+) -> DependencyState:
+    """Where one dependency stands. Never raises for a dependency it cannot read:
+    that is :data:`UNKNOWN`, which is not ready.
+
+    >>> merged = lambda ref: {'state': 'MERGED', 'merge_commit': 'abc', 'title': 't'}
+    >>> dependency_state(ChangeRef('a/b', 1), state_of=merged,
+    ...                  released=lambda ref, sha: None).status
+    'ready'
+    >>> dependency_state(ChangeRef('a/b', 1), state_of=merged,
+    ...                  released=lambda ref, sha: False).reason
+    'landed, not yet in a release'
+    """
+    try:
+        info = state_of(ref)
+    except (CapabilityError, OSError, ValueError, KeyError) as exc:
+        return DependencyState(ref, UNKNOWN, f"its state could not be read: {exc}")
+    state, title = info.get("state", ""), info.get("title", "")
+    commit = info.get("merge_commit")
+    if state == "OPEN":
+        return DependencyState(ref, WAITING, "still open", title)
+    if state == "CLOSED":
+        return DependencyState(
+            ref, BLOCKED, "closed without landing: re-point or remove the line", title
+        )
+    if state != "MERGED":
+        return DependencyState(ref, UNKNOWN, f"unexpected state {state!r}", title)
+    base, default = info.get("base"), info.get("default_branch")
+    if base and default and base != default:
+        return DependencyState(
+            ref,
+            WAITING,
+            f"merged into {base}, not into {default}: waits until {base} lands",
+            title,
+            commit,
+        )
+    if ref.needs == LANDED:
+        return DependencyState(ref, READY, "landed", title, commit)
+    if not commit:
+        return DependencyState(
+            ref, UNKNOWN, "landed, but its merge commit is unknown", title
+        )
+    try:
+        release = released(ref, commit)
+    except (CapabilityError, OSError, ValueError, KeyError) as exc:
+        return DependencyState(
+            ref, UNKNOWN, f"landed; its release could not be read: {exc}", title, commit
+        )
+    if release is None:
+        if ref.needs == RELEASED:
+            return DependencyState(
+                ref,
+                UNKNOWN,
+                "landed; the line asks for a release and none can be "
+                "read from this repository",
+                title,
+                commit,
+            )
+        return DependencyState(
+            ref, READY, "landed (the repository makes no releases)", title, commit
+        )
+    if release:
+        name = release if isinstance(release, str) else None
+        how = f"released in {name}" if name else "released"
+        return DependencyState(ref, READY, f"landed and {how}", title, commit, name)
+    return DependencyState(ref, WAITING, "landed, not yet in a release", title, commit)
+
+
+@dataclass(frozen=True)
+class DependsReport:
+    """Every declared dependency of one change, and whether it may land now."""
+
+    change: str  # the change asking, as ``owner/name#N`` or any label
+    dependencies: Tuple[DependencyState, ...] = ()
+    #: Declarations that could not be read: the change must not land on them unread.
+    errors: Tuple[str, ...] = ()
+
+    @property
+    def ready(self) -> bool:
+        return not self.errors and all(d.ready for d in self.dependencies)
+
+    @property
+    def waiting(self) -> Tuple[DependencyState, ...]:
+        return tuple(d for d in self.dependencies if d.status in (WAITING, UNKNOWN))
+
+    @property
+    def blocked(self) -> Tuple[DependencyState, ...]:
+        return tuple(d for d in self.dependencies if d.status == BLOCKED)
+
+    def to_jdict(self) -> dict:
+        return {
+            "change": self.change,
+            "ready": self.ready,
+            "dependencies": [d.to_jdict() for d in self.dependencies],
+            "errors": list(self.errors),
+        }
+
+
+def check(
+    refs: Iterable[ChangeRef],
+    *,
+    change: str = "",
+    state_of: StateOf = gh_state,
+    released: Released = tag_release,
+    workers: int = 8,
+) -> DependsReport:
+    """Whether a change that declares ``refs`` may land now. The dependencies are read
+    in parallel (``workers`` at a time), and reported in the order given.
+
+    >>> states = {1: 'MERGED', 2: 'OPEN'}
+    >>> state_of = lambda r: {'state': states[r.number], 'merge_commit': 'c'}
+    >>> r = check([ChangeRef('a/b', 1), ChangeRef('a/b', 2)], change='me/app#5',
+    ...           state_of=state_of, released=lambda ref, sha: None)
+    >>> r.ready, [str(d.ref) for d in r.waiting]
+    (False, ['a/b#2'])
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    refs = list(refs)
+
+    def one(ref):
+        return dependency_state(ref, state_of=state_of, released=released)
+
+    if len(refs) <= 1 or workers <= 1:
+        return DependsReport(change, tuple(map(one, refs)))
+    with ThreadPoolExecutor(min(workers, len(refs))) as pool:
+        return DependsReport(change, tuple(pool.map(one, refs)))
+
+
+def check_change(
+    ref: ChangeRef,
+    *,
+    body: Optional[str] = None,
+    state_of: StateOf = gh_state,
+    released: Released = tag_release,
+) -> DependsReport:
+    """Read change ``ref``'s description (or take ``body``) and check what it declares:
+    the one entry point a lander asks.
+
+    Reading the change itself raises (``CapabilityError``): its caller decides what an
+    unreadable change means. A declaration that cannot be read is in the report's
+    ``errors``, and the report is not ready.
+
+    >>> check_change(ChangeRef('o/app', 5), body='Depends-On: the library').errors
+    ("cannot read 'the library' in a Depends-On line: write a pull request url, owner/name#N or #N, optionally followed by (landed) or (released), one or more per line separated by commas",)
+    """
+    if body is None:
+        body = state_of(ref).get("body") or ""
+    try:
+        refs = declared(body, repo=ref.repo)
+    except ValueError as exc:
+        return DependsReport(str(ref), (), (str(exc),))
+    return check(refs, change=str(ref), state_of=state_of, released=released)
+
+
+def wait_until_ready(
+    ask: Callable[[], DependsReport],
+    *,
+    timeout: float,
+    interval: float = POLL_SECONDS,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> DependsReport:
+    """Ask again every ``interval`` seconds until ready, blocked, or ``timeout``.
+
+    A blocked dependency ends the wait at once: no amount of time lands a change that
+    was closed. The last report is returned either way; read its ``ready``.
+
+    >>> answers = iter([False, False, True])
+    >>> ask = lambda: DependsReport('x', (DependencyState(
+    ...     ChangeRef('a/b', 1), READY if next(answers) else WAITING, ''),))
+    >>> wait_until_ready(ask, timeout=60, interval=1, sleep=lambda s: None).ready
+    True
+    """
+    deadline = clock() + timeout
+    report = ask()
+    while not report.ready and not report.blocked and clock() + interval <= deadline:
+        sleep(interval)
+        report = ask()
+    return report
+
+
+def describe(report: DependsReport) -> str:
+    """The report in a few lines, for a person or a model.
+
+    >>> print(describe(DependsReport('me/app#5')))
+    me/app#5 declares no dependency (no Depends-On line): nothing to wait for.
+    """
+    if report.errors:
+        return "\n".join(
+            [f"{report.change} must not land yet: a {TRAILER} line cannot be read."]
+            + [f"  {e}" for e in report.errors]
+        )
+    if not report.dependencies:
+        return f"{report.change} declares no dependency (no {TRAILER} line): nothing to wait for."
+    head = (
+        f"{report.change} may land: every declared dependency is ready."
+        if report.ready
+        else f"{report.change} must not land yet: "
+        f"{len(report.dependencies) - sum(d.ready for d in report.dependencies)} of "
+        f"{len(report.dependencies)} declared dependencies not ready."
+    )
+    lines = [head]
+    for d in report.dependencies:
+        title = f" ({d.title})" if d.title else ""
+        lines.append(f"  {d.status:<8} {d.ref}{title}: {d.reason}")
+    return "\n".join(lines)
+
+
+# --- order across repositories --------------------------------------------------------
+
+
+def landing_order(
+    needs: Mapping[ChangeRef, Sequence[ChangeRef]],
+) -> Tuple[ChangeRef, ...]:
+    """Every change in ``needs`` (and every change they need), each after what it needs.
+
+    ``needs`` maps a change to the changes it declares. A cycle cannot be landed in
+    any order; it raises a ``MergesetError`` naming it.
+
+    >>> a, b, c = ChangeRef('o/a', 1), ChangeRef('o/b', 2), ChangeRef('o/c', 3)
+    >>> [str(r) for r in landing_order({c: [a, b], b: [a]})]
+    ['o/a#1', 'o/b#2', 'o/c#3']
+    >>> landing_order({a: [b], b: [a]})
+    Traceback (most recent call last):
+      ...
+    mergeset.base.MergesetError: these changes depend on each other in a cycle, so no order lands them: o/a#1 -> o/b#2 -> o/a#1
+    """
+    sorter: TopologicalSorter = TopologicalSorter()
+    for change, deps in needs.items():
+        sorter.add(change, *deps)
+    try:
+        return tuple(sorter.static_order())
+    except CycleError as exc:
+        cycle = exc.args[1]
+        raise MergesetError(
+            "these changes depend on each other in a cycle, so no order lands them: "
+            + " -> ".join(str(r) for r in reversed(cycle))
+        ) from None

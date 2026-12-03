@@ -1,0 +1,293 @@
+"""Cross-repo dependencies: the declaration, each dependency's state, waiting, order."""
+
+import pytest
+
+from mergeset.base import CapabilityError, MergesetError
+from mergeset.cli import EXIT_NOT_READY, NotReadyReport, _egress
+from mergeset.depends import (
+    BLOCKED,
+    LANDED,
+    READY,
+    RELEASED,
+    UNKNOWN,
+    WAITING,
+    ChangeRef,
+    check,
+    check_change,
+    declared,
+    dependency_state,
+    describe,
+    landing_order,
+    wait_until_ready,
+)
+
+LIB = ChangeRef("o/lib", 12)
+
+
+def forge(states, *, bodies=None):
+    """A ``state_of`` over a dict ``number -> state``; a missing number cannot be read."""
+
+    def state_of(ref):
+        if ref.number not in states:
+            raise CapabilityError(f"no such change {ref}")
+        state = states[ref.number]
+        return {
+            "state": state,
+            "merge_commit": f"sha{ref.number}" if state == "MERGED" else None,
+            "title": f"change {ref.number}",
+            "body": (bodies or {}).get(ref.number, ""),
+        }
+
+    return state_of
+
+
+def releases(answer):
+    return lambda ref, sha: answer
+
+
+# --- the declaration --------------------------------------------------------------
+
+
+def test_every_reference_form_is_read():
+    text = (
+        "Depends-On: https://github.com/o/lib/pull/12\n"
+        "Depends-On: o/other#3\n"
+        "Depends-On: #4\n"
+    )
+    assert [str(r) for r in declared(text, repo="o/app")] == [
+        "o/lib#12",
+        "o/other#3",
+        "o/app#4",
+    ]
+
+
+def test_examples_in_code_blocks_and_quotes_are_not_declarations():
+    text = "How to declare:\n```\nDepends-On: o/lib#1\n```\n> Depends-On: o/lib#2\n"
+    assert declared(text) == ()
+
+
+def test_a_reference_nobody_can_check_raises_rather_than_passing():
+    with pytest.raises(ValueError):
+        declared("Depends-On: the library change")
+    with pytest.raises(ValueError, match="names no repository"):
+        declared("Depends-On: #12")
+
+
+def test_the_line_can_say_what_it_needs():
+    (landed,), (released,) = (
+        declared("Depends-On: o/lib#1 (landed)"),
+        declared("Depends-On: o/lib#1 (Released)"),
+    )
+    assert (landed.needs, released.needs) == (LANDED, RELEASED)
+
+
+# --- one dependency's state ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "state, release, status",
+    [
+        ("OPEN", None, WAITING),
+        ("CLOSED", None, BLOCKED),
+        ("MERGED", None, READY),  # the repository makes no releases
+        ("MERGED", "1.2.0", READY),
+        ("MERGED", False, WAITING),  # releases exist, none contains it yet
+    ],
+)
+def test_state(state, release, status):
+    got = dependency_state(LIB, state_of=forge({12: state}), released=releases(release))
+    assert got.status == status
+    assert got.ready == (status == READY)
+
+
+def test_a_release_is_named_when_known():
+    got = dependency_state(LIB, state_of=forge({12: "MERGED"}), released=releases("v2"))
+    assert got.release == "v2" and "v2" in got.reason
+
+
+def test_landed_means_the_release_is_not_asked():
+    def never(ref, sha):
+        raise AssertionError("the release was asked")
+
+    ref = ChangeRef("o/lib", 12, LANDED)
+    assert dependency_state(ref, state_of=forge({12: "MERGED"}), released=never).ready
+
+
+def test_released_asked_of_a_repository_with_no_releases_is_not_ready():
+    ref = ChangeRef("o/lib", 12, RELEASED)
+    got = dependency_state(ref, state_of=forge({12: "MERGED"}), released=releases(None))
+    assert got.status == UNKNOWN
+
+
+def test_what_cannot_be_read_is_unknown_and_never_ready():
+    got = dependency_state(LIB, state_of=forge({}))
+    assert got.status == UNKNOWN and not got.ready
+
+    def broken(ref, sha):
+        raise CapabilityError("gh failed")
+
+    got = dependency_state(LIB, state_of=forge({12: "MERGED"}), released=broken)
+    assert got.status == UNKNOWN and not got.ready
+
+
+# --- a change's report ----------------------------------------------------------------
+
+
+def test_a_change_with_no_declaration_may_land():
+    report = check([], change="o/app#5")
+    assert report.ready
+    assert "declares no dependency" in describe(report)
+
+
+def test_check_change_reads_the_description():
+    state_of = forge(
+        {5: "OPEN", 12: "MERGED", 13: "OPEN"},
+        bodies={5: "Depends-On: o/lib#12\nDepends-On: o/lib#13"},
+    )
+    report = check_change(
+        ChangeRef("o/app", 5), state_of=state_of, released=releases(None)
+    )
+    assert not report.ready
+    assert [str(d.ref) for d in report.waiting] == ["o/lib#13"]
+    text = describe(report)
+    assert "must not land yet" in text and "o/lib#13" in text
+    assert report.to_jdict()["ready"] is False
+
+
+# --- waiting ----------------------------------------------------------------------------
+
+
+def _ticking():
+    now = [0.0]
+
+    def sleep(s):
+        now[0] += s
+
+    return sleep, (lambda: now[0])
+
+
+def test_wait_returns_once_ready():
+    states = iter(["OPEN", "OPEN", "MERGED"])
+    sleep, clock = _ticking()
+
+    def ask():
+        return check([LIB], state_of=forge({12: next(states)}), released=releases(None))
+
+    assert wait_until_ready(
+        ask, timeout=100, interval=10, sleep=sleep, clock=clock
+    ).ready
+    assert clock() == 20
+
+
+def test_wait_gives_up_at_the_timeout():
+    sleep, clock = _ticking()
+
+    def ask():
+        return check([LIB], state_of=forge({12: "OPEN"}))
+
+    report = wait_until_ready(ask, timeout=25, interval=10, sleep=sleep, clock=clock)
+    assert not report.ready and clock() <= 25
+
+
+def test_a_closed_dependency_ends_the_wait_at_once():
+    sleep, clock = _ticking()
+
+    def ask():
+        return check([LIB], state_of=forge({12: "CLOSED"}))
+
+    report = wait_until_ready(ask, timeout=1000, interval=10, sleep=sleep, clock=clock)
+    assert report.blocked and clock() == 0
+
+
+# --- order --------------------------------------------------------------------------------
+
+
+def test_landing_order_puts_each_change_after_what_it_needs():
+    a, b, c = ChangeRef("o/a", 1), ChangeRef("o/b", 2), ChangeRef("o/c", 3)
+    order = landing_order({c: [b], b: [a]})
+    assert order.index(a) < order.index(b) < order.index(c)
+
+
+def test_a_cycle_is_named():
+    a, b = ChangeRef("o/a", 1), ChangeRef("o/b", 2)
+    with pytest.raises(MergesetError, match="cycle"):
+        landing_order({a: [b], b: [a]})
+
+
+# --- the command line's exit status -------------------------------------------------------
+
+
+def test_not_ready_exits_with_its_own_status(capsys):
+    assert _egress(NotReadyReport("must not land yet")) == EXIT_NOT_READY
+    assert _egress("may land") == 0
+
+
+# --- what the adversarial review found ----------------------------------------------------
+
+
+def test_a_pr_template_comment_and_indented_code_declare_nothing():
+    template = (
+        "<!--\nIf this needs a change elsewhere, add:\nDepends-On: owner/repo#123\n-->\n"
+        "Example:\n\n    Depends-On: x/y#4\n"
+    )
+    assert declared(template) == ()
+
+
+def test_a_longer_fence_is_closed_only_by_its_own_kind():
+    text = "````\n```\nDepends-On: x/y#4\n```\n````\nDepends-On: o/lib#1"
+    assert [str(r) for r in declared(text)] == ["o/lib#1"]
+
+
+def test_every_reference_on_a_line_is_read_and_leftovers_refuse():
+    assert [str(r) for r in declared("Depends-On: o/lib#12 and o/lib#13; o/x#1.")] == [
+        "o/lib#12",
+        "o/lib#13",
+        "o/x#1",
+    ]
+    with pytest.raises(ValueError):
+        declared("Depends-On: o/lib#12 (follows https://github.com/o/lib/pull/11)")
+    with pytest.raises(ValueError):
+        declared("Depends-On: o/lib#12 o/other#3 because of the reader")
+
+
+def test_the_same_change_twice_keeps_the_strongest_ask_and_ignores_case():
+    (ref,) = declared("Depends-On: O/Lib#1 (landed)\nDepends-On: o/lib#1 (released)")
+    assert (str(ref), ref.needs) == ("o/lib#1", RELEASED)
+
+
+def test_an_unreadable_declaration_is_not_ready():
+    report = check_change(
+        ChangeRef("o/app", 5), body="Depends-On: o/lib#12 o/x#3 later"
+    )
+    assert not report.ready and report.errors
+    assert "cannot be read" in describe(report)
+
+
+def test_merged_into_another_branch_has_not_landed():
+    def stacked(ref):
+        return {
+            "state": "MERGED",
+            "merge_commit": "c",
+            "base": "lib-11",
+            "default_branch": "main",
+        }
+
+    got = dependency_state(
+        ChangeRef("o/lib", 12, LANDED), state_of=stacked, released=releases(None)
+    )
+    assert got.status == WAITING and "lib-11" in got.reason
+
+
+def test_a_release_strategy_that_cannot_tell_makes_the_dependency_unknown():
+    def cannot_tell(ref, sha):
+        raise ValueError("its newest tag is 140 days older than the merge")
+
+    got = dependency_state(LIB, state_of=forge({12: "MERGED"}), released=cannot_tell)
+    assert got.status == UNKNOWN and "140 days" in got.reason
+
+
+def test_many_dependencies_are_reported_in_the_order_given():
+    refs = [ChangeRef("o/lib", n) for n in range(20, 0, -1)]
+    states = {n: "OPEN" for n in range(1, 21)}
+    report = check(refs, state_of=forge(states))
+    assert [d.ref.number for d in report.dependencies] == list(range(20, 0, -1))

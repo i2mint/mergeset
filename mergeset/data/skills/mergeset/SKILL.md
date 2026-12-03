@@ -1,6 +1,6 @@
 ---
 name: mergeset
-description: Work out which changes (commits, branches, pull requests, stacks) can be merged together, and in what order. Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also use to read or explain an existing mergeset report or evaluation log.
+description: Work out which changes (commits, branches, pull requests, stacks) can be merged together, and in what order, including changes that need changes in other repositories (Depends-On). Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also use when a pull request says Depends-On, or someone asks whether a change may land before another repository's change lands or is released. Also use to read or explain an existing mergeset report or evaluation log.
 license: mit
 metadata:
   audience: users
@@ -10,7 +10,7 @@ metadata:
 
 Finds the maximal sets of changes that merge cleanly and still validate, and the minimal conflicts that stop the rest: merge all, validate once, and search only on failure [1]. A failure is shrunk to a minimal conflict [2], and each plan is the complement of a cheapest hitting set of the conflicts found [3]; delta debugging [4] is the same shrinking, and the reason a monotonicity violation matters.
 
-**A change** is the unit at every grain, as in Gerrit and Zuul: a commit (`commit_changes`), a branch (`branch_changes`), a pull request, meaning a branch plus the forge's review, CI and base (`pr_changes`), or a stack of them, which lands bottom-up. Say "PR" only for the forge object. A hunk is where git reports a textual conflict; changes spanning repositories are not handled yet. The pictures: [the explainer](https://raw.githack.com/i2mint/mergeset/main/docs/explainer/index.html).
+**A change** is the unit at every grain, as in Gerrit and Zuul: a commit (`commit_changes`), a branch (`branch_changes`), a pull request, meaning a branch plus the forge's review, CI and base (`pr_changes`), or a stack of them, which lands bottom-up. Say "PR" only for the forge object. A hunk is where git reports a textual conflict. Changes spanning repositories are declared and ordered (below), not yet validated together. The pictures: [the explainer](https://raw.githack.com/i2mint/mergeset/main/docs/explainer/index.html).
 
 ## Do the cheap thing first
 
@@ -105,6 +105,18 @@ print(markdown_report(analysis))
 ```
 
 `analysis.merge_plan()` gives, per set: `merge` (the refs to actually merge — stack tips only), `changes` (everything that lands), `dropped`, and the weights.
+
+## Changes that need another repository's change
+
+Git cannot see that an app's change needs a library's change: they are in different repositories. The change says it in its description, one line per change it needs, as in Zuul: `Depends-On: owner/lib#12` (or the pull request url, or `#12` for the same repository). Add `(landed)` when merged is enough, because the consumer installs from the default branch; by default a dependency must also be in a release when its repository makes releases, since a consumer that installs from a registry sees nothing before that.
+
+```bash
+python -m mergeset depends OWNER/REPO#N               # exits 4 if it must not land yet
+python -m mergeset depends OWNER/REPO#N --wait 1800   # ask every 30 s, up to 30 minutes
+python -m mergeset depends OWNER/REPO#N --json
+```
+
+Before landing a change that declares one, ask; when the answer is not ready, do not merge: wait (`--wait`, run in the background, since a foreground tool call is cut off after minutes), or leave the change open: its `Depends-On` line is itself the hold a sweep reads, and it lifts when the dependency is in. A line that cannot be read, a dependency merged into a branch other than the default, and a repository whose newest tag is much older than the merge (it publishes without tagging) all read as not ready, with the reason. **waiting** (open, or landed and not yet released) is fixed by time; **blocked** (closed without landing) needs a person to re-point or remove the line; **unknown** is never ready. For a set of changes across repositories, `landing_order` gives an order that lands each after what it needs, and names a cycle. Validating the set together before any of it lands is not built yet.
 
 ## Let it resolve only what is mechanical
 

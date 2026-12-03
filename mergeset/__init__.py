@@ -61,6 +61,15 @@ from mergeset.collide import (
     declared_overlaps,
     pr_collisions,
 )
+from mergeset.depends import (
+    ChangeRef,
+    DependencyState,
+    DependsReport,
+    check as check_dependencies,
+    check_change as check_change_dependencies,
+    declared as declared_dependencies,
+    landing_order,
+)
 from mergeset.gitops import (
     changed_files,
     create_integration_branch,
