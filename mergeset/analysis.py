@@ -120,6 +120,11 @@ class Analysis:
     tier_logs: Dict[str, EvaluationLog] = field(default_factory=dict)
     searches: List[SearchState] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
+    #: Why the base itself failed validation, when it did and the run was asked
+    #: to report that (``analyze(base_failure="report")``). ``None`` otherwise.
+    #: A failure here is *pre-existing*: it belongs to the base, no change is
+    #: blamed for it, and no culprit search ran (i2mint/mergeset#68).
+    pre_existing: Optional[str] = None
 
     @property
     def by_id(self) -> Dict[ChangeId, Change]:
@@ -262,6 +267,7 @@ def analyze(
     component_local: Optional[bool] = None,
     use_ci_status: bool = True,
     check_base: bool = True,
+    base_failure: str = "raise",
     max_evaluations: Optional[int] = None,
     max_seconds: Optional[float] = None,
     max_sets: Optional[int] = None,
@@ -320,6 +326,11 @@ def analyze(
         check_base: Evaluate the base commit on its own before anything else, so
             a broken base or a misconfigured validator is a refusal rather than
             15 confident failures.
+        base_failure: What to do when the base fails its own check: ``"raise"``
+            (default) refuses with an error; ``"report"`` returns an analysis
+            with :attr:`Analysis.pre_existing` set, blames no change, runs no
+            culprit search, and leaves the base row in the evaluation log
+            (i2mint/mergeset#68).
         use_ci_status: Treat a change whose own CI is red as a size-1 conflict.
         max_evaluations, max_seconds, max_sets: Budgets; partial results are
             always returned.
@@ -514,9 +525,16 @@ def analyze(
         # One evaluation of the empty set. If the base does not validate, every
         # subsequent failure is meaningless and "nothing can be merged" would be
         # reported as a finding rather than as the misconfiguration it is.
-        baseline = evaluate(frozenset())
-        if baseline.verdict is not Verdict.PASS:
-            detail = _failure_detail(baseline)
+        detail = base_failure_of(evaluate)
+        if detail is not None:
+            if base_failure == "report":
+                analysis.pre_existing = detail
+                analysis.notes.append(
+                    f"PRE-EXISTING: the base ({base} @ {base_sha[:8]}) already "
+                    f"fails validation: {detail}. No change is blamed and no "
+                    "culprit search ran; fix the base, then re-run."
+                )
+                return analysis
             raise MergesetError(
                 f"The base ({base} @ {base_sha[:8]}) does not pass validation on "
                 f"its own: {detail}\n\n"
@@ -886,6 +904,20 @@ def _dedupe_conflicts(conflicts: Sequence[ChangeSet]) -> List[ChangeSet]:
         (c for c in unique if not any(other < c for other in unique)),
         key=lambda c: (len(c), set_key(c)),
     )
+
+
+def base_failure_of(evaluate: Callable) -> Optional[str]:
+    """Run ``evaluate`` on the base alone (the empty change set).
+
+    Returns ``None`` when the base passes, otherwise the most specific detail
+    of why it does not: that failure is *pre-existing*, the base's, never a
+    change's. The row lands in the evaluation log like any other. This is the
+    base check :func:`analyze` makes, callable on its own (i2mint/mergeset#68).
+    """
+    baseline = evaluate(frozenset())
+    if baseline.verdict is Verdict.PASS:
+        return None
+    return _failure_detail(baseline)
 
 
 def _failure_detail(evaluation) -> str:

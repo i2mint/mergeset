@@ -79,6 +79,26 @@ def test_a_broken_base_is_a_refusal_not_a_finding(repo):
     assert "check_base=False" in message, "the message must say how to override"
 
 
+def test_a_red_base_can_be_reported_as_pre_existing_blaming_no_change(repo):
+    """i2mint/mergeset#68: a failure already on the base is not a culprit."""
+    changes = list(branch_changes(repo, ["feat-a", "feat-b"], base="main"))
+    log = EvaluationLog(MemoryLines())
+    analysis = analyze(
+        repo,
+        changes,
+        base="main",
+        validate=command_validation("exit 1"),
+        log=log,
+        base_failure="report",
+    )
+    assert analysis.pre_existing
+    assert analysis.conflicts == [] and analysis.searches == []
+    assert any("PRE-EXISTING" in n for n in analysis.notes)
+    # The base result is in the evaluation log, and nothing else was run.
+    assert [e.subset for e in log] == [frozenset()]
+    assert [e.verdict for e in log] == [Verdict.FAIL]
+
+
 def test_base_check_costs_exactly_one_evaluation(repo):
     changes = list(branch_changes(repo, ["feat-a"], base="main"))
     log = EvaluationLog(MemoryLines())
