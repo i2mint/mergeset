@@ -1152,6 +1152,45 @@ def collisions(
     return report_json(report) if json else describe(report)
 
 
+def depends(
+    pr: str,
+    *,
+    repo_spec: str = "",
+    wait: float = 0.0,
+    interval: float = 30.0,
+    json: bool = False,
+) -> str:
+    """Whether a pull request may land: are the changes its description declares ready?
+
+    A line ``Depends-On: owner/name#N`` (or a pull request url, or ``#N``) in the
+    description declares a change in another repository that must land first, and
+    be in a release when that repository makes releases; ``(landed)`` after the
+    reference says merged is enough. Exits 4 when the change must not land yet, so
+    a script can refuse on it.
+
+    Args:
+        pr: The pull request asking: ``owner/name#N``, its url, or ``N`` with ``--repo-spec``.
+        repo_spec: GitHub ``owner/name``, when ``pr`` is a bare number.
+        wait: Seconds to keep asking until every dependency is ready (0: ask once).
+            A dependency closed without landing ends the wait at once.
+        interval: Seconds between two looks while waiting.
+        json: Print the report as JSON.
+    """
+    import json as _json
+
+    from mergeset.depends import check_change, describe, parse_ref, wait_until_ready
+
+    text = pr if ("#" in pr or "/" in pr) else f"#{pr}"
+    ref = parse_ref(text, repo=repo_spec or None)
+
+    def ask():
+        return check_change(ref)
+
+    report = wait_until_ready(ask, timeout=wait, interval=interval) if wait else ask()
+    out = _json.dumps(report.to_jdict(), indent=2) if json else describe(report)
+    return out if report.ready else NotReadyReport(out)
+
+
 def install_skills(
     target: str = "~/.claude/skills", *, copy: bool = False, overwrite: bool = False
 ) -> str:
@@ -1184,16 +1223,28 @@ class AbortedReport(str):
     finished run (#53)."""
 
 
+#: Exit status of ``depends`` when a declared dependency is not ready: the change
+#: must not land yet.
+EXIT_NOT_READY = 4
+
+
+class NotReadyReport(str):
+    """A ``depends`` report saying the change must not land yet; the CLI exits
+    :data:`EXIT_NOT_READY` on it."""
+
+
 def _egress(result, *, out=None, err=None) -> int:
-    """cw's default egress, with the exit status an aborted report carries."""
+    """cw's default egress, with the exit status an aborted or not-ready report carries."""
     import cw
 
     status = cw.ARGH.egress(result, out=out, err=err)
-    return EXIT_ABORTED if isinstance(result, AbortedReport) else status
+    if isinstance(result, AbortedReport):
+        return EXIT_ABORTED
+    return EXIT_NOT_READY if isinstance(result, NotReadyReport) else status
 
 
 #: SSOT of the CLI surface. Any adapter (cw, HTTP, MCP) consumes this list.
-_dispatch_funcs = [branches, prs, collisions, show_log, install_skills]
+_dispatch_funcs = [branches, prs, collisions, depends, show_log, install_skills]
 
 
 def main(argv=None) -> int:
