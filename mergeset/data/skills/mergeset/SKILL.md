@@ -1,6 +1,6 @@
 ---
 name: mergeset
-description: Work out which branches or pull requests can be merged together, and in what order. Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also use to read or explain an existing mergeset report or evaluation log.
+description: Work out which changes (commits, branches, pull requests, stacks) can be merged together, and in what order. Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also use to read or explain an existing mergeset report or evaluation log.
 license: mit
 metadata:
   audience: users
@@ -8,7 +8,9 @@ metadata:
 
 # mergeset
 
-Finds the maximal sets of changes that merge cleanly and still validate, and the minimal conflicts that stop the rest.
+Finds the maximal sets of changes that merge cleanly and still validate, and the minimal conflicts that stop the rest: merge all, validate once, and search only on failure [1]. A failure is shrunk to a minimal conflict [2], and each plan is the complement of a cheapest hitting set of the conflicts found [3]; delta debugging [4] is the same shrinking, and the reason a monotonicity violation matters.
+
+**A change** is the unit at every grain, as in Gerrit and Zuul: a commit (`commit_changes`), a branch (`branch_changes`), a pull request, meaning a branch plus the forge's review, CI and base (`pr_changes`), or a stack of them, which lands bottom-up. Say "PR" only for the forge object. A hunk is where git reports a textual conflict; changes spanning repositories are not handled yet. The pictures: [the explainer](https://raw.githack.com/i2mint/mergeset/main/docs/explainer/index.html).
 
 ## Do the cheap thing first
 
@@ -18,7 +20,7 @@ Every expensive step is a merge plus a test run. The order below is the order of
 # 1. free: textual conflicts, stacks, changes that cannot merge onto base at all
 python -m mergeset branches feat-a feat-b feat-c --base main --merge-only
 
-# 2. the same for PRs, with the forge metadata
+# 2. the same for a repository's open pull requests, with the forge metadata
 python -m mergeset prs OWNER/REPO --repo . --author USER --updated-within-hours 48 --merge-only
 
 # 3. only now, with the project's real command and a budget
@@ -45,7 +47,9 @@ python -m mergeset prs OWNER/REPO --repo . \
     --confirm-budget-seconds 1800 --must-include pr42
 ```
 
-A bare `--tier NAME` is the validator the `--validate-*` flags describe; `'name:command'` is a one-command tier. `--must-include` adds "the best plan that keeps this change" alongside the main answer. `--log-path` is refused with `--tier` (each tier has its own log).
+A bare `--tier NAME` is the validator the `--validate-*` flags describe; `'name:command'` is a one-command tier. `--must-include` adds "the best plan that keeps this change" alongside the main answer: it is how you keep a change the weights would drop. `--log-path` is refused with `--tier` (each tier has its own log).
+
+Read a tiered report by its labels. The deepest tier runs every set it recommends, so a plan is either verified at a named tier or marked **NOT VERIFIED** (the budget could not afford the run). A tier that aborted "was not reached": only the tier before it is claimed, and nothing it did not finish counts against a set.
 
 Do not chain a sequence into one `--validate-command` string. It costs you the three things that matter: the setup stage stops being skippable (a dependency install on every evaluation), build and test failures collapse into one exit code, and an advisory lint becomes a veto.
 
@@ -92,9 +96,13 @@ print(markdown_report(analysis))
 
 `analysis.merge_plan()` gives, per set: `merge` (the refs to actually merge — stack tips only), `changes` (everything that lands), `dropped`, and the weights.
 
+## Let it resolve only what is mechanical
+
+`--resolver claude` lets a Claude Code subagent attempt a conflicted merge: both sides adding imports, both appending to a changelog, adjacent independent edits, a regenerable lockfile. It refuses whenever resolving means choosing which behaviour is right; never widen that. Each textual conflict is offered once, up front; a resolution is checked (it may differ from git's own merge only in the conflicted files), recorded on the log row, kept under the hidden ref `refs/mergeset/resolved/<sha>`, and reused by the deeper tiers and by larger sets holding the same conflict. The report flags every such set as assisted.
+
 ## Never do
 
-Merge into a default branch, push to an existing branch, force-push, or delete a remote ref. `mergeset` only ever creates *new local* branches; keep it that way. Hand back the plan and let a human land it.
+Merge into a default branch, push to an existing branch, force-push, or delete a remote ref. `mergeset` only ever creates *new local* branches (`--integration-branches`) and the hidden `refs/mergeset/resolved/` refs above; keep it that way. It hands back a plan. Landing it is a separate step: each change on its own, in the plan's order, through the repository's usual gate, by whoever lands there. An integration branch is evidence, never something to merge.
 
 **And never commit a run's output to a repository.** Reports, evaluation logs, raw build/test output and captured fixtures all go to the artifact store by default — `~/.local/share/mergeset/{reports,evaluations,logs,fixtures}/` — and they belong there.
 
@@ -110,6 +118,7 @@ Public destination + private source → it does not go in the repo. Cite it by s
 - The report says **ABORTED** (the CLI exits **3**; read the report, do not treat it as a crash), or a note says an evaluation could not be performed — the run did not fail, it did not happen. Usually a bad `reuse_worktree` path or a wrong validation command.
 - The **base does not validate on its own** — `analyze` refuses to start. Fix the base or the command; do not pass `check_base=False` to get past it.
 - A **monotonicity violation** is reported — a flaky test, or a change that fixes another. The conclusions are not trustworthy until it is understood.
+- The plan you would hand back is **NOT VERIFIED** at the tier that matters. Raise `--confirm-budget-seconds` or `--confirm-max-runs`, or say plainly that it was not run.
 
 ## Read, do not re-run
 
@@ -126,3 +135,14 @@ Answer questions about an existing analysis from the log. A second run over the 
 - A green CI badge is against the PR's **own** base branch. If that is not the base you are merging onto, it says nothing — the report will say it is being ignored.
 - "Mergeable with assisted resolution" is **not** a clean merge. Show the saved resolution diff and let a human decide.
 - File-overlap components find conflicts cheaply; they do not prove two changes are independent. A whole-repo test run can fail on changes that share no file.
+
+## Sources
+
+Why the search is shaped this way:
+
+1. Dorfman R. The detection of defective members of large populations. *Ann. Math. Statist.* 1943;14(4):436-440. [Project Euclid](https://projecteuclid.org/journals/annals-of-mathematical-statistics/volume-14/issue-4/The-Detection-of-Defective-Members-of-Large-Populations/10.1214/aoms/1177731363.full) (test the pool, split only when it fails)
+2. Junker U. QUICKXPLAIN. In: *Proc. AAAI-04*. 2004:167-172. [AAAI](https://cdn.aaai.org/AAAI/2004/AAAI04-027.pdf) (a failure shrunk to a minimal conflict in O(k log(n/k)) runs)
+3. Reiter R. A theory of diagnosis from first principles. *Artificial Intelligence*. 1987;32(1):57-95. [ScienceDirect](https://www.sciencedirect.com/science/article/pii/0004370287900622) (plans are complements of minimal hitting sets of the conflicts)
+4. Zeller A, Hildebrandt R. Simplifying and isolating failure-inducing input. *IEEE TSE*. 2002;28(2):183-200. [The Debugging Book](https://www.debuggingbook.org/html/DeltaDebugger.html) (the same shrinking, robust when monotonicity fails)
+
+Measured on real repositories of 15 to 18 changes (the design records in `docs/adr/`): a pairwise `merge-tree` sweep reported 13 conflicting pairs where 2 were real (ADR 0013); four stacks of 15 changes leave 576 valid sets of 32,768 (ADR 0015).
