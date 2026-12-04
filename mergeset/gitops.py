@@ -128,6 +128,27 @@ def changed_files(repo: str, base: str, head: str) -> List[str]:
     return [line for line in result.stdout.splitlines() if line.strip()]
 
 
+def changed_paths_status(repo: str, base: str, head: str) -> List[Tuple[str, str]]:
+    """``(status, path)`` for each file a change touches: ``A``, ``M`` or ``D``.
+
+    Three-dot, like :func:`changed_files`, and without rename detection: a
+    renamed file is the old path removed and the new one added, which is what
+    it is to a test runner (the old test id is gone).
+    """
+    result = git(
+        repo, "diff", "--name-status", "-z", "--no-renames", f"{base}...{head}"
+    )
+    if not result.ok:
+        return []
+    # NUL-separated ``status, path`` pairs: no quoting of unusual names.
+    fields = result.stdout.split("\0")
+    return [
+        (fields[i][:1], fields[i + 1])
+        for i in range(0, len(fields) - 1, 2)
+        if fields[i] and fields[i + 1]
+    ]
+
+
 def textual_conflict(
     repo: str, base: str, head_a: str, head_b: str
 ) -> Optional[List[str]]:

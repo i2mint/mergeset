@@ -48,9 +48,23 @@ from mergeset.gitops import (
     pairwise_textual_conflicts,
     resolve,
 )
-from mergeset.attribution import git_diff_reader, suspects as attribute_suspects
+from mergeset.attribution import (
+    Direction,
+    direction_of,
+    git_diff_reader,
+    probe_direction,
+    suspects as attribute_suspects,
+)
 from mergeset.log import EvaluationLog, MemoryLines
 from mergeset.oracle import Resolver, git_oracle, merge_order, resolver_fingerprint_of
+from mergeset.oracle_delta import (
+    Classifier,
+    OracleDelta,
+    default_oracle_classifier,
+    git_oracle_deltas,
+    rewritten_paths,
+    run_overlaid,
+)
 from mergeset.solve import (
     SearchState,
     combine_components,
@@ -93,6 +107,13 @@ class Analysis:
     )
     components: List[ChangeSet] = field(default_factory=list)
     files_by_change: Dict[ChangeId, List[str]] = field(default_factory=dict)
+    #: What each change does to the oracle: the tests, test configuration and
+    #: fixtures it adds, edits or removes (ADR 0043). Empty when the analysis
+    #: was run with ``oracle_classifier=None``.
+    oracle_deltas: Dict[ChangeId, OracleDelta] = field(default_factory=dict)
+    #: Conflicts whose failing test belongs to one of their changes, with
+    #: which way they point ("A's test fails on B's code", ADR 0046).
+    directions: List[Direction] = field(default_factory=list)
     stacks: Dict[ChangeId, ChangeId] = field(default_factory=dict)
     #: The ``stacks`` edges whose child head really contains the parent's head,
     #: so merging the child brings the parent along. Only these let the oracle
@@ -139,6 +160,18 @@ class Analysis:
     def by_id(self) -> Dict[ChangeId, Change]:
         """Changes keyed by id."""
         return {c.id: c for c in self.changes}
+
+    def oracle_guard_of(self, subset: ChangeSet):
+        """The oracle guard recorded for exactly ``subset``, deepest tier first.
+
+        ``None`` when no exact PASS row of it carries one (ADR 0045).
+        """
+        logs = [*reversed(list(self.tier_logs.values()))] or [self.log]
+        for log in logs:
+            row = log.exact(frozenset(subset)) if log is not None else None
+            if row is not None and row.verdict is Verdict.PASS:
+                return row.oracle_guard
+        return None
 
     @property
     def pinned_changes(self) -> List[Change]:
@@ -236,6 +269,18 @@ class Analysis:
             # bring the parent's current head, so the parent is merged too --
             # exactly as the oracle did when it validated this set.
             merge_these = tips(subset, self.merged_through)
+            guard = self.oracle_guard_of(subset)
+            # A pass that should carry a guard and does not was read from a
+            # row written without one (an older release, or a run with no
+            # classifier): never guarded is not "guard held".
+            unguarded = (
+                guard is None
+                and len(subset) >= 2
+                and any(
+                    self.oracle_deltas.get(c) and self.oracle_deltas[c].rewrites
+                    for c in subset
+                )
+            )
             plans.append(
                 {
                     "changes": list(merge_order(subset, by_id)),
@@ -255,11 +300,26 @@ class Analysis:
                     # whole-repo validator can object to a combination it has
                     # never seen. Do not present such a plan as a result.
                     "verified": frozenset(subset) not in unverified,
+                    # The changes whose rewritten tests this set passes only
+                    # in their rewritten form: the base's version fails here
+                    # though it passes on their own code (ADR 0045).
+                    "oracle_weakened": list(guard.weakened_by) if guard else [],
+                    "oracle_guard": guard.to_jdict() if guard else None,
+                    "oracle_unguarded": unguarded,
                 }
             )
         # Unverified plans rank last however cheap they look: a plan nobody ran
-        # is not a better answer than a smaller one somebody did.
-        plans.sort(key=lambda p: (not p["verified"], p["dropped_weight"], -p["size"]))
+        # is not a better answer than a smaller one somebody did. A plan that
+        # passes only under weakened tests ranks after the plans that do not.
+        plans.sort(
+            key=lambda p: (
+                not p["verified"],
+                bool(p["oracle_weakened"]),
+                p["oracle_unguarded"],
+                p["dropped_weight"],
+                -p["size"],
+            )
+        )
         # Rank is assigned *after* ordering, so "Plan 1" is the first plan the
         # reader sees. Numbering before the sort made the two disagree.
         for rank, plan in enumerate(plans, start=1):
@@ -291,6 +351,7 @@ def analyze(
     max_sets: Optional[int] = None,
     worktree_root: Optional[str] = None,
     reuse_worktree: Optional[str] = None,
+    oracle_classifier: Optional[Classifier] = default_oracle_classifier,
     on_event: Optional[Callable[[str, dict], None]] = None,
 ) -> Analysis:
     """Find the maximal sets of ``changes`` that merge and validate on ``base``.
@@ -367,6 +428,18 @@ def analyze(
             fresh one, so an expensive setup step (``npm install``, a build
             cache) is paid once rather than per evaluation. Pair it with
             :func:`mergeset.validation.staged_validation`.
+        oracle_classifier: ``path -> 'test' | 'config' | 'fixture' | None``:
+            which files are the oracle. Each change's diff is classified into
+            the tests it adds, edits and removes (:attr:`Analysis.oracle_deltas`),
+            and that delta is used three ways: no PASS is inferred for a
+            subset that leaves out a change which edits or removes tests; a
+            passing set holding such a change is also run with the base's
+            version of them (``Evaluation.oracle_guard``); a conflict whose
+            failing test one change brought is reported with its direction
+            (:attr:`Analysis.directions`). See ADRs 0043-0046. Default: the
+            common runners' discovery rules
+            (:func:`mergeset.oracle_delta.default_oracle_classifier`). ``None``
+            turns all of it off: one oracle for every set, as before.
         on_event: ``(event, payload)`` progress callback.
 
     Returns:
@@ -398,6 +471,15 @@ def analyze(
     # ... and only if it was judged by this very validator: the same commits
     # under an edited test command are a different question too (#32).
     validate = validate or pytest_validation()
+    # The oracle is part of each change (ADR 0043): the tests it adds, edits
+    # or removes. A subset leaving out one that edits or removes tests is
+    # judged by the base's version of them, so the closure must not infer
+    # its PASS (ADR 0044).
+    oracle_deltas = (
+        git_oracle_deltas(repo, base_sha, head_shas, classify=oracle_classifier)
+        if oracle_classifier is not None
+        else {}
+    )
     # ... and only if its outcome was not decided by another resolver: an
     # assisted PASS is no answer to a run that cannot resolve, nor a conflict
     # recorded without a resolver to a run that has one (#34).
@@ -407,6 +489,7 @@ def analyze(
         validator=recorded_fingerprint(validate),
         resolver=resolver_fingerprint_of(resolver),
         trust_unpinned=trust_unpinned,
+        rewrites_oracle=rewritten_paths(oracle_deltas),
     )
 
     # A validator may declare that it cannot see across components (the
@@ -434,6 +517,7 @@ def analyze(
         weights=weights,
         own_weights=own_weights,
         log=log,
+        oracle_deltas=oracle_deltas,
         stacks=stacks,
         merged_through={
             child: parent
@@ -537,19 +621,19 @@ def analyze(
     else:
         analysis.components = [frozenset(ids)]
 
-    evaluate = log.caching(
-        git_oracle(
-            repo,
-            base_sha,
-            analysis.pinned_changes,
-            validate=validate,
-            resolver=resolver,
-            depends_on=analysis.merged_through,
-            reuse_worktree=reuse_worktree,
-            worktree_root=worktree_root,
-            on_event=on_event,
-        )
+    oracle = git_oracle(
+        repo,
+        base_sha,
+        analysis.pinned_changes,
+        validate=validate,
+        resolver=resolver,
+        depends_on=analysis.merged_through,
+        reuse_worktree=reuse_worktree,
+        worktree_root=worktree_root,
+        oracle_deltas=oracle_deltas,
+        on_event=on_event,
     )
+    evaluate = log.caching(oracle)
 
     if check_base:
         # One evaluation of the empty set. If the base does not validate, every
@@ -626,6 +710,7 @@ def analyze(
                 heads=head_shas,
                 resolver=resolver_fingerprint_of(resolver),
                 trust_unpinned=trust_unpinned,
+                rewrites_oracle=rewritten_paths(oracle_deltas),
             ),
         )
 
@@ -733,7 +818,155 @@ def analyze(
             "passed, though it contains it. Suspect a flaky test, or a change "
             "that fixes another. Results below are not fully trustworthy."
         )
+    if oracle_deltas and not analysis.aborted:
+        guard_unguarded(analysis, log, oracle)
+    note_oracle_rewrites(analysis, log)
+    if oracle_deltas and not analysis.aborted:
+        direct_conflicts(
+            analysis,
+            log,
+            validate,
+            worktree_root=worktree_root,
+            reuse_worktree=reuse_worktree,
+        )
     return analysis
+
+
+def guard_unguarded(
+    analysis: Analysis, log: EvaluationLog, oracle: Callable[[ChangeSet], Evaluation]
+) -> List[ChangeSet]:
+    """Run once more, guarded, each recommended set whose PASS carries no guard.
+
+    A row written without the guard (an older release, a run with
+    ``oracle_classifier=None``) still matches the pins, so the cache answers
+    with it and the guard never runs. Re-running the set through the
+    uncached ``oracle`` records a guarded row, which answers from then on.
+    One run per such plan, once. Returns the sets re-run.
+    """
+    done = []
+    for subset in analysis.maximal_sets:
+        row = log.exact(frozenset(subset))
+        needs = len(subset) >= 2 and frozenset(subset) & log.rewrites_oracle
+        if (
+            row is None
+            or row.verdict is not Verdict.PASS
+            or row.oracle_guard
+            or not needs
+        ):
+            continue
+        fresh = log.record(oracle(frozenset(subset)))
+        done.append(frozenset(subset))
+        if fresh.verdict is not Verdict.PASS:
+            analysis.notes.append(
+                f"{set_key(subset)} passed in an earlier run, and failed when run "
+                "again to guard it: suspect a flaky test. Its plan stands on the "
+                "earlier row; treat it as unconfirmed."
+            )
+    return done
+
+
+def note_oracle_rewrites(analysis: Analysis, log: EvaluationLog) -> None:
+    """Say where a recommended set passes only under tests its changes rewrote.
+
+    Two notes, both about the maximal sets: a set whose oracle guard failed
+    (ADR 0045), and a set that passes while a subset of it failed and the
+    difference rewrites tests (ADR 0044), which the closure no longer calls a
+    monotonicity violation.
+    """
+    said = {n for n in analysis.notes}
+
+    def say(text: str) -> None:
+        if text not in said:
+            said.add(text)
+            analysis.notes.append(text)
+
+    maximal = {frozenset(s) for s in analysis.maximal_sets}
+    for subset in analysis.maximal_sets:
+        guard = analysis.oracle_guard_of(subset)
+        if guard is None or guard.ok:
+            continue
+        who = guard.weakened_by
+        one_of = "one of " if len(who) > 1 else ""
+        paths = ", ".join(p for cid in who for p in guard.restored.get(cid, ()))
+        say(
+            f"ORACLE WEAKENED: {set_key(subset)} passes only under rewritten "
+            f"tests ({one_of}{', '.join(who)}). The base's version of {paths} "
+            "passes on its rewriting change's own code, and fails on this set: "
+            "the rewrite may hide a failure the other changes cause. Decide "
+            "whether the edit is the intended contract before merging."
+        )
+    for good, bad, rewrote in log.oracle_rewrite_pairs():
+        if good not in maximal:
+            continue
+        who = ", ".join(sorted(rewrote))
+        say(
+            f"ORACLE REWRITE: {set_key(bad)} failed but {set_key(good)} passed, "
+            f"and {who} edit or remove tests, so the two were judged by "
+            f"different tests. Either {who} fixes {set_key(bad)}, or the rewrite "
+            "hides what it fails; the oracle guard on the larger set tells them "
+            "apart."
+        )
+
+
+def direct_conflicts(
+    analysis: Analysis,
+    log: EvaluationLog,
+    validate: Callable,
+    *,
+    worktree_root: Optional[str] = None,
+    reuse_worktree: Optional[str] = None,
+) -> List[Direction]:
+    """Give each conflict found by ``log``'s validator its direction (ADR 0046).
+
+    A conflict whose failing tests belong to one change's oracle delta reads
+    "A's test fails on B's code". A's version of those tests is then run on
+    base+B and, if it fails there, on the base, so the report can say whether
+    B breaks it, or the test needs A's own code. At most two narrowed runs
+    per directed conflict; the base run is shared by conflicts with the same
+    owner and tests. Appended to :attr:`Analysis.directions` and returned.
+    """
+    by_id = {c.id: c for c in analysis.pinned_changes}
+    own = {cid: d.own_tests for cid, d in analysis.oracle_deltas.items()}
+    seen = {(d.owner, d.others) for d in analysis.directions}
+    runs: Dict[tuple, object] = {}
+    made: List[Direction] = []
+    for conflict in analysis.conflicts:
+        row = log.exact(frozenset(conflict))
+        if row is None or row.verdict is not Verdict.FAIL or row.validation is None:
+            continue
+        found = direction_of(frozenset(conflict), row.validation, own)
+        if found is None or (found.owner, found.others) in seen:
+            continue
+        owner = by_id[found.owner]
+        kinds = analysis.oracle_deltas[found.owner].kinds
+
+        def run(ids, found=found, owner=owner, kinds=kinds):
+            key = (found.owner, found.tests, tuple(ids))
+            if key not in runs:
+                heads = [
+                    (cid, by_id[cid].head)
+                    for cid in merge_order(
+                        tips(frozenset(ids), analysis.merged_through), by_id
+                    )
+                ]
+                runs[key] = run_overlaid(
+                    analysis.repo,
+                    analysis.base_sha,
+                    heads,
+                    overlay_from=owner.head,
+                    paths=found.tests,
+                    validate=validate,
+                    kinds=kinds,
+                    worktree_root=worktree_root,
+                    reuse_worktree=reuse_worktree,
+                )
+            return runs[key]
+
+        probed = probe_direction(found, run)
+        seen.add((probed.owner, probed.others))
+        made.append(probed)
+    analysis.directions.extend(made)
+    return made
 
 
 @dataclass

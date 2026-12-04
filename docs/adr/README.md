@@ -58,8 +58,13 @@ One decision per file. The `decision:` field in each file's front matter carries
 | [0039](0039-a-tier-that-aborts-has-not-been-reached.md) | — | A tier that aborts has not been reached |
 | [0040](0040-a-question-that-cannot-be-answered-raises-it-does-not-answer-none.md) | — | A constrained search that cannot run raises; it does not answer None |
 | [0041](0041-the-deepest-tier-runs-the-plan-it-vouches-for.md) | — | The deepest tier runs the plan it vouches for, and a cheaper tier does not re-run what a deeper log refuted |
+| [0042](0042-each-textual-conflict-is-offered-to-the-resolver-once.md) | — | Each textual conflict is offered to the resolver once, up front |
+| [0043](0043-the-oracle-is-part-of-each-change.md) | — | The oracle is part of each change: each change carries an oracle delta, through a classifier seam |
+| [0044](0044-no-pass-is-inferred-across-an-oracle-rewrite.md) | — | No PASS is inferred across an oracle rewrite; FAIL still goes up |
+| [0045](0045-a-rewritten-test-is-also-judged-by-the-base-s-version.md) | — | A rewritten test is also judged by the base's version (the oracle guard) |
+| [0046](0046-a-conflict-says-which-way-it-points.md) | — | A conflict says which way it points, and is probed, not judged |
 
-41 records. Append-only: when a decision is reversed, the old record stays
+46 records. Append-only: when a decision is reversed, the old record stays
 and the new one says what changed.
 
 Records from 0026 on have no `was` identifier: they were written after the split

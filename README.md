@@ -154,6 +154,26 @@ Three things break the clean picture, and `mergeset` handles each explicitly rat
 
 **Monotonicity is a prior, not a law.** A change can contain the fix that makes another one work, and flaky tests break closure outright. Violations are detected and reported loudly rather than silently trusted; `flake_tolerant(validate, retries=1)` is the cheap mitigation. Large CI systems treat the same noise statistically: probabilistic bisection [13] and Google's flake-aware culprit finding [14] weigh repeated noisy answers instead of trusting one, against a backdrop where very few tests ever fail [15].
 
+## When each change brings its own tests
+
+Everything above reads as one oracle judging many changes, and that is the right first picture. In practice a change also adds, edits or removes tests, so the suite that judges a set is the base's tests with every change's *oracle delta* applied: their union.
+
+| | t1 | t2 | t3 | tA |
+|---|---|---|---|---|
+| base | t1 | t2 | t3 | |
+| change A | | | | **+tA** |
+| change B (code only) | | | | |
+| change C | | **t2 → t2′** | | |
+| judges `{A, B, C}` | t1 | t2′ | t3 | tA |
+
+`mergeset` computes each change's delta from its diff (`analyze(oracle_classifier=...)`, a seam; the default knows the common runners' test files and config) and uses it three ways:
+
+- **The closure holds back.** `{B, C}` passing says nothing about `{B}` when C edited `t2`: `{B}` runs the stronger base version. No PASS is inferred for a subset that leaves out a change which edits or removes tests ([ADR 0044](docs/adr/0044-no-pass-is-inferred-across-an-oracle-rewrite.md)).
+- **The guard.** A passing set holding such a change is run again with the base's version of what it rewrote. If that fails, the plan is flagged `ORACLE WEAKENED`: C's rewrite may hide what B breaks ([ADR 0045](docs/adr/0045-a-rewritten-test-is-also-judged-by-the-base-s-version.md)).
+- **The direction.** A conflict whose failing test one change brought reads "A's test fails on B's code", and A's test is run on base+B to say whether B breaks it or the test needs A's own code. An interaction to decide, not a verdict ([ADR 0046](docs/adr/0046-a-conflict-says-which-way-it-points.md)).
+
+Pictures: [the explainer's many-to-many section](https://i2mint.github.io/mergeset/explainer/#oracle). `oracle_classifier=None` turns all of it off.
+
 ## Validation is a sequence, not a command
 
 Real projects do not have "the test command". They have an install step (slow, and only needed when the lockfile moved), a build step that is a *prerequisite* of testing rather than part of it, then tests, then lint. A single pass/fail bit throws away the distinction you most need — "failed to build" is not "tests failed".

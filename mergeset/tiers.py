@@ -75,7 +75,14 @@ from typing import (
     Tuple,
 )
 
-from mergeset.analysis import Analysis, analyze, unmatched_log_notes
+from mergeset.analysis import (
+    Analysis,
+    analyze,
+    direct_conflicts,
+    note_oracle_rewrites,
+    unmatched_log_notes,
+)
+from mergeset.oracle_delta import rewritten_paths
 from mergeset.base import (
     Change,
     ChangeId,
@@ -1002,6 +1009,8 @@ def analyze_tiered(
             # assisted rows are about the screen's resolver (#34).
             resolver=resolver_fingerprint_of(analyze_kwargs.get("resolver")),
             trust_unpinned=analyze_kwargs.get("trust_unpinned"),
+            # The same changes rewrite the oracle at every tier (ADR 0044).
+            rewrites_oracle=rewritten_paths(analysis.oracle_deltas),
         )
         analysis.notes.extend(unmatched_log_notes(logs[tier.name], label=tier.name))
     # Every report reads these, so none of them covers only the screen (#29).
@@ -1327,6 +1336,26 @@ def analyze_tiered(
                 "Suspect a flaky test, or a change that fixes another. Results "
                 "below are not fully trustworthy."
             )
+    # The plans the deepest tier vouches for are guarded there; say where one
+    # passes only under rewritten tests, and which way each conflict points
+    # at the tier that found it (ADRs 0045, 0046).
+    # The screen's own notes were about the screen's sets and log: replaced.
+    analysis.notes[:] = [
+        n
+        for n in analysis.notes
+        if not n.startswith(("ORACLE WEAKENED", "ORACLE REWRITE"))
+    ]
+    note_oracle_rewrites(analysis, logs[names[-1]])
+    if analysis.oracle_deltas and not analysis.aborted:
+        by_name = {t.name: t for t in tiers}
+        for tier_name in names[1:]:
+            direct_conflicts(
+                analysis,
+                logs[tier_name],
+                by_name[tier_name].validate,
+                worktree_root=analyze_kwargs.get("worktree_root"),
+                reuse_worktree=analyze_kwargs.get("reuse_worktree"),
+            )
     _record_what_may_be_claimed(result, analysis, names, refresh_answer())
     return result
 
@@ -1424,6 +1453,7 @@ def _tier_oracle(
         analysis.pinned_changes,
         validate=tier.validate,
         depends_on=analysis.merged_through,
+        oracle_deltas=analysis.oracle_deltas,
         on_event=lambda event, payload: emit(event, {**payload, "tier": tier.name}),
         **merging,
     )
