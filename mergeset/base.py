@@ -262,6 +262,99 @@ class ValidationOutcome:
         )
 
 
+@dataclass(frozen=True)
+class OracleGuard:
+    """The base's version of rewritten tests, run on a merged tree that passed.
+
+    A change that edits or removes a test changes the oracle that judges every
+    set holding it (ADR 0045). When such a set passes, the base's version of
+    each rewritten path is put back into the merged tree and run again. A path
+    whose base version already fails on its own change's code is a deliberate
+    change of contract and is not used (``skipped``); the rest (``restored``)
+    must still pass. When they do not, the set passes only under the rewritten
+    tests: the rewriting change may be weakening a test the others need.
+
+    >>> g = OracleGuard(restored={'c': ('tests/test_x.py',)}, ok=False,
+    ...                 failing_files=('tests/test_x.py',))
+    >>> g.weakened_by
+    ('c',)
+    >>> OracleGuard.from_jdict(g.to_jdict()) == g
+    True
+    """
+
+    #: Rewriting change -> the paths whose base version was put back.
+    restored: Mapping[ChangeId, Sequence[str]] = field(default_factory=dict)
+    #: Rewriting change -> paths not used: their base version fails on that
+    #: change's own code, so the change meant to change what they check.
+    skipped: Mapping[ChangeId, Sequence[str]] = field(default_factory=dict)
+    ok: bool = True
+    failing_tests: Sequence[str] = ()
+    failing_files: Sequence[str] = ()
+    detail: str = ""
+
+    def __post_init__(self):
+        for name in ("restored", "skipped"):
+            value = {k: tuple(v) for k, v in sorted(dict(getattr(self, name)).items())}
+            object.__setattr__(self, name, value)
+        object.__setattr__(self, "failing_tests", tuple(self.failing_tests))
+        object.__setattr__(self, "failing_files", tuple(self.failing_files))
+
+    @property
+    def weakened_by(self) -> tuple:
+        """The rewriting changes whose restored tests failed; ``()`` when it held.
+
+        Every change that restored something when the failure names no file:
+        the guard ran only restored tests, so one of theirs failed.
+        """
+        if self.ok:
+            return ()
+        named = [
+            *self.failing_files,
+            *(t.split("::", 1)[0] for t in self.failing_tests),
+        ]
+        hit = tuple(
+            cid
+            for cid, paths in self.restored.items()
+            if any(_same_path(p, f) for p in paths for f in named)
+        )
+        return hit or tuple(cid for cid, paths in self.restored.items() if paths)
+
+    def to_jdict(self) -> dict:
+        """JSON-able view."""
+        return {
+            "restored": {k: list(v) for k, v in self.restored.items()},
+            "skipped": {k: list(v) for k, v in self.skipped.items()},
+            "ok": self.ok,
+            "failing_tests": list(self.failing_tests),
+            "failing_files": list(self.failing_files),
+            "detail": self.detail,
+        }
+
+    @classmethod
+    def from_jdict(cls, d: Mapping[str, Any]) -> "OracleGuard":
+        """Inverse of :meth:`to_jdict`."""
+        return cls(
+            restored=d.get("restored") or {},
+            skipped=d.get("skipped") or {},
+            # A guard that does not say it held did not hold (fail closed).
+            ok=bool(d.get("ok", False)),
+            failing_tests=d.get("failing_tests") or (),
+            failing_files=d.get("failing_files") or (),
+            detail=d.get("detail", ""),
+        )
+
+
+def _same_path(a: str, b: str) -> bool:
+    """True iff two repo paths name the same file, whatever prefix either carries.
+
+    >>> _same_path('tests/test_x.py', 'pkg/tests/test_x.py')
+    True
+    >>> _same_path('tests/test_x.py', 'tests/test_y.py')
+    False
+    """
+    return a == b or a.endswith("/" + b) or b.endswith("/" + a)
+
+
 #: What a row records when its validator had no fingerprint. Not ``None``: that
 #: is what rows written before fingerprints existed read back as, and the
 #: migration switch (``trust_unpinned``) must not adopt today's rows from an
@@ -311,6 +404,10 @@ class Evaluation:
     #: ``None`` on rows written before i2mint/mergeset#34. It matters only on a
     #: row whose outcome the resolver decided: see :attr:`merge_dependent`.
     resolver: Optional[str] = None
+    #: The base's version of the tests this set's changes rewrote, run on the
+    #: merged tree after it passed (ADR 0045). ``None`` when nothing was
+    #: rewritten, the set failed, or the row predates the guard.
+    oracle_guard: Optional[OracleGuard] = None
     #: True when this came from the log rather than from a real run. Not
     #: serialized: it is a fact about *this* lookup, not about the evaluation.
     cached: bool = False
@@ -347,6 +444,9 @@ class Evaluation:
             "heads": dict(sorted(self.heads.items())),
             "validator": self.validator,
             "resolver": self.resolver,
+            "oracle_guard": (
+                self.oracle_guard.to_jdict() if self.oracle_guard else None
+            ),
         }
 
     def _validation_jdict(self) -> Optional[dict]:
@@ -385,6 +485,12 @@ class Evaluation:
             validator=d.get("validator"),
             # Absent on rows written before i2mint/mergeset#34.
             resolver=d.get("resolver"),
+            # Absent on rows written before the oracle guard (ADR 0045).
+            oracle_guard=(
+                OracleGuard.from_jdict(d["oracle_guard"])
+                if d.get("oracle_guard")
+                else None
+            ),
         )
 
     @property

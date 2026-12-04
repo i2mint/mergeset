@@ -127,8 +127,33 @@ def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:
         yield (
             f"### Plan {plan['rank']} — merge {plan['size']} of {len(analysis.changes)}"
             + ("" if plan["verified"] else " — NOT VERIFIED")
+            + (" — ORACLE WEAKENED" if plan.get("oracle_weakened") else "")
+            + (" — NOT GUARDED" if plan.get("oracle_unguarded") else "")
         )
         yield ""
+        if plan.get("oracle_weakened"):
+            guard = plan["oracle_guard"] or {}
+            who = plan["oracle_weakened"]
+            names = ", ".join(f"`{c}`" for c in who)
+            paths = ", ".join(
+                f"`{p}`" for c in who for p in guard.get("restored", {}).get(c, [])
+            )
+            yield (
+                f"> This set passes only under the tests {names} rewrote"
+                + (" (one of them)" if len(who) > 1 else "")
+                + f". The base's version of {paths} passes on the rewriting "
+                "change's own code and fails on this set. Decide whether the edit "
+                "is the intended contract, or weakens a test the other changes "
+                "need, before merging."
+            )
+            yield ""
+        if plan.get("oracle_unguarded"):
+            yield (
+                "> This set holds a change that edits or removes tests, and its "
+                "PASS comes from a row recorded without the oracle guard. Whether "
+                "the base's version of those tests still passes was not checked."
+            )
+            yield ""
         if not plan["verified"]:
             yield (
                 "> This set was **never merged and validated as a whole**. It is a "
@@ -275,6 +300,11 @@ def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:
             notes.append("draft")
         if change.meta.get("ci"):
             notes.append(f"CI {change.meta['ci']}")
+        delta = analysis.oracle_deltas.get(change.id)
+        if delta:
+            notes.append(
+                f"oracle: {delta.summary()}" + (" (rewrites)" if delta.rewrites else "")
+            )
         yield (
             f"| `{change.id}` | {change.source} | `{change.head}` | "
             f"{analysis.weights.get(change.id, 1.0):.2f} | {len(files)} | "
@@ -426,7 +456,19 @@ def _failure_evidence(analysis: Analysis, conflict: ChangeSet) -> str:
         ):
             tests = record.validation.failing_tests[:3]
             if tests:
-                return " — failing: " + ", ".join(f"`{t}`" for t in tests)
+                return (
+                    " — failing: "
+                    + ", ".join(f"`{t}`" for t in tests)
+                    + _direction_of(analysis, conflict)
+                )
+    return _direction_of(analysis, conflict)
+
+
+def _direction_of(analysis: Analysis, conflict: ChangeSet) -> str:
+    """ " — A's test fails on B's code: ..." when the conflict has a direction."""
+    for d in getattr(analysis, "directions", ()):
+        if frozenset(conflict) == d.others | {d.owner}:
+            return " — " + d.reading
     return ""
 
 
@@ -472,6 +514,11 @@ def _analysis_jdict(analysis: Analysis) -> dict:
                 "weight": analysis.weights.get(c.id, 1.0),
                 "files": analysis.files_by_change.get(c.id, []),
                 "stacked_on": analysis.stacks.get(c.id),
+                "oracle_delta": (
+                    analysis.oracle_deltas[c.id].to_jdict()
+                    if c.id in analysis.oracle_deltas
+                    else None
+                ),
                 "component": next(
                     (i for i, comp in enumerate(analysis.components) if c.id in comp), 0
                 ),
@@ -493,6 +540,7 @@ def _analysis_jdict(analysis: Analysis) -> dict:
             if len(c) == 2 and c not in textual_pairs
         ],
         "big_conflicts": [list(set_key(c)) for c in analysis.conflicts if len(c) > 2],
+        "directions": [d.to_jdict() for d in analysis.directions],
         "plans": analysis.merge_plan(),
         "components": [list(set_key(c)) for c in analysis.components],
         "singleton_conflicts": {k: v for k, v in analysis.singleton_conflicts.items()},
@@ -623,6 +671,7 @@ document.getElementById('plans').innerHTML = DATA.plans.length ? DATA.plans.map(
   `<div class="card"><b>Plan ${p.rank}</b> — merge ${p.size} of ${DATA.changes.length}
    <span class="pill">dropped weight ${p.dropped_weight}</span>
    ${p.verified === false ? '<span class="pill" style="background:#b3261e;color:#fff">NOT VERIFIED — never validated as a whole</span>' : ''}
+   ${(p.oracle_weakened || []).length ? `<span class="pill" style="background:#b3261e;color:#fff">ORACLE WEAKENED — passes only under ${p.oracle_weakened.map(esc).join(', ')}'s rewritten tests</span>` : ''}
    <ol>${p.changes.map(id => {
      const c = DATA.changes.find(x => x.id === id) || {};
      const t = (c.meta && c.meta.title) || c.head || '';

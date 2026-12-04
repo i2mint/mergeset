@@ -12,7 +12,7 @@ The contract the explainer is reviewed against. One self-contained HTML page (`i
 
 `editorial` (design-lead): Fraunces for headings, Source Serif 4 for body, IBM Plex Mono for code and labels; warm paper, ink, hairline rules instead of cards; radius 2 px; no shadows. Both modes, following `prefers-color-scheme`.
 
-**The one deliberate change:** a second semantic colour, pine (`--pass`), beside the rust accent (`--accent`). Every diagram uses one vocabulary: pine = passes, rust = fails or conflicts, dashed = inferred or textual, dotted grey = unknown or dropped, a slash = fails (the cue that does not rely on hue, for small marks). Arrows are solid ink. Nothing else is coloured; status tags outside diagrams are ink.
+**The one deliberate change:** a second semantic colour, pine (`--pass`), beside the rust accent (`--accent`). Every diagram uses one vocabulary: pine = passes, rust = fails or conflicts, dashed = inferred or textual, dotted grey = unknown or dropped, a slash = fails (the cue that does not rely on hue, for small marks). A folded corner on a test box = a test rewritten by a change. Arrows are solid ink. Nothing else is coloured; status tags outside diagrams are ink.
 
 ## Layout
 

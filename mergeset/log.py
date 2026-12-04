@@ -11,6 +11,12 @@ makes another change work, and flaky tests break it outright. Violations are
 detected and reported (:meth:`EvaluationLog.monotonicity_violations`) instead of
 being silently trusted.
 
+The oracle is not fixed either: a change can edit or remove tests, and a subset
+that leaves it out is judged by the base's stronger version. So a PASS is never
+inferred for a subset that leaves out a change that rewrites the oracle
+(``rewrites_oracle``, ADR 0044). FAIL still propagates upwards: when that is
+wrong it costs a plan, never a safe-looking answer.
+
 A row is an answer about *commits*, not about ids. Once the log is pinned
 (:meth:`EvaluationLog.pin`) to the base and the head of each change in play,
 only rows evaluated against those same commits count — rows about an older head
@@ -332,6 +338,14 @@ class EvaluationLog:
     'fail'
     >>> log.known(frozenset({'a', 'c'})).verdict is None
     True
+
+    A subset that leaves out a change which edits or removes tests is judged
+    by the base's version of them, so its PASS is not inferred:
+
+    >>> log = EvaluationLog(MemoryLines(), rewrites_oracle={'c'})
+    >>> _ = log.record(Evaluation(frozenset({'b', 'c'}), Verdict.PASS))
+    >>> log.known(frozenset({'b'})).verdict is None, log.known(frozenset({'c'})).verdict.value
+    (True, 'pass')
     """
 
     def __init__(
@@ -340,6 +354,7 @@ class EvaluationLog:
         *,
         pins: Optional[Pins] = None,
         trust_unpinned: bool = False,
+        rewrites_oracle: Any = (),
     ):
         if store is None:
             # Never ``./evaluations.jsonl``: that writes derived data into
@@ -357,6 +372,7 @@ class EvaluationLog:
         #: is in all of them, and each decides for itself whether it counts.
         self._rows: List[Evaluation] = [Evaluation.from_jdict(d) for d in self.store]
         self.pins: Optional[Pins] = pins
+        self._set_rewriters(rewrites_oracle)
         self._view: List[Evaluation] = []
         self._view_of = -1  # len(self._rows) when _view was computed
 
@@ -370,6 +386,7 @@ class EvaluationLog:
         validator: Optional[str] = None,
         resolver: Optional[str] = None,
         trust_unpinned: Optional[bool] = None,
+        rewrites_oracle: Any = None,
     ) -> "EvaluationLog":
         """A view of this log scoped to ``base``, these heads and ``validator``.
 
@@ -389,7 +406,13 @@ class EvaluationLog:
         view._view_of = -1
         if trust_unpinned is not None:
             view.trust_unpinned = trust_unpinned
-        return view.pin(base=base, heads=heads, validator=validator, resolver=resolver)
+        return view.pin(
+            base=base,
+            heads=heads,
+            validator=validator,
+            resolver=resolver,
+            rewrites_oracle=rewrites_oracle,
+        )
 
     def pin(
         self,
@@ -398,6 +421,7 @@ class EvaluationLog:
         heads: Mapping[ChangeId, str],
         validator: Optional[str] = None,
         resolver: Optional[str] = None,
+        rewrites_oracle: Any = None,
     ) -> "EvaluationLog":
         """Scope *this* log to ``base``, these heads and ``validator``; returns ``self``.
 
@@ -406,6 +430,10 @@ class EvaluationLog:
         commits alone. ``resolver`` is how their sets are merged
         (:func:`mergeset.oracle.resolver_fingerprint_of`): rows whose outcome a
         different resolver decided stop counting; ``None`` ignores it.
+        ``rewrites_oracle``: the changes in play that edit or remove tests,
+        as ids or as ``{id: rewritten paths}``
+        (:func:`mergeset.oracle_delta.rewritten_paths`); a fact about these
+        heads, so it is given with them. ``None`` keeps the current set.
 
         :meth:`pinned` is the same without changing this object.
 
@@ -425,8 +453,53 @@ class EvaluationLog:
         (True, 1, 1)
         """
         self.pins = Pins(base, dict(heads), validator, resolver)
+        if rewrites_oracle is not None:
+            self._set_rewriters(rewrites_oracle)
         self._view_of = -1
         return self
+
+    def _set_rewriters(self, rewrites_oracle: Any) -> None:
+        """Take ids, or ``{id: rewritten paths}`` (the paths sharpen the violation check)."""
+        if isinstance(rewrites_oracle, Mapping):
+            paths = {k: tuple(v) for k, v in rewrites_oracle.items()}
+        else:
+            paths = {k: None for k in rewrites_oracle}
+        #: Changes that edit or remove tests (or add test configuration): a
+        #: subset leaving one out is judged by other tests (ADR 0044).
+        self.rewrites_oracle: frozenset = frozenset(paths)
+        #: What each of them rewrote, when known (``None``: not said).
+        self.rewritten_paths: Dict[ChangeId, Optional[tuple]] = paths
+
+    def _rewrite_explains(self, good: ChangeSet, bad: ChangeSet) -> frozenset:
+        """The rewriters in ``good - bad`` that can explain ``bad`` failing.
+
+        One that rewrote paths the failure of ``bad`` does not name cannot:
+        ``bad`` failed on something the rewrite never touched. A failure that
+        names no file, or a rewriter whose paths are not known, can.
+        """
+        rewrote = (good - bad) & self.rewrites_oracle
+        if not rewrote:
+            return frozenset()
+        row = self.exact(bad)
+        outcome = row.validation if row is not None else None
+        named = (
+            [
+                *outcome.failing_files,
+                *(t.split("::", 1)[0] for t in outcome.failing_tests),
+            ]
+            if outcome is not None
+            else []
+        )
+        if not named:
+            return frozenset(rewrote)
+        from mergeset.base import _same_path
+
+        return frozenset(
+            cid
+            for cid in rewrote
+            if self.rewritten_paths.get(cid) is None
+            or any(_same_path(p, f) for p in self.rewritten_paths[cid] for f in named)
+        )
 
     @property
     def _evaluations(self) -> List[Evaluation]:
@@ -561,13 +634,16 @@ class EvaluationLog:
 
         Exact hits win; otherwise the monotone closure decides, preferring the
         cheapest witness (the largest passing superset, the smallest failing
-        subset).
+        subset). A passing superset is a witness only when every change it
+        holds beyond ``subset`` leaves the oracle alone: leaving out a change
+        that edits or removes tests brings back the base's version of them,
+        which ``good`` was never judged by (ADR 0044).
         """
         exact = self.exact(subset)
         if exact is not None:
             return Known(exact.verdict, exact=exact)
         for good in self.passing:  # largest first
-            if subset <= good:
+            if subset <= good and not (good - subset) & self.rewrites_oracle:
                 return Known(Verdict.PASS, witness=good)
         for bad in self.failing:  # smallest first
             if bad <= subset:
@@ -595,12 +671,42 @@ class EvaluationLog:
         A non-empty result means the downward-closure assumption broke here:
         a flaky test, a non-deterministic build, or a change that *fixes*
         another. Reported, never silently smoothed over.
+
+        A pair whose difference holds a change that rewrote the tests the
+        smaller set failed is not one: the two sets were judged by different
+        tests. See :meth:`oracle_rewrite_pairs`. A rewrite of other tests
+        explains nothing, and the pair is still reported.
         """
         out = []
         for good in self.passing:
             for bad in self.failing:
-                if bad < good or bad == good:
+                if (bad < good or bad == good) and not self._rewrite_explains(
+                    good, bad
+                ):
                     out.append((good, bad))
+        return out
+
+    def oracle_rewrite_pairs(self) -> List[Tuple[ChangeSet, ChangeSet, ChangeSet]]:
+        """``(good, bad, rewriters)``: a subset failed, a superset passed, and
+        the superset adds changes that edit or remove tests.
+
+        Not a monotonicity violation: the superset was judged by the rewritten
+        tests, the subset by the base's. Either the added change fixes the
+        subset, or its rewrite hides what the subset fails. The oracle guard
+        (ADR 0045) is what tells them apart.
+
+        >>> log = EvaluationLog(MemoryLines(), rewrites_oracle={'c'})
+        >>> _ = log.record(Evaluation(frozenset('b'), Verdict.FAIL))
+        >>> _ = log.record(Evaluation(frozenset('bc'), Verdict.PASS))
+        >>> log.monotonicity_violations(), [set_key(r) for *_, r in log.oracle_rewrite_pairs()]
+        ([], [('c',)])
+        """
+        out = []
+        for good in self.passing:
+            for bad in self.failing:
+                rewrote = self._rewrite_explains(good, bad) if bad < good else None
+                if rewrote:
+                    out.append((good, bad, rewrote))
         return out
 
     # -- writing -----------------------------------------------------------

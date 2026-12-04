@@ -20,7 +20,7 @@ import json
 import os
 import time
 from dataclasses import dataclass, replace
-from typing import Callable, Dict, Iterable, Optional, Sequence, Tuple
+from typing import Callable, Dict, Iterable, Mapping, Optional, Sequence, Tuple
 
 from mergeset.base import (
     Change,
@@ -30,12 +30,20 @@ from mergeset.base import (
     NO_RESOLVER,
     UNKNOWN_FINGERPRINT,
     MergeOutcome,
+    OracleGuard,
     Stage,
     ValidationOutcome,
     Verdict,
     set_key,
 )
 from mergeset.gitops import git, is_ancestor, merged_worktree, resolve
+from mergeset.oracle_delta import (
+    OracleDelta,
+    focused,
+    guard_paths,
+    overlay,
+    run_overlaid,
+)
 from mergeset.stacks import Dependencies, tips
 from mergeset.validation import pytest_validation
 
@@ -109,6 +117,7 @@ def git_oracle(
     reuse_worktree: Optional[str] = None,
     worktree_root: Optional[str] = None,
     keep_worktrees: bool = False,
+    oracle_deltas: Optional[Mapping[ChangeId, OracleDelta]] = None,
     on_event: Optional[Callable[[str, dict], None]] = None,
 ) -> Callable[[ChangeSet], Evaluation]:
     """Build the evaluator: merge the set onto ``base``, then validate the tree.
@@ -141,6 +150,13 @@ def git_oracle(
             amortizable across the whole run.
         worktree_root: Where throwaway worktrees go. Default: a temp dir.
         keep_worktrees: Keep them for inspection (they add up fast).
+        oracle_deltas: Each change's oracle delta
+            (:func:`mergeset.oracle_delta.git_oracle_deltas`). When given, a
+            set of two or more that passes and holds a change that edits or
+            removes tests is run again with the base's version of what it
+            rewrote, and the result is kept as ``Evaluation.oracle_guard``
+            (ADR 0045). The verdict stays the merged tree's; the guard is a
+            flag, like an assisted merge, never a silent pass.
         on_event: ``(event, payload)`` progress callback.
 
     Returns:
@@ -159,6 +175,72 @@ def git_oracle(
     # The resolver's answer to a conflict, kept for the life of this oracle: a
     # superset meets the same conflict again and must not pay for it again.
     answers: dict = {}
+    deltas = {cid: d for cid, d in (oracle_deltas or {}).items() if d.rewrites}
+    # change id -> (guardable paths, skipped paths): judged once per change,
+    # on the change's own code, and reused by every set that holds it.
+    guardable: Dict[ChangeId, Tuple[Tuple[str, ...], Tuple[str, ...]]] = {}
+
+    reused = (
+        os.path.abspath(os.path.expanduser(reuse_worktree)) if reuse_worktree else None
+    )
+
+    def guardable_of(
+        cid: ChangeId, holding: str
+    ) -> Tuple[Tuple[str, ...], Tuple[str, ...]]:
+        """Judged once per change, and only once a set holding it has passed.
+
+        ``holding`` is the worktree the passing set is in: when it is the
+        reused one, the baseline gets a fresh worktree rather than take it.
+        """
+        if cid not in guardable:
+            delta = deltas[cid]
+            emit("oracle_baseline", {"change": cid, "paths": list(delta.rewritten)})
+
+            def run(paths):
+                return run_overlaid(
+                    repo,
+                    base,
+                    [(cid, by_id[cid].head)],
+                    overlay_from=base,
+                    paths=paths,
+                    validate=validate,
+                    kinds=delta.kinds,
+                    worktree_root=worktree_root,
+                    reuse_worktree=None if reused == holding else reuse_worktree,
+                )
+
+            guardable[cid] = guard_paths(run, delta.rewritten, delta.kinds)
+        return guardable[cid]
+
+    def guard(worktree: str, rewriting) -> OracleGuard:
+        """Run the base's version of what the set's rewriters rewrote."""
+        plan = {cid: guardable_of(cid, worktree) for cid in rewriting}
+        # A path some rewriter here could not guard (its own code changes what
+        # the base's version checks) is restored for none of them.
+        unusable = {p for _, skipped in plan.values() for p in skipped}
+        restored, skipped, kinds = {}, {}, {}
+        for cid, (paths, lost) in plan.items():
+            kinds.update(deltas[cid].kinds)
+            keep = tuple(p for p in paths if p not in unusable)
+            dropped = tuple(lost) + tuple(p for p in paths if p in unusable)
+            if keep:
+                restored[cid] = keep
+            if dropped:
+                skipped[cid] = dropped
+        paths = sorted({p for ps in restored.values() for p in ps})
+        if not paths:
+            return OracleGuard(restored={}, skipped=skipped)
+        emit("oracle_guard", {"paths": paths})
+        overlay(worktree, base, paths)
+        result = focused(validate, paths, kinds)(worktree)
+        return OracleGuard(
+            restored=restored,
+            skipped=skipped,
+            ok=result.ok,
+            failing_tests=result.failing_tests,
+            failing_files=result.failing_files,
+            detail="" if result.ok else (result.stdout_tail or "")[-1500:],
+        )
 
     def evaluate(subset: ChangeSet) -> Evaluation:
         started = time.time()
@@ -171,6 +253,9 @@ def git_oracle(
             to_merge = tips(subset, parents) if parents else subset
             order = merge_order(to_merge, by_id)
         heads = [(cid, by_id[cid].head) for cid in order]
+        # Guarded only after it passes: a set that fails pays for no baseline.
+        rewriting = sorted(subset & deltas.keys()) if len(subset) >= 2 else []
+        oracle_guard = None
         emit("merging", {"subset": set_key(subset), "order": list(order)})
         with merged_worktree(
             repo,
@@ -223,6 +308,8 @@ def git_oracle(
             emit("validating", {"subset": set_key(subset)})
             try:
                 validation = validate(worktree)
+                if validation.ok and rewriting:
+                    oracle_guard = guard(worktree, rewriting)
             finally:
                 if assisted_tree is not None and not keep_worktrees:
                     _remove_worktree(repo, assisted_tree)
@@ -232,6 +319,7 @@ def git_oracle(
             stage=Stage.VALIDATE,
             merge=outcome,
             validation=validation,
+            oracle_guard=oracle_guard,
             duration=time.time() - started,
             note=(
                 "assisted resolution"

@@ -1,0 +1,449 @@
+"""The oracle is part of each change (i2mint/mergeset#86, ADRs 0043-0046).
+
+Every repository here is real, and every verdict comes from a real pytest run
+in a merged worktree: what is being tested is what the tests in a change do to
+the verdict on a set, and only a real runner on a real tree says that.
+
+The shape used throughout: ``lib.f()`` returns 1, and ``tests/test_lib.py``
+checks it. ``break-f`` makes it return 2 without touching any test.
+``loosen-test`` edits that test to accept 1 or 2: it changes no code, and the
+set ``{break-f, loosen-test}`` passes only because of it.
+"""
+
+import os
+import subprocess
+import sys
+import textwrap
+
+import pytest
+
+from mergeset.analysis import analyze
+from mergeset.base import Evaluation, Verdict
+from mergeset.log import EvaluationLog, MemoryLines
+from mergeset.oracle_delta import (
+    default_oracle_classifier,
+    git_oracle_deltas,
+    rewriters,
+)
+from mergeset.report import markdown_report
+from mergeset.sources import branch_changes
+from mergeset.validation import command_validation
+from conftest import run
+
+_PYTEST = f'"{sys.executable}" -m pytest -x -q -p no:cacheprovider'
+
+
+def _validator():
+    """Real pytest, narrowable to files, so the guard and probes run only what they name."""
+    return command_validation(_PYTEST, narrow=_PYTEST + " {files}")
+
+
+def _repo(tmp_path, branches):
+    """A repo whose base passes its tests, plus ``branches``: name -> {path: text or None}."""
+    path = str(tmp_path / "repo")
+    os.makedirs(path)
+    run(str(tmp_path), "init", "-q", "-b", "main", path)
+    run(path, "config", "user.email", "t@example.com")
+    run(path, "config", "user.name", "T")
+
+    def write(name, text):
+        full = os.path.join(path, name)
+        if text is None:
+            os.remove(full)
+            return
+        os.makedirs(os.path.dirname(full) or path, exist_ok=True)
+        with open(full, "w") as f:
+            f.write(textwrap.dedent(text))
+
+    write("lib.py", "def f():\n    return 1\n")
+    write(
+        "tests/test_lib.py",
+        "from lib import f\n\n\ndef test_f():\n    assert f() == 1\n",
+    )
+    write("tests/__init__.py", "")
+    write(
+        "conftest.py", "import os, sys\nsys.path.insert(0, os.path.dirname(__file__))\n"
+    )
+    run(path, "add", "-A")
+    run(path, "commit", "-qm", "base")
+    for branch, files in branches.items():
+        run(path, "checkout", "-q", "-b", branch, "main")
+        for name, text in files.items():
+            write(name, text)
+        run(path, "add", "-A")
+        run(path, "commit", "-qm", branch)
+        run(path, "checkout", "-q", "main")
+    return path
+
+
+BREAK_F = {"lib.py": "def f():\n    return 2\n"}
+LOOSEN_TEST = {
+    "tests/test_lib.py": "from lib import f\n\n\ndef test_f():\n    assert f() in (1, 2)\n"
+}
+
+
+# --- 1. the delta, and the classifier seam -----------------------------------
+
+
+def test_each_change_carries_the_tests_it_adds_edits_and_removes(tmp_path):
+    repo = _repo(
+        tmp_path,
+        {
+            "mixed": {
+                "tests/test_new.py": "def test_new():\n    pass\n",
+                "tests/test_lib.py": None,
+                "lib.py": "def f():\n    return 1  # same\n",
+            },
+            "loosen-test": LOOSEN_TEST,
+        },
+    )
+    heads = {"mixed": "mixed", "loosen-test": "loosen-test"}
+    deltas = git_oracle_deltas(repo, "main", heads)
+    assert deltas["mixed"].added == ("tests/test_new.py",)
+    assert deltas["mixed"].removed == ("tests/test_lib.py",)
+    assert "lib.py" not in deltas["mixed"].kinds, "code is not oracle"
+    assert deltas["loosen-test"].edited == ("tests/test_lib.py",)
+    assert rewriters(deltas) == {"mixed", "loosen-test"}
+
+
+def test_the_classifier_is_a_seam(tmp_path):
+    repo = _repo(tmp_path, {"checks": {"checks/smoke.txt": "ok\n"}})
+    assert not git_oracle_deltas(repo, "main", {"c": "checks"})["c"]
+
+    def classify(path):
+        return "test" if path.startswith("checks/") else default_oracle_classifier(path)
+
+    delta = git_oracle_deltas(repo, "main", {"c": "checks"}, classify=classify)["c"]
+    assert delta.added == ("checks/smoke.txt",)
+
+
+# --- 2. the closure ----------------------------------------------------------
+
+
+def test_closure_infers_no_pass_for_a_subset_leaving_out_a_rewriter():
+    """Gates ``known``: ``{b, c}`` passing says nothing about ``{b}`` when c rewrote tests.
+
+    Shown to gate: drop the ``rewrites_oracle`` condition in
+    ``EvaluationLog.known`` and ``{b}`` reads as an inferred PASS.
+    """
+    log = EvaluationLog(MemoryLines(), rewrites_oracle={"c"})
+    log.record(Evaluation(frozenset("bc"), Verdict.PASS))
+    assert log.known(frozenset("b")).verdict is None
+    assert log.known(frozenset("c")).verdict is Verdict.PASS, "c is still covered"
+    log.record(Evaluation(frozenset("d"), Verdict.FAIL))
+    assert log.known(frozenset("bcd")).verdict is Verdict.FAIL, "FAIL still goes up"
+
+
+@pytest.fixture
+def weakened(tmp_path):
+    """``{break-f, loosen-test}``, analysed for real, the whole set tried first.
+
+    Without ``decompose=False`` the two (which share no file) are searched as
+    separate components, ``{break-f}`` fails alone, and FAIL-upward excludes
+    the pair before it is tried: the safe answer, and not the one under test.
+    """
+    repo = _repo(tmp_path, {"break-f": BREAK_F, "loosen-test": LOOSEN_TEST})
+    changes = branch_changes(repo, ["break-f", "loosen-test"], base="main")
+    return analyze(
+        repo,
+        changes,
+        base="main",
+        validate=_validator(),
+        log=EvaluationLog(MemoryLines()),
+        worktree_root=str(tmp_path / "wt"),
+        decompose=False,
+    )
+
+
+def test_analyze_pins_the_rewriters_so_the_closure_holds_back(weakened):
+    """Gates the wiring: the analysis's log knows which changes rewrite tests.
+
+    Shown to gate: drop ``rewrites_oracle=`` from ``log.pinned`` in
+    ``analyze`` and ``{break-f}`` is inferred to pass from the passing pair.
+    """
+    assert weakened.maximal_sets == [frozenset({"break-f", "loosen-test"})]
+    assert weakened.log.known(frozenset({"break-f"})).verdict is None
+
+
+# --- 3. the guard ------------------------------------------------------------
+
+
+def test_a_set_passing_only_under_a_weakened_test_is_flagged(weakened):
+    """Gates the guard: the base's test_lib.py fails on break-f, loosen-test hides it.
+
+    Shown to gate: skip ``guard(worktree, plan)`` in ``git_oracle`` and the
+    plan reads as a clean pass.
+    """
+    (plan,) = weakened.merge_plan()
+    assert plan["oracle_weakened"] == ["loosen-test"]
+    assert plan["oracle_guard"]["restored"] == {"loosen-test": ["tests/test_lib.py"]}
+    assert any(n.startswith("ORACLE WEAKENED") for n in weakened.notes)
+    report = markdown_report(weakened)
+    assert "ORACLE WEAKENED" in report and "the tests `loosen-test` rewrote" in report
+    assert "oracle: tests ~1 (rewrites)" in report
+
+
+def test_a_change_that_rewrites_its_own_contract_is_not_flagged(tmp_path):
+    """The base's version is not used where it fails on the rewriter's own code.
+
+    ``change-f`` makes ``f`` return 3 and updates the test to match: the base's
+    test fails on ``change-f`` alone, so it guards nothing, and the pair with
+    an unrelated change is a clean pass. Shown to gate: make ``guard_paths``
+    keep every candidate, and the plan is flagged as weakened.
+    """
+    repo = _repo(
+        tmp_path,
+        {
+            "change-f": {
+                "lib.py": "def f():\n    return 3\n",
+                "tests/test_lib.py": "from lib import f\n\n\ndef test_f():\n    assert f() == 3\n",
+            },
+            "docs": {"README.md": "hello\n"},
+        },
+    )
+    analysis = analyze(
+        repo,
+        branch_changes(repo, ["change-f", "docs"], base="main"),
+        base="main",
+        validate=_validator(),
+        log=EvaluationLog(MemoryLines()),
+        worktree_root=str(tmp_path / "wt"),
+    )
+    (plan,) = analysis.merge_plan()
+    assert plan["size"] == 2 and plan["oracle_weakened"] == []
+    assert plan["oracle_guard"]["skipped"] == {"change-f": ["tests/test_lib.py"]}
+
+
+def test_no_classifier_means_one_oracle_as_before(tmp_path):
+    repo = _repo(tmp_path, {"break-f": BREAK_F, "loosen-test": LOOSEN_TEST})
+    analysis = analyze(
+        repo,
+        branch_changes(repo, ["break-f", "loosen-test"], base="main"),
+        base="main",
+        validate=_validator(),
+        log=EvaluationLog(MemoryLines()),
+        worktree_root=str(tmp_path / "wt"),
+        decompose=False,
+        oracle_classifier=None,
+    )
+    (plan,) = analysis.merge_plan()
+    assert plan["oracle_guard"] is None and not analysis.oracle_deltas
+
+
+# --- 4. the direction --------------------------------------------------------
+
+#: A change adding a test that checks only the base's code.
+ADD_TEST = {
+    "tests/test_double.py": "from lib import f\n\n\ndef test_double():\n    assert f() + f() == 2\n"
+}
+#: A change making f return 2, with its own test updated (a legitimate rewrite).
+MOVE_F = {
+    "lib.py": "def f():\n    return 2\n",
+    "tests/test_lib.py": "from lib import f\n\n\ndef test_f():\n    assert f() == 2\n",
+}
+
+
+def _directed(tmp_path, branches):
+    repo = _repo(tmp_path, branches)
+    analysis = analyze(
+        repo,
+        branch_changes(repo, list(branches), base="main"),
+        base="main",
+        validate=_validator(),
+        log=EvaluationLog(MemoryLines()),
+        worktree_root=str(tmp_path / "wt"),
+    )
+    assert [sorted(c) for c in analysis.conflicts] == [sorted(branches)]
+    return analysis
+
+
+def test_a_conflict_names_whose_test_fails_on_whose_code(tmp_path):
+    """add-test's new test fails on move-f's code: it passes on the base, fails on base+move-f.
+
+    Shown to gate: return before ``probe_direction`` in ``direct_conflicts``
+    and no direction is recorded.
+    """
+    analysis = _directed(tmp_path, {"add-test": ADD_TEST, "move-f": MOVE_F})
+    (d,) = analysis.directions
+    assert (d.owner, sorted(d.others), d.tests) == (
+        "add-test",
+        ["move-f"],
+        ("tests/test_double.py",),
+    )
+    assert d.finding == "breaks", d
+    assert "add-test's test fails on move-f's code" in markdown_report(analysis)
+    assert "not a verdict on who is wrong" in d.reading
+
+
+def test_a_test_that_needs_its_own_code_is_said_to(tmp_path):
+    """The test calls code its own change adds, so base+other cannot judge it alone."""
+    add_g = {
+        "ext.py": "from lib import f\n\n\ndef g():\n    return f() + 1\n",
+        "tests/test_ext.py": "from ext import g\n\n\ndef test_g():\n    assert g() == 2\n",
+    }
+    analysis = _directed(tmp_path, {"add-g": add_g, "move-f": MOVE_F})
+    (d,) = analysis.directions
+    assert d.owner == "add-g" and d.finding == "needs-owner", d
+
+
+# --- what the adversarial review found ungated --------------------------------
+
+import json
+
+from mergeset.analysis import Analysis, note_oracle_rewrites
+from mergeset.base import Change, OracleGuard, ValidationOutcome
+from mergeset.oracle_delta import focused, oracle_delta, overlay
+
+
+def test_a_guard_survives_the_trip_through_a_stored_log(weakened):
+    """A persistent log reloads rows from JSON: the guard must come back with them."""
+    row = weakened.log.exact(frozenset({"break-f", "loosen-test"}))
+    again = Evaluation.from_jdict(json.loads(json.dumps(row.to_jdict())))
+    assert again.oracle_guard == row.oracle_guard and again.oracle_guard.weakened_by
+
+
+def test_a_pass_recorded_without_a_guard_is_guarded_on_the_next_run(tmp_path):
+    """Gates ``guard_unguarded``: an unguarded cached PASS is not read as a clean one.
+
+    Shown to gate: drop the ``guard_unguarded`` call in ``analyze`` and the
+    second run's plan carries no guard (``oracle_unguarded`` instead).
+    """
+    repo = _repo(tmp_path, {"break-f": BREAK_F, "loosen-test": LOOSEN_TEST})
+    changes = list(branch_changes(repo, ["break-f", "loosen-test"], base="main"))
+    log = EvaluationLog(MemoryLines())
+    kwargs = dict(
+        base="main",
+        validate=_validator(),
+        log=log,
+        worktree_root=str(tmp_path / "wt"),
+        decompose=False,
+    )
+    analyze(repo, changes, oracle_classifier=None, **kwargs)
+    (plan,) = analyze(repo, changes, **kwargs).merge_plan()
+    assert plan["oracle_weakened"] == ["loosen-test"], plan
+    assert not plan["oracle_unguarded"]
+
+
+def _fabricated(rows, *, rewriters, maximal):
+    log = EvaluationLog(MemoryLines(), rewrites_oracle=rewriters)
+    for row in rows:
+        log.record(row)
+    ids = sorted({c for row in rows for c in row.subset})
+    return Analysis(
+        repo="r",
+        base="main",
+        base_sha="0" * 40,
+        changes=[Change(id=c, head=c, base="main") for c in ids],
+        maximal_sets=[frozenset(s) for s in maximal],
+        log=log,
+        oracle_deltas={
+            c: oracle_delta([("M", p) for p in paths]) for c, paths in rewriters.items()
+        },
+    )
+
+
+def test_a_weakened_plan_ranks_after_a_clean_one():
+    """Shown to gate: drop ``bool(p["oracle_weakened"])`` from the sort key."""
+    weak = OracleGuard(restored={"c": ("tests/test_x.py",)}, ok=False)
+    held = OracleGuard(restored={"c": ("tests/test_x.py",)}, ok=True)
+    analysis = _fabricated(
+        [
+            Evaluation(frozenset("ac"), Verdict.PASS, oracle_guard=weak),
+            Evaluation(frozenset("bc"), Verdict.PASS, oracle_guard=held),
+        ],
+        rewriters={"c": ("tests/test_x.py",)},
+        maximal=["ac", "bc"],
+    )
+    analysis.weights = {"a": 2.0, "b": 1.0, "c": 1.0}  # weakened {a, c} drops less
+    plans = analysis.merge_plan()
+    assert [p["changes"] for p in plans] == [["b", "c"], ["a", "c"]]
+    assert plans[1]["oracle_weakened"] == ["c"]
+
+
+def test_a_rewrite_explains_only_failures_of_the_tests_it_rewrote():
+    """A rewrite of tests/test_x.py explains {b} failing test_x, not test_y.
+
+    Shown to gate: the ORACLE REWRITE note (drop its loop in
+    ``note_oracle_rewrites``) and the path check in ``_rewrite_explains``.
+    """
+    fails = lambda path: Evaluation(  # noqa: E731
+        frozenset("b"),
+        Verdict.FAIL,
+        validation=ValidationOutcome(False, failing_tests=[f"{path}::t"]),
+    )
+    passes = Evaluation(frozenset("bc"), Verdict.PASS)
+    analysis = _fabricated(
+        [fails("tests/test_x.py"), passes],
+        rewriters={"c": ("tests/test_x.py",)},
+        maximal=["bc"],
+    )
+    assert analysis.log.monotonicity_violations() == []
+    note_oracle_rewrites(analysis, analysis.log)
+    assert any(n.startswith("ORACLE REWRITE") for n in analysis.notes)
+
+    unrelated = _fabricated(
+        [fails("tests/test_y.py"), passes],
+        rewriters={"c": ("tests/test_x.py",)},
+        maximal=["bc"],
+    )
+    assert unrelated.log.monotonicity_violations() == [
+        (frozenset("bc"), frozenset("b"))
+    ]
+
+
+def test_the_base_version_of_an_added_conftest_is_no_conftest(tmp_path):
+    """Shown to gate: make ``overlay`` skip paths the base lacks."""
+    repo = _repo(tmp_path, {})
+    base = run(repo, "rev-parse", "HEAD")
+    with open(os.path.join(repo, "tests", "conftest.py"), "w") as f:
+        f.write("import pytest\n")
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "adds a conftest")
+    overlay(repo, base, ["tests/conftest.py", "tests/test_lib.py"])
+    assert not os.path.exists(os.path.join(repo, "tests", "conftest.py"))
+    assert os.path.exists(os.path.join(repo, "tests", "test_lib.py"))
+
+
+def test_files_are_never_offered_as_test_ids_to_a_template():
+    """``go test -run {tests}`` given file paths would run nothing and pass.
+
+    Shown to gate: offer the paths as ``failing_tests`` to every validator.
+    """
+    kinds = {"tests/test_a.py": "test"}
+    by_name = command_validation("make test", narrow="make test RUN={tests}")
+    assert focused(by_name, ["tests/test_a.py"], kinds) is by_name
+    by_file = command_validation("make test", narrow="make test FILES={files}")
+    assert focused(by_file, ["tests/test_a.py"], kinds) is not by_file
+
+
+def test_a_classifier_answering_outside_the_vocabulary_is_refused():
+    with pytest.raises(ValueError, match="returned 'tests'"):
+        oracle_delta([("M", "t.py")], classify=lambda path: "tests")
+
+
+def test_the_deepest_tier_guards_the_plan_it_vouches_for(tmp_path):
+    """Gates the tier wiring: the confirming tier's rows carry the guard.
+
+    Shown to gate: drop ``oracle_deltas=`` from ``_tier_oracle``, and the
+    plan, read from the deepest tier, is unguarded rather than weakened.
+    """
+    from mergeset.tiers import Tier, analyze_tiered
+
+    repo = _repo(tmp_path, {"break-f": BREAK_F, "loosen-test": LOOSEN_TEST})
+    tiered = analyze_tiered(
+        repo,
+        list(branch_changes(repo, ["break-f", "loosen-test"], base="main")),
+        tiers=[
+            Tier("unit", _validator()),
+            Tier(
+                "full",
+                command_validation(_PYTEST + " -ra", narrow=_PYTEST + " -ra {files}"),
+            ),
+        ],
+        base="main",
+        worktree_root=str(tmp_path / "wt"),
+        decompose=False,
+    )
+    (plan,) = tiered.analysis.merge_plan()
+    assert plan["oracle_weakened"] == ["loosen-test"], plan
+    assert sum(n.startswith("ORACLE WEAKENED") for n in tiered.analysis.notes) == 1
