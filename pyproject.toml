@@ -225,3 +225,8 @@ ignore_paths = [
     "scrap/",
     "examples/",
 ]
+
+# docs/explainer is a hand-written page: epythet copies it into the Pages site
+# (served at /explainer/, beside the API docs at the root) on every publish.
+[tool.epythet]
+site_extra = ["docs/explainer"]
