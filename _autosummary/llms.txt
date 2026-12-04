@@ -16,6 +16,7 @@
 - [mergeset.gitops](mergeset.gitops.html.md): Git primitives: the cheap pre-oracles and the isolated merge.
 - [mergeset.log](mergeset.log.html.md): The evaluation log: append-only JSONL, and the single source of truth.
 - [mergeset.oracle](mergeset.oracle.html.md): The oracle: turn a change set into a verdict by merging, then validating.
+- [mergeset.oracle_delta](mergeset.oracle_delta.html.md): The oracle is part of each change: the tests a change adds, edits or removes.
 - [mergeset.report](mergeset.report.html.md): Rendering an &#96;Analysis&#96; for humans.
 - [mergeset.skills](mergeset.skills.html.md): The agent skill that ships inside the package, and how to install it.
 - [mergeset.solve](mergeset.solve.html.md): The search: from expensive yes/no evaluations to maximal good sets.

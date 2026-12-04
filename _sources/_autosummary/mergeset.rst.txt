@@ -125,6 +125,7 @@
    gitops
    log
    oracle
+   oracle_delta
    report
    skills
    solve

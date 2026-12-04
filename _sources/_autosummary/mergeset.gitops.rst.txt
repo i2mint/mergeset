@@ -15,6 +15,7 @@ mergeset.gitops
    .. autosummary::
    
       changed_files
+      changed_paths_status
       check_git_capability
       create_integration_branch
       git

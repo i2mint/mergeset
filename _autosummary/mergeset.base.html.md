@@ -27,15 +27,16 @@ and diffable.
 
 ### Classes
 
-| [`Change`](#mergeset.base.Change)(id, head, base[, source, weight, meta])   | One candidate change: everything between `base` and `head`.   |
-|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------|
-| [`Evaluation`](#mergeset.base.Evaluation)(subset, verdict[, stage, merge, ...]) | One row of the evaluation log — the single source of truth.   |
-| [`Evaluator`](#mergeset.base.Evaluator)(\*args, \*\*kwargs)                    | Callable that decides whether a change set is good.           |
-| [`MergeOutcome`](#mergeset.base.MergeOutcome)(ok[, reason, ...])                  | Result of merging a change set onto its base.                 |
-| [`Stage`](#mergeset.base.Stage)(\*values)                                  | Where an evaluation ended.                                    |
-| [`StageRun`](#mergeset.base.StageRun)(name[, duration, returncode, skipped])  | What one stage of a staged validation did, and what it cost.  |
-| [`ValidationOutcome`](#mergeset.base.ValidationOutcome)(ok[, failing_tests, ...])      | Result of validating a merged tree.                           |
-| [`Verdict`](#mergeset.base.Verdict)(\*values)                                | Outcome of evaluating a change set.                           |
+| [`Change`](#mergeset.base.Change)(id, head, base[, source, weight, meta])   | One candidate change: everything between `base` and `head`.              |
+|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
+| [`Evaluation`](#mergeset.base.Evaluation)(subset, verdict[, stage, merge, ...]) | One row of the evaluation log — the single source of truth.              |
+| [`Evaluator`](#mergeset.base.Evaluator)(\*args, \*\*kwargs)                    | Callable that decides whether a change set is good.                      |
+| [`MergeOutcome`](#mergeset.base.MergeOutcome)(ok[, reason, ...])                  | Result of merging a change set onto its base.                            |
+| [`OracleGuard`](#mergeset.base.OracleGuard)([restored, skipped, ok, ...])        | The base's version of rewritten tests, run on a merged tree that passed. |
+| [`Stage`](#mergeset.base.Stage)(\*values)                                  | Where an evaluation ended.                                               |
+| [`StageRun`](#mergeset.base.StageRun)(name[, duration, returncode, skipped])  | What one stage of a staged validation did, and what it cost.             |
+| [`ValidationOutcome`](#mergeset.base.ValidationOutcome)(ok[, failing_tests, ...])      | Result of validating a merged tree.                                      |
+| [`Verdict`](#mergeset.base.Verdict)(\*values)                                | Outcome of evaluating a change set.                                      |
 
 ### Exceptions
 
@@ -93,7 +94,7 @@ A copy of this change carrying `weight`.
 * **Return type:**
   [`Change`](#mergeset.base.Change)
 
-### *class* mergeset.base.Evaluation(subset, verdict, stage=None, merge=None, validation=None, duration=0.0, at=None, note='', base_sha=None, heads=dict(), validator=None, resolver=None, cached=False)
+### *class* mergeset.base.Evaluation(subset, verdict, stage=None, merge=None, validation=None, duration=0.0, at=None, note='', base_sha=None, heads=dict(), validator=None, resolver=None, oracle_guard=None, cached=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -153,6 +154,12 @@ True
 #### *property* ok *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
 
 True iff the set evaluated as good.
+
+#### oracle_guard *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[OracleGuard](#mergeset.base.OracleGuard)]* *= None*
+
+The base’s version of the tests this set’s changes rewrote, run on the
+merged tree after it passed (ADR 0045). `None` when nothing was
+rewritten, the set failed, or the row predates the guard.
 
 #### *property* pinned *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
 
@@ -262,6 +269,62 @@ Base class for errors this package raises deliberately.
 
 What a row records as its resolver when conflicts were left unresolved
 (i2mint/mergeset#34).
+
+### *class* mergeset.base.OracleGuard(restored=dict(), skipped=dict(), ok=True, failing_tests=(), failing_files=(), detail='')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+The base’s version of rewritten tests, run on a merged tree that passed.
+
+A change that edits or removes a test changes the oracle that judges every
+set holding it (ADR 0045). When such a set passes, the base’s version of
+each rewritten path is put back into the merged tree and run again. A path
+whose base version already fails on its own change’s code is a deliberate
+change of contract and is not used (`skipped`); the rest (`restored`)
+must still pass. When they do not, the set passes only under the rewritten
+tests: the rewriting change may be weakening a test the others need.
+
+```pycon
+>>> g = OracleGuard(restored={'c': ('tests/test_x.py',)}, ok=False,
+...                 failing_files=('tests/test_x.py',))
+>>> g.weakened_by
+('c',)
+>>> OracleGuard.from_jdict(g.to_jdict()) == g
+True
+```
+
+#### *classmethod* from_jdict(d)
+
+Inverse of [`to_jdict()`](#mergeset.base.OracleGuard.to_jdict).
+
+* **Return type:**
+  [`OracleGuard`](#mergeset.base.OracleGuard)
+
+#### restored *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Sequence](https://docs.python.org/3/library/typing.html#typing.Sequence)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
+
+Rewriting change -> the paths whose base version was put back.
+
+#### skipped *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Sequence](https://docs.python.org/3/library/typing.html#typing.Sequence)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
+
+their base version fails on that
+change’s own code, so the change meant to change what they check.
+
+* **Type:**
+  Rewriting change -> paths not used
+
+#### to_jdict()
+
+JSON-able view.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+#### *property* weakened_by *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)*
+
+The rewriting changes whose restored tests failed; `()` when it held.
+
+Every change that restored something when the failure names no file:
+the guard ran only restored tests, so one of theirs failed.
 
 ### *class* mergeset.base.Stage(\*values)
 

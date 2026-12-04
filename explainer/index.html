@@ -170,6 +170,7 @@ footer { margin-top: 3em; padding-top: 1em; border-top: 1px solid var(--border);
       <li><a href="#idea">The idea</a></li>
       <li><a href="#change">What a change is</a></li>
       <li><a href="#mechanisms">Mechanisms</a></li>
+      <li><a href="#oracle">In practice: each change brings its own tests</a></li>
       <li><a href="#situations">Dependency situations</a></li>
       <li><a href="#modes">Integration modes</a></li>
       <li><a href="#numbers">What has been measured</a></li>
@@ -184,12 +185,13 @@ footer { margin-top: 3em; padding-top: 1em; border-top: 1px solid var(--border);
 <p class="lede">Several changes are ready to land on one repository. Landing them one at a time is slow and never tests the combination you ship. mergeset merges them all, validates once, and only when that fails does it search, spending as few test runs as it can to find which changes cannot go together, and why.</p>
 
 <details class="toc-phone">
-  <summary>Contents · 8 sections</summary>
+  <summary>Contents · 9 sections</summary>
   <nav class="toc" aria-label="Contents">
     <ol>
       <li><a href="#idea">The idea</a></li>
       <li><a href="#change">What a change is</a></li>
       <li><a href="#mechanisms">Mechanisms</a></li>
+      <li><a href="#oracle">In practice: each change brings its own tests</a></li>
       <li><a href="#situations">Dependency situations</a></li>
       <li><a href="#modes">Integration modes</a></li>
       <li><a href="#numbers">What has been measured</a></li>
@@ -450,6 +452,101 @@ footer { margin-top: 3em; padding-top: 1em; border-top: 1px solid var(--border);
 <figcaption><b>Monotone closure.</b> Two runs settle six of eight sets. Monotonicity is a prior, not a law: a change that fixes another, or a flaky test, breaks it, and a violation is reported loudly rather than trusted. The base is validated alone before anything else: if it fails, every later failure would be meaningless, so the run refuses to start.</figcaption>
 </figure>
 
+<h2 id="oracle">In practice: each change brings its own tests</h2>
+<p>Everything above treats the oracle as fixed: one test suite judging many changes. That is the right first picture, and the rest of this page keeps it. In practice a change also adds tests, edits some, sometimes removes some, or touches a <code>conftest.py</code> or a fixture. The suite that judges a set is the merged tree's: the base's tests with every change's <b>oracle delta</b> applied <sup class="r"><a href="#ref20">[20]</a></sup>.</p>
+<figure>
+<svg viewBox="0 0 400 258" role="img" aria-labelledby="od1">
+  <title id="od1">The base has tests t1, t2 and t3. Change A adds tA, change B touches no test, change C rewrites t2 into a looser t2′. The set A, B, C is judged by t1, t2′, t3 and tA.</title>
+  <text x="0" y="29" class="lbl b">base</text>
+  <rect x="92" y="8" width="64" height="30" class="chip"/><text x="124" y="29" text-anchor="middle" class="lbl">t1</text>
+  <rect x="168" y="8" width="64" height="30" class="chip"/><text x="200" y="29" text-anchor="middle" class="lbl">t2</text>
+  <rect x="244" y="8" width="64" height="30" class="chip"/><text x="276" y="29" text-anchor="middle" class="lbl">t3</text>
+  <text x="0" y="71" class="lbl b">A</text>
+  <rect x="320" y="50" width="64" height="30" class="chip"/><text x="352" y="71" text-anchor="middle" class="lbl">+ tA</text>
+  <text x="0" y="113" class="lbl b">B</text>
+  <text x="92" y="112" class="sm">changes code only, no test</text>
+  <text x="0" y="155" class="lbl b">C</text>
+  <path d="M168,134 L223,134 L232,143 L232,164 L168,164 Z" class="chip"/><path d="M223,134 L223,143 L232,143" class="ink"/>
+  <text x="200" y="155" text-anchor="middle" class="lbl">t2′</text>
+  <text x="244" y="154" class="sm">rewrites t2, looser</text>
+  <line x1="0" y1="180" x2="384" y2="180" class="ink"/>
+  <text x="0" y="204" class="lbl b">{A, B, C}</text>
+  <text x="0" y="225" class="sm">is judged by</text>
+  <rect x="92" y="194" width="64" height="30" class="chip"/><text x="124" y="215" text-anchor="middle" class="lbl b">t1</text>
+  <path d="M168,194 L223,194 L232,203 L232,224 L168,224 Z" class="chip"/><path d="M223,194 L223,203 L232,203" class="ink"/>
+  <text x="200" y="215" text-anchor="middle" class="lbl b">t2′</text>
+  <rect x="244" y="194" width="64" height="30" class="chip"/><text x="276" y="215" text-anchor="middle" class="lbl b">t3</text>
+  <rect x="320" y="194" width="64" height="30" class="chip"/><text x="352" y="215" text-anchor="middle" class="lbl b">tA</text>
+  <text x="0" y="250" class="sm">from</text>
+  <text x="124" y="250" text-anchor="middle" class="sm">base</text>
+  <text x="200" y="250" text-anchor="middle" class="sm">C</text>
+  <text x="276" y="250" text-anchor="middle" class="sm">base</text>
+  <text x="352" y="250" text-anchor="middle" class="sm">A</text>
+</svg>
+<ul class="legend">
+  <li><span class="mono">+ tA</span> added by a change</li>
+  <li><span class="mono">t2′</span> rewritten by a change</li>
+</ul>
+<figcaption><b>The merged oracle is the union</b> (a separate three-change example): {A, B, C} runs C's looser t2′ in place of t2, plus A's new tA.</figcaption>
+</figure>
+<p>mergeset reads each change's delta from its diff. Which files count as tests is one keyword argument, <code>oracle_classifier</code>; the default knows the common runners' test files and configuration files. A change that only adds tests leaves the base's tests as they were: a set without it runs fewer tests, never different ones. A change that edits or removes tests <i>rewrites</i> the oracle, and three things change for the sets that hold it.</p>
+<figure>
+<svg viewBox="0 0 400 500" role="img" aria-labelledby="od2">
+  <title id="od2">B breaks the base's t2 and C loosens it. The set B, C passes; C alone is still inferred to pass, but B alone is left unknown. Run again with the base's t2 put back, B, C fails, so the plan is flagged oracle weakened. When A's test fails beside B, running it on the base plus B says whether B breaks it or the two only fail where they meet.</title>
+  <defs><marker id="aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="fill-ink"/></marker></defs>
+  <!-- closure -->
+  <text x="0" y="16" class="lbl b">closure <tspan class="sm" style="font-weight:400">  what one pass settles</tspan></text>
+  <path d="M180,58 L100,92 M220,58 L300,92" class="edge"/>
+  <rect x="150" y="28" width="100" height="30" class="okf"/><text x="200" y="49" text-anchor="middle" class="lbl b">B C</text>
+  <rect x="50" y="92" width="100" height="30" class="unk"/><text x="100" y="113" text-anchor="middle" class="lbl">B</text>
+  <rect x="250" y="92" width="100" height="30" class="okx"/><text x="300" y="113" text-anchor="middle" class="lbl">C</text>
+  <text x="100" y="142" text-anchor="middle" class="sm">without C, t2 returns</text>
+  <text x="100" y="159" text-anchor="middle" class="sm">unknown: must run</text>
+  <text x="300" y="142" text-anchor="middle" class="sm">without B, same tests</text>
+  <text x="300" y="159" text-anchor="middle" class="sm">inferred pass</text>
+  <line x1="0" y1="178" x2="400" y2="178" class="hair"/>
+  <!-- guard -->
+  <text x="0" y="202" class="lbl b">guard <tspan class="sm" style="font-weight:400">  the base's t2, run again</tspan></text>
+  <rect x="0" y="214" width="168" height="50" class="okf"/>
+  <text x="84" y="235" text-anchor="middle" class="lbl b ok-t">passes</text>
+  <text x="84" y="255" text-anchor="middle" class="lbl">B C with t2′</text>
+  <path d="M170,239 L212,239" class="ink" marker-end="url(#aho)"/>
+  <rect x="216" y="214" width="168" height="50" class="failf"/>
+  <text x="300" y="235" text-anchor="middle" class="lbl b fail-t">fails</text>
+  <text x="300" y="255" text-anchor="middle" class="lbl">B C with t2</text>
+  <path d="M300,264 L300,290" class="ink" marker-end="url(#aho)"/>
+  <rect x="216" y="292" width="168" height="50" class="box"/>
+  <text x="300" y="314" text-anchor="middle" class="mono">ORACLE WEAKENED</text>
+  <text x="300" y="333" text-anchor="middle" class="sm">flagged, not failed</text>
+  <text x="0" y="312" class="sm">C's rewrite may hide</text>
+  <text x="0" y="330" class="sm">what B breaks</text>
+  <line x1="0" y1="360" x2="400" y2="360" class="hair"/>
+  <!-- direction -->
+  <text x="0" y="384" class="lbl b">direction <tspan class="sm" style="font-weight:400">  {A, B} fails A's own test tA</tspan></text>
+  <path d="M170,445 L212,421" class="ink" marker-end="url(#aho)"/>
+  <path d="M170,445 L212,471" class="ink" marker-end="url(#aho)"/>
+  <rect x="0" y="420" width="168" height="50" class="box"/>
+  <text x="84" y="441" text-anchor="middle" class="lbl">run tA on</text>
+  <text x="84" y="461" text-anchor="middle" class="lbl b">base + B</text>
+  <rect x="216" y="396" width="168" height="46" class="failf"/>
+  <text x="300" y="415" text-anchor="middle" class="lbl b fail-t">fails</text>
+  <text x="300" y="434" text-anchor="middle" class="lbl">B breaks tA</text>
+  <rect x="216" y="450" width="168" height="46" class="okf"/>
+  <text x="300" y="469" text-anchor="middle" class="lbl b ok-t">passes</text>
+  <text x="300" y="488" text-anchor="middle" class="lbl">where A and B meet</text>
+</svg>
+<ul class="legend">
+  <li><span class="sw ok"></span>ran, passed</li>
+  <li><span class="sw okx"></span>inferred pass</li>
+  <li><span class="sw fail"></span>ran, failed</li>
+  <li><span class="sw unk"></span>unknown</li>
+</ul>
+<figcaption><b>Three uses of the delta.</b> The pass of {B, C} vouches for {C}, not {B}; with the base's t2 put back it fails and is flagged; tA run on the base plus B says which way {A, B} points <sup class="r"><a href="#ref20">[20]</a></sup>.</figcaption>
+</figure>
+<p><b>The closure holds back.</b> A passing set no longer vouches for a subset that leaves out a rewriting change: that subset runs the base's stronger test, which the passing set never ran. A failure still vouches for every superset. When that is wrong it costs a plan, never a safe-looking answer.</p>
+<p><b>The guard.</b> When a set holding a rewriting change passes, the base's version of what it rewrote is put back and run again. Only versions that pass on that change's own code are used, so a change that updates its own test along with its own behaviour is not flagged. A failure flags the plan <code>ORACLE WEAKENED</code>: C's edit may be the intended new contract, or it may hide what B breaks. Only a person can say which, so the verdict stays a pass and the plan carries the question.</p>
+<p><b>The direction.</b> When a conflict's failing test is one a change brought, the report says "A's test fails on B's code", and runs A's test on base+B: if it fails there and passes on the base, B changes what it checks; if it passes, it fails only where A's code and B's meet; if it also fails on the base, it needs A's own code. It is reported as an interaction to decide, not a verdict on who is wrong.</p>
+
 <h2 id="situations">Dependency situations</h2>
 <p>Changes interact in a handful of ways. Each needs a different oracle, and some need more than mergeset has today.</p>
 <div class="grid">
@@ -577,6 +674,7 @@ footer { margin-top: 3em; padding-top: 1em; border-top: 1px solid var(--border);
   <li id="ref17">Ananthanarayanan S, Ardekani MS, Haenikel D, et al. Keeping master green at scale. In: <i>Proc. EuroSys 2019</i>. <a href="https://dl.acm.org/doi/pdf/10.1145/3302424.3303970">ACM</a></li>
   <li id="ref18">Memon A, Gao Z, Nguyen B, Dhanda S, Nickell E, Siemborski R, Micco J. Taming Google-scale continuous testing. In: <i>Proc. ICSE-SEIP 2017</i>:233-242. <a href="https://research.google/pubs/taming-google-scale-continuous-testing/">Google Research</a></li>
   <li id="ref19">mergeset. Research notes: the MUS/MSS and merge-queue literature, and what was not depended on. <a href="https://github.com/i2mint/mergeset/blob/main/docs/RESEARCH.md">RESEARCH.md</a></li>
+  <li id="ref20">mergeset. ADR 0043: the oracle is part of each change; ADR 0044: no pass is inferred across an oracle rewrite; ADR 0045: a rewritten test is also judged by the base's version; ADR 0046: a conflict says which way it points. <a href="https://github.com/i2mint/mergeset/blob/main/docs/adr/0043-the-oracle-is-part-of-each-change.md">0043</a> · <a href="https://github.com/i2mint/mergeset/blob/main/docs/adr/0044-no-pass-is-inferred-across-an-oracle-rewrite.md">0044</a> · <a href="https://github.com/i2mint/mergeset/blob/main/docs/adr/0045-a-rewritten-test-is-also-judged-by-the-base-s-version.md">0045</a> · <a href="https://github.com/i2mint/mergeset/blob/main/docs/adr/0046-a-conflict-says-which-way-it-points.md">0046</a></li>
 </ol>
 
 <footer>Part 1 of this explainer (<a href="https://github.com/i2mint/mergeset/issues/69">i2mint/mergeset#69</a>). Part 2 adds the modes as they are built and the measured failure rate. Source: <a href="https://github.com/i2mint/mergeset">i2mint/mergeset</a>.</footer>

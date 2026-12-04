@@ -76,6 +76,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.gitops.html">mergeset.gitops</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.log.html">mergeset.log</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.oracle.html">mergeset.oracle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.oracle_delta.html">mergeset.oracle_delta</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.report.html">mergeset.report</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.skills.html">mergeset.skills</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.solve.html">mergeset.solve</a></li>
@@ -107,6 +108,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#where-the-output-goes">Where the output goes</a></li>
 <li><a class="reference internal" href="#progressive-disclosure">Progressive disclosure</a></li>
 <li><a class="reference internal" href="#real-repositories-are-messier-than-the-theory">Real repositories are messier than the theory</a></li>
+<li><a class="reference internal" href="#when-each-change-brings-its-own-tests">When each change brings its own tests</a></li>
 <li><a class="reference internal" href="#validation-is-a-sequence-not-a-command">Validation is a sequence, not a command</a></li>
 <li><a class="reference internal" href="#tiered-validation-screen-cheaply-confirm-expensively">Tiered validation: screen cheaply, confirm expensively</a></li>
 <li><a class="reference internal" href="#narrowing-rerun-only-what-failed">Narrowing: rerun only what failed</a></li>
@@ -312,6 +314,61 @@ data-aria-dark="Switch to auto color mode">
 <p><strong>A green PR that will not land.</strong> GitHub’s <code class="docutils literal notranslate"><span class="pre">mergeable</span></code> and CI status are computed against the PR’s <em>own</em> base branch (measured once: a pairwise sweep that trusted stale bases reported 13 conflicting pairs where 2 were real [12]). If that branch has moved on, a PR can be green and “CLEAN” on GitHub and still refuse to merge onto <code class="docutils literal notranslate"><span class="pre">main</span></code>. <code class="docutils literal notranslate"><span class="pre">mergeset</span></code> ignores the forge’s verdict whenever the bases disagree, and checks by actually merging.</p>
 <p><strong>Monotonicity is a prior, not a law.</strong> A change can contain the fix that makes another one work, and flaky tests break closure outright. Violations are detected and reported loudly rather than silently trusted; <code class="docutils literal notranslate"><span class="pre">flake_tolerant(validate,</span> <span class="pre">retries=1)</span></code> is the cheap mitigation. Large CI systems treat the same noise statistically: probabilistic bisection [13] and Google’s flake-aware culprit finding [14] weigh repeated noisy answers instead of trusting one, against a backdrop where very few tests ever fail [15].</p>
 </section>
+<section id="when-each-change-brings-its-own-tests">
+<h2>When each change brings its own tests<a class="headerlink" href="#when-each-change-brings-its-own-tests" title="Link to this heading">#</a></h2>
+<p>Everything above reads as one oracle judging many changes, and that is the right first picture. In practice a change also adds, edits or removes tests, so the suite that judges a set is the base’s tests with every change’s <em>oracle delta</em> applied: their union.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p>t1</p></th>
+<th class="head"><p>t2</p></th>
+<th class="head"><p>t3</p></th>
+<th class="head"><p>tA</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>base</p></td>
+<td><p>t1</p></td>
+<td><p>t2</p></td>
+<td><p>t3</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p>change A</p></td>
+<td><p></p></td>
+<td><p></p></td>
+<td><p></p></td>
+<td><p><strong>+tA</strong></p></td>
+</tr>
+<tr class="row-even"><td><p>change B (code only)</p></td>
+<td><p></p></td>
+<td><p></p></td>
+<td><p></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p>change C</p></td>
+<td><p></p></td>
+<td><p><strong>t2 → t2′</strong></p></td>
+<td><p></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p>judges <code class="docutils literal notranslate"><span class="pre">{A,</span> <span class="pre">B,</span> <span class="pre">C}</span></code></p></td>
+<td><p>t1</p></td>
+<td><p>t2′</p></td>
+<td><p>t3</p></td>
+<td><p>tA</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">mergeset</span></code> computes each change’s delta from its diff (<code class="docutils literal notranslate"><span class="pre">analyze(oracle_classifier=...)</span></code>, a seam; the default knows the common runners’ test files and config) and uses it three ways:</p>
+<ul class="simple">
+<li><p><strong>The closure holds back.</strong> <code class="docutils literal notranslate"><span class="pre">{B,</span> <span class="pre">C}</span></code> passing says nothing about <code class="docutils literal notranslate"><span class="pre">{B}</span></code> when C edited <code class="docutils literal notranslate"><span class="pre">t2</span></code>: <code class="docutils literal notranslate"><span class="pre">{B}</span></code> runs the stronger base version. No PASS is inferred for a subset that leaves out a change which edits or removes tests (<a class="reference external" href="https://github.com/i2mint/mergeset/blob/HEAD/docs/adr/0044-no-pass-is-inferred-across-an-oracle-rewrite.md"><span class="xref myst">ADR 0044</span></a>).</p></li>
+<li><p><strong>The guard.</strong> A passing set holding such a change is run again with the base’s version of what it rewrote. If that fails, the plan is flagged <code class="docutils literal notranslate"><span class="pre">ORACLE</span> <span class="pre">WEAKENED</span></code>: C’s rewrite may hide what B breaks (<a class="reference external" href="https://github.com/i2mint/mergeset/blob/HEAD/docs/adr/0045-a-rewritten-test-is-also-judged-by-the-base-s-version.md"><span class="xref myst">ADR 0045</span></a>).</p></li>
+<li><p><strong>The direction.</strong> A conflict whose failing test one change brought reads “A’s test fails on B’s code”, and A’s test is run on base+B to say whether B breaks it or the test needs A’s own code. An interaction to decide, not a verdict (<a class="reference external" href="https://github.com/i2mint/mergeset/blob/HEAD/docs/adr/0046-a-conflict-says-which-way-it-points.md"><span class="xref myst">ADR 0046</span></a>).</p></li>
+</ul>
+<p>Pictures: <a class="reference external" href="https://i2mint.github.io/mergeset/explainer/#oracle">the explainer’s many-to-many section</a>. <code class="docutils literal notranslate"><span class="pre">oracle_classifier=None</span></code> turns all of it off.</p>
+</section>
 <section id="validation-is-a-sequence-not-a-command">
 <h2>Validation is a sequence, not a command<a class="headerlink" href="#validation-is-a-sequence-not-a-command" title="Link to this heading">#</a></h2>
 <p>Real projects do not have “the test command”. They have an install step (slow, and only needed when the lockfile moved), a build step that is a <em>prerequisite</em> of testing rather than part of it, then tests, then lint. A single pass/fail bit throws away the distinction you most need — “failed to build” is not “tests failed”.</p>
@@ -423,7 +480,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-04 11:42 UTC from <a href="https://github.com/i2mint/mergeset/commit/695d93e508288505429a22e0bf2ac4cce938cc7a">695d93e</a> (main) · mergeset 0.0.46 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-04 12:41 UTC from <a href="https://github.com/i2mint/mergeset/commit/0696b1d1f9c8c17b18d14de59d1827faa8390821">0696b1d</a> (main) · mergeset 0.0.47 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -458,7 +515,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=eb4c61eb"></script>
+      <script src="_static/documentation_options.js?v=4f34e5f2"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

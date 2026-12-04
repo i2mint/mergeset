@@ -21,17 +21,20 @@ The order of operations is the whole point, because it is the order of *cost*:
 
 ### Functions
 
-| [`analyze`](#mergeset.analysis.analyze)(repo, changes, \*[, base, validate, ...])   | Find the maximal sets of `changes` that merge and validate on `base`.   |
-|------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
-| [`base_failure_of`](#mergeset.analysis.base_failure_of)(evaluate)                           | Run `evaluate` on the base alone (the empty change set).                |
-| [`unmatched_log_notes`](#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.       |
+| [`analyze`](#mergeset.analysis.analyze)(repo, changes, \*[, base, validate, ...])   | Find the maximal sets of `changes` that merge and validate on `base`.     |
+|------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`base_failure_of`](#mergeset.analysis.base_failure_of)(evaluate)                           | Run `evaluate` on the base alone (the empty change set).                  |
+| [`direct_conflicts`](#mergeset.analysis.direct_conflicts)(analysis, log, validate, \*)       | Give each conflict found by `log`'s validator its direction (ADR 0046).   |
+| [`guard_unguarded`](#mergeset.analysis.guard_unguarded)(analysis, log, oracle)              | Run once more, guarded, each recommended set whose PASS carries no guard. |
+| [`note_oracle_rewrites`](#mergeset.analysis.note_oracle_rewrites)(analysis, log)                 | Say where a recommended set passes only under tests its changes rewrote.  |
+| [`unmatched_log_notes`](#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.         |
 
 ### Classes
 
 | [`Analysis`](#mergeset.analysis.Analysis)(repo, base, base_sha, changes[, ...])   | Everything a run learned.   |
 |---------------------------------------------------------------------------------------------------|-----------------------------|
 
-### *class* mergeset.analysis.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, searches=list(), notes=list(), pre_existing=None)
+### *class* mergeset.analysis.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, searches=list(), notes=list(), pre_existing=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -65,6 +68,11 @@ Changes keyed by id.
 
 Whether the per-component answers were trusted to combine, or whether a
 global search had to verify them. See `analyze(component_local=...)`.
+
+#### directions *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[Direction](mergeset.attribution.html.md#mergeset.attribution.Direction)]*
+
+Conflicts whose failing test belongs to one of their changes, with
+which way they point (“A’s test fails on B’s code”, ADR 0046).
 
 #### *property* evaluations *: [int](https://docs.python.org/3/builtins/functions.html#int)*
 
@@ -135,6 +143,21 @@ The narrowed checks’ own log, when the search narrowed failures to the
 failing tests (`analyze(narrow_to_failing=True)`, i2mint/mergeset#72).
 Kept apart from `log`: a narrowed PASS is no answer to the full check.
 
+#### oracle_deltas *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [OracleDelta](mergeset.oracle_delta.html.md#mergeset.oracle_delta.OracleDelta)]*
+
+the tests, test configuration and
+fixtures it adds, edits or removes (ADR 0043). Empty when the analysis
+was run with `oracle_classifier=None`.
+
+* **Type:**
+  What each change does to the oracle
+
+#### oracle_guard_of(subset)
+
+The oracle guard recorded for exactly `subset`, deepest tier first.
+
+`None` when no exact PASS row of it carries one (ADR 0045).
+
 #### own_weights *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]*
 
 Cost of the change on its own, before the cone is accounted for.
@@ -178,7 +201,7 @@ Cost of dropping each change *including its descendant cone*.
 The artifact-store key of the narrowed checks’ log. Not a valid tier name
 (tiers are identifiers), so it cannot collide with one.
 
-### mergeset.analysis.analyze(repo, changes, , base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', narrow_to_failing=False, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, on_event=None)
+### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', narrow_to_failing=False, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -258,6 +281,18 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     fresh one, so an expensive setup step (`npm install`, a build
     cache) is paid once rather than per evaluation. Pair it with
     [`mergeset.validation.staged_validation()`](mergeset.validation.html.md#mergeset.validation.staged_validation).
+  * **oracle_classifier** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]) – `path -> 'test' | 'config' | 'fixture' | None`:
+    which files are the oracle. Each change’s diff is classified into
+    the tests it adds, edits and removes ([`Analysis.oracle_deltas`](#mergeset.analysis.Analysis.oracle_deltas)),
+    and that delta is used three ways: no PASS is inferred for a
+    subset that leaves out a change which edits or removes tests; a
+    passing set holding such a change is also run with the base’s
+    version of them (`Evaluation.oracle_guard`); a conflict whose
+    failing test one change brought is reported with its direction
+    ([`Analysis.directions`](#mergeset.analysis.Analysis.directions)). See ADRs 0043-0046. Default: the
+    common runners’ discovery rules
+    ([`mergeset.oracle_delta.default_oracle_classifier()`](mergeset.oracle_delta.html.md#mergeset.oracle_delta.default_oracle_classifier)). `None`
+    turns all of it off: one oracle for every set, as before.
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event, payload)` progress callback.
 * **Return type:**
   [`Analysis`](#mergeset.analysis.Analysis)
@@ -275,6 +310,45 @@ base check [`analyze()`](#mergeset.analysis.analyze) makes, callable on its own 
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.analysis.direct_conflicts(analysis, log, validate, , worktree_root=None, reuse_worktree=None)
+
+Give each conflict found by `log`’s validator its direction (ADR 0046).
+
+A conflict whose failing tests belong to one change’s oracle delta reads
+“A’s test fails on B’s code”. A’s version of those tests is then run on
+base+B and, if it fails there, on the base, so the report can say whether
+B breaks it, or the test needs A’s own code. At most two narrowed runs
+per directed conflict; the base run is shared by conflicts with the same
+owner and tests. Appended to [`Analysis.directions`](#mergeset.analysis.Analysis.directions) and returned.
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Direction`](mergeset.attribution.html.md#mergeset.attribution.Direction)]
+
+### mergeset.analysis.guard_unguarded(analysis, log, oracle)
+
+Run once more, guarded, each recommended set whose PASS carries no guard.
+
+A row written without the guard (an older release, a run with
+`oracle_classifier=None`) still matches the pins, so the cache answers
+with it and the guard never runs. Re-running the set through the
+uncached `oracle` records a guarded row, which answers from then on.
+One run per such plan, once. Returns the sets re-run.
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+### mergeset.analysis.note_oracle_rewrites(analysis, log)
+
+Say where a recommended set passes only under tests its changes rewrote.
+
+Two notes, both about the maximal sets: a set whose oracle guard failed
+(ADR 0045), and a set that passes while a subset of it failed and the
+difference rewrites tests (ADR 0044), which the closure no longer calls a
+monotonicity violation.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### mergeset.analysis.unmatched_log_notes(log, , label='')
 

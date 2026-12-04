@@ -76,6 +76,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="mergeset.gitops.html">mergeset.gitops</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">mergeset.log</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.oracle.html">mergeset.oracle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.oracle_delta.html">mergeset.oracle_delta</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.report.html">mergeset.report</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.skills.html">mergeset.skills</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.solve.html">mergeset.solve</a></li>
@@ -109,6 +110,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.log.EvaluationLog.maximal_passing_sets"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.maximal_passing_sets()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.log.EvaluationLog.minimal_failing_sets"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.minimal_failing_sets()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.log.EvaluationLog.monotonicity_violations"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.monotonicity_violations()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.log.EvaluationLog.oracle_rewrite_pairs"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.oracle_rewrite_pairs()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.log.EvaluationLog.other_resolver"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.other_resolver</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.log.EvaluationLog.other_validator"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.other_validator</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.log.EvaluationLog.passing"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.passing</span></code></a></li>
@@ -199,6 +201,11 @@ stored rows rather than materialized, so the file stays small and honest.</p>
 makes another change work, and flaky tests break it outright. Violations are
 detected and reported (<a class="reference internal" href="#mergeset.log.EvaluationLog.monotonicity_violations" title="mergeset.log.EvaluationLog.monotonicity_violations"><code class="xref py py-meth docutils literal notranslate"><span class="pre">EvaluationLog.monotonicity_violations()</span></code></a>) instead of
 being silently trusted.</p>
+<p>The oracle is not fixed either: a change can edit or remove tests, and a subset
+that leaves it out is judged by the base’s stronger version. So a PASS is never
+inferred for a subset that leaves out a change that rewrites the oracle
+(<code class="docutils literal notranslate"><span class="pre">rewrites_oracle</span></code>, ADR 0044). FAIL still propagates upwards: when that is
+wrong it costs a plan, never a safe-looking answer.</p>
 <p>A row is an answer about <em>commits</em>, not about ids. Once the log is pinned
 (<a class="reference internal" href="#mergeset.log.EvaluationLog.pin" title="mergeset.log.EvaluationLog.pin"><code class="xref py py-meth docutils literal notranslate"><span class="pre">EvaluationLog.pin()</span></code></a>) to the base and the head of each change in play,
 only rows evaluated against those same commits count — rows about an older head
@@ -220,7 +227,7 @@ not matched (i2mint/mergeset#32).</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.log.EvaluationLog" title="mergeset.log.EvaluationLog"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EvaluationLog</span></code></a>([store, pins, trust_unpinned])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.log.EvaluationLog" title="mergeset.log.EvaluationLog"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EvaluationLog</span></code></a>([store, pins, trust_unpinned, ...])</p></td>
 <td><p>Append-only record of evaluations, plus the monotone closure over it.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#mergeset.log.JsonlLines" title="mergeset.log.JsonlLines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">JsonlLines</span></code></a>(path)</p></td>
@@ -243,7 +250,7 @@ not matched (i2mint/mergeset#32).</p>
 </div>
 <dl class="py class">
 <dt class="sig sig-object py" id="mergeset.log.EvaluationLog">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.log.</span></span><span class="sig-name descname"><span class="pre">EvaluationLog</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">pins</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">trust_unpinned</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/log.html#EvaluationLog"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.log.EvaluationLog" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.log.</span></span><span class="sig-name descname"><span class="pre">EvaluationLog</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">pins</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">trust_unpinned</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rewrites_oracle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/log.html#EvaluationLog"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.log.EvaluationLog" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>Append-only record of evaluations, plus the monotone closure over it.</p>
 <dl class="field-list simple">
@@ -281,6 +288,14 @@ whose recorded commits or validator differ never counts.</p></li>
 </span><span data-line="10"><span class="go">'fail'</span>
 </span><span data-line="11"><span class="gp">&gt;&gt;&gt; </span><span class="n">log</span><span class="o">.</span><span class="n">known</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">({</span><span class="s1">'a'</span><span class="p">,</span> <span class="s1">'c'</span><span class="p">}))</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="kc">None</span>
 </span><span data-line="12"><span class="go">True</span>
+</span></pre></div>
+</div>
+<p>A subset that leaves out a change which edits or removes tests is judged
+by the base’s version of them, so its PASS is not inferred:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">log</span> <span class="o">=</span> <span class="n">EvaluationLog</span><span class="p">(</span><span class="n">MemoryLines</span><span class="p">(),</span> <span class="n">rewrites_oracle</span><span class="o">=</span><span class="p">{</span><span class="s1">'c'</span><span class="p">})</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">log</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">Evaluation</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">({</span><span class="s1">'b'</span><span class="p">,</span> <span class="s1">'c'</span><span class="p">}),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">))</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">log</span><span class="o">.</span><span class="n">known</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">({</span><span class="s1">'b'</span><span class="p">}))</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">,</span> <span class="n">log</span><span class="o">.</span><span class="n">known</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">({</span><span class="s1">'c'</span><span class="p">}))</span><span class="o">.</span><span class="n">verdict</span><span class="o">.</span><span class="n">value</span>
+</span><span data-line="4"><span class="go">(True, 'pass')</span>
 </span></pre></div>
 </div>
 <dl class="py method">
@@ -332,7 +347,10 @@ one). Exact rows and inferred FAILs are still answered from the log.</p>
 <dd><p>What we know about <code class="docutils literal notranslate"><span class="pre">subset</span></code> without evaluating it.</p>
 <p>Exact hits win; otherwise the monotone closure decides, preferring the
 cheapest witness (the largest passing superset, the smallest failing
-subset).</p>
+subset). A passing superset is a witness only when every change it
+holds beyond <code class="docutils literal notranslate"><span class="pre">subset</span></code> leaves the oracle alone: leaving out a change
+that edits or removes tests brings back the base’s version of them,
+which <code class="docutils literal notranslate"><span class="pre">good</span></code> was never judged by (ADR 0044).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#mergeset.log.Known" title="mergeset.log.Known"><code class="xref py py-class docutils literal notranslate"><span class="pre">Known</span></code></a></span></p>
@@ -372,9 +390,36 @@ the solver shrinks them further with QuickXplain as it goes.</p>
 <p>A non-empty result means the downward-closure assumption broke here:
 a flaky test, a non-deterministic build, or a change that <em>fixes</em>
 another. Reported, never silently smoothed over.</p>
+<p>A pair whose difference holds a change that rewrote the tests the
+smaller set failed is not one: the two sets were judged by different
+tests. See <a class="reference internal" href="#mergeset.log.EvaluationLog.oracle_rewrite_pairs" title="mergeset.log.EvaluationLog.oracle_rewrite_pairs"><code class="xref py py-meth docutils literal notranslate"><span class="pre">oracle_rewrite_pairs()</span></code></a>. A rewrite of other tests
+explains nothing, and the pair is still reported.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.log.EvaluationLog.oracle_rewrite_pairs">
+<span class="sig-name descname"><span class="pre">oracle_rewrite_pairs</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/log.html#EvaluationLog.oracle_rewrite_pairs"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.log.EvaluationLog.oracle_rewrite_pairs" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(good,</span> <span class="pre">bad,</span> <span class="pre">rewriters)</span></code>: a subset failed, a superset passed, and
+the superset adds changes that edit or remove tests.</p>
+<p>Not a monotonicity violation: the superset was judged by the rewritten
+tests, the subset by the base’s. Either the added change fixes the
+subset, or its rewrite hides what the subset fails. The oracle guard
+(ADR 0045) is what tells them apart.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">log</span> <span class="o">=</span> <span class="n">EvaluationLog</span><span class="p">(</span><span class="n">MemoryLines</span><span class="p">(),</span> <span class="n">rewrites_oracle</span><span class="o">=</span><span class="p">{</span><span class="s1">'c'</span><span class="p">})</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">log</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">Evaluation</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="s1">'b'</span><span class="p">),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">))</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">log</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">Evaluation</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="s1">'bc'</span><span class="p">),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">))</span>
+</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">log</span><span class="o">.</span><span class="n">monotonicity_violations</span><span class="p">(),</span> <span class="p">[</span><span class="n">set_key</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="o">*</span><span class="n">_</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">log</span><span class="o">.</span><span class="n">oracle_rewrite_pairs</span><span class="p">()]</span>
+</span><span data-line="5"><span class="go">([], [('c',)])</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>]]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -402,13 +447,17 @@ recorded without one read by a run with one (i2mint/mergeset#34).</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="mergeset.log.EvaluationLog.pin">
-<span class="sig-name descname"><span class="pre">pin</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">heads</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">validator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resolver</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/log.html#EvaluationLog.pin"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.log.EvaluationLog.pin" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">pin</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">heads</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">validator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resolver</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rewrites_oracle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/log.html#EvaluationLog.pin"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.log.EvaluationLog.pin" title="Link to this definition">#</a></dt>
 <dd><p>Scope <em>this</em> log to <code class="docutils literal notranslate"><span class="pre">base</span></code>, these heads and <code class="docutils literal notranslate"><span class="pre">validator</span></code>; returns <code class="docutils literal notranslate"><span class="pre">self</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">validator</span></code> is the fingerprint of what the questions will be asked of
 (<a class="reference internal" href="mergeset.validation.html#mergeset.validation.fingerprint_of" title="mergeset.validation.fingerprint_of"><code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.validation.fingerprint_of()</span></code></a>); <code class="docutils literal notranslate"><span class="pre">None</span></code> matches rows on
 commits alone. <code class="docutils literal notranslate"><span class="pre">resolver</span></code> is how their sets are merged
 (<a class="reference internal" href="mergeset.oracle.html#mergeset.oracle.resolver_fingerprint_of" title="mergeset.oracle.resolver_fingerprint_of"><code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.oracle.resolver_fingerprint_of()</span></code></a>): rows whose outcome a
-different resolver decided stop counting; <code class="docutils literal notranslate"><span class="pre">None</span></code> ignores it.</p>
+different resolver decided stop counting; <code class="docutils literal notranslate"><span class="pre">None</span></code> ignores it.
+<code class="docutils literal notranslate"><span class="pre">rewrites_oracle</span></code>: the changes in play that edit or remove tests,
+as ids or as <code class="docutils literal notranslate"><span class="pre">{id:</span> <span class="pre">rewritten</span> <span class="pre">paths}</span></code>
+(<a class="reference internal" href="mergeset.oracle_delta.html#mergeset.oracle_delta.rewritten_paths" title="mergeset.oracle_delta.rewritten_paths"><code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.oracle_delta.rewritten_paths()</span></code></a>); a fact about these
+heads, so it is given with them. <code class="docutils literal notranslate"><span class="pre">None</span></code> keeps the current set.</p>
 <p><a class="reference internal" href="#mergeset.log.EvaluationLog.pinned" title="mergeset.log.EvaluationLog.pinned"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pinned()</span></code></a> is the same without changing this object.</p>
 <p>From here on, reading (<a class="reference internal" href="#mergeset.log.EvaluationLog.known" title="mergeset.log.EvaluationLog.known"><code class="xref py py-meth docutils literal notranslate"><span class="pre">known()</span></code></a>, <a class="reference internal" href="#mergeset.log.EvaluationLog.exact" title="mergeset.log.EvaluationLog.exact"><code class="xref py py-meth docutils literal notranslate"><span class="pre">exact()</span></code></a>, the closure,
 iteration, <code class="docutils literal notranslate"><span class="pre">len</span></code>) sees only rows evaluated against these commits, and
@@ -434,7 +483,7 @@ rows stay in the store and in <a class="reference internal" href="#mergeset.log.
 
 <dl class="py method">
 <dt class="sig sig-object py" id="mergeset.log.EvaluationLog.pinned">
-<span class="sig-name descname"><span class="pre">pinned</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">heads</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">validator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resolver</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">trust_unpinned</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/log.html#EvaluationLog.pinned"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.log.EvaluationLog.pinned" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">pinned</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">heads</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">validator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resolver</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">trust_unpinned</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rewrites_oracle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/log.html#EvaluationLog.pinned"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.log.EvaluationLog.pinned" title="Link to this definition">#</a></dt>
 <dd><p>A view of this log scoped to <code class="docutils literal notranslate"><span class="pre">base</span></code>, these heads and <code class="docutils literal notranslate"><span class="pre">validator</span></code>.</p>
 <p>Same store, same rows; this log itself is left as it was, so a caller
 that hands one log to two analyses keeps its own view of it.</p>
@@ -779,7 +828,7 @@ same seam as everything else.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=eb4c61eb"></script>
+      <script src="../_static/documentation_options.js?v=4f34e5f2"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

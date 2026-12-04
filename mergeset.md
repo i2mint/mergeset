@@ -1,4 +1,4 @@
-> built 2026-12-04 11:42 UTC from 695d93e (main) · mergeset 0.0.46. Details: build_info.json
+> built 2026-12-04 12:41 UTC from 0696b1d (main) · mergeset 0.0.47. Details: build_info.json
 
 # index.html.md
 
@@ -160,6 +160,26 @@ Three things break the clean picture, and `mergeset` handles each explicitly rat
 
 **Monotonicity is a prior, not a law.** A change can contain the fix that makes another one work, and flaky tests break closure outright. Violations are detected and reported loudly rather than silently trusted; `flake_tolerant(validate, retries=1)` is the cheap mitigation. Large CI systems treat the same noise statistically: probabilistic bisection [13] and Google’s flake-aware culprit finding [14] weigh repeated noisy answers instead of trusting one, against a backdrop where very few tests ever fail [15].
 
+## When each change brings its own tests
+
+Everything above reads as one oracle judging many changes, and that is the right first picture. In practice a change also adds, edits or removes tests, so the suite that judges a set is the base’s tests with every change’s *oracle delta* applied: their union.
+
+|                      | t1   | t2           | t3   | tA      |
+|----------------------|------|--------------|------|---------|
+| base                 | t1   | t2           | t3   |         |
+| change A             |      |              |      | **+tA** |
+| change B (code only) |      |              |      |         |
+| change C             |      | **t2 → t2′** |      |         |
+| judges `{A, B, C}`   | t1   | t2′          | t3   | tA      |
+
+`mergeset` computes each change’s delta from its diff (`analyze(oracle_classifier=...)`, a seam; the default knows the common runners’ test files and config) and uses it three ways:
+
+- **The closure holds back.** `{B, C}` passing says nothing about `{B}` when C edited `t2`: `{B}` runs the stronger base version. No PASS is inferred for a subset that leaves out a change which edits or removes tests ([ADR 0044]()).
+- **The guard.** A passing set holding such a change is run again with the base’s version of what it rewrote. If that fails, the plan is flagged `ORACLE WEAKENED`: C’s rewrite may hide what B breaks ([ADR 0045]()).
+- **The direction.** A conflict whose failing test one change brought reads “A’s test fails on B’s code”, and A’s test is run on base+B to say whether B breaks it or the test needs A’s own code. An interaction to decide, not a verdict ([ADR 0046]()).
+
+Pictures: [the explainer’s many-to-many section](https://i2mint.github.io/mergeset/explainer/#oracle). `oracle_classifier=None` turns all of it off.
+
 ## Validation is a sequence, not a command
 
 Real projects do not have “the test command”. They have an install step (slow, and only needed when the lockfile moved), a build step that is a *prerequisite* of testing rather than part of it, then tests, then lint. A single pass/fail bit throws away the distinction you most need — “failed to build” is not “tests failed”.
@@ -299,17 +319,20 @@ The order of operations is the whole point, because it is the order of *cost*:
 
 ### Functions
 
-| [`analyze`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.analyze)(repo, changes, \*[, base, validate, ...])   | Find the maximal sets of `changes` that merge and validate on `base`.   |
-|------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
-| [`base_failure_of`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.base_failure_of)(evaluate)                           | Run `evaluate` on the base alone (the empty change set).                |
-| [`unmatched_log_notes`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.       |
+| [`analyze`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.analyze)(repo, changes, \*[, base, validate, ...])   | Find the maximal sets of `changes` that merge and validate on `base`.     |
+|------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`base_failure_of`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.base_failure_of)(evaluate)                           | Run `evaluate` on the base alone (the empty change set).                  |
+| [`direct_conflicts`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.direct_conflicts)(analysis, log, validate, \*)       | Give each conflict found by `log`'s validator its direction (ADR 0046).   |
+| [`guard_unguarded`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.guard_unguarded)(analysis, log, oracle)              | Run once more, guarded, each recommended set whose PASS carries no guard. |
+| [`note_oracle_rewrites`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.note_oracle_rewrites)(analysis, log)                 | Say where a recommended set passes only under tests its changes rewrote.  |
+| [`unmatched_log_notes`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.         |
 
 ### Classes
 
 | [`Analysis`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis)(repo, base, base_sha, changes[, ...])   | Everything a run learned.   |
 |---------------------------------------------------------------------------------------------------|-----------------------------|
 
-### *class* mergeset.analysis.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, searches=list(), notes=list(), pre_existing=None)
+### *class* mergeset.analysis.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, searches=list(), notes=list(), pre_existing=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -343,6 +366,11 @@ Changes keyed by id.
 
 Whether the per-component answers were trusted to combine, or whether a
 global search had to verify them. See `analyze(component_local=...)`.
+
+#### directions *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[Direction](_autosummary/mergeset.attribution.html.md#mergeset.attribution.Direction)]*
+
+Conflicts whose failing test belongs to one of their changes, with
+which way they point (“A’s test fails on B’s code”, ADR 0046).
 
 #### *property* evaluations *: [int](https://docs.python.org/3/builtins/functions.html#int)*
 
@@ -413,6 +441,21 @@ The narrowed checks’ own log, when the search narrowed failures to the
 failing tests (`analyze(narrow_to_failing=True)`, i2mint/mergeset#72).
 Kept apart from `log`: a narrowed PASS is no answer to the full check.
 
+#### oracle_deltas *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [OracleDelta](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.OracleDelta)]*
+
+the tests, test configuration and
+fixtures it adds, edits or removes (ADR 0043). Empty when the analysis
+was run with `oracle_classifier=None`.
+
+* **Type:**
+  What each change does to the oracle
+
+#### oracle_guard_of(subset)
+
+The oracle guard recorded for exactly `subset`, deepest tier first.
+
+`None` when no exact PASS row of it carries one (ADR 0045).
+
 #### own_weights *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]*
 
 Cost of the change on its own, before the cone is accounted for.
@@ -456,7 +499,7 @@ Cost of dropping each change *including its descendant cone*.
 The artifact-store key of the narrowed checks’ log. Not a valid tier name
 (tiers are identifiers), so it cannot collide with one.
 
-### mergeset.analysis.analyze(repo, changes, , base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', narrow_to_failing=False, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, on_event=None)
+### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', narrow_to_failing=False, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -536,6 +579,18 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     fresh one, so an expensive setup step (`npm install`, a build
     cache) is paid once rather than per evaluation. Pair it with
     [`mergeset.validation.staged_validation()`](_autosummary/mergeset.validation.html.md#mergeset.validation.staged_validation).
+  * **oracle_classifier** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]) – `path -> 'test' | 'config' | 'fixture' | None`:
+    which files are the oracle. Each change’s diff is classified into
+    the tests it adds, edits and removes ([`Analysis.oracle_deltas`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis.oracle_deltas)),
+    and that delta is used three ways: no PASS is inferred for a
+    subset that leaves out a change which edits or removes tests; a
+    passing set holding such a change is also run with the base’s
+    version of them (`Evaluation.oracle_guard`); a conflict whose
+    failing test one change brought is reported with its direction
+    ([`Analysis.directions`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis.directions)). See ADRs 0043-0046. Default: the
+    common runners’ discovery rules
+    ([`mergeset.oracle_delta.default_oracle_classifier()`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.default_oracle_classifier)). `None`
+    turns all of it off: one oracle for every set, as before.
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event, payload)` progress callback.
 * **Return type:**
   [`Analysis`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis)
@@ -553,6 +608,45 @@ base check [`analyze()`](_autosummary/mergeset.analysis.html.md#mergeset.analysi
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.analysis.direct_conflicts(analysis, log, validate, , worktree_root=None, reuse_worktree=None)
+
+Give each conflict found by `log`’s validator its direction (ADR 0046).
+
+A conflict whose failing tests belong to one change’s oracle delta reads
+“A’s test fails on B’s code”. A’s version of those tests is then run on
+base+B and, if it fails there, on the base, so the report can say whether
+B breaks it, or the test needs A’s own code. At most two narrowed runs
+per directed conflict; the base run is shared by conflicts with the same
+owner and tests. Appended to [`Analysis.directions`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis.directions) and returned.
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Direction`](_autosummary/mergeset.attribution.html.md#mergeset.attribution.Direction)]
+
+### mergeset.analysis.guard_unguarded(analysis, log, oracle)
+
+Run once more, guarded, each recommended set whose PASS carries no guard.
+
+A row written without the guard (an older release, a run with
+`oracle_classifier=None`) still matches the pins, so the cache answers
+with it and the guard never runs. Re-running the set through the
+uncached `oracle` records a guarded row, which answers from then on.
+One run per such plan, once. Returns the sets re-run.
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+### mergeset.analysis.note_oracle_rewrites(analysis, log)
+
+Say where a recommended set passes only under tests its changes rewrote.
+
+Two notes, both about the maximal sets: a set whose oracle guard failed
+(ADR 0045), and a set that passes while a subset of it failed and the
+difference rewrites tests (ADR 0044), which the closure no longer calls a
+monotonicity violation.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### mergeset.analysis.unmatched_log_notes(log, , label='')
 
@@ -593,14 +687,90 @@ Three signals, in increasing order of how much they prove:
 Everything here is a *hint*. A wrong hint costs the search one wasted check and
 then it falls back to unguided shrinking; it never decides a verdict.
 
+Once a conflict is found, one more question is cheap to ask: \*\*which way does
+it point?\*\* When the failing test is one a change brought (it is in that
+change’s oracle delta, [`mergeset.oracle_delta`](_autosummary/mergeset.oracle_delta.html.md#module-mergeset.oracle_delta)), the conflict reads “A’s
+test fails on B’s code”. That alone does not say who should move: A’s test may
+catch a real defect in B, or encode an assumption B legitimately changed. So A’s
+test is also run on base+B and on the base ([`probe_direction()`](_autosummary/mergeset.attribution.html.md#mergeset.attribution.probe_direction)), which says
+whether B breaks it or the test needs A’s own code. It is reported as an
+interaction to decide, never as a verdict on who is wrong (ADR 0046).
+
 ### Functions
 
-| [`failure_text`](_autosummary/mergeset.attribution.html.md#mergeset.attribution.failure_text)(outcome)                          | Everything a validation outcome said, as one blob to mine.                                                         |
+| [`direction_of`](_autosummary/mergeset.attribution.html.md#mergeset.attribution.direction_of)(conflict, outcome, own_tests)     | The direction of `conflict`, when its failing tests belong to one change.                                          |
 |-------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|
+| [`failure_text`](_autosummary/mergeset.attribution.html.md#mergeset.attribution.failure_text)(outcome)                          | Everything a validation outcome said, as one blob to mine.                                                         |
 | [`git_diff_reader`](_autosummary/mergeset.attribution.html.md#mergeset.attribution.git_diff_reader)(repo, base, heads)             | A `diff_of` for [`suspects()`](_autosummary/mergeset.attribution.html.md#mergeset.attribution.suspects), reading (and caching) real git diffs. |
 | [`identifiers_in`](_autosummary/mergeset.attribution.html.md#mergeset.attribution.identifiers_in)(text)                           | Camel/Pascal-case identifiers named in the failure output.                                                         |
 | [`paths_in`](_autosummary/mergeset.attribution.html.md#mergeset.attribution.paths_in)(text)                                 | Every source-looking path mentioned, vendor directories excluded.                                                  |
+| [`probe_direction`](_autosummary/mergeset.attribution.html.md#mergeset.attribution.probe_direction)(direction, run)                | `direction` with the owner's tests run on base+others and on the base.                                             |
 | [`suspects`](_autosummary/mergeset.attribution.html.md#mergeset.attribution.suspects)(outcome, \*, files_by_change, within) | Changes the failure points at, or an empty set when it points nowhere.                                             |
+
+### Classes
+
+| [`Direction`](_autosummary/mergeset.attribution.html.md#mergeset.attribution.Direction)(owner, others, tests[, on_others, ...])   | A conflict whose failing test belongs to one of its changes.   |
+|------------------------------------------------------------------------------------------------------|----------------------------------------------------------------|
+
+### *class* mergeset.attribution.Direction(owner, others, tests, on_others=None, on_base=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A conflict whose failing test belongs to one of its changes.
+
+`owner`’s tests (`tests`, in its oracle delta) fail on `others`’
+code. `on_others` and `on_base` say what the owner’s tests did on
+base+others and on the base, without the owner’s code (`None`: not run).
+
+```pycon
+>>> d = Direction('a', frozenset('b'), ('tests/test_a.py',), on_others=False, on_base=True)
+>>> d.finding
+'breaks'
+>>> print(d.reading)
+a's test fails on b's code: it passes on the base and fails on base+b, so b changes what it checks. An interaction to decide, not a verdict on who is wrong.
+```
+
+#### *property* finding *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+`'breaks'`, `'meet'`, `'needs-owner'` or `'unprobed'`.
+
+- `breaks`: the test passes on the base and fails on the others’
+  code alone: the others change what it checks.
+- `meet`: it passes on the others’ code alone, so it fails only
+  where the owner’s code and theirs meet.
+- `needs-owner`: it fails on the base too (it tests the owner’s new
+  code), so base+others cannot say whether they break it.
+
+#### *property* reading *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+The finding, as one sentence a report can print.
+
+#### to_jdict()
+
+JSON-able view.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### mergeset.attribution.direction_of(conflict, outcome, own_tests)
+
+The direction of `conflict`, when its failing tests belong to one change.
+
+`own_tests`: change id -> the test files whose merged version is that
+change’s ([`mergeset.oracle_delta.OracleDelta.own_tests`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.OracleDelta.own_tests)). `None`
+when the conflict has one change, the failure names no file, or the failing
+files belong to no change or to several.
+
+```pycon
+>>> out = ValidationOutcome(False, failing_tests=['tests/test_a.py::test_x'])
+>>> direction_of(frozenset('ab'), out, {'a': ['tests/test_a.py'], 'b': []}).owner
+'a'
+>>> direction_of(frozenset('ab'), out, {'a': [], 'b': []}) is None
+True
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Direction`](_autosummary/mergeset.attribution.html.md#mergeset.attribution.Direction)]
 
 ### mergeset.attribution.failure_text(outcome)
 
@@ -638,6 +808,22 @@ Every source-looking path mentioned, vendor directories excluded.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.attribution.probe_direction(direction, run)
+
+`direction` with the owner’s tests run on base+others and on the base.
+
+`run(change ids)` merges those changes onto the base, puts the owner’s
+version of its tests in the tree, and runs them (`None`: could not run).
+
+```pycon
+>>> d = Direction('a', frozenset('b'), ('tests/test_a.py',))
+>>> probe_direction(d, lambda ids: ValidationOutcome(ok=not ids)).finding
+'breaks'
+```
+
+* **Return type:**
+  [`Direction`](_autosummary/mergeset.attribution.html.md#mergeset.attribution.Direction)
 
 ### mergeset.attribution.suspects(outcome, , files_by_change, within, diff_of=None)
 
@@ -696,15 +882,16 @@ and diffable.
 
 ### Classes
 
-| [`Change`](_autosummary/mergeset.base.html.md#mergeset.base.Change)(id, head, base[, source, weight, meta])   | One candidate change: everything between `base` and `head`.   |
-|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------|
-| [`Evaluation`](_autosummary/mergeset.base.html.md#mergeset.base.Evaluation)(subset, verdict[, stage, merge, ...]) | One row of the evaluation log — the single source of truth.   |
-| [`Evaluator`](_autosummary/mergeset.base.html.md#mergeset.base.Evaluator)(\*args, \*\*kwargs)                    | Callable that decides whether a change set is good.           |
-| [`MergeOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.MergeOutcome)(ok[, reason, ...])                  | Result of merging a change set onto its base.                 |
-| [`Stage`](_autosummary/mergeset.base.html.md#mergeset.base.Stage)(\*values)                                  | Where an evaluation ended.                                    |
-| [`StageRun`](_autosummary/mergeset.base.html.md#mergeset.base.StageRun)(name[, duration, returncode, skipped])  | What one stage of a staged validation did, and what it cost.  |
-| [`ValidationOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.ValidationOutcome)(ok[, failing_tests, ...])      | Result of validating a merged tree.                           |
-| [`Verdict`](_autosummary/mergeset.base.html.md#mergeset.base.Verdict)(\*values)                                | Outcome of evaluating a change set.                           |
+| [`Change`](_autosummary/mergeset.base.html.md#mergeset.base.Change)(id, head, base[, source, weight, meta])   | One candidate change: everything between `base` and `head`.              |
+|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
+| [`Evaluation`](_autosummary/mergeset.base.html.md#mergeset.base.Evaluation)(subset, verdict[, stage, merge, ...]) | One row of the evaluation log — the single source of truth.              |
+| [`Evaluator`](_autosummary/mergeset.base.html.md#mergeset.base.Evaluator)(\*args, \*\*kwargs)                    | Callable that decides whether a change set is good.                      |
+| [`MergeOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.MergeOutcome)(ok[, reason, ...])                  | Result of merging a change set onto its base.                            |
+| [`OracleGuard`](_autosummary/mergeset.base.html.md#mergeset.base.OracleGuard)([restored, skipped, ok, ...])        | The base's version of rewritten tests, run on a merged tree that passed. |
+| [`Stage`](_autosummary/mergeset.base.html.md#mergeset.base.Stage)(\*values)                                  | Where an evaluation ended.                                               |
+| [`StageRun`](_autosummary/mergeset.base.html.md#mergeset.base.StageRun)(name[, duration, returncode, skipped])  | What one stage of a staged validation did, and what it cost.             |
+| [`ValidationOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.ValidationOutcome)(ok[, failing_tests, ...])      | Result of validating a merged tree.                                      |
+| [`Verdict`](_autosummary/mergeset.base.html.md#mergeset.base.Verdict)(\*values)                                | Outcome of evaluating a change set.                                      |
 
 ### Exceptions
 
@@ -762,7 +949,7 @@ A copy of this change carrying `weight`.
 * **Return type:**
   [`Change`](_autosummary/mergeset.base.html.md#mergeset.base.Change)
 
-### *class* mergeset.base.Evaluation(subset, verdict, stage=None, merge=None, validation=None, duration=0.0, at=None, note='', base_sha=None, heads=dict(), validator=None, resolver=None, cached=False)
+### *class* mergeset.base.Evaluation(subset, verdict, stage=None, merge=None, validation=None, duration=0.0, at=None, note='', base_sha=None, heads=dict(), validator=None, resolver=None, oracle_guard=None, cached=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -822,6 +1009,12 @@ True
 #### *property* ok *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
 
 True iff the set evaluated as good.
+
+#### oracle_guard *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[OracleGuard](_autosummary/mergeset.base.html.md#mergeset.base.OracleGuard)]* *= None*
+
+The base’s version of the tests this set’s changes rewrote, run on the
+merged tree after it passed (ADR 0045). `None` when nothing was
+rewritten, the set failed, or the row predates the guard.
 
 #### *property* pinned *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
 
@@ -931,6 +1124,62 @@ Base class for errors this package raises deliberately.
 
 What a row records as its resolver when conflicts were left unresolved
 (i2mint/mergeset#34).
+
+### *class* mergeset.base.OracleGuard(restored=dict(), skipped=dict(), ok=True, failing_tests=(), failing_files=(), detail='')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+The base’s version of rewritten tests, run on a merged tree that passed.
+
+A change that edits or removes a test changes the oracle that judges every
+set holding it (ADR 0045). When such a set passes, the base’s version of
+each rewritten path is put back into the merged tree and run again. A path
+whose base version already fails on its own change’s code is a deliberate
+change of contract and is not used (`skipped`); the rest (`restored`)
+must still pass. When they do not, the set passes only under the rewritten
+tests: the rewriting change may be weakening a test the others need.
+
+```pycon
+>>> g = OracleGuard(restored={'c': ('tests/test_x.py',)}, ok=False,
+...                 failing_files=('tests/test_x.py',))
+>>> g.weakened_by
+('c',)
+>>> OracleGuard.from_jdict(g.to_jdict()) == g
+True
+```
+
+#### *classmethod* from_jdict(d)
+
+Inverse of [`to_jdict()`](_autosummary/mergeset.base.html.md#mergeset.base.OracleGuard.to_jdict).
+
+* **Return type:**
+  [`OracleGuard`](_autosummary/mergeset.base.html.md#mergeset.base.OracleGuard)
+
+#### restored *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Sequence](https://docs.python.org/3/library/typing.html#typing.Sequence)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
+
+Rewriting change -> the paths whose base version was put back.
+
+#### skipped *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Sequence](https://docs.python.org/3/library/typing.html#typing.Sequence)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
+
+their base version fails on that
+change’s own code, so the change meant to change what they check.
+
+* **Type:**
+  Rewriting change -> paths not used
+
+#### to_jdict()
+
+JSON-able view.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+#### *property* weakened_by *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)*
+
+The rewriting changes whose restored tests failed; `()` when it held.
+
+Every change that restored something when the failure names no file:
+the guard ran only restored tests, so one of theirs failed.
 
 ### *class* mergeset.base.Stage(\*values)
 
@@ -2320,6 +2569,7 @@ Two very different costs live here, and keeping them apart is the point:
 
 | [`changed_files`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.changed_files)(repo, base, head)                  | Files a change touches, as `git diff --name-only base...head`.           |
 |---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
+| [`changed_paths_status`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.changed_paths_status)(repo, base, head)           | `(status, path)` for each file a change touches: `A`, `M` or `D`.        |
 | [`check_git_capability`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.check_git_capability)()                           | Raise a fixable error if git is missing or too old for `merge-tree`.     |
 | [`create_integration_branch`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.create_integration_branch)(repo, name, base, ...) | Create a local branch holding `base` + all heads, for manual testing.    |
 | [`git`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git)(repo, \*args[, check, timeout])              | Run `git -C repo *args` and capture its output.                          |
@@ -2377,6 +2627,17 @@ change is measured by what *it* did, not by what happened on base meanwhile.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.gitops.changed_paths_status(repo, base, head)
+
+`(status, path)` for each file a change touches: `A`, `M` or `D`.
+
+Three-dot, like [`changed_files()`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.changed_files), and without rename detection: a
+renamed file is the old path removed and the new one added, which is what
+it is to a test runner (the old test id is gone).
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 ### mergeset.gitops.check_git_capability()
 
@@ -2664,7 +2925,7 @@ changes.
 | [`MergeOutcome`](_autosummary/mergeset.html.md#mergeset.MergeOutcome)(ok[, reason, ...])                   | Result of merging a change set onto its base.                                                         |
 | [`ValidationOutcome`](_autosummary/mergeset.html.md#mergeset.ValidationOutcome)(ok[, failing_tests, ...])       | Result of validating a merged tree.                                                                   |
 | [`StageRun`](_autosummary/mergeset.html.md#mergeset.StageRun)(name[, duration, returncode, skipped])   | What one stage of a staged validation did, and what it cost.                                          |
-| [`EvaluationLog`](_autosummary/mergeset.html.md#mergeset.EvaluationLog)([store, pins, trust_unpinned])      | Append-only record of evaluations, plus the monotone closure over it.                                 |
+| [`EvaluationLog`](_autosummary/mergeset.html.md#mergeset.EvaluationLog)([store, pins, trust_unpinned, ...]) | Append-only record of evaluations, plus the monotone closure over it.                                 |
 | [`JsonlLines`](_autosummary/mergeset.html.md#mergeset.JsonlLines)(path)                                  | Append-only sequence of JSON objects backed by one file.                                              |
 | [`MemoryLines`](_autosummary/mergeset.html.md#mergeset.MemoryLines)([iterable])                           | In-memory stand-in for [`JsonlLines`](_autosummary/mergeset.html.md#mergeset.JsonlLines) (tests, dry runs). |
 | [`ValidationStage`](_autosummary/mergeset.html.md#mergeset.ValidationStage)(name, command[, ...])             | One step of a staged validation.                                                                      |
@@ -2677,7 +2938,7 @@ changes.
 | [`EvaluationAborted`](_autosummary/mergeset.html.md#mergeset.EvaluationAborted)(why[, conflicts, best_so_far]) | An evaluation could not be performed (`Verdict.ERROR`, ADR 0017).          |
 | [`CapabilityError`](_autosummary/mergeset.html.md#mergeset.CapabilityError)                                  | A required external capability is missing; the message says how to fix it. |
 
-### *class* mergeset.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, searches=list(), notes=list(), pre_existing=None)
+### *class* mergeset.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, searches=list(), notes=list(), pre_existing=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -2711,6 +2972,11 @@ Changes keyed by id.
 
 Whether the per-component answers were trusted to combine, or whether a
 global search had to verify them. See `analyze(component_local=...)`.
+
+#### directions *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[Direction](_autosummary/mergeset.attribution.html.md#mergeset.attribution.Direction)]*
+
+Conflicts whose failing test belongs to one of their changes, with
+which way they point (“A’s test fails on B’s code”, ADR 0046).
 
 #### *property* evaluations *: [int](https://docs.python.org/3/builtins/functions.html#int)*
 
@@ -2780,6 +3046,21 @@ Not part of [`evaluations`](_autosummary/mergeset.html.md#mergeset.Analysis.eval
 The narrowed checks’ own log, when the search narrowed failures to the
 failing tests (`analyze(narrow_to_failing=True)`, i2mint/mergeset#72).
 Kept apart from `log`: a narrowed PASS is no answer to the full check.
+
+#### oracle_deltas *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [OracleDelta](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.OracleDelta)]*
+
+the tests, test configuration and
+fixtures it adds, edits or removes (ADR 0043). Empty when the analysis
+was run with `oracle_classifier=None`.
+
+* **Type:**
+  What each change does to the oracle
+
+#### oracle_guard_of(subset)
+
+The oracle guard recorded for exactly `subset`, deepest tier first.
+
+`None` when no exact PASS row of it carries one (ADR 0045).
 
 #### own_weights *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]*
 
@@ -3053,7 +3334,7 @@ Upper estimate, in seconds. Used to *admit* work against a budget.
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
-### *class* mergeset.Evaluation(subset, verdict, stage=None, merge=None, validation=None, duration=0.0, at=None, note='', base_sha=None, heads=dict(), validator=None, resolver=None, cached=False)
+### *class* mergeset.Evaluation(subset, verdict, stage=None, merge=None, validation=None, duration=0.0, at=None, note='', base_sha=None, heads=dict(), validator=None, resolver=None, oracle_guard=None, cached=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -3114,6 +3395,12 @@ True
 
 True iff the set evaluated as good.
 
+#### oracle_guard *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[OracleGuard](_autosummary/mergeset.base.html.md#mergeset.base.OracleGuard)]* *= None*
+
+The base’s version of the tests this set’s changes rewrote, run on the
+merged tree after it passed (ADR 0045). `None` when nothing was
+rewritten, the set failed, or the row predates the guard.
+
 #### *property* pinned *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
 
 True iff the row records which commits it was evaluated against.
@@ -3159,7 +3446,7 @@ before it.
 A set that was validated before the abort (and keeps what was asked),
 not proven the heaviest; `None` when there is none.
 
-### *class* mergeset.EvaluationLog(store=None, , pins=None, trust_unpinned=False)
+### *class* mergeset.EvaluationLog(store=None, , pins=None, trust_unpinned=False, rewrites_oracle=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -3197,6 +3484,16 @@ True
 'fail'
 >>> log.known(frozenset({'a', 'c'})).verdict is None
 True
+```
+
+A subset that leaves out a change which edits or removes tests is judged
+by the base’s version of them, so its PASS is not inferred:
+
+```pycon
+>>> log = EvaluationLog(MemoryLines(), rewrites_oracle={'c'})
+>>> _ = log.record(Evaluation(frozenset({'b', 'c'}), Verdict.PASS))
+>>> log.known(frozenset({'b'})).verdict is None, log.known(frozenset({'c'})).verdict.value
+(True, 'pass')
 ```
 
 #### caching(evaluate, , infer_pass=True)
@@ -3241,7 +3538,10 @@ What we know about `subset` without evaluating it.
 
 Exact hits win; otherwise the monotone closure decides, preferring the
 cheapest witness (the largest passing superset, the smallest failing
-subset).
+subset). A passing superset is a witness only when every change it
+holds beyond `subset` leaves the oracle alone: leaving out a change
+that edits or removes tests brings back the base’s version of them,
+which `good` was never judged by (ADR 0044).
 
 * **Return type:**
   [`Known`](_autosummary/mergeset.log.html.md#mergeset.log.Known)
@@ -3272,8 +3572,34 @@ A non-empty result means the downward-closure assumption broke here:
 a flaky test, a non-deterministic build, or a change that *fixes*
 another. Reported, never silently smoothed over.
 
+A pair whose difference holds a change that rewrote the tests the
+smaller set failed is not one: the two sets were judged by different
+tests. See [`oracle_rewrite_pairs()`](_autosummary/mergeset.html.md#mergeset.EvaluationLog.oracle_rewrite_pairs). A rewrite of other tests
+explains nothing, and the pair is still reported.
+
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]
+
+#### oracle_rewrite_pairs()
+
+`(good, bad, rewriters)`: a subset failed, a superset passed, and
+the superset adds changes that edit or remove tests.
+
+Not a monotonicity violation: the superset was judged by the rewritten
+tests, the subset by the base’s. Either the added change fixes the
+subset, or its rewrite hides what the subset fails. The oracle guard
+(ADR 0045) is what tells them apart.
+
+```pycon
+>>> log = EvaluationLog(MemoryLines(), rewrites_oracle={'c'})
+>>> _ = log.record(Evaluation(frozenset('b'), Verdict.FAIL))
+>>> _ = log.record(Evaluation(frozenset('bc'), Verdict.PASS))
+>>> log.monotonicity_violations(), [set_key(r) for *_, r in log.oracle_rewrite_pairs()]
+([], [('c',)])
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]
 
 #### *property* other_resolver *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[Evaluation](_autosummary/mergeset.base.html.md#mergeset.base.Evaluation)]*
 
@@ -3292,7 +3618,7 @@ Usually a tier or `--validate-command` whose command was edited.
 
 Sets recorded as good, largest first.
 
-#### pin(, base, heads, validator=None, resolver=None)
+#### pin(, base, heads, validator=None, resolver=None, rewrites_oracle=None)
 
 Scope *this* log to `base`, these heads and `validator`; returns `self`.
 
@@ -3301,6 +3627,10 @@ Scope *this* log to `base`, these heads and `validator`; returns `self`.
 commits alone. `resolver` is how their sets are merged
 ([`mergeset.oracle.resolver_fingerprint_of()`](_autosummary/mergeset.oracle.html.md#mergeset.oracle.resolver_fingerprint_of)): rows whose outcome a
 different resolver decided stop counting; `None` ignores it.
+`rewrites_oracle`: the changes in play that edit or remove tests,
+as ids or as `{id: rewritten paths}`
+([`mergeset.oracle_delta.rewritten_paths()`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.rewritten_paths)); a fact about these
+heads, so it is given with them. `None` keeps the current set.
 
 [`pinned()`](_autosummary/mergeset.html.md#mergeset.EvaluationLog.pinned) is the same without changing this object.
 
@@ -3324,7 +3654,7 @@ rows stay in the store and in [`rows`](_autosummary/mergeset.html.md#mergeset.Ev
 * **Return type:**
   [`EvaluationLog`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog)
 
-#### pinned(, base, heads, validator=None, resolver=None, trust_unpinned=None)
+#### pinned(, base, heads, validator=None, resolver=None, trust_unpinned=None, rewrites_oracle=None)
 
 A view of this log scoped to `base`, these heads and `validator`.
 
@@ -3880,7 +4210,7 @@ A validator that runs the repository’s GitHub Actions locally with `act`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.analyze(repo, changes, , base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', narrow_to_failing=False, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, on_event=None)
+### mergeset.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', narrow_to_failing=False, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -3960,6 +4290,18 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     fresh one, so an expensive setup step (`npm install`, a build
     cache) is paid once rather than per evaluation. Pair it with
     [`mergeset.validation.staged_validation()`](_autosummary/mergeset.validation.html.md#mergeset.validation.staged_validation).
+  * **oracle_classifier** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]) – `path -> 'test' | 'config' | 'fixture' | None`:
+    which files are the oracle. Each change’s diff is classified into
+    the tests it adds, edits and removes ([`Analysis.oracle_deltas`](_autosummary/mergeset.html.md#mergeset.Analysis.oracle_deltas)),
+    and that delta is used three ways: no PASS is inferred for a
+    subset that leaves out a change which edits or removes tests; a
+    passing set holding such a change is also run with the base’s
+    version of them (`Evaluation.oracle_guard`); a conflict whose
+    failing test one change brought is reported with its direction
+    ([`Analysis.directions`](_autosummary/mergeset.html.md#mergeset.Analysis.directions)). See ADRs 0043-0046. Default: the
+    common runners’ discovery rules
+    ([`mergeset.oracle_delta.default_oracle_classifier()`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.default_oracle_classifier)). `None`
+    turns all of it off: one oracle for every set, as before.
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event, payload)` progress callback.
 * **Return type:**
   [`Analysis`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis)
@@ -4618,7 +4960,7 @@ breaks. This is the cheap defense; the honest one is
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.git_oracle(repo, base, changes, , validate=None, resolver=None, resolution=None, depends_on=None, reuse_worktree=None, worktree_root=None, keep_worktrees=False, on_event=None)
+### mergeset.git_oracle(repo, base, changes, , validate=None, resolver=None, resolution=None, depends_on=None, reuse_worktree=None, worktree_root=None, keep_worktrees=False, oracle_deltas=None, on_event=None)
 
 Build the evaluator: merge the set onto `base`, then validate the tree.
 
@@ -4650,6 +4992,13 @@ Build the evaluator: merge the set onto `base`, then validate the tree.
     amortizable across the whole run.
   * **worktree_root** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Where throwaway worktrees go. Default: a temp dir.
   * **keep_worktrees** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Keep them for inspection (they add up fast).
+  * **oracle_deltas** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`OracleDelta`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.OracleDelta)]]) – Each change’s oracle delta
+    ([`mergeset.oracle_delta.git_oracle_deltas()`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.git_oracle_deltas)). When given, a
+    set of two or more that passes and holds a change that edits or
+    removes tests is run again with the base’s version of what it
+    rewrote, and the result is kept as `Evaluation.oracle_guard`
+    (ADR 0045). The verdict stays the merged tree’s; the guard is a
+    flag, like an assisted merge, never a silent pass.
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event, payload)` progress callback.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Evaluation`](_autosummary/mergeset.base.html.md#mergeset.base.Evaluation)]
@@ -5189,25 +5538,26 @@ Merging these brings the rest along for free.
 
 ### Modules
 
-| [`analysis`](_autosummary/mergeset.analysis.html.md#module-mergeset.analysis)       | The facade: one call that goes from a repository to a merge plan.                                             |
-|------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
-| [`attribution`](_autosummary/mergeset.attribution.html.md#module-mergeset.attribution) | From a failure to the changes that probably caused it.                                                        |
-| [`base`](_autosummary/mergeset.base.html.md#module-mergeset.base)               | Core data structures and vocabulary of `mergeset`.                                                            |
-| [`cli`](_autosummary/mergeset.cli.html.md#module-mergeset.cli)                 | Command line surface.                                                                                         |
-| [`collide`](_autosummary/mergeset.collide.html.md#module-mergeset.collide)         | Collisions: which other changes one change will run into, and on which files.                                 |
-| [`cost`](_autosummary/mergeset.cost.html.md#module-mergeset.cost)               | What an evaluation costs — per validation tier, and per change.                                               |
-| [`depends`](_autosummary/mergeset.depends.html.md#module-mergeset.depends)         | Cross-repo dependencies: a change that needs changes in other repositories.                                   |
-| [`gitops`](_autosummary/mergeset.gitops.html.md#module-mergeset.gitops)           | Git primitives: the cheap pre-oracles and the isolated merge.                                                 |
-| [`log`](_autosummary/mergeset.log.html.md#module-mergeset.log)                 | The evaluation log: append-only JSONL, and the single source of truth.                                        |
-| [`oracle`](_autosummary/mergeset.oracle.html.md#module-mergeset.oracle)           | The oracle: turn a change set into a verdict by merging, then validating.                                     |
-| [`report`](_autosummary/mergeset.report.html.md#module-mergeset.report)           | Rendering an [`Analysis`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis) for humans. |
-| [`skills`](_autosummary/mergeset.skills.html.md#module-mergeset.skills)           | The agent skill that ships inside the package, and how to install it.                                         |
-| [`solve`](_autosummary/mergeset.solve.html.md#module-mergeset.solve)             | The search: from expensive yes/no evaluations to maximal good sets.                                           |
-| [`sources`](_autosummary/mergeset.sources.html.md#module-mergeset.sources)         | Change sources: where the candidate changes come from.                                                        |
-| [`stacks`](_autosummary/mergeset.stacks.html.md#module-mergeset.stacks)           | Stacked changes: when the candidates are not independent.                                                     |
-| [`storage`](_autosummary/mergeset.storage.html.md#module-mergeset.storage)         | Where mergeset's artifacts live, and how code reaches them.                                                   |
-| [`tiers`](_autosummary/mergeset.tiers.html.md#module-mergeset.tiers)             | Tiered validation: a cheap oracle screens, an expensive one confirms.                                         |
-| [`validation`](_autosummary/mergeset.validation.html.md#module-mergeset.validation)   | Validation functions: does this merged tree actually work?                                                    |
+| [`analysis`](_autosummary/mergeset.analysis.html.md#module-mergeset.analysis)         | The facade: one call that goes from a repository to a merge plan.                                             |
+|--------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
+| [`attribution`](_autosummary/mergeset.attribution.html.md#module-mergeset.attribution)   | From a failure to the changes that probably caused it.                                                        |
+| [`base`](_autosummary/mergeset.base.html.md#module-mergeset.base)                 | Core data structures and vocabulary of `mergeset`.                                                            |
+| [`cli`](_autosummary/mergeset.cli.html.md#module-mergeset.cli)                   | Command line surface.                                                                                         |
+| [`collide`](_autosummary/mergeset.collide.html.md#module-mergeset.collide)           | Collisions: which other changes one change will run into, and on which files.                                 |
+| [`cost`](_autosummary/mergeset.cost.html.md#module-mergeset.cost)                 | What an evaluation costs — per validation tier, and per change.                                               |
+| [`depends`](_autosummary/mergeset.depends.html.md#module-mergeset.depends)           | Cross-repo dependencies: a change that needs changes in other repositories.                                   |
+| [`gitops`](_autosummary/mergeset.gitops.html.md#module-mergeset.gitops)             | Git primitives: the cheap pre-oracles and the isolated merge.                                                 |
+| [`log`](_autosummary/mergeset.log.html.md#module-mergeset.log)                   | The evaluation log: append-only JSONL, and the single source of truth.                                        |
+| [`oracle`](_autosummary/mergeset.oracle.html.md#module-mergeset.oracle)             | The oracle: turn a change set into a verdict by merging, then validating.                                     |
+| [`oracle_delta`](_autosummary/mergeset.oracle_delta.html.md#module-mergeset.oracle_delta) | The oracle is part of each change: the tests a change adds, edits or removes.                                 |
+| [`report`](_autosummary/mergeset.report.html.md#module-mergeset.report)             | Rendering an [`Analysis`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis) for humans. |
+| [`skills`](_autosummary/mergeset.skills.html.md#module-mergeset.skills)             | The agent skill that ships inside the package, and how to install it.                                         |
+| [`solve`](_autosummary/mergeset.solve.html.md#module-mergeset.solve)               | The search: from expensive yes/no evaluations to maximal good sets.                                           |
+| [`sources`](_autosummary/mergeset.sources.html.md#module-mergeset.sources)           | Change sources: where the candidate changes come from.                                                        |
+| [`stacks`](_autosummary/mergeset.stacks.html.md#module-mergeset.stacks)             | Stacked changes: when the candidates are not independent.                                                     |
+| [`storage`](_autosummary/mergeset.storage.html.md#module-mergeset.storage)           | Where mergeset's artifacts live, and how code reaches them.                                                   |
+| [`tiers`](_autosummary/mergeset.tiers.html.md#module-mergeset.tiers)               | Tiered validation: a cheap oracle screens, an expensive one confirms.                                         |
+| [`validation`](_autosummary/mergeset.validation.html.md#module-mergeset.validation)     | Validation functions: does this merged tree actually work?                                                    |
 
 
 # _autosummary/mergeset.log.html.md
@@ -5227,6 +5577,12 @@ makes another change work, and flaky tests break it outright. Violations are
 detected and reported ([`EvaluationLog.monotonicity_violations()`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog.monotonicity_violations)) instead of
 being silently trusted.
 
+The oracle is not fixed either: a change can edit or remove tests, and a subset
+that leaves it out is judged by the base’s stronger version. So a PASS is never
+inferred for a subset that leaves out a change that rewrites the oracle
+(`rewrites_oracle`, ADR 0044). FAIL still propagates upwards: when that is
+wrong it costs a plan, never a safe-looking answer.
+
 A row is an answer about *commits*, not about ids. Once the log is pinned
 ([`EvaluationLog.pin()`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog.pin)) to the base and the head of each change in play,
 only rows evaluated against those same commits count — rows about an older head
@@ -5242,15 +5598,15 @@ not matched (i2mint/mergeset#32).
 
 ### Classes
 
-| [`EvaluationLog`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog)([store, pins, trust_unpinned])   | Append-only record of evaluations, plus the monotone closure over it.                                 |
-|-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
-| [`JsonlLines`](_autosummary/mergeset.log.html.md#mergeset.log.JsonlLines)(path)                               | Append-only sequence of JSON objects backed by one file.                                              |
-| [`Known`](_autosummary/mergeset.log.html.md#mergeset.log.Known)(verdict[, exact, witness])               | What the log already knows about a set, without re-evaluating it.                                     |
-| [`MemoryLines`](_autosummary/mergeset.log.html.md#mergeset.log.MemoryLines)([iterable])                        | In-memory stand-in for [`JsonlLines`](_autosummary/mergeset.log.html.md#mergeset.log.JsonlLines) (tests, dry runs). |
-| [`Pins`](_autosummary/mergeset.log.html.md#mergeset.log.Pins)(base, heads[, validator, resolver])       | What a question is about: the base, each change's head sha, the validator.                            |
-| [`StoreLines`](_autosummary/mergeset.log.html.md#mergeset.log.StoreLines)(store, key)                         | Lines backed by one key of a `MutableMapping` — the non-file backend.                                 |
+| [`EvaluationLog`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog)([store, pins, trust_unpinned, ...])   | Append-only record of evaluations, plus the monotone closure over it.                                 |
+|------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| [`JsonlLines`](_autosummary/mergeset.log.html.md#mergeset.log.JsonlLines)(path)                                    | Append-only sequence of JSON objects backed by one file.                                              |
+| [`Known`](_autosummary/mergeset.log.html.md#mergeset.log.Known)(verdict[, exact, witness])                    | What the log already knows about a set, without re-evaluating it.                                     |
+| [`MemoryLines`](_autosummary/mergeset.log.html.md#mergeset.log.MemoryLines)([iterable])                             | In-memory stand-in for [`JsonlLines`](_autosummary/mergeset.log.html.md#mergeset.log.JsonlLines) (tests, dry runs). |
+| [`Pins`](_autosummary/mergeset.log.html.md#mergeset.log.Pins)(base, heads[, validator, resolver])            | What a question is about: the base, each change's head sha, the validator.                            |
+| [`StoreLines`](_autosummary/mergeset.log.html.md#mergeset.log.StoreLines)(store, key)                              | Lines backed by one key of a `MutableMapping` — the non-file backend.                                 |
 
-### *class* mergeset.log.EvaluationLog(store=None, , pins=None, trust_unpinned=False)
+### *class* mergeset.log.EvaluationLog(store=None, , pins=None, trust_unpinned=False, rewrites_oracle=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -5288,6 +5644,16 @@ True
 'fail'
 >>> log.known(frozenset({'a', 'c'})).verdict is None
 True
+```
+
+A subset that leaves out a change which edits or removes tests is judged
+by the base’s version of them, so its PASS is not inferred:
+
+```pycon
+>>> log = EvaluationLog(MemoryLines(), rewrites_oracle={'c'})
+>>> _ = log.record(Evaluation(frozenset({'b', 'c'}), Verdict.PASS))
+>>> log.known(frozenset({'b'})).verdict is None, log.known(frozenset({'c'})).verdict.value
+(True, 'pass')
 ```
 
 #### caching(evaluate, , infer_pass=True)
@@ -5332,7 +5698,10 @@ What we know about `subset` without evaluating it.
 
 Exact hits win; otherwise the monotone closure decides, preferring the
 cheapest witness (the largest passing superset, the smallest failing
-subset).
+subset). A passing superset is a witness only when every change it
+holds beyond `subset` leaves the oracle alone: leaving out a change
+that edits or removes tests brings back the base’s version of them,
+which `good` was never judged by (ADR 0044).
 
 * **Return type:**
   [`Known`](_autosummary/mergeset.log.html.md#mergeset.log.Known)
@@ -5363,8 +5732,34 @@ A non-empty result means the downward-closure assumption broke here:
 a flaky test, a non-deterministic build, or a change that *fixes*
 another. Reported, never silently smoothed over.
 
+A pair whose difference holds a change that rewrote the tests the
+smaller set failed is not one: the two sets were judged by different
+tests. See [`oracle_rewrite_pairs()`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog.oracle_rewrite_pairs). A rewrite of other tests
+explains nothing, and the pair is still reported.
+
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]
+
+#### oracle_rewrite_pairs()
+
+`(good, bad, rewriters)`: a subset failed, a superset passed, and
+the superset adds changes that edit or remove tests.
+
+Not a monotonicity violation: the superset was judged by the rewritten
+tests, the subset by the base’s. Either the added change fixes the
+subset, or its rewrite hides what the subset fails. The oracle guard
+(ADR 0045) is what tells them apart.
+
+```pycon
+>>> log = EvaluationLog(MemoryLines(), rewrites_oracle={'c'})
+>>> _ = log.record(Evaluation(frozenset('b'), Verdict.FAIL))
+>>> _ = log.record(Evaluation(frozenset('bc'), Verdict.PASS))
+>>> log.monotonicity_violations(), [set_key(r) for *_, r in log.oracle_rewrite_pairs()]
+([], [('c',)])
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]
 
 #### *property* other_resolver *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[Evaluation](_autosummary/mergeset.base.html.md#mergeset.base.Evaluation)]*
 
@@ -5383,7 +5778,7 @@ Usually a tier or `--validate-command` whose command was edited.
 
 Sets recorded as good, largest first.
 
-#### pin(, base, heads, validator=None, resolver=None)
+#### pin(, base, heads, validator=None, resolver=None, rewrites_oracle=None)
 
 Scope *this* log to `base`, these heads and `validator`; returns `self`.
 
@@ -5392,6 +5787,10 @@ Scope *this* log to `base`, these heads and `validator`; returns `self`.
 commits alone. `resolver` is how their sets are merged
 ([`mergeset.oracle.resolver_fingerprint_of()`](_autosummary/mergeset.oracle.html.md#mergeset.oracle.resolver_fingerprint_of)): rows whose outcome a
 different resolver decided stop counting; `None` ignores it.
+`rewrites_oracle`: the changes in play that edit or remove tests,
+as ids or as `{id: rewritten paths}`
+([`mergeset.oracle_delta.rewritten_paths()`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.rewritten_paths)); a fact about these
+heads, so it is given with them. `None` keeps the current set.
 
 [`pinned()`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog.pinned) is the same without changing this object.
 
@@ -5415,7 +5814,7 @@ rows stay in the store and in [`rows`](_autosummary/mergeset.log.html.md#mergese
 * **Return type:**
   [`EvaluationLog`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog)
 
-#### pinned(, base, heads, validator=None, resolver=None, trust_unpinned=None)
+#### pinned(, base, heads, validator=None, resolver=None, trust_unpinned=None, rewrites_oracle=None)
 
 A view of this log scoped to `base`, these heads and `validator`.
 
@@ -5723,7 +6122,7 @@ guessing intent. Anything it does resolve is flagged and its diff kept.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]], [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### mergeset.oracle.git_oracle(repo, base, changes, , validate=None, resolver=None, resolution=None, depends_on=None, reuse_worktree=None, worktree_root=None, keep_worktrees=False, on_event=None)
+### mergeset.oracle.git_oracle(repo, base, changes, , validate=None, resolver=None, resolution=None, depends_on=None, reuse_worktree=None, worktree_root=None, keep_worktrees=False, oracle_deltas=None, on_event=None)
 
 Build the evaluator: merge the set onto `base`, then validate the tree.
 
@@ -5755,6 +6154,13 @@ Build the evaluator: merge the set onto `base`, then validate the tree.
     amortizable across the whole run.
   * **worktree_root** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Where throwaway worktrees go. Default: a temp dir.
   * **keep_worktrees** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Keep them for inspection (they add up fast).
+  * **oracle_deltas** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`OracleDelta`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.OracleDelta)]]) – Each change’s oracle delta
+    ([`mergeset.oracle_delta.git_oracle_deltas()`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.git_oracle_deltas)). When given, a
+    set of two or more that passes and holds a change that edits or
+    removes tests is run again with the base’s version of what it
+    rewrote, and the result is kept as `Evaluation.oracle_guard`
+    (ADR 0045). The verdict stays the merged tree’s; the guard is a
+    flag, like an assisted merge, never a silent pass.
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event, payload)` progress callback.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Evaluation`](_autosummary/mergeset.base.html.md#mergeset.base.Evaluation)]
@@ -5802,6 +6208,275 @@ True
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
+# _autosummary/mergeset.oracle_delta.html.md
+
+# mergeset.oracle_delta
+
+The oracle is part of each change: the tests a change adds, edits or removes.
+
+Most of `mergeset` reads as one oracle judging many changes. In a real
+repository each change also brings its own tests: it adds some, edits some,
+removes some, touches a `conftest.py` or a fixture. The suite that judges a
+set is the merged tree’s, so it is the base’s tests with every change’s
+additions, edits and removals applied. That is many-to-many, and three things
+follow from it (ADRs 0043-0046):
+
+- **The closure.** “A passing set’s subsets pass” assumes the subsets are judged
+  by the same tests. A subset that leaves out a change which edited or removed
+  tests runs the *stronger* base version, so its PASS is not inferred
+  ([`mergeset.log.EvaluationLog`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog), `rewrites_oracle`).
+- **The guard.** A passing set holding such a change is also run with the base’s
+  version of what it rewrote ([`guard_paths()`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.guard_paths), used by
+  [`mergeset.oracle.git_oracle()`](_autosummary/mergeset.oracle.html.md#mergeset.oracle.git_oracle)), so “C weakens a test B needs” is found
+  > rather than passed.
+- **The direction.** A conflict whose failing test belongs to one change’s delta
+  is “A’s test fails on B’s code”, and is probed on base+B
+  ([`mergeset.attribution`](_autosummary/mergeset.attribution.html.md#module-mergeset.attribution)).
+
+This module computes the delta from a change’s diff. Which paths count as
+oracle is a seam, `classify`: `path -> 'test' | 'config' | 'fixture' | None`.
+The default knows the common test runners’ discovery rules and config files;
+pass your own for a repository whose tests live elsewhere.
+
+### Module Attributes
+
+| [`Classifier`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.Classifier)   | not oracle).   |
+|---------------------------------------------------------------|----------------|
+
+### Functions
+
+| [`blamed_paths`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.blamed_paths)(outcome, paths)                    | Which of `paths` the failure names.                                         |
+|--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| [`default_oracle_classifier`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.default_oracle_classifier)(path)                 | What `path` is to the test suite, by the common runners' conventions.       |
+| [`focused`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.focused)(validate, paths, kinds)                 | The cheapest run that judges `paths`: only those test files, or everything. |
+| [`git_oracle_deltas`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.git_oracle_deltas)(repo, base, heads, \*[, ...]) | Each change's oracle delta, from `git diff --name-status base...head`.      |
+| [`guard_paths`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.guard_paths)(run, candidates, kinds)             | Split a change's rewritten paths into `(guardable, skipped)`.               |
+| [`oracle_delta`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.oracle_delta)(name_status, \*[, classify])       | The oracle delta of a diff given as `(status, path)` rows (`A`/`M`/`D`).    |
+| [`overlay`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.overlay)(worktree, commit, paths)                | Make each of `paths` in `worktree` what it is in `commit`.                  |
+| [`rewriters`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.rewriters)(deltas)                               | The changes whose absence leaves a set judged by different base tests.      |
+| [`rewritten_paths`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.rewritten_paths)(deltas)                         | `{change id: what it rewrote}`, for the changes that rewrite the oracle.    |
+| [`run_overlaid`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.run_overlaid)(repo, base, heads, \*, ...[, ...]) | Merge `heads` onto `base`, take `paths` from `overlay_from`, judge them.    |
+
+### Classes
+
+| [`OracleDelta`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.OracleDelta)([added, edited, removed, kinds])   | What one change does to the oracle: the oracle paths it adds, edits, removes.   |
+|-------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
+
+### mergeset.oracle_delta.Classifier
+
+not oracle).
+
+* **Type:**
+  `path -> 'test' | 'config' | 'fixture' | None` (`None`
+
+alias of `Callable`[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### *class* mergeset.oracle_delta.OracleDelta(added=(), edited=(), removed=(), kinds=dict())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What one change does to the oracle: the oracle paths it adds, edits, removes.
+
+`kinds` says what each path is (`'test'`, `'config'`, `'fixture'`).
+Granularity is the file: an edit to a test file is an edit, even one that
+only appends a test, because appending a line can also skip or short-cut
+an existing test.
+
+```pycon
+>>> d = OracleDelta(added=('tests/test_new.py',), edited=('tests/test_old.py',),
+...                 kinds={'tests/test_new.py': 'test', 'tests/test_old.py': 'test'})
+>>> d.rewrites, d.rewritten, d.own_tests
+(True, ('tests/test_old.py',), ('tests/test_new.py', 'tests/test_old.py'))
+>>> d.summary()
+'tests +1 ~1'
+>>> OracleDelta(added=('tests/test_new.py',), kinds={'tests/test_new.py': 'test'}).rewrites
+False
+```
+
+#### *classmethod* from_jdict(d)
+
+Inverse of [`to_jdict()`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.OracleDelta.to_jdict).
+
+* **Return type:**
+  [`OracleDelta`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.OracleDelta)
+
+#### kind(path)
+
+What `path` is, as classified.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+#### *property* own_tests *: [Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]*
+
+The test files whose version in the merged tree is this change’s.
+
+#### *property* rewrites *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+True iff a set without this change is judged by different base tests.
+
+#### *property* rewritten *: [Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]*
+
+Paths whose base version this change replaces or takes away.
+
+Edits and removals, and an *added* configuration file: a new
+`conftest.py` changes how the base’s own tests run.
+
+#### summary()
+
+A short line for a report: `tests +2 ~1 -1; config ~1`; `''` when empty.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### to_jdict()
+
+JSON-able view.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### mergeset.oracle_delta.blamed_paths(outcome, paths)
+
+Which of `paths` the failure names.
+
+```pycon
+>>> blamed_paths(ValidationOutcome(False, failing_tests=['tests/test_x.py::t']),
+...              ['tests/test_x.py', 'tests/test_y.py'])
+['tests/test_x.py']
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.oracle_delta.default_oracle_classifier(path)
+
+What `path` is to the test suite, by the common runners’ conventions.
+
+`pyproject.toml` and `setup.cfg` can hold pytest settings, and are not
+classified: most edits to them are not about tests, and calling every one
+an oracle rewrite would cost the closure for nothing. A repository that
+keeps its test settings there passes a classifier that says so.
+
+```pycon
+>>> [default_oracle_classifier(p) for p in (
+...     'tests/test_api.py', 'src/app.test.ts', 'tests/conftest.py',
+...     'tests/fixtures/a.json', 'tests/helpers.py', 'src/app.py')]
+['test', 'test', 'config', 'fixture', 'fixture', None]
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.oracle_delta.focused(validate, paths, kinds)
+
+The cheapest run that judges `paths`: only those test files, or everything.
+
+When every path is a test file and the validator can narrow itself to
+*files* ([`mergeset.validation.narrowed_validation()`](_autosummary/mergeset.validation.html.md#mergeset.validation.narrowed_validation)), only they run.
+The files are offered as files, never as test ids: a template such as
+`go test -run {tests}` given file paths would run nothing and pass. The
+one exception is pytest, whose test ids are file paths. A configuration or
+fixture file affects tests it does not name, so the full validator runs;
+so it does when the validator cannot narrow. Both are sound here: the trees
+this runs on passed the full validator without the overlay, so any new
+failure is the overlaid paths’.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.ValidationOutcome)]
+
+### mergeset.oracle_delta.git_oracle_deltas(repo, base, heads, \*, classify=<function default_oracle_classifier>)
+
+Each change’s oracle delta, from `git diff --name-status base...head`.
+
+* **Return type:**
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`OracleDelta`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.OracleDelta)]
+
+### mergeset.oracle_delta.guard_paths(run, candidates, kinds)
+
+Split a change’s rewritten paths into `(guardable, skipped)`.
+
+`run(paths)` judges the base’s version of `paths` on the change’s own
+code (base + the change). A path whose base version fails there is a
+deliberate change of contract: the change meant its test to check
+something else, and the base’s version cannot guard any set holding it.
+The rest pass there, so a failure of theirs on a larger set is the larger
+set’s doing.
+
+Paths are dropped as the failures name them; a failure that names none of
+them drops the non-test paths first (a restored fixture or config breaking
+the change’s own new tests), then everything. At most one run per path.
+
+```pycon
+>>> def run(paths):  # the base's test_b fails on this change's code
+...     bad = [p for p in paths if p == 'tests/test_b.py']
+...     return ValidationOutcome(not bad, failing_files=bad)
+>>> guard_paths(run, ['tests/test_a.py', 'tests/test_b.py'],
+...             {'tests/test_a.py': 'test', 'tests/test_b.py': 'test'})
+(('tests/test_a.py',), ('tests/test_b.py',))
+```
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)], [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]]
+
+### mergeset.oracle_delta.oracle_delta(name_status, \*, classify=<function default_oracle_classifier>)
+
+The oracle delta of a diff given as `(status, path)` rows (`A`/`M`/`D`).
+
+```pycon
+>>> oracle_delta([('M', 'src/a.py'), ('A', 'tests/test_a.py'),
+...               ('D', 'tests/test_b.py')]).summary()
+'tests +1 -1'
+```
+
+* **Return type:**
+  [`OracleDelta`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.OracleDelta)
+
+### mergeset.oracle_delta.overlay(worktree, commit, paths)
+
+Make each of `paths` in `worktree` what it is in `commit`.
+
+A path `commit` does not have is taken out of the tree: the base’s
+version of a test file a change added is no file at all. Paths are
+literal (a `[` in a file name is not a glob), and a path that cannot be
+restored raises: a guard run on an unrestored tree would pass for nothing.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### mergeset.oracle_delta.rewriters(deltas)
+
+The changes whose absence leaves a set judged by different base tests.
+
+```pycon
+>>> d = {'a': OracleDelta(edited=('t/test_a.py',), kinds={'t/test_a.py': 'test'}),
+...      'b': OracleDelta()}
+>>> sorted(rewriters(d))
+['a']
+```
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### mergeset.oracle_delta.rewritten_paths(deltas)
+
+`{change id: what it rewrote}`, for the changes that rewrite the oracle.
+
+What [`mergeset.log.EvaluationLog.pin()`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog.pin) takes as `rewrites_oracle`.
+
+* **Return type:**
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)]
+
+### mergeset.oracle_delta.run_overlaid(repo, base, heads, , overlay_from, paths, validate, kinds, worktree_root=None, reuse_worktree=None)
+
+Merge `heads` onto `base`, take `paths` from `overlay_from`, judge them.
+
+`None` when the heads do not merge (nothing was run).
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`ValidationOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
 
 # _autosummary/mergeset.report.html.md
@@ -7782,16 +8457,18 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-04 11:42 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/695d93e508288505429a22e0bf2ac4cce938cc7a"><code>695d93e</code></a> on branch <code>main</code>, for **mergeset 0.0.46** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-04 12:41 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/0696b1d1f9c8c17b18d14de59d1827faa8390821"><code>0696b1d</code></a> on branch <code>main</code>, for **mergeset 0.0.47** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.47) is behind the latest release on PyPI (0.0.48): `pip install mergeset` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/695d93e508288505429a22e0bf2ac4cce938cc7a"><code>695d93e508288505429a22e0bf2ac4cce938cc7a</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/0696b1d1f9c8c17b18d14de59d1827faa8390821"><code>0696b1d1f9c8c17b18d14de59d1827faa8390821</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -7802,9 +8479,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47327388145">47327388145</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47336360056">47336360056</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>695d93e508288505429a22e0bf2ac4cce938cc7a</code> (in the history of the built commit) |
+| Event commit | <code>0696b1d1f9c8c17b18d14de59d1827faa8390821</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7829,13 +8506,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.46/">0.0.46</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.48/">0.0.48</a>, newer than the documented version (0.0.47).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 695d93e508288505429a22e0bf2ac4cce938cc7a
+git checkout 0696b1d1f9c8c17b18d14de59d1827faa8390821
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

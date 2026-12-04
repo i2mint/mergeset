@@ -20,6 +20,7 @@ Two very different costs live here, and keeping them apart is the point:
 
 | [`changed_files`](#mergeset.gitops.changed_files)(repo, base, head)                  | Files a change touches, as `git diff --name-only base...head`.           |
 |---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
+| [`changed_paths_status`](#mergeset.gitops.changed_paths_status)(repo, base, head)           | `(status, path)` for each file a change touches: `A`, `M` or `D`.        |
 | [`check_git_capability`](#mergeset.gitops.check_git_capability)()                           | Raise a fixable error if git is missing or too old for `merge-tree`.     |
 | [`create_integration_branch`](#mergeset.gitops.create_integration_branch)(repo, name, base, ...) | Create a local branch holding `base` + all heads, for manual testing.    |
 | [`git`](#mergeset.gitops.git)(repo, \*args[, check, timeout])              | Run `git -C repo *args` and capture its output.                          |
@@ -77,6 +78,17 @@ change is measured by what *it* did, not by what happened on base meanwhile.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.gitops.changed_paths_status(repo, base, head)
+
+`(status, path)` for each file a change touches: `A`, `M` or `D`.
+
+Three-dot, like [`changed_files()`](#mergeset.gitops.changed_files), and without rename detection: a
+renamed file is the old path removed and the new one added, which is what
+it is to a test runner (the old test id is gone).
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 ### mergeset.gitops.check_git_capability()
 

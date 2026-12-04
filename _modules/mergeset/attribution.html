@@ -73,6 +73,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.gitops.html">mergeset.gitops</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.log.html">mergeset.log</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.oracle.html">mergeset.oracle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.oracle_delta.html">mergeset.oracle_delta</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.report.html">mergeset.report</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.skills.html">mergeset.skills</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.solve.html">mergeset.solve</a></li>
@@ -154,187 +155,358 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="21">
 </span><span data-line="22"><span class="sd">Everything here is a *hint*. A wrong hint costs the search one wasted check and</span>
 </span><span data-line="23"><span class="sd">then it falls back to unguided shrinking; it never decides a verdict.</span>
-</span><span data-line="24"><span class="sd">"""</span>
-</span><span data-line="25">
-</span><span data-line="26"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
-</span><span data-line="27">
-</span><span data-line="28"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-</span><span data-line="29"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">,</span> <span class="n">Set</span>
-</span><span data-line="30">
-</span><span data-line="31"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChangeId</span><span class="p">,</span> <span class="n">ChangeSet</span><span class="p">,</span> <span class="n">ValidationOutcome</span>
-</span><span data-line="32">
-</span><span data-line="33"><span class="c1">#: A path-looking token: at least one directory separator and a known extension.</span>
-</span><span data-line="34"><span class="n">_PATH</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-</span><span data-line="35">    <span class="sa">r</span><span class="s2">"[\w./@-]*[\w@-]+/[\w./@-]+\.(?:ts|tsx|js|jsx|mjs|cjs|py|go|rs|java|rb|json|yaml|yml)"</span>
-</span><span data-line="36"><span class="p">)</span>
-</span><span data-line="37">
-</span><span data-line="38"><span class="c1">#: An identifier worth matching against a diff: camelCase or PascalCase, long</span>
-</span><span data-line="39"><span class="c1">#: enough not to collide with ordinary English.</span>
-</span><span data-line="40"><span class="n">_IDENTIFIER</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\b(?:[a-z]+[A-Z]|[A-Z][a-z]+[A-Z])[A-Za-z0-9]{4,}\b"</span><span class="p">)</span>
-</span><span data-line="41">
-</span><span data-line="42"><span class="c1">#: Paths inside a dependency directory say nothing about our changes.</span>
-</span><span data-line="43"><span class="n">_VENDOR</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"node_modules/"</span><span class="p">,</span> <span class="s2">"site-packages/"</span><span class="p">,</span> <span class="s2">"vendor/"</span><span class="p">,</span> <span class="s2">".venv/"</span><span class="p">,</span> <span class="s2">"dist/"</span><span class="p">,</span> <span class="s2">"build/"</span><span class="p">)</span>
-</span><span data-line="44">
-</span><span data-line="45">
+</span><span data-line="24">
+</span><span data-line="25"><span class="sd">Once a conflict is found, one more question is cheap to ask: **which way does</span>
+</span><span data-line="26"><span class="sd">it point?** When the failing test is one a change brought (it is in that</span>
+</span><span data-line="27"><span class="sd">change's oracle delta, :mod:`mergeset.oracle_delta`), the conflict reads "A's</span>
+</span><span data-line="28"><span class="sd">test fails on B's code". That alone does not say who should move: A's test may</span>
+</span><span data-line="29"><span class="sd">catch a real defect in B, or encode an assumption B legitimately changed. So A's</span>
+</span><span data-line="30"><span class="sd">test is also run on base+B and on the base (:func:`probe_direction`), which says</span>
+</span><span data-line="31"><span class="sd">whether B breaks it or the test needs A's own code. It is reported as an</span>
+</span><span data-line="32"><span class="sd">interaction to decide, never as a verdict on who is wrong (ADR 0046).</span>
+</span><span data-line="33"><span class="sd">"""</span>
+</span><span data-line="34">
+</span><span data-line="35"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span data-line="36">
+</span><span data-line="37"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+</span><span data-line="38"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">replace</span>
+</span><span data-line="39"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+</span><span data-line="40">    <span class="n">Callable</span><span class="p">,</span>
+</span><span data-line="41">    <span class="n">Dict</span><span class="p">,</span>
+</span><span data-line="42">    <span class="n">Iterable</span><span class="p">,</span>
+</span><span data-line="43">    <span class="n">List</span><span class="p">,</span>
+</span><span data-line="44">    <span class="n">Mapping</span><span class="p">,</span>
+</span><span data-line="45">    <span class="n">Optional</span><span class="p">,</span>
+</span><span data-line="46">    <span class="n">Sequence</span><span class="p">,</span>
+</span><span data-line="47">    <span class="n">Set</span><span class="p">,</span>
+</span><span data-line="48">    <span class="n">Tuple</span><span class="p">,</span>
+</span><span data-line="49"><span class="p">)</span>
+</span><span data-line="50">
+</span><span data-line="51"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChangeId</span><span class="p">,</span> <span class="n">ChangeSet</span><span class="p">,</span> <span class="n">ValidationOutcome</span><span class="p">,</span> <span class="n">_same_path</span>
+</span><span data-line="52">
+</span><span data-line="53"><span class="c1">#: A path-looking token: at least one directory separator and a known extension.</span>
+</span><span data-line="54"><span class="n">_PATH</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="55">    <span class="sa">r</span><span class="s2">"[\w./@-]*[\w@-]+/[\w./@-]+\.(?:ts|tsx|js|jsx|mjs|cjs|py|go|rs|java|rb|json|yaml|yml)"</span>
+</span><span data-line="56"><span class="p">)</span>
+</span><span data-line="57">
+</span><span data-line="58"><span class="c1">#: An identifier worth matching against a diff: camelCase or PascalCase, long</span>
+</span><span data-line="59"><span class="c1">#: enough not to collide with ordinary English.</span>
+</span><span data-line="60"><span class="n">_IDENTIFIER</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\b(?:[a-z]+[A-Z]|[A-Z][a-z]+[A-Z])[A-Za-z0-9]{4,}\b"</span><span class="p">)</span>
+</span><span data-line="61">
+</span><span data-line="62"><span class="c1">#: Paths inside a dependency directory say nothing about our changes.</span>
+</span><span data-line="63"><span class="n">_VENDOR</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"node_modules/"</span><span class="p">,</span> <span class="s2">"site-packages/"</span><span class="p">,</span> <span class="s2">"vendor/"</span><span class="p">,</span> <span class="s2">".venv/"</span><span class="p">,</span> <span class="s2">"dist/"</span><span class="p">,</span> <span class="s2">"build/"</span><span class="p">)</span>
+</span><span data-line="64">
+</span><span data-line="65">
 <div class="viewcode-block" id="paths_in">
 <a class="viewcode-back" href="../../_autosummary/mergeset.attribution.html#mergeset.attribution.paths_in">[docs]</a>
-</span><span data-line="46"><span class="k">def</span><span class="w"> </span><span class="nf">paths_in</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="47"><span class="w">    </span><span class="sd">"""Every source-looking path mentioned, vendor directories excluded.</span>
-</span><span data-line="48">
-</span><span data-line="49"><span class="sd">    &gt;&gt;&gt; paths_in('FAIL tests/unit/a.test.ts [ tests/unit/a.test.ts ]')</span>
-</span><span data-line="50"><span class="sd">    ['tests/unit/a.test.ts']</span>
-</span><span data-line="51"><span class="sd">    &gt;&gt;&gt; paths_in(' at Module.x node_modules/zod/util.js:15 then src/schemas.ts:89:4')</span>
-</span><span data-line="52"><span class="sd">    ['src/schemas.ts']</span>
-</span><span data-line="53"><span class="sd">    """</span>
-</span><span data-line="54">    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="55">    <span class="k">for</span> <span class="n">match</span> <span class="ow">in</span> <span class="n">_PATH</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
-</span><span data-line="56">        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">v</span> <span class="ow">in</span> <span class="n">match</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">_VENDOR</span><span class="p">):</span>
-</span><span data-line="57">            <span class="k">continue</span>
-</span><span data-line="58">        <span class="k">if</span> <span class="n">match</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
-</span><span data-line="59">            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">match</span><span class="p">)</span>
-</span><span data-line="60">    <span class="k">return</span> <span class="n">found</span></div>
+</span><span data-line="66"><span class="k">def</span><span class="w"> </span><span class="nf">paths_in</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="67"><span class="w">    </span><span class="sd">"""Every source-looking path mentioned, vendor directories excluded.</span>
+</span><span data-line="68">
+</span><span data-line="69"><span class="sd">    &gt;&gt;&gt; paths_in('FAIL tests/unit/a.test.ts [ tests/unit/a.test.ts ]')</span>
+</span><span data-line="70"><span class="sd">    ['tests/unit/a.test.ts']</span>
+</span><span data-line="71"><span class="sd">    &gt;&gt;&gt; paths_in(' at Module.x node_modules/zod/util.js:15 then src/schemas.ts:89:4')</span>
+</span><span data-line="72"><span class="sd">    ['src/schemas.ts']</span>
+</span><span data-line="73"><span class="sd">    """</span>
+</span><span data-line="74">    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="75">    <span class="k">for</span> <span class="n">match</span> <span class="ow">in</span> <span class="n">_PATH</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+</span><span data-line="76">        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">v</span> <span class="ow">in</span> <span class="n">match</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">_VENDOR</span><span class="p">):</span>
+</span><span data-line="77">            <span class="k">continue</span>
+</span><span data-line="78">        <span class="k">if</span> <span class="n">match</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
+</span><span data-line="79">            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">match</span><span class="p">)</span>
+</span><span data-line="80">    <span class="k">return</span> <span class="n">found</span></div>
 
-</span><span data-line="61">
-</span><span data-line="62">
+</span><span data-line="81">
+</span><span data-line="82">
 <div class="viewcode-block" id="identifiers_in">
 <a class="viewcode-back" href="../../_autosummary/mergeset.attribution.html#mergeset.attribution.identifiers_in">[docs]</a>
-</span><span data-line="63"><span class="k">def</span><span class="w"> </span><span class="nf">identifiers_in</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="64"><span class="w">    </span><span class="sd">"""Camel/Pascal-case identifiers named in the failure output.</span>
-</span><span data-line="65">
-</span><span data-line="66"><span class="sd">    &gt;&gt;&gt; identifiers_in('+ "pointColorSeeds": { "$ref": "AxisDirectionType" }')</span>
-</span><span data-line="67"><span class="sd">    ['pointColorSeeds', 'AxisDirectionType']</span>
-</span><span data-line="68"><span class="sd">    """</span>
-</span><span data-line="69">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">_IDENTIFIER</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span><span class="p">)))</span></div>
+</span><span data-line="83"><span class="k">def</span><span class="w"> </span><span class="nf">identifiers_in</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="84"><span class="w">    </span><span class="sd">"""Camel/Pascal-case identifiers named in the failure output.</span>
+</span><span data-line="85">
+</span><span data-line="86"><span class="sd">    &gt;&gt;&gt; identifiers_in('+ "pointColorSeeds": { "$ref": "AxisDirectionType" }')</span>
+</span><span data-line="87"><span class="sd">    ['pointColorSeeds', 'AxisDirectionType']</span>
+</span><span data-line="88"><span class="sd">    """</span>
+</span><span data-line="89">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">_IDENTIFIER</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span><span class="p">)))</span></div>
 
-</span><span data-line="70">
-</span><span data-line="71">
+</span><span data-line="90">
+</span><span data-line="91">
 <div class="viewcode-block" id="failure_text">
 <a class="viewcode-back" href="../../_autosummary/mergeset.attribution.html#mergeset.attribution.failure_text">[docs]</a>
-</span><span data-line="72"><span class="k">def</span><span class="w"> </span><span class="nf">failure_text</span><span class="p">(</span><span class="n">outcome</span><span class="p">:</span> <span class="n">ValidationOutcome</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="73"><span class="w">    </span><span class="sd">"""Everything a validation outcome said, as one blob to mine."""</span>
-</span><span data-line="74">    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-</span><span data-line="75">        <span class="p">[</span><span class="o">*</span><span class="n">outcome</span><span class="o">.</span><span class="n">failing_tests</span><span class="p">,</span> <span class="o">*</span><span class="n">outcome</span><span class="o">.</span><span class="n">failing_files</span><span class="p">,</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stdout_tail</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">]</span>
-</span><span data-line="76">    <span class="p">)</span></div>
+</span><span data-line="92"><span class="k">def</span><span class="w"> </span><span class="nf">failure_text</span><span class="p">(</span><span class="n">outcome</span><span class="p">:</span> <span class="n">ValidationOutcome</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="93"><span class="w">    </span><span class="sd">"""Everything a validation outcome said, as one blob to mine."""</span>
+</span><span data-line="94">    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+</span><span data-line="95">        <span class="p">[</span><span class="o">*</span><span class="n">outcome</span><span class="o">.</span><span class="n">failing_tests</span><span class="p">,</span> <span class="o">*</span><span class="n">outcome</span><span class="o">.</span><span class="n">failing_files</span><span class="p">,</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stdout_tail</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">]</span>
+</span><span data-line="96">    <span class="p">)</span></div>
 
-</span><span data-line="77">
-</span><span data-line="78">
+</span><span data-line="97">
+</span><span data-line="98">
 <div class="viewcode-block" id="suspects">
 <a class="viewcode-back" href="../../_autosummary/mergeset.attribution.html#mergeset.attribution.suspects">[docs]</a>
-</span><span data-line="79"><span class="k">def</span><span class="w"> </span><span class="nf">suspects</span><span class="p">(</span>
-</span><span data-line="80">    <span class="n">outcome</span><span class="p">:</span> <span class="n">ValidationOutcome</span><span class="p">,</span>
-</span><span data-line="81">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="82">    <span class="n">files_by_change</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
-</span><span data-line="83">    <span class="n">within</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">],</span>
-</span><span data-line="84">    <span class="n">diff_of</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">ChangeId</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="85"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ChangeSet</span><span class="p">:</span>
-</span><span data-line="86"><span class="w">    </span><span class="sd">"""Changes the failure points at, or an empty set when it points nowhere.</span>
-</span><span data-line="87">
-</span><span data-line="88"><span class="sd">    Args:</span>
-</span><span data-line="89"><span class="sd">        outcome: The failed validation, with whatever the runner printed.</span>
-</span><span data-line="90"><span class="sd">        files_by_change: Which files each change touched.</span>
-</span><span data-line="91"><span class="sd">        within: Only these changes are candidates (the set being evaluated).</span>
-</span><span data-line="92"><span class="sd">        diff_of: ``change id -&gt; its diff text``. Optional but valuable: it is</span>
-</span><span data-line="93"><span class="sd">            what enables identifier matching, the only signal that attributes a</span>
-</span><span data-line="94"><span class="sd">            failure to a change sharing no file with the failing test.</span>
-</span><span data-line="95">
-</span><span data-line="96"><span class="sd">    Returns:</span>
-</span><span data-line="97"><span class="sd">        A strict, non-empty subset of ``within``, or ``frozenset()`` when the</span>
-</span><span data-line="98"><span class="sd">        evidence is absent, useless, or implicates everything (in which case it</span>
-</span><span data-line="99"><span class="sd">        has told us nothing and blind shrinking is the honest fallback).</span>
-</span><span data-line="100">
-</span><span data-line="101"><span class="sd">    &gt;&gt;&gt; out = ValidationOutcome(ok=False, failing_tests=['tests/a.test.ts::x'])</span>
-</span><span data-line="102"><span class="sd">    &gt;&gt;&gt; set(suspects(out, files_by_change={'p1': ['tests/a.test.ts'], 'p2': ['b.ts']},</span>
-</span><span data-line="103"><span class="sd">    ...              within=['p1', 'p2']))</span>
-</span><span data-line="104"><span class="sd">    {'p1'}</span>
-</span><span data-line="105"><span class="sd">    """</span>
-</span><span data-line="106">    <span class="n">within</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">within</span><span class="p">)</span>
-</span><span data-line="107">    <span class="k">if</span> <span class="ow">not</span> <span class="n">within</span><span class="p">:</span>
-</span><span data-line="108">        <span class="k">return</span> <span class="nb">frozenset</span><span class="p">()</span>
-</span><span data-line="109">    <span class="n">text</span> <span class="o">=</span> <span class="n">failure_text</span><span class="p">(</span><span class="n">outcome</span><span class="p">)</span>
-</span><span data-line="110">    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-</span><span data-line="111">        <span class="k">return</span> <span class="nb">frozenset</span><span class="p">()</span>
-</span><span data-line="112">
-</span><span data-line="113">    <span class="n">by_path</span> <span class="o">=</span> <span class="n">_touching</span><span class="p">(</span><span class="n">paths_in</span><span class="p">(</span><span class="n">text</span><span class="p">),</span> <span class="n">files_by_change</span><span class="p">,</span> <span class="n">within</span><span class="p">)</span>
-</span><span data-line="114">    <span class="n">by_symbol</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="115">        <span class="n">_naming</span><span class="p">(</span><span class="n">identifiers_in</span><span class="p">(</span><span class="n">text</span><span class="p">),</span> <span class="n">diff_of</span><span class="p">,</span> <span class="n">within</span><span class="p">)</span> <span class="k">if</span> <span class="n">diff_of</span> <span class="k">else</span> <span class="nb">frozenset</span><span class="p">()</span>
-</span><span data-line="116">    <span class="p">)</span>
-</span><span data-line="117">
-</span><span data-line="118">    <span class="c1"># A symbol match is the stronger evidence -- it survives the case where the</span>
-</span><span data-line="119">    <span class="c1"># failing test belongs to an innocent change -- so when both fire, take the</span>
-</span><span data-line="120">    <span class="c1"># union rather than the intersection: dropping either risks losing the real</span>
-</span><span data-line="121">    <span class="c1"># culprit, and the cost of one extra suspect is one extra check.</span>
-</span><span data-line="122">    <span class="n">found</span> <span class="o">=</span> <span class="n">by_path</span> <span class="o">|</span> <span class="n">by_symbol</span>
-</span><span data-line="123">    <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span> <span class="ow">or</span> <span class="n">found</span> <span class="o">==</span> <span class="n">within</span><span class="p">:</span>
-</span><span data-line="124">        <span class="k">return</span> <span class="nb">frozenset</span><span class="p">()</span>
-</span><span data-line="125">    <span class="k">return</span> <span class="n">found</span></div>
+</span><span data-line="99"><span class="k">def</span><span class="w"> </span><span class="nf">suspects</span><span class="p">(</span>
+</span><span data-line="100">    <span class="n">outcome</span><span class="p">:</span> <span class="n">ValidationOutcome</span><span class="p">,</span>
+</span><span data-line="101">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="102">    <span class="n">files_by_change</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
+</span><span data-line="103">    <span class="n">within</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">],</span>
+</span><span data-line="104">    <span class="n">diff_of</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">ChangeId</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="105"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ChangeSet</span><span class="p">:</span>
+</span><span data-line="106"><span class="w">    </span><span class="sd">"""Changes the failure points at, or an empty set when it points nowhere.</span>
+</span><span data-line="107">
+</span><span data-line="108"><span class="sd">    Args:</span>
+</span><span data-line="109"><span class="sd">        outcome: The failed validation, with whatever the runner printed.</span>
+</span><span data-line="110"><span class="sd">        files_by_change: Which files each change touched.</span>
+</span><span data-line="111"><span class="sd">        within: Only these changes are candidates (the set being evaluated).</span>
+</span><span data-line="112"><span class="sd">        diff_of: ``change id -&gt; its diff text``. Optional but valuable: it is</span>
+</span><span data-line="113"><span class="sd">            what enables identifier matching, the only signal that attributes a</span>
+</span><span data-line="114"><span class="sd">            failure to a change sharing no file with the failing test.</span>
+</span><span data-line="115">
+</span><span data-line="116"><span class="sd">    Returns:</span>
+</span><span data-line="117"><span class="sd">        A strict, non-empty subset of ``within``, or ``frozenset()`` when the</span>
+</span><span data-line="118"><span class="sd">        evidence is absent, useless, or implicates everything (in which case it</span>
+</span><span data-line="119"><span class="sd">        has told us nothing and blind shrinking is the honest fallback).</span>
+</span><span data-line="120">
+</span><span data-line="121"><span class="sd">    &gt;&gt;&gt; out = ValidationOutcome(ok=False, failing_tests=['tests/a.test.ts::x'])</span>
+</span><span data-line="122"><span class="sd">    &gt;&gt;&gt; set(suspects(out, files_by_change={'p1': ['tests/a.test.ts'], 'p2': ['b.ts']},</span>
+</span><span data-line="123"><span class="sd">    ...              within=['p1', 'p2']))</span>
+</span><span data-line="124"><span class="sd">    {'p1'}</span>
+</span><span data-line="125"><span class="sd">    """</span>
+</span><span data-line="126">    <span class="n">within</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">within</span><span class="p">)</span>
+</span><span data-line="127">    <span class="k">if</span> <span class="ow">not</span> <span class="n">within</span><span class="p">:</span>
+</span><span data-line="128">        <span class="k">return</span> <span class="nb">frozenset</span><span class="p">()</span>
+</span><span data-line="129">    <span class="n">text</span> <span class="o">=</span> <span class="n">failure_text</span><span class="p">(</span><span class="n">outcome</span><span class="p">)</span>
+</span><span data-line="130">    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="131">        <span class="k">return</span> <span class="nb">frozenset</span><span class="p">()</span>
+</span><span data-line="132">
+</span><span data-line="133">    <span class="n">by_path</span> <span class="o">=</span> <span class="n">_touching</span><span class="p">(</span><span class="n">paths_in</span><span class="p">(</span><span class="n">text</span><span class="p">),</span> <span class="n">files_by_change</span><span class="p">,</span> <span class="n">within</span><span class="p">)</span>
+</span><span data-line="134">    <span class="n">by_symbol</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="135">        <span class="n">_naming</span><span class="p">(</span><span class="n">identifiers_in</span><span class="p">(</span><span class="n">text</span><span class="p">),</span> <span class="n">diff_of</span><span class="p">,</span> <span class="n">within</span><span class="p">)</span> <span class="k">if</span> <span class="n">diff_of</span> <span class="k">else</span> <span class="nb">frozenset</span><span class="p">()</span>
+</span><span data-line="136">    <span class="p">)</span>
+</span><span data-line="137">
+</span><span data-line="138">    <span class="c1"># A symbol match is the stronger evidence -- it survives the case where the</span>
+</span><span data-line="139">    <span class="c1"># failing test belongs to an innocent change -- so when both fire, take the</span>
+</span><span data-line="140">    <span class="c1"># union rather than the intersection: dropping either risks losing the real</span>
+</span><span data-line="141">    <span class="c1"># culprit, and the cost of one extra suspect is one extra check.</span>
+</span><span data-line="142">    <span class="n">found</span> <span class="o">=</span> <span class="n">by_path</span> <span class="o">|</span> <span class="n">by_symbol</span>
+</span><span data-line="143">    <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span> <span class="ow">or</span> <span class="n">found</span> <span class="o">==</span> <span class="n">within</span><span class="p">:</span>
+</span><span data-line="144">        <span class="k">return</span> <span class="nb">frozenset</span><span class="p">()</span>
+</span><span data-line="145">    <span class="k">return</span> <span class="n">found</span></div>
 
-</span><span data-line="126">
-</span><span data-line="127">
-</span><span data-line="128"><span class="k">def</span><span class="w"> </span><span class="nf">_touching</span><span class="p">(</span>
-</span><span data-line="129">    <span class="n">paths</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
-</span><span data-line="130">    <span class="n">files_by_change</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
-</span><span data-line="131">    <span class="n">within</span><span class="p">:</span> <span class="n">ChangeSet</span><span class="p">,</span>
-</span><span data-line="132"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ChangeSet</span><span class="p">:</span>
-</span><span data-line="133"><span class="w">    </span><span class="sd">"""Changes that touched any of ``paths`` (suffix match, so prefixes vary freely)."""</span>
-</span><span data-line="134">    <span class="n">hits</span><span class="p">:</span> <span class="n">Set</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-</span><span data-line="135">    <span class="k">for</span> <span class="n">change_id</span> <span class="ow">in</span> <span class="n">within</span><span class="p">:</span>
-</span><span data-line="136">        <span class="n">touched</span> <span class="o">=</span> <span class="n">files_by_change</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">change_id</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
-</span><span data-line="137">        <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">paths</span><span class="p">:</span>
-</span><span data-line="138">            <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
-</span><span data-line="139">                <span class="n">f</span> <span class="o">==</span> <span class="n">path</span> <span class="ow">or</span> <span class="n">f</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"/"</span> <span class="o">+</span> <span class="n">path</span><span class="p">)</span> <span class="ow">or</span> <span class="n">path</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"/"</span> <span class="o">+</span> <span class="n">f</span><span class="p">)</span>
-</span><span data-line="140">                <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">touched</span>
-</span><span data-line="141">            <span class="p">):</span>
-</span><span data-line="142">                <span class="n">hits</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">change_id</span><span class="p">)</span>
-</span><span data-line="143">                <span class="k">break</span>
-</span><span data-line="144">    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">hits</span><span class="p">)</span>
-</span><span data-line="145">
 </span><span data-line="146">
-</span><span data-line="147"><span class="k">def</span><span class="w"> </span><span class="nf">_naming</span><span class="p">(</span>
-</span><span data-line="148">    <span class="n">identifiers</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
-</span><span data-line="149">    <span class="n">diff_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ChangeId</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span>
-</span><span data-line="150">    <span class="n">within</span><span class="p">:</span> <span class="n">ChangeSet</span><span class="p">,</span>
-</span><span data-line="151"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ChangeSet</span><span class="p">:</span>
-</span><span data-line="152"><span class="w">    </span><span class="sd">"""Changes whose diff introduces an identifier the failure named.</span>
-</span><span data-line="153">
-</span><span data-line="154"><span class="sd">    Only *added* lines count. A change that merely mentions a symbol it did not</span>
-</span><span data-line="155"><span class="sd">    introduce is not the reason the symbol is suddenly a problem.</span>
-</span><span data-line="156"><span class="sd">    """</span>
-</span><span data-line="157">    <span class="k">if</span> <span class="ow">not</span> <span class="n">identifiers</span><span class="p">:</span>
-</span><span data-line="158">        <span class="k">return</span> <span class="nb">frozenset</span><span class="p">()</span>
-</span><span data-line="159">    <span class="n">wanted</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">identifiers</span><span class="p">)</span>
-</span><span data-line="160">    <span class="n">hits</span><span class="p">:</span> <span class="n">Set</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-</span><span data-line="161">    <span class="k">for</span> <span class="n">change_id</span> <span class="ow">in</span> <span class="n">within</span><span class="p">:</span>
-</span><span data-line="162">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="163">            <span class="n">diff</span> <span class="o">=</span> <span class="n">diff_of</span><span class="p">(</span><span class="n">change_id</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-</span><span data-line="164">        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># a diff we cannot read is not evidence either way</span>
-</span><span data-line="165">            <span class="k">continue</span>
-</span><span data-line="166">        <span class="n">added</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-</span><span data-line="167">            <span class="n">line</span>
-</span><span data-line="168">            <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">diff</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
-</span><span data-line="169">            <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"+"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"+++"</span><span class="p">)</span>
-</span><span data-line="170">        <span class="p">)</span>
-</span><span data-line="171">        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">symbol</span> <span class="ow">in</span> <span class="n">added</span> <span class="k">for</span> <span class="n">symbol</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">):</span>
-</span><span data-line="172">            <span class="n">hits</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">change_id</span><span class="p">)</span>
-</span><span data-line="173">    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">hits</span><span class="p">)</span>
-</span><span data-line="174">
-</span><span data-line="175">
+</span><span data-line="147">
+</span><span data-line="148"><span class="k">def</span><span class="w"> </span><span class="nf">_touching</span><span class="p">(</span>
+</span><span data-line="149">    <span class="n">paths</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+</span><span data-line="150">    <span class="n">files_by_change</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
+</span><span data-line="151">    <span class="n">within</span><span class="p">:</span> <span class="n">ChangeSet</span><span class="p">,</span>
+</span><span data-line="152"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ChangeSet</span><span class="p">:</span>
+</span><span data-line="153"><span class="w">    </span><span class="sd">"""Changes that touched any of ``paths`` (suffix match, so prefixes vary freely)."""</span>
+</span><span data-line="154">    <span class="n">hits</span><span class="p">:</span> <span class="n">Set</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+</span><span data-line="155">    <span class="k">for</span> <span class="n">change_id</span> <span class="ow">in</span> <span class="n">within</span><span class="p">:</span>
+</span><span data-line="156">        <span class="n">touched</span> <span class="o">=</span> <span class="n">files_by_change</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">change_id</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
+</span><span data-line="157">        <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">paths</span><span class="p">:</span>
+</span><span data-line="158">            <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
+</span><span data-line="159">                <span class="n">f</span> <span class="o">==</span> <span class="n">path</span> <span class="ow">or</span> <span class="n">f</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"/"</span> <span class="o">+</span> <span class="n">path</span><span class="p">)</span> <span class="ow">or</span> <span class="n">path</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"/"</span> <span class="o">+</span> <span class="n">f</span><span class="p">)</span>
+</span><span data-line="160">                <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">touched</span>
+</span><span data-line="161">            <span class="p">):</span>
+</span><span data-line="162">                <span class="n">hits</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">change_id</span><span class="p">)</span>
+</span><span data-line="163">                <span class="k">break</span>
+</span><span data-line="164">    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">hits</span><span class="p">)</span>
+</span><span data-line="165">
+</span><span data-line="166">
+</span><span data-line="167"><span class="k">def</span><span class="w"> </span><span class="nf">_naming</span><span class="p">(</span>
+</span><span data-line="168">    <span class="n">identifiers</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+</span><span data-line="169">    <span class="n">diff_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ChangeId</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span>
+</span><span data-line="170">    <span class="n">within</span><span class="p">:</span> <span class="n">ChangeSet</span><span class="p">,</span>
+</span><span data-line="171"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ChangeSet</span><span class="p">:</span>
+</span><span data-line="172"><span class="w">    </span><span class="sd">"""Changes whose diff introduces an identifier the failure named.</span>
+</span><span data-line="173">
+</span><span data-line="174"><span class="sd">    Only *added* lines count. A change that merely mentions a symbol it did not</span>
+</span><span data-line="175"><span class="sd">    introduce is not the reason the symbol is suddenly a problem.</span>
+</span><span data-line="176"><span class="sd">    """</span>
+</span><span data-line="177">    <span class="k">if</span> <span class="ow">not</span> <span class="n">identifiers</span><span class="p">:</span>
+</span><span data-line="178">        <span class="k">return</span> <span class="nb">frozenset</span><span class="p">()</span>
+</span><span data-line="179">    <span class="n">wanted</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">identifiers</span><span class="p">)</span>
+</span><span data-line="180">    <span class="n">hits</span><span class="p">:</span> <span class="n">Set</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+</span><span data-line="181">    <span class="k">for</span> <span class="n">change_id</span> <span class="ow">in</span> <span class="n">within</span><span class="p">:</span>
+</span><span data-line="182">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="183">            <span class="n">diff</span> <span class="o">=</span> <span class="n">diff_of</span><span class="p">(</span><span class="n">change_id</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+</span><span data-line="184">        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># a diff we cannot read is not evidence either way</span>
+</span><span data-line="185">            <span class="k">continue</span>
+</span><span data-line="186">        <span class="n">added</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+</span><span data-line="187">            <span class="n">line</span>
+</span><span data-line="188">            <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">diff</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
+</span><span data-line="189">            <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"+"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"+++"</span><span class="p">)</span>
+</span><span data-line="190">        <span class="p">)</span>
+</span><span data-line="191">        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">symbol</span> <span class="ow">in</span> <span class="n">added</span> <span class="k">for</span> <span class="n">symbol</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">):</span>
+</span><span data-line="192">            <span class="n">hits</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">change_id</span><span class="p">)</span>
+</span><span data-line="193">    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">hits</span><span class="p">)</span>
+</span><span data-line="194">
+</span><span data-line="195">
 <div class="viewcode-block" id="git_diff_reader">
 <a class="viewcode-back" href="../../_autosummary/mergeset.attribution.html#mergeset.attribution.git_diff_reader">[docs]</a>
-</span><span data-line="176"><span class="k">def</span><span class="w"> </span><span class="nf">git_diff_reader</span><span class="p">(</span><span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">heads</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]):</span>
-</span><span data-line="177"><span class="w">    </span><span class="sd">"""A ``diff_of`` for :func:`suspects`, reading (and caching) real git diffs."""</span>
-</span><span data-line="178">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.gitops</span><span class="w"> </span><span class="kn">import</span> <span class="n">git</span>
-</span><span data-line="179">
-</span><span data-line="180">    <span class="n">cache</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="181">
-</span><span data-line="182">    <span class="k">def</span><span class="w"> </span><span class="nf">diff_of</span><span class="p">(</span><span class="n">change_id</span><span class="p">:</span> <span class="n">ChangeId</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="183">        <span class="k">if</span> <span class="n">change_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">cache</span><span class="p">:</span>
-</span><span data-line="184">            <span class="n">head</span> <span class="o">=</span> <span class="n">heads</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">change_id</span><span class="p">)</span>
-</span><span data-line="185">            <span class="n">cache</span><span class="p">[</span><span class="n">change_id</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="186">                <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"diff"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">base</span><span class="si">}</span><span class="s2">...</span><span class="si">{</span><span class="n">head</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">stdout</span> <span class="k">if</span> <span class="n">head</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="187">            <span class="p">)</span>
-</span><span data-line="188">        <span class="k">return</span> <span class="n">cache</span><span class="p">[</span><span class="n">change_id</span><span class="p">]</span>
-</span><span data-line="189">
-</span><span data-line="190">    <span class="k">return</span> <span class="n">diff_of</span></div>
+</span><span data-line="196"><span class="k">def</span><span class="w"> </span><span class="nf">git_diff_reader</span><span class="p">(</span><span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">heads</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]):</span>
+</span><span data-line="197"><span class="w">    </span><span class="sd">"""A ``diff_of`` for :func:`suspects`, reading (and caching) real git diffs."""</span>
+</span><span data-line="198">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.gitops</span><span class="w"> </span><span class="kn">import</span> <span class="n">git</span>
+</span><span data-line="199">
+</span><span data-line="200">    <span class="n">cache</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="201">
+</span><span data-line="202">    <span class="k">def</span><span class="w"> </span><span class="nf">diff_of</span><span class="p">(</span><span class="n">change_id</span><span class="p">:</span> <span class="n">ChangeId</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="203">        <span class="k">if</span> <span class="n">change_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">cache</span><span class="p">:</span>
+</span><span data-line="204">            <span class="n">head</span> <span class="o">=</span> <span class="n">heads</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">change_id</span><span class="p">)</span>
+</span><span data-line="205">            <span class="n">cache</span><span class="p">[</span><span class="n">change_id</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="206">                <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"diff"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">base</span><span class="si">}</span><span class="s2">...</span><span class="si">{</span><span class="n">head</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">stdout</span> <span class="k">if</span> <span class="n">head</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="207">            <span class="p">)</span>
+</span><span data-line="208">        <span class="k">return</span> <span class="n">cache</span><span class="p">[</span><span class="n">change_id</span><span class="p">]</span>
+</span><span data-line="209">
+</span><span data-line="210">    <span class="k">return</span> <span class="n">diff_of</span></div>
+
+</span><span data-line="211">
+</span><span data-line="212">
+</span><span data-line="213"><span class="c1"># --- the direction of a conflict (ADR 0046) ---------------------------------</span>
+</span><span data-line="214">
+</span><span data-line="215">
+<div class="viewcode-block" id="Direction">
+<a class="viewcode-back" href="../../_autosummary/mergeset.attribution.html#mergeset.attribution.Direction">[docs]</a>
+</span><span data-line="216"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="217"><span class="k">class</span><span class="w"> </span><span class="nc">Direction</span><span class="p">:</span>
+</span><span data-line="218"><span class="w">    </span><span class="sd">"""A conflict whose failing test belongs to one of its changes.</span>
+</span><span data-line="219">
+</span><span data-line="220"><span class="sd">    ``owner``'s tests (``tests``, in its oracle delta) fail on ``others``'</span>
+</span><span data-line="221"><span class="sd">    code. ``on_others`` and ``on_base`` say what the owner's tests did on</span>
+</span><span data-line="222"><span class="sd">    base+others and on the base, without the owner's code (``None``: not run).</span>
+</span><span data-line="223">
+</span><span data-line="224"><span class="sd">    &gt;&gt;&gt; d = Direction('a', frozenset('b'), ('tests/test_a.py',), on_others=False, on_base=True)</span>
+</span><span data-line="225"><span class="sd">    &gt;&gt;&gt; d.finding</span>
+</span><span data-line="226"><span class="sd">    'breaks'</span>
+</span><span data-line="227"><span class="sd">    &gt;&gt;&gt; print(d.reading)</span>
+</span><span data-line="228"><span class="sd">    a's test fails on b's code: it passes on the base and fails on base+b, so b changes what it checks. An interaction to decide, not a verdict on who is wrong.</span>
+</span><span data-line="229"><span class="sd">    """</span>
+</span><span data-line="230">
+</span><span data-line="231">    <span class="n">owner</span><span class="p">:</span> <span class="n">ChangeId</span>
+</span><span data-line="232">    <span class="n">others</span><span class="p">:</span> <span class="n">ChangeSet</span>
+</span><span data-line="233">    <span class="n">tests</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+</span><span data-line="234">    <span class="n">on_others</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="235">    <span class="n">on_base</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="236">
+</span><span data-line="237">    <span class="nd">@property</span>
+</span><span data-line="238">    <span class="k">def</span><span class="w"> </span><span class="nf">finding</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="239"><span class="w">        </span><span class="sd">"""``'breaks'``, ``'meet'``, ``'needs-owner'`` or ``'unprobed'``.</span>
+</span><span data-line="240">
+</span><span data-line="241"><span class="sd">        - ``breaks``: the test passes on the base and fails on the others'</span>
+</span><span data-line="242"><span class="sd">          code alone: the others change what it checks.</span>
+</span><span data-line="243"><span class="sd">        - ``meet``: it passes on the others' code alone, so it fails only</span>
+</span><span data-line="244"><span class="sd">          where the owner's code and theirs meet.</span>
+</span><span data-line="245"><span class="sd">        - ``needs-owner``: it fails on the base too (it tests the owner's new</span>
+</span><span data-line="246"><span class="sd">          code), so base+others cannot say whether they break it.</span>
+</span><span data-line="247"><span class="sd">        """</span>
+</span><span data-line="248">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">on_others</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="249">            <span class="k">return</span> <span class="s2">"unprobed"</span>
+</span><span data-line="250">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">on_others</span><span class="p">:</span>
+</span><span data-line="251">            <span class="k">return</span> <span class="s2">"meet"</span>
+</span><span data-line="252">        <span class="k">return</span> <span class="s2">"breaks"</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">on_base</span> <span class="k">else</span> <span class="s2">"needs-owner"</span>
+</span><span data-line="253">
+</span><span data-line="254">    <span class="nd">@property</span>
+</span><span data-line="255">    <span class="k">def</span><span class="w"> </span><span class="nf">reading</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="256"><span class="w">        </span><span class="sd">"""The finding, as one sentence a report can print."""</span>
+</span><span data-line="257">        <span class="n">a</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">owner</span>
+</span><span data-line="258">        <span class="n">b</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">others</span><span class="p">))</span>
+</span><span data-line="259">        <span class="n">said</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="260">            <span class="s2">"breaks"</span><span class="p">:</span> <span class="p">(</span>
+</span><span data-line="261">                <span class="sa">f</span><span class="s2">"it passes on the base and fails on base+</span><span class="si">{</span><span class="n">b</span><span class="si">}</span><span class="s2">, so </span><span class="si">{</span><span class="n">b</span><span class="si">}</span><span class="s2"> changes "</span>
+</span><span data-line="262">                <span class="s2">"what it checks"</span>
+</span><span data-line="263">            <span class="p">),</span>
+</span><span data-line="264">            <span class="s2">"meet"</span><span class="p">:</span> <span class="p">(</span>
+</span><span data-line="265">                <span class="sa">f</span><span class="s2">"it passes on </span><span class="si">{</span><span class="n">b</span><span class="si">}</span><span class="s2">'s code without </span><span class="si">{</span><span class="n">a</span><span class="si">}</span><span class="s2">'s, so it fails only where "</span>
+</span><span data-line="266">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">a</span><span class="si">}</span><span class="s2">'s code and </span><span class="si">{</span><span class="n">b</span><span class="si">}</span><span class="s2">'s meet"</span>
+</span><span data-line="267">            <span class="p">),</span>
+</span><span data-line="268">            <span class="s2">"needs-owner"</span><span class="p">:</span> <span class="p">(</span>
+</span><span data-line="269">                <span class="sa">f</span><span class="s2">"it fails on the base too (it needs </span><span class="si">{</span><span class="n">a</span><span class="si">}</span><span class="s2">'s own code), so "</span>
+</span><span data-line="270">                <span class="sa">f</span><span class="s2">"base+</span><span class="si">{</span><span class="n">b</span><span class="si">}</span><span class="s2"> cannot say on its own whether </span><span class="si">{</span><span class="n">b</span><span class="si">}</span><span class="s2"> breaks it"</span>
+</span><span data-line="271">            <span class="p">),</span>
+</span><span data-line="272">            <span class="s2">"unprobed"</span><span class="p">:</span> <span class="s2">"not probed further"</span><span class="p">,</span>
+</span><span data-line="273">        <span class="p">}[</span><span class="bp">self</span><span class="o">.</span><span class="n">finding</span><span class="p">]</span>
+</span><span data-line="274">        <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="275">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">a</span><span class="si">}</span><span class="s2">'s test fails on </span><span class="si">{</span><span class="n">b</span><span class="si">}</span><span class="s2">'s code: </span><span class="si">{</span><span class="n">said</span><span class="si">}</span><span class="s2">. "</span>
+</span><span data-line="276">            <span class="s2">"An interaction to decide, not a verdict on who is wrong."</span>
+</span><span data-line="277">        <span class="p">)</span>
+</span><span data-line="278">
+<div class="viewcode-block" id="Direction.to_jdict">
+<a class="viewcode-back" href="../../_autosummary/mergeset.attribution.html#mergeset.attribution.Direction.to_jdict">[docs]</a>
+</span><span data-line="279">    <span class="k">def</span><span class="w"> </span><span class="nf">to_jdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="280"><span class="w">        </span><span class="sd">"""JSON-able view."""</span>
+</span><span data-line="281">        <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="282">            <span class="s2">"owner"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">owner</span><span class="p">,</span>
+</span><span data-line="283">            <span class="s2">"others"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">others</span><span class="p">),</span>
+</span><span data-line="284">            <span class="s2">"tests"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tests</span><span class="p">),</span>
+</span><span data-line="285">            <span class="s2">"on_others"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">on_others</span><span class="p">,</span>
+</span><span data-line="286">            <span class="s2">"on_base"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">on_base</span><span class="p">,</span>
+</span><span data-line="287">            <span class="s2">"finding"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">finding</span><span class="p">,</span>
+</span><span data-line="288">            <span class="s2">"reading"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">reading</span><span class="p">,</span>
+</span><span data-line="289">        <span class="p">}</span></div>
+</div>
+
+</span><span data-line="290">
+</span><span data-line="291">
+<div class="viewcode-block" id="direction_of">
+<a class="viewcode-back" href="../../_autosummary/mergeset.attribution.html#mergeset.attribution.direction_of">[docs]</a>
+</span><span data-line="292"><span class="k">def</span><span class="w"> </span><span class="nf">direction_of</span><span class="p">(</span>
+</span><span data-line="293">    <span class="n">conflict</span><span class="p">:</span> <span class="n">ChangeSet</span><span class="p">,</span>
+</span><span data-line="294">    <span class="n">outcome</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ValidationOutcome</span><span class="p">],</span>
+</span><span data-line="295">    <span class="n">own_tests</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
+</span><span data-line="296"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Direction</span><span class="p">]:</span>
+</span><span data-line="297"><span class="w">    </span><span class="sd">"""The direction of ``conflict``, when its failing tests belong to one change.</span>
+</span><span data-line="298">
+</span><span data-line="299"><span class="sd">    ``own_tests``: change id -&gt; the test files whose merged version is that</span>
+</span><span data-line="300"><span class="sd">    change's (:attr:`mergeset.oracle_delta.OracleDelta.own_tests`). ``None``</span>
+</span><span data-line="301"><span class="sd">    when the conflict has one change, the failure names no file, or the failing</span>
+</span><span data-line="302"><span class="sd">    files belong to no change or to several.</span>
+</span><span data-line="303">
+</span><span data-line="304"><span class="sd">    &gt;&gt;&gt; out = ValidationOutcome(False, failing_tests=['tests/test_a.py::test_x'])</span>
+</span><span data-line="305"><span class="sd">    &gt;&gt;&gt; direction_of(frozenset('ab'), out, {'a': ['tests/test_a.py'], 'b': []}).owner</span>
+</span><span data-line="306"><span class="sd">    'a'</span>
+</span><span data-line="307"><span class="sd">    &gt;&gt;&gt; direction_of(frozenset('ab'), out, {'a': [], 'b': []}) is None</span>
+</span><span data-line="308"><span class="sd">    True</span>
+</span><span data-line="309"><span class="sd">    """</span>
+</span><span data-line="310">    <span class="k">if</span> <span class="n">outcome</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">conflict</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+</span><span data-line="311">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="312">    <span class="n">named</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="313">        <span class="o">*</span><span class="n">outcome</span><span class="o">.</span><span class="n">failing_files</span><span class="p">,</span>
+</span><span data-line="314">        <span class="o">*</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"::"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">outcome</span><span class="o">.</span><span class="n">failing_tests</span><span class="p">),</span>
+</span><span data-line="315">    <span class="p">]</span>
+</span><span data-line="316">    <span class="n">hits</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="317">        <span class="n">cid</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span>
+</span><span data-line="318">            <span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">own_tests</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cid</span><span class="p">,</span> <span class="p">())</span> <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">_same_path</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">named</span><span class="p">)</span>
+</span><span data-line="319">        <span class="p">)</span>
+</span><span data-line="320">        <span class="k">for</span> <span class="n">cid</span> <span class="ow">in</span> <span class="n">conflict</span>
+</span><span data-line="321">    <span class="p">}</span>
+</span><span data-line="322">    <span class="n">owners</span> <span class="o">=</span> <span class="p">[</span><span class="n">cid</span> <span class="k">for</span> <span class="n">cid</span><span class="p">,</span> <span class="n">tests</span> <span class="ow">in</span> <span class="n">hits</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">tests</span><span class="p">]</span>
+</span><span data-line="323">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">owners</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+</span><span data-line="324">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="325">    <span class="n">owner</span> <span class="o">=</span> <span class="n">owners</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="326">    <span class="k">return</span> <span class="n">Direction</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">conflict</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="n">owner</span><span class="p">},</span> <span class="n">hits</span><span class="p">[</span><span class="n">owner</span><span class="p">])</span></div>
+
+</span><span data-line="327">
+</span><span data-line="328">
+<div class="viewcode-block" id="probe_direction">
+<a class="viewcode-back" href="../../_autosummary/mergeset.attribution.html#mergeset.attribution.probe_direction">[docs]</a>
+</span><span data-line="329"><span class="k">def</span><span class="w"> </span><span class="nf">probe_direction</span><span class="p">(</span>
+</span><span data-line="330">    <span class="n">direction</span><span class="p">:</span> <span class="n">Direction</span><span class="p">,</span>
+</span><span data-line="331">    <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Sequence</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">]],</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ValidationOutcome</span><span class="p">]],</span>
+</span><span data-line="332"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Direction</span><span class="p">:</span>
+</span><span data-line="333"><span class="w">    </span><span class="sd">"""``direction`` with the owner's tests run on base+others and on the base.</span>
+</span><span data-line="334">
+</span><span data-line="335"><span class="sd">    ``run(change ids)`` merges those changes onto the base, puts the owner's</span>
+</span><span data-line="336"><span class="sd">    version of its tests in the tree, and runs them (``None``: could not run).</span>
+</span><span data-line="337">
+</span><span data-line="338"><span class="sd">    &gt;&gt;&gt; d = Direction('a', frozenset('b'), ('tests/test_a.py',))</span>
+</span><span data-line="339"><span class="sd">    &gt;&gt;&gt; probe_direction(d, lambda ids: ValidationOutcome(ok=not ids)).finding</span>
+</span><span data-line="340"><span class="sd">    'breaks'</span>
+</span><span data-line="341"><span class="sd">    """</span>
+</span><span data-line="342">
+</span><span data-line="343">    <span class="k">def</span><span class="w"> </span><span class="nf">passed</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]:</span>
+</span><span data-line="344">        <span class="n">outcome</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>
+</span><span data-line="345">        <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">outcome</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">outcome</span><span class="o">.</span><span class="n">ok</span>
+</span><span data-line="346">
+</span><span data-line="347">    <span class="n">on_others</span> <span class="o">=</span> <span class="n">passed</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">direction</span><span class="o">.</span><span class="n">others</span><span class="p">))</span>
+</span><span data-line="348">    <span class="n">on_base</span> <span class="o">=</span> <span class="n">passed</span><span class="p">([])</span> <span class="k">if</span> <span class="n">on_others</span> <span class="ow">is</span> <span class="kc">False</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="349">    <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">on_others</span><span class="o">=</span><span class="n">on_others</span><span class="p">,</span> <span class="n">on_base</span><span class="o">=</span><span class="n">on_base</span><span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -363,7 +535,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=eb4c61eb"></script>
+      <script src="../../_static/documentation_options.js?v=4f34e5f2"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

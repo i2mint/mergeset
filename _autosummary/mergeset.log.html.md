@@ -13,6 +13,12 @@ makes another change work, and flaky tests break it outright. Violations are
 detected and reported ([`EvaluationLog.monotonicity_violations()`](#mergeset.log.EvaluationLog.monotonicity_violations)) instead of
 being silently trusted.
 
+The oracle is not fixed either: a change can edit or remove tests, and a subset
+that leaves it out is judged by the base’s stronger version. So a PASS is never
+inferred for a subset that leaves out a change that rewrites the oracle
+(`rewrites_oracle`, ADR 0044). FAIL still propagates upwards: when that is
+wrong it costs a plan, never a safe-looking answer.
+
 A row is an answer about *commits*, not about ids. Once the log is pinned
 ([`EvaluationLog.pin()`](#mergeset.log.EvaluationLog.pin)) to the base and the head of each change in play,
 only rows evaluated against those same commits count — rows about an older head
@@ -28,15 +34,15 @@ not matched (i2mint/mergeset#32).
 
 ### Classes
 
-| [`EvaluationLog`](#mergeset.log.EvaluationLog)([store, pins, trust_unpinned])   | Append-only record of evaluations, plus the monotone closure over it.                                 |
-|-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
-| [`JsonlLines`](#mergeset.log.JsonlLines)(path)                               | Append-only sequence of JSON objects backed by one file.                                              |
-| [`Known`](#mergeset.log.Known)(verdict[, exact, witness])               | What the log already knows about a set, without re-evaluating it.                                     |
-| [`MemoryLines`](#mergeset.log.MemoryLines)([iterable])                        | In-memory stand-in for [`JsonlLines`](#mergeset.log.JsonlLines) (tests, dry runs). |
-| [`Pins`](#mergeset.log.Pins)(base, heads[, validator, resolver])       | What a question is about: the base, each change's head sha, the validator.                            |
-| [`StoreLines`](#mergeset.log.StoreLines)(store, key)                         | Lines backed by one key of a `MutableMapping` — the non-file backend.                                 |
+| [`EvaluationLog`](#mergeset.log.EvaluationLog)([store, pins, trust_unpinned, ...])   | Append-only record of evaluations, plus the monotone closure over it.                                 |
+|------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| [`JsonlLines`](#mergeset.log.JsonlLines)(path)                                    | Append-only sequence of JSON objects backed by one file.                                              |
+| [`Known`](#mergeset.log.Known)(verdict[, exact, witness])                    | What the log already knows about a set, without re-evaluating it.                                     |
+| [`MemoryLines`](#mergeset.log.MemoryLines)([iterable])                             | In-memory stand-in for [`JsonlLines`](#mergeset.log.JsonlLines) (tests, dry runs). |
+| [`Pins`](#mergeset.log.Pins)(base, heads[, validator, resolver])            | What a question is about: the base, each change's head sha, the validator.                            |
+| [`StoreLines`](#mergeset.log.StoreLines)(store, key)                              | Lines backed by one key of a `MutableMapping` — the non-file backend.                                 |
 
-### *class* mergeset.log.EvaluationLog(store=None, , pins=None, trust_unpinned=False)
+### *class* mergeset.log.EvaluationLog(store=None, , pins=None, trust_unpinned=False, rewrites_oracle=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -74,6 +80,16 @@ True
 'fail'
 >>> log.known(frozenset({'a', 'c'})).verdict is None
 True
+```
+
+A subset that leaves out a change which edits or removes tests is judged
+by the base’s version of them, so its PASS is not inferred:
+
+```pycon
+>>> log = EvaluationLog(MemoryLines(), rewrites_oracle={'c'})
+>>> _ = log.record(Evaluation(frozenset({'b', 'c'}), Verdict.PASS))
+>>> log.known(frozenset({'b'})).verdict is None, log.known(frozenset({'c'})).verdict.value
+(True, 'pass')
 ```
 
 #### caching(evaluate, , infer_pass=True)
@@ -118,7 +134,10 @@ What we know about `subset` without evaluating it.
 
 Exact hits win; otherwise the monotone closure decides, preferring the
 cheapest witness (the largest passing superset, the smallest failing
-subset).
+subset). A passing superset is a witness only when every change it
+holds beyond `subset` leaves the oracle alone: leaving out a change
+that edits or removes tests brings back the base’s version of them,
+which `good` was never judged by (ADR 0044).
 
 * **Return type:**
   [`Known`](#mergeset.log.Known)
@@ -149,8 +168,34 @@ A non-empty result means the downward-closure assumption broke here:
 a flaky test, a non-deterministic build, or a change that *fixes*
 another. Reported, never silently smoothed over.
 
+A pair whose difference holds a change that rewrote the tests the
+smaller set failed is not one: the two sets were judged by different
+tests. See [`oracle_rewrite_pairs()`](#mergeset.log.EvaluationLog.oracle_rewrite_pairs). A rewrite of other tests
+explains nothing, and the pair is still reported.
+
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]
+
+#### oracle_rewrite_pairs()
+
+`(good, bad, rewriters)`: a subset failed, a superset passed, and
+the superset adds changes that edit or remove tests.
+
+Not a monotonicity violation: the superset was judged by the rewritten
+tests, the subset by the base’s. Either the added change fixes the
+subset, or its rewrite hides what the subset fails. The oracle guard
+(ADR 0045) is what tells them apart.
+
+```pycon
+>>> log = EvaluationLog(MemoryLines(), rewrites_oracle={'c'})
+>>> _ = log.record(Evaluation(frozenset('b'), Verdict.FAIL))
+>>> _ = log.record(Evaluation(frozenset('bc'), Verdict.PASS))
+>>> log.monotonicity_violations(), [set_key(r) for *_, r in log.oracle_rewrite_pairs()]
+([], [('c',)])
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]
 
 #### *property* other_resolver *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[Evaluation](mergeset.base.html.md#mergeset.base.Evaluation)]*
 
@@ -169,7 +214,7 @@ Usually a tier or `--validate-command` whose command was edited.
 
 Sets recorded as good, largest first.
 
-#### pin(, base, heads, validator=None, resolver=None)
+#### pin(, base, heads, validator=None, resolver=None, rewrites_oracle=None)
 
 Scope *this* log to `base`, these heads and `validator`; returns `self`.
 
@@ -178,6 +223,10 @@ Scope *this* log to `base`, these heads and `validator`; returns `self`.
 commits alone. `resolver` is how their sets are merged
 ([`mergeset.oracle.resolver_fingerprint_of()`](mergeset.oracle.html.md#mergeset.oracle.resolver_fingerprint_of)): rows whose outcome a
 different resolver decided stop counting; `None` ignores it.
+`rewrites_oracle`: the changes in play that edit or remove tests,
+as ids or as `{id: rewritten paths}`
+([`mergeset.oracle_delta.rewritten_paths()`](mergeset.oracle_delta.html.md#mergeset.oracle_delta.rewritten_paths)); a fact about these
+heads, so it is given with them. `None` keeps the current set.
 
 [`pinned()`](#mergeset.log.EvaluationLog.pinned) is the same without changing this object.
 
@@ -201,7 +250,7 @@ rows stay in the store and in [`rows`](#mergeset.log.EvaluationLog.rows), and ar
 * **Return type:**
   [`EvaluationLog`](#mergeset.log.EvaluationLog)
 
-#### pinned(, base, heads, validator=None, resolver=None, trust_unpinned=None)
+#### pinned(, base, heads, validator=None, resolver=None, trust_unpinned=None, rewrites_oracle=None)
 
 A view of this log scoped to `base`, these heads and `validator`.
 

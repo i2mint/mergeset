@@ -1,0 +1,33 @@
+mergeset.oracle\_delta
+======================
+
+.. automodule:: mergeset.oracle_delta
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      Classifier
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      blamed_paths
+      default_oracle_classifier
+      focused
+      git_oracle_deltas
+      guard_paths
+      oracle_delta
+      overlay
+      rewriters
+      rewritten_paths
+      run_overlaid
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      OracleDelta
+   

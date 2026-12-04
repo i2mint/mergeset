@@ -8,9 +8,17 @@ mergeset.attribution
 
    .. autosummary::
    
+      direction_of
       failure_text
       git_diff_reader
       identifiers_in
       paths_in
+      probe_direction
       suspects
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Direction
    

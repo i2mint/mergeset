@@ -16,6 +16,9 @@ mergeset.analysis
    
       analyze
       base_failure_of
+      direct_conflicts
+      guard_unguarded
+      note_oracle_rewrites
       unmatched_log_notes
    
    .. rubric:: Classes

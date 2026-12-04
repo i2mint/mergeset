@@ -28,6 +28,7 @@ mergeset.base
       Evaluation
       Evaluator
       MergeOutcome
+      OracleGuard
       Stage
       StageRun
       ValidationOutcome
