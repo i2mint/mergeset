@@ -145,7 +145,7 @@ data-aria-dark="Switch to auto color mode">
 <h1>mergeset<a class="headerlink" href="#mergeset" title="Link to this heading">#</a></h1>
 <p>Which of these branches can be merged together?</p>
 <p>Given a base commit and <em>n</em> candidate <strong>changes</strong> — commits, branches, pull requests, stacks of them — <code class="docutils literal notranslate"><span class="pre">mergeset</span></code> finds the <strong>maximal sets</strong> that merge cleanly and still pass validation, and the minimal <strong>conflicts</strong> that stop the rest. It merges everything and validates once; only when that fails does it search, at as few test runs as it can.</p>
-<p><strong><a class="reference external" href="https://raw.githack.com/i2mint/mergeset/main/docs/explainer/index.html">See how it works, in pictures →</a></strong> the mechanisms, the dependency situations it handles, and the integration modes built on it (<a class="reference external" href="https://github.com/i2mint/mergeset/blob/HEAD/docs/explainer/index.html"><span class="xref myst">source</span></a>).</p>
+<p><strong><a class="reference external" href="https://i2mint.github.io/mergeset/explainer/">See how it works, in pictures →</a></strong> the mechanisms, the dependency situations it handles, and the integration modes built on it (<a class="reference external" href="https://github.com/i2mint/mergeset/blob/HEAD/docs/explainer/index.html"><span class="xref myst">source</span></a>).</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pip<span class="w"> </span>install<span class="w"> </span>mergeset
 </span><span data-line="2">python<span class="w"> </span>-m<span class="w"> </span>mergeset<span class="w"> </span>branches<span class="w"> </span>feat-a<span class="w"> </span>feat-b<span class="w"> </span>feat-c<span class="w"> </span>--base<span class="w"> </span>main
 </span></pre></div>
@@ -231,7 +231,9 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="2">
 </span><span data-line="3"><span class="n">refs</span> <span class="o">=</span> <span class="n">declared_dependencies</span><span class="p">(</span><span class="n">pr_body</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="s2">"owner/app"</span><span class="p">)</span>
 </span><span data-line="4"><span class="n">report</span> <span class="o">=</span> <span class="n">check_dependencies</span><span class="p">(</span><span class="n">refs</span><span class="p">,</span> <span class="n">change</span><span class="o">=</span><span class="s2">"owner/app#5"</span><span class="p">)</span>
-</span><span data-line="5"><span class="n">order</span> <span class="o">=</span> <span class="n">landing_order</span><span class="p">({</span><span class="n">ChangeRef</span><span class="p">(</span><span class="s2">"owner/app"</span><span class="p">,</span> <span class="mi">5</span><span class="p">):</span> <span class="n">refs</span><span class="p">})</span>   <span class="c1"># each change after what it needs</span>
+</span><span data-line="5"><span class="n">order</span> <span class="o">=</span> <span class="n">landing_order</span><span class="p">(</span>
+</span><span data-line="6">    <span class="p">{</span><span class="n">ChangeRef</span><span class="p">(</span><span class="s2">"owner/app"</span><span class="p">,</span> <span class="mi">5</span><span class="p">):</span> <span class="n">refs</span><span class="p">}</span>
+</span><span data-line="7"><span class="p">)</span>  <span class="c1"># each change after what it needs</span>
 </span></pre></div>
 </div>
 <p>Each dependency is <strong>ready</strong>, <strong>waiting</strong> (open, or landed and not yet released: time fixes it), <strong>blocked</strong> (closed without landing: a person re-points or removes the line) or <strong>unknown</strong> (its state could not be read, never taken as ready). Where the state and the release come from are two keyword arguments: <code class="docutils literal notranslate"><span class="pre">state_of=</span></code> (default: <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">view</span></code>) and <code class="docutils literal notranslate"><span class="pre">released=</span></code> (default: the repository’s newest tag, by commit date, contains the merge commit; no tags means the repository makes no releases). Two cases a tag cannot tell, and <code class="docutils literal notranslate"><span class="pre">tag_release</span></code> says so rather than guess: a repository whose newest tag is much older than the merge (it publishes to a registry without tagging) makes the dependency unknown, and a repository of several packages tagged per package (<code class="docutils literal notranslate"><span class="pre">name&#64;1.2.3</span></code>) reads any package’s later release as this one’s. Both want a <code class="docutils literal notranslate"><span class="pre">released=</span></code> that asks the registry for the package’s version. A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a <code class="docutils literal notranslate"><span class="pre">Depends-On</span></code> line that cannot be read is never taken as no line.</p>
@@ -394,7 +396,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 <section id="reading-further">
 <h2>Reading further<a class="headerlink" href="#reading-further" title="Link to this heading">#</a></h2>
-<p><a class="reference external" href="https://raw.githack.com/i2mint/mergeset/main/docs/explainer/index.html">The explainer</a> draws the mechanisms and modes. <a class="reference external" href="https://github.com/i2mint/mergeset/blob/HEAD/docs/adr/README.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">docs/adr/</span></code></span></a> records every non-obvious design choice and why — one numbered ADR per decision, with an index. <a class="reference external" href="https://github.com/i2mint/mergeset/blob/HEAD/docs/RESEARCH.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">docs/RESEARCH.md</span></code></span></a> covers the MUS/MSS literature this is built on, the merge-queue prior art, and what was deliberately not depended on.</p>
+<p><a class="reference external" href="https://i2mint.github.io/mergeset/explainer/">The explainer</a> draws the mechanisms and modes. <a class="reference external" href="https://github.com/i2mint/mergeset/blob/HEAD/docs/adr/README.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">docs/adr/</span></code></span></a> records every non-obvious design choice and why — one numbered ADR per decision, with an index. <a class="reference external" href="https://github.com/i2mint/mergeset/blob/HEAD/docs/RESEARCH.md"><span class="xref myst"><code class="docutils literal notranslate"><span class="pre">docs/RESEARCH.md</span></code></span></a> covers the MUS/MSS literature this is built on, the merge-queue prior art, and what was deliberately not depended on.</p>
 </section>
 <section id="references">
 <h2>References<a class="headerlink" href="#references" title="Link to this heading">#</a></h2>
@@ -421,7 +423,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-03 19:42 UTC from <a href="https://github.com/i2mint/mergeset/commit/d0d40a4782b40ebb01086ed8c89242c7569328dc">d0d40a4</a> (main) · mergeset 0.0.45 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-04 11:42 UTC from <a href="https://github.com/i2mint/mergeset/commit/695d93e508288505429a22e0bf2ac4cce938cc7a">695d93e</a> (main) · mergeset 0.0.46 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -456,7 +458,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=dcb4eb81"></script>
+      <script src="_static/documentation_options.js?v=eb4c61eb"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

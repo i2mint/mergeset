@@ -6,7 +6,7 @@ Which of these branches can be merged together?
 
 Given a base commit and *n* candidate **changes** — commits, branches, pull requests, stacks of them — `mergeset` finds the **maximal sets** that merge cleanly and still pass validation, and the minimal **conflicts** that stop the rest. It merges everything and validates once; only when that fails does it search, at as few test runs as it can.
 
-**[See how it works, in pictures →](https://raw.githack.com/i2mint/mergeset/main/docs/explainer/index.html)** the mechanisms, the dependency situations it handles, and the integration modes built on it ([source]()).
+**[See how it works, in pictures →](https://i2mint.github.io/mergeset/explainer/)** the mechanisms, the dependency situations it handles, and the integration modes built on it ([source]()).
 
 ```bash
 pip install mergeset
@@ -84,7 +84,9 @@ from mergeset import ChangeRef, check_dependencies, declared_dependencies, landi
 
 refs = declared_dependencies(pr_body, repo="owner/app")
 report = check_dependencies(refs, change="owner/app#5")
-order = landing_order({ChangeRef("owner/app", 5): refs})   # each change after what it needs
+order = landing_order(
+    {ChangeRef("owner/app", 5): refs}
+)  # each change after what it needs
 ```
 
 Each dependency is **ready**, **waiting** (open, or landed and not yet released: time fixes it), **blocked** (closed without landing: a person re-points or removes the line) or **unknown** (its state could not be read, never taken as ready). Where the state and the release come from are two keyword arguments: `state_of=` (default: `gh pr view`) and `released=` (default: the repository’s newest tag, by commit date, contains the merge commit; no tags means the repository makes no releases). Two cases a tag cannot tell, and `tag_release` says so rather than guess: a repository whose newest tag is much older than the merge (it publishes to a registry without tagging) makes the dependency unknown, and a repository of several packages tagged per package (`name@1.2.3`) reads any package’s later release as this one’s. Both want a `released=` that asks the registry for the package’s version. A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a `Depends-On` line that cannot be read is never taken as no line.
@@ -245,7 +247,7 @@ With `--validate-command`, give one template. In the library: `analyze(..., narr
 
 ## Reading further
 
-[The explainer](https://raw.githack.com/i2mint/mergeset/main/docs/explainer/index.html) draws the mechanisms and modes. [`docs/adr/`]() records every non-obvious design choice and why — one numbered ADR per decision, with an index. [`docs/RESEARCH.md`]() covers the MUS/MSS literature this is built on, the merge-queue prior art, and what was deliberately not depended on.
+[The explainer](https://i2mint.github.io/mergeset/explainer/) draws the mechanisms and modes. [`docs/adr/`]() records every non-obvious design choice and why — one numbered ADR per decision, with an index. [`docs/RESEARCH.md`]() covers the MUS/MSS literature this is built on, the merge-queue prior art, and what was deliberately not depended on.
 
 ## References
 

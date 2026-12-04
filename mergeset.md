@@ -1,4 +1,4 @@
-> built 2026-12-03 19:42 UTC from d0d40a4 (main) · mergeset 0.0.45. Details: build_info.json
+> built 2026-12-04 11:42 UTC from 695d93e (main) · mergeset 0.0.46. Details: build_info.json
 
 # index.html.md
 
@@ -10,7 +10,7 @@ Which of these branches can be merged together?
 
 Given a base commit and *n* candidate **changes** — commits, branches, pull requests, stacks of them — `mergeset` finds the **maximal sets** that merge cleanly and still pass validation, and the minimal **conflicts** that stop the rest. It merges everything and validates once; only when that fails does it search, at as few test runs as it can.
 
-**[See how it works, in pictures →](https://raw.githack.com/i2mint/mergeset/main/docs/explainer/index.html)** the mechanisms, the dependency situations it handles, and the integration modes built on it ([source]()).
+**[See how it works, in pictures →](https://i2mint.github.io/mergeset/explainer/)** the mechanisms, the dependency situations it handles, and the integration modes built on it ([source]()).
 
 ```bash
 pip install mergeset
@@ -88,7 +88,9 @@ from mergeset import ChangeRef, check_dependencies, declared_dependencies, landi
 
 refs = declared_dependencies(pr_body, repo="owner/app")
 report = check_dependencies(refs, change="owner/app#5")
-order = landing_order({ChangeRef("owner/app", 5): refs})   # each change after what it needs
+order = landing_order(
+    {ChangeRef("owner/app", 5): refs}
+)  # each change after what it needs
 ```
 
 Each dependency is **ready**, **waiting** (open, or landed and not yet released: time fixes it), **blocked** (closed without landing: a person re-points or removes the line) or **unknown** (its state could not be read, never taken as ready). Where the state and the release come from are two keyword arguments: `state_of=` (default: `gh pr view`) and `released=` (default: the repository’s newest tag, by commit date, contains the merge commit; no tags means the repository makes no releases). Two cases a tag cannot tell, and `tag_release` says so rather than guess: a repository whose newest tag is much older than the merge (it publishes to a registry without tagging) makes the dependency unknown, and a repository of several packages tagged per package (`name@1.2.3`) reads any package’s later release as this one’s. Both want a `released=` that asks the registry for the package’s version. A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a `Depends-On` line that cannot be read is never taken as no line.
@@ -249,7 +251,7 @@ With `--validate-command`, give one template. In the library: `analyze(..., narr
 
 ## Reading further
 
-[The explainer](https://raw.githack.com/i2mint/mergeset/main/docs/explainer/index.html) draws the mechanisms and modes. [`docs/adr/`]() records every non-obvious design choice and why — one numbered ADR per decision, with an index. [`docs/RESEARCH.md`]() covers the MUS/MSS literature this is built on, the merge-queue prior art, and what was deliberately not depended on.
+[The explainer](https://i2mint.github.io/mergeset/explainer/) draws the mechanisms and modes. [`docs/adr/`]() records every non-obvious design choice and why — one numbered ADR per decision, with an index. [`docs/RESEARCH.md`]() covers the MUS/MSS literature this is built on, the merge-queue prior art, and what was deliberately not depended on.
 
 ## References
 
@@ -7780,7 +7782,7 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-03 19:42 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/d0d40a4782b40ebb01086ed8c89242c7569328dc"><code>d0d40a4</code></a> on branch <code>main</code>, for **mergeset 0.0.45** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-04 11:42 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/695d93e508288505429a22e0bf2ac4cce938cc7a"><code>695d93e</code></a> on branch <code>main</code>, for **mergeset 0.0.46** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -7789,7 +7791,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/d0d40a4782b40ebb01086ed8c89242c7569328dc"><code>d0d40a4782b40ebb01086ed8c89242c7569328dc</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/695d93e508288505429a22e0bf2ac4cce938cc7a"><code>695d93e508288505429a22e0bf2ac4cce938cc7a</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -7800,15 +7802,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47187608861">47187608861</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47327388145">47327388145</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>d0d40a4782b40ebb01086ed8c89242c7569328dc</code> (in the history of the built commit) |
+| Event commit | <code>695d93e508288505429a22e0bf2ac4cce938cc7a</code> (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.25  |
+| epythet  | 0.2.26  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -7827,14 +7829,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.45/">0.0.45</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.46/">0.0.46</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout d0d40a4782b40ebb01086ed8c89242c7569328dc
-pip install "epythet==0.2.25"
+git checkout 695d93e508288505429a22e0bf2ac4cce938cc7a
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 
