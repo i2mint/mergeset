@@ -10,7 +10,7 @@ metadata:
 
 Finds the maximal sets of changes that merge cleanly and still validate, and the minimal conflicts that stop the rest: merge all, validate once, and search only on failure [1]. A failure is shrunk to a minimal conflict [2], and each plan is the complement of a cheapest hitting set of the conflicts found [3]; delta debugging [4] is the same shrinking, and the reason a monotonicity violation matters.
 
-**A change** is the unit at every grain, as in Gerrit and Zuul: a commit (`commit_changes`), a branch (`branch_changes`), a pull request, meaning a branch plus the forge's review, CI and base (`pr_changes`), or a stack of them, which lands bottom-up. Say "PR" only for the forge object. A hunk is where git reports a textual conflict. Changes spanning repositories are declared and ordered (below), not yet validated together. The pictures: [the explainer](https://raw.githack.com/i2mint/mergeset/main/docs/explainer/index.html).
+**A change** is the unit at every grain, as in Gerrit and Zuul: a commit (`commit_changes`), a branch (`branch_changes`), a pull request, meaning a branch plus the forge's review, CI and base (`pr_changes`), or a stack of them, which lands bottom-up. Say "PR" only for the forge object. A hunk is where git reports a textual conflict. Changes spanning repositories are declared and ordered (below), not yet validated together. The pictures: [the explainer](https://i2mint.github.io/mergeset/explainer/).
 
 ## Do the cheap thing first
 

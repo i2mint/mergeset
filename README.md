@@ -4,7 +4,7 @@ Which of these branches can be merged together?
 
 Given a base commit and *n* candidate **changes** — commits, branches, pull requests, stacks of them — `mergeset` finds the **maximal sets** that merge cleanly and still pass validation, and the minimal **conflicts** that stop the rest. It merges everything and validates once; only when that fails does it search, at as few test runs as it can.
 
-**[See how it works, in pictures →](https://raw.githack.com/i2mint/mergeset/main/docs/explainer/index.html)** the mechanisms, the dependency situations it handles, and the integration modes built on it ([source](docs/explainer/index.html)).
+**[See how it works, in pictures →](https://i2mint.github.io/mergeset/explainer/)** the mechanisms, the dependency situations it handles, and the integration modes built on it ([source](docs/explainer/index.html)).
 
 ```bash
 pip install mergeset
@@ -245,7 +245,7 @@ With `--validate-command`, give one template. In the library: `analyze(..., narr
 
 ## Reading further
 
-[The explainer](https://raw.githack.com/i2mint/mergeset/main/docs/explainer/index.html) draws the mechanisms and modes. [`docs/adr/`](docs/adr/README.md) records every non-obvious design choice and why — one numbered ADR per decision, with an index. [`docs/RESEARCH.md`](docs/RESEARCH.md) covers the MUS/MSS literature this is built on, the merge-queue prior art, and what was deliberately not depended on.
+[The explainer](https://i2mint.github.io/mergeset/explainer/) draws the mechanisms and modes. [`docs/adr/`](docs/adr/README.md) records every non-obvious design choice and why — one numbered ADR per decision, with an index. [`docs/RESEARCH.md`](docs/RESEARCH.md) covers the MUS/MSS literature this is built on, the merge-queue prior art, and what was deliberately not depended on.
 
 ## References
 
