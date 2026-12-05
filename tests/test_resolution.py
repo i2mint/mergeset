@@ -465,8 +465,9 @@ def test_after_an_abort_the_report_does_not_recommend_a_set_the_log_refutes(
     # two that only the whole-repo validator ties together, then the one whose
     # resolver raises. The abort must come after the others were searched, or
     # there is nothing to combine.
-    top, bottom = lines.replace("line 1\n", "one\n"), lines.replace(
-        "line 10\n", "ten\n"
+    top, bottom = (
+        lines.replace("line 1\n", "one\n"),
+        lines.replace("line 10\n", "ten\n"),
     )
     commit("b1", {"long1.txt": top, "b1.txt": "x"})
     commit("b2", {"long1.txt": bottom, "b2.txt": "x"})
@@ -508,7 +509,10 @@ def _oracle(repo, tmp_path, resolver):
     return git_oracle(
         repo,
         resolve(repo, "main"),
-        [Change(id=n, head=resolve(repo, n), base="main") for n in ("feat-a", "feat-c", "feat-d")],
+        [
+            Change(id=n, head=resolve(repo, n), base="main")
+            for n in ("feat-a", "feat-c", "feat-d")
+        ],
         validate=command_validation(py_command(tmp_path, "pass", _PASS)),
         resolver=resolver,
     )

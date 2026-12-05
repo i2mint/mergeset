@@ -822,7 +822,10 @@ def flake_tolerant(
     """Re-run a failing validation ``retries`` times before believing it.
 
     Monotonicity is a prior, not a law, and flaky tests are the usual way it
-    breaks. This is the cheap defense; the honest one is
+    breaks. This is the whole-run paranoia option: it runs every genuine
+    failure ``retries`` extra times. The default defence in a search is cheaper
+    (``analyze(confirm_conflicts=True)`` confirms each conflict once, and
+    records the ones that do not reproduce); the honest report is
     ``EvaluationLog.monotonicity_violations``.
     """
 

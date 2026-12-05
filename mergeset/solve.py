@@ -188,6 +188,10 @@ class SearchState:
     #: are not wrong so much as unfinished, and must not be presented as an
     #: answer: "we could not run the experiment" is not "the experiment failed".
     error: str = ""
+    #: Failing sets that did not fail when run again (``confirm``): the
+    #: evidence of a flake, which a conflict recorded on a single failure would
+    #: have hidden. Each is also in the log as a pass after a fail.
+    suspected_flakes: List[ChangeSet] = field(default_factory=list)
 
     def add_conflict(self, conflict: ChangeSet) -> None:
         """Add ``conflict``, keeping the list free of non-minimal members."""
@@ -210,6 +214,7 @@ def find_maximal_good_sets(
     shrink: Callable[..., ChangeSet] = quickxplain,
     suspects: Optional[Callable[[Evaluation, ChangeSet], ChangeSet]] = None,
     narrow: Optional[Callable[[Evaluation, ChangeSet], Optional[Evaluate]]] = None,
+    confirm: Optional[Evaluate] = None,
     on_event: Optional[Callable[[str, dict], None]] = None,
 ) -> SearchState:
     """Enumerate maximal good subsets of ``changes``, cheapest-dropped first.
@@ -241,6 +246,17 @@ def find_maximal_good_sets(
             the base; otherwise, or if the confirmation fails, the failure is
             shrunk with ``evaluate`` (i2mint/mergeset#72). Sets of two changes
             or fewer are never narrowed: there is nothing to save.
+        confirm: An oracle that really runs the set (never answered from the
+            log), used to confirm each minimal conflict once before it is
+            recorded (i2mint/mergeset#76). Only a FAIL can be a flake under
+            monotone validation, and only a conflict decides anything, so one
+            extra run per conflict does what retrying every failure does at a
+            fraction of the cost. A conflict that passes the second time is
+            *not* recorded: it goes to ``SearchState.suspected_flakes``, and the
+            failing set it came from is run again, so the supersets are
+            searched afresh (if that passes too, it is a good set; if it fails
+            again the failure was real and is shrunk with fresh runs). ``None``
+            (the default here) records a conflict on its first failure.
         on_event: ``(event_name, payload)`` progress callback.
 
     Returns:
@@ -290,7 +306,7 @@ def find_maximal_good_sets(
         result = oracle(subset)
         if not result.cached:
             state.evaluations += 1  # only real runs cost anything
-            if oracle is not evaluate:
+            if oracle is not evaluate and oracle is not confirm:
                 state.narrowed_evaluations += 1
         emit(
             "evaluated",
@@ -368,6 +384,43 @@ def find_maximal_good_sets(
             return shrink(counted_evaluate, sorted(found))
         return None
 
+    def record_good(candidate: ChangeSet) -> None:
+        """``candidate`` passed: grow it within what is known, and keep it."""
+        grown = _grow_within_known(candidate, all_changes, state, parents)
+        try:
+            grown_passes = (
+                grown != candidate and counted_evaluate(grown).verdict is Verdict.PASS
+            )
+        except _Aborted:
+            # `candidate` itself passed: keep it in the partial answer.
+            state.maximal_good_sets.append(candidate)
+            emit("maximal_good_set", {"subset": set_key(candidate)})
+            raise
+        if grown_passes:
+            candidate = grown
+            tried.add(grown)
+        state.maximal_good_sets.append(candidate)
+        emit("maximal_good_set", {"subset": set_key(candidate)})
+
+    def confirmed(conflict: ChangeSet, candidate: ChangeSet) -> Optional[ChangeSet]:
+        """``conflict`` if it fails again when run for real, else what to record.
+
+        A conflict that does not reproduce is a suspected flake. The failing
+        ``candidate`` it was shrunk from is then run again: when that passes
+        it is a good set (returns ``None``); when it fails the failure is taken
+        as real, and is shrunk afresh with real runs only (that shrink is not
+        confirmed again: a second flake inside it is not caught).
+        """
+        if confirm is None or not conflict:
+            return conflict
+        if counted_evaluate(conflict, confirm).verdict is Verdict.FAIL:
+            return conflict
+        state.suspected_flakes.append(conflict)
+        emit("flake", {"subset": set_key(conflict), "candidate": set_key(candidate)})
+        if counted_evaluate(candidate, confirm).verdict is Verdict.PASS:
+            return None
+        return shrink(lambda sub: counted_evaluate(sub, confirm), sorted(candidate))
+
     # Complements of minimal hitting sets are the only candidates worth trying.
     # The conflict list grows as we go, so the enumeration is restarted each
     # time it changes; `tried` keeps the restarts from re-proposing old ideas.
@@ -386,22 +439,7 @@ def find_maximal_good_sets(
         try:
             result = counted_evaluate(candidate)
             if result.verdict is Verdict.PASS:
-                grown = _grow_within_known(candidate, all_changes, state, parents)
-                try:
-                    grown_passes = (
-                        grown != candidate
-                        and counted_evaluate(grown).verdict is Verdict.PASS
-                    )
-                except _Aborted:
-                    # `candidate` itself passed: keep it in the partial answer.
-                    state.maximal_good_sets.append(candidate)
-                    emit("maximal_good_set", {"subset": set_key(candidate)})
-                    raise
-                if grown_passes:
-                    candidate = grown
-                    tried.add(grown)
-                state.maximal_good_sets.append(candidate)
-                emit("maximal_good_set", {"subset": set_key(candidate)})
+                record_good(candidate)
             elif result.verdict is Verdict.FAIL:
                 hint = _suspects(result, candidate)
                 if not hint and suspects is not None:
@@ -416,6 +454,10 @@ def find_maximal_good_sets(
                     conflict = _explain_narrowed(narrowed, candidate, hint)
                 if conflict is None:
                     conflict = explain(counted_evaluate, candidate, hint)
+                conflict = confirmed(conflict, candidate)
+                if conflict is None:  # it did not reproduce: the candidate is good
+                    record_good(candidate)
+                    continue
                 state.add_conflict(conflict)
                 emit("conflict", {"subset": set_key(conflict)})
         except _Aborted as stop:

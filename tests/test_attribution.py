@@ -69,7 +69,10 @@ def test_drift_failure_needs_symbols_because_files_point_at_the_wrong_change():
     text = fixture("vitest-579-631-drift.txt")
     files = {
         "pr-04": ["packages/config/point-color.ts"],  # touches no test file
-        "pr-12": ["tests/unit/params-generated.test.ts", "ai/schemas/config.schema.json"],
+        "pr-12": [
+            "tests/unit/params-generated.test.ts",
+            "ai/schemas/config.schema.json",
+        ],
         "pr-11": ["docs/readme.md"],  # uninvolved bystander
         "pr-13": ["packages/ui/toolbar.tsx"],  # uninvolved bystander
     }

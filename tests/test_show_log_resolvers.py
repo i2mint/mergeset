@@ -54,9 +54,7 @@ def test_the_issues_log_names_the_resolvers_not_a_violation(tmp_path):
     out = _show(tmp_path, _assisted(), _conflict())
     assert "2 conflict resolvers" in out
     assert "monotonicity violation" not in out
-    assert (
-        "failed with no conflict resolver, passed with resolver claude-code:1" in out
-    )
+    assert "failed with no conflict resolver, passed with resolver claude-code:1" in out
     assert out.count("bad but") == 1
 
 

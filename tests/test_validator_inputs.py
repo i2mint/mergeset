@@ -56,7 +56,9 @@ def test_an_edited_input_script_asks_a_new_question(repo, tmp_path):
     command = py_command(tmp_path, "check", _PASS)
     script = str(tmp_path / "check.py")
 
-    first = _analyze(repo, EvaluationLog(path), command_validation(command, inputs=[script]))
+    first = _analyze(
+        repo, EvaluationLog(path), command_validation(command, inputs=[script])
+    )
     assert _sets(first) == {("feat-b", "feat-d")}
 
     (tmp_path / "check.py").write_text(_NO_D)
@@ -184,7 +186,6 @@ def py_command_existing(tmp_path):
     return f'"{sys.executable}" "{tmp_path / "check.py"}"'
 
 
-
 def _touch(path):
     path.write_text("")
     return path
@@ -216,9 +217,7 @@ def test_an_input_edited_mid_run_stops_the_run(tmp_path):
 def test_an_input_edited_while_it_runs_is_not_recorded(tmp_path):
     script = tmp_path / "check.py"
     # The script rewrites itself, as an edit landing mid-evaluation would.
-    script.write_text(
-        "import sys\nopen(sys.argv[0], 'a').write('# edited')\n"
-    )
+    script.write_text("import sys\nopen(sys.argv[0], 'a').write('# edited')\n")
     validate = command_validation(py_command_existing(tmp_path), inputs=[str(script)])
     with pytest.raises(CapabilityError, match="while it ran"):
         validate(str(tmp_path))

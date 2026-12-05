@@ -617,8 +617,18 @@ class EvaluationLog:
     @property
     def failing(self) -> List[ChangeSet]:
         """Sets recorded as bad, smallest first (smallest are the most useful)."""
+        # A failure that a later run of the same set contradicted (a flake the
+        # search confirmed, i2mint/mergeset#76) no longer speaks for its supersets.
+        latest = {}
+        for e in self._evaluations:
+            if e.verdict in (Verdict.PASS, Verdict.FAIL):
+                latest[e.subset] = e.verdict
         return sorted(
-            (e.subset for e in self._evaluations if e.verdict is Verdict.FAIL),
+            (
+                e.subset
+                for e in self._evaluations
+                if e.verdict is Verdict.FAIL and latest[e.subset] is Verdict.FAIL
+            ),
             key=len,
         )
 
