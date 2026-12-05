@@ -998,7 +998,14 @@ def _integration_branches(analysis) -> list:
     return out
 
 
-def show_log(*, log_path: Optional[str] = None, repo: str = ".") -> str:
+def show_log(
+    *,
+    log_path: Optional[str] = None,
+    repo: str = ".",
+    stats: bool = False,
+    since: Optional[str] = None,
+    until: Optional[str] = None,
+) -> str:
     """Print what the evaluation log already knows, without evaluating anything.
 
     Use this to answer questions about a finished run: the log is the single
@@ -1006,9 +1013,18 @@ def show_log(*, log_path: Optional[str] = None, repo: str = ".") -> str:
     (Re-rendering the full Markdown/HTML reports needs the candidate metadata as
     well as the log, so it is a library call — ``markdown_report(analysis)`` —
     not a command that could pretend the log alone is enough.)
+
+    With ``stats=True``, print instead the statistics of the log (integration failure
+    rate with a Wilson interval, conflict sizes, durations, flake estimate), over
+    ``since`` / ``until`` (ISO dates, both inclusive) when given: the inputs a
+    batching policy needs. Every row in the file counts; none is matched to pins.
     """
     log_path = log_path or evaluation_log_path(repo)
     log = EvaluationLog(log_path)
+    if stats:
+        from mergeset.stats import format_statistics, log_statistics
+
+        return format_statistics(log_statistics(log.rows, since=since, until=until))
     lines = [f"{len(log)} evaluations in {log_path}", ""]
     for e in log:
         on = f"@{e.base_sha[:8]}" if e.base_sha else "@unpinned"
