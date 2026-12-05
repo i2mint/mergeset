@@ -157,6 +157,11 @@ class Analysis:
     pre_existing: Optional[str] = None
 
     @property
+    def suspected_flakes(self) -> List[ChangeSet]:
+        """Failing sets that passed when run again, over every search (#76)."""
+        return [f for state in self.searches for f in state.suspected_flakes]
+
+    @property
     def by_id(self) -> Dict[ChangeId, Change]:
         """Changes keyed by id."""
         return {c.id: c for c in self.changes}
@@ -346,6 +351,7 @@ def analyze(
     check_base: bool = True,
     base_failure: str = "raise",
     narrow_to_failing: bool = False,
+    confirm_conflicts: bool = True,
     max_evaluations: Optional[int] = None,
     max_seconds: Optional[float] = None,
     max_sets: Optional[int] = None,
@@ -410,6 +416,16 @@ def analyze(
             with :attr:`Analysis.pre_existing` set, blames no change, runs no
             culprit search, and leaves the base row in the evaluation log
             (i2mint/mergeset#68).
+        confirm_conflicts: Run each minimal conflict once more, for real
+            (never from the log), before recording it (i2mint/mergeset#76).
+            Under monotone validation only a FAIL can be a flake, and only a
+            failure that decides something (the conflict that drops a change)
+            matters, so this costs one run per conflict where retrying every
+            failure (:func:`~mergeset.validation.flake_tolerant`, kept for
+            whole-run paranoia) runs every genuine failure twice. A conflict
+            that does not reproduce is not recorded: it is listed in
+            :attr:`Analysis.suspected_flakes`, noted, and its failing set is
+            searched again. ``False`` records a conflict on its first failure.
         narrow_to_failing: Once a set fails, shrink it to a conflict with
             only the check that reproduces that failure (the failing tests;
             the stages up to the failing one), when the validator can narrow
@@ -633,7 +649,25 @@ def analyze(
         oracle_deltas=oracle_deltas,
         on_event=on_event,
     )
-    evaluate = log.caching(oracle)
+    ran: set = set()  # the sets this run really evaluated
+
+    def recording_oracle(subset):
+        ran.add(frozenset(subset))
+        return oracle(subset)
+
+    evaluate = log.caching(recording_oracle)
+
+    # A real run, never answered from the log, whose row replaces the one it
+    # contradicts (the log reads the most recent exact row).
+    def confirm_run(subset):
+        # Only a failure this run saw for real needs confirming: an answer
+        # from the log was confirmed (or adopted) by the run that made it, and
+        # a rerun over an old log must stay free.
+        if subset not in ran:
+            return log.known(subset).answer(subset)
+        return log.record(oracle(subset))
+
+    confirm = confirm_run if confirm_conflicts else None
 
     if check_base:
         # One evaluation of the empty set. If the base does not validate, every
@@ -742,6 +776,7 @@ def analyze(
             max_sets=max_sets,
             suspects=suspects_from_failure,
             narrow=narrow_failure,
+            confirm=confirm,
             on_event=on_event,
         )
         analysis.searches.append(state)
@@ -781,6 +816,7 @@ def analyze(
                 max_sets=max_sets,
                 suspects=suspects_from_failure,
                 narrow=narrow_failure,
+                confirm=confirm,
                 on_event=on_event,
             )
             analysis.searches.append(global_state)
@@ -792,6 +828,12 @@ def analyze(
             )
 
     for state in analysis.searches:
+        for flake in state.suspected_flakes:
+            analysis.notes.append(
+                f"SUSPECTED FLAKE: {', '.join(sorted(flake))} failed, then passed "
+                "when run again, so it was not recorded as a conflict. Both rows "
+                "are in the evaluation log."
+            )
         if state.error:
             analysis.notes.append(
                 f"ABORTED: {state.error}. The sets below are whatever had been "
