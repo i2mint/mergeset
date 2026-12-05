@@ -51,10 +51,11 @@ def test_counts_and_rates():
     assert stats.evaluations == 7
     assert stats.conflict_sizes == {1: 1, 2: 1}
     assert stats.interaction_share == 0.5
-    assert stats.free_exclusions == 2  # e and f
+    assert stats.textual_exclusions == 2  # e and f
     assert stats.changes_searched == 4  # a b c d; e and f never reached validation
-    assert stats.changes_dropped == 3  # d, a, b
-    assert stats.p_hat == pytest.approx(3 / 4)
+    # dropping d and one of a/b hits both conflicts; three changes are in one
+    assert stats.changes_dropped == 2 and stats.changes_in_conflicts == 3
+    assert stats.p_hat == pytest.approx(2 / 4)
     lo, hi = stats.p_interval
     assert lo < stats.p_hat < hi
     assert stats.median_pass_seconds == 12 and stats.median_fail_seconds == 5
@@ -84,24 +85,29 @@ def test_per_stage_medians_skip_skipped_stages():
     assert medians["test"] == (7.0, 1.0)
 
 
+def _pin(subset, base="b1", head="h1", validator="v1"):
+    return dict(
+        base_sha=base, heads={c: f"{c}{head}" for c in subset}, validator=validator
+    )
+
+
 def test_flake_estimate_needs_the_same_commits_and_validator():
-    same = dict(base_sha="b1", validator="v1")
     rows = [
-        _ev("a", P, **same),
-        _ev("a", F, stage=V, **same),  # disagrees with itself: a flake
-        _ev("b", P, **same),
-        _ev("b", P, **same),  # agrees
-        _ev("c", P, base_sha="b1", validator="v1"),
-        _ev("c", F, stage=V, base_sha="b2", validator="v1"),  # other base: not a repeat
+        _ev("a", P, **_pin("a")),
+        _ev("a", F, stage=V, **_pin("a")),  # disagrees with itself: a flake
+        _ev("b", P, **_pin("b")),
+        _ev("b", P, **_pin("b")),  # agrees
+        _ev("c", P, **_pin("c")),
+        _ev("c", F, stage=V, **_pin("c", head="h2")),  # other head: a fix, no repeat
     ]
     stats = log_statistics(rows)
     assert (stats.repeated_sets, stats.non_reproducing_sets) == (2, 1)
     assert stats.flake_rate == 0.5
 
 
-def test_monotonicity_violation_counted():
-    rows = [_ev("ab", P), _ev("a", F, stage=V)]
-    assert log_statistics(rows).monotonicity_violations == 1
+def test_monotonicity_violation_counts_distinct_failing_sets():
+    rows = [_ev("abc", P), _ev("abd", P), _ev("a", F, stage=V)]
+    assert log_statistics(rows).monotonicity_violations == 1  # not one per pair
 
 
 def test_date_range_is_inclusive_and_drops_undated_rows():
@@ -138,3 +144,60 @@ def test_show_log_stats_flag(tmp_path):
     assert "p-hat" in text and "interaction share" in text and "Wilson" in text
     assert "Maximal passing sets" not in text
     assert "Maximal passing sets" in cli.show_log(log_path=str(path))
+
+
+PIN1 = dict(base_sha="b1", heads={"a": "a1", "b": "b1", "c": "c1"}, validator="v")
+PIN2 = dict(base_sha="b1", heads={"a": "a2", "b": "b1", "c": "c1"}, validator="v")
+
+
+def test_a_failing_base_is_reported_not_taken_for_a_conflict():
+    rows = [
+        _ev("", F, stage=V, **PIN1),
+        _ev("a", P, **PIN1),
+        _ev("c", F, stage=V, **PIN1),
+    ]
+    stats = log_statistics(rows)
+    assert stats.base_failing
+    assert stats.conflict_sizes == {1: 1} and stats.changes_dropped == 1
+    assert stats.monotonicity_violations == 0
+
+
+def test_a_rewritten_head_is_a_fix_not_a_flake_or_a_violation():
+    rows = [
+        _ev("ab", F, stage=V, **{**PIN1, "heads": {"a": "a1", "b": "b1"}}),
+        _ev("ab", P, **{**PIN2, "heads": {"a": "a2", "b": "b1"}}),
+    ]
+    stats = log_statistics(rows)
+    assert stats.searches == 2
+    assert stats.non_reproducing_sets == 0 and stats.monotonicity_violations == 0
+
+
+def test_unpinned_repeats_are_never_called_flakes():
+    rows = [_ev("a", P), _ev("a", F, stage=V)]
+    stats = log_statistics(rows)
+    assert stats.unpinned_rows == 2 and stats.repeated_sets == 0
+
+
+def test_a_test_rewrite_explains_a_violation_through_the_log():
+    from mergeset.log import EvaluationLog, MemoryLines
+
+    log = EvaluationLog(MemoryLines(), rewrites_oracle=["t"])
+    for row in [_ev("at", P, **PIN1), _ev("a", F, stage=V, **PIN1)]:
+        log.record(row)
+    assert log_statistics(log).monotonicity_violations == 0
+    assert log_statistics(log.rows).monotonicity_violations == 1
+
+
+def test_midnight_datetime_until_and_bad_dates():
+    from datetime import datetime
+
+    rows = [_ev("a", P, at="2026-12-02T10:00:00+00:00")]
+    assert log_statistics(rows, until=datetime(2026, 12, 2)).evaluations == 0
+    assert log_statistics(rows, since="2026-12-02T09:00:00Z").evaluations == 1
+    with pytest.raises(ValueError, match="ISO"):
+        log_statistics(rows, since="yesterday")
+
+
+def test_the_interval_level_is_printed_from_z():
+    text = format_statistics(log_statistics(_rows(), z=2.576))
+    assert "Wilson 99%" in text

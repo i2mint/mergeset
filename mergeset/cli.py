@@ -1024,7 +1024,7 @@ def show_log(
     if stats:
         from mergeset.stats import format_statistics, log_statistics
 
-        return format_statistics(log_statistics(log.rows, since=since, until=until))
+        return format_statistics(log_statistics(log, since=since, until=until))
     lines = [f"{len(log)} evaluations in {log_path}", ""]
     for e in log:
         on = f"@{e.base_sha[:8]}" if e.base_sha else "@unpinned"

@@ -258,7 +258,7 @@ Whether to batch changes, and how many at a time, depends on how often integrati
 python -m mergeset show-log --stats [--since 2026-12-01 --until 2026-12-05]
 ```
 
-prints the integration failure rate (p-hat, with a Wilson interval; textual conflicts are free exclusions and counted apart), conflict sizes and the interaction share, median passing and failing durations (per stage when recorded), and a flake estimate (sets re-evaluated against the same commits that disagreed with themselves, plus monotonicity violations). In Python: `mergeset.stats.log_statistics(log.rows, since=..., until=...)`.
+prints the integration failure rate (p-hat, with a Wilson interval, over searches on distinct commits; textual conflicts found while searching are counted apart, exclusions known up front are not in the log), conflict sizes and the interaction share, median passing and failing durations (per stage when recorded), and a flake estimate (sets re-evaluated against the same commits that disagreed with themselves, plus monotonicity violations). In Python: `mergeset.stats.log_statistics(log.rows, since=..., until=...)`.
 
 ## Output
 
