@@ -197,7 +197,7 @@ def test_every_tier_log_is_pinned_not_only_the_screens(repo, tmp_path):
     deep = _stage_validator(
         tmp_path,
         "deep",
-        "import os, sys\n" "sys.exit(1 if os.path.exists('new-d.txt') else 0)\n",
+        "import os, sys\nsys.exit(1 if os.path.exists('new-d.txt') else 0)\n",
     )
 
     def tiered():
@@ -273,7 +273,7 @@ def test_a_branch_moving_mid_run_does_not_reach_a_deep_tier(repo, tmp_path):
     deep = _stage_validator(
         tmp_path,
         "deep",
-        "import os, sys\n" "sys.exit(1 if os.path.exists('new-d.txt') else 0)\n",
+        "import os, sys\nsys.exit(1 if os.path.exists('new-d.txt') else 0)\n",
     )
     result = analyze_tiered(
         repo,

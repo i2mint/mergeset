@@ -216,7 +216,9 @@ def test_what_cannot_say_what_it_runs_has_no_fingerprint():
 
 def test_show_log_says_the_rows_mix_validators(repo, tmp_path):
     path = str(tmp_path / "eval.jsonl")
-    _analyze(repo, EvaluationLog(path), command_validation(py_command(tmp_path, "p", _PASS)))
+    _analyze(
+        repo, EvaluationLog(path), command_validation(py_command(tmp_path, "p", _PASS))
+    )
     _analyze(repo, EvaluationLog(path), merge_only_validation())
     assert "2 validators" in cli.show_log(log_path=path)
 

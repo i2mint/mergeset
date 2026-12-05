@@ -38,9 +38,7 @@ def test_the_preoracle_does_not_exclude_what_the_resolver_is_for(repo, tmp_path)
 
 def test_without_a_resolver_the_preoracle_still_excludes(repo, tmp_path):
     analysis = _analyze(repo, tmp_path, ["feat-a", "feat-c"])
-    assert [(a, b) for a, b, _ in analysis.textual_conflicts] == [
-        ("feat-a", "feat-c")
-    ]
+    assert [(a, b) for a, b, _ in analysis.textual_conflicts] == [("feat-a", "feat-c")]
     assert not any("offered to the resolver once" in n for n in analysis.notes)
 
 
@@ -77,9 +75,7 @@ def test_an_explicit_preoracle_still_excludes_with_a_resolver(repo, tmp_path):
 
 
 def test_without_a_resolver_did_not_merge_does_not_blame_one(repo, tmp_path):
-    analysis = _analyze(
-        repo, tmp_path, ["feat-a", "feat-c"], pairwise_preoracle=False
-    )
+    analysis = _analyze(repo, tmp_path, ["feat-a", "feat-c"], pairwise_preoracle=False)
     report = markdown_report(analysis)
     assert "**Did not merge** (found by merging):" in report
     assert "declined" not in report
@@ -244,9 +240,7 @@ def test_offer_once_records_the_change_set_not_its_stack_closure():
         seen.append(subset)
         return Evaluation(subset, Verdict.FAIL if "c" in subset else Verdict.PASS)
 
-    offered = _offer_once(
-        evaluate, ["c"], [("p", "y")], parents={"c": "p"}
-    )
+    offered = _offer_once(evaluate, ["c"], [("p", "y")], parents={"c": "p"})
     assert seen == [frozenset({"c", "p"}), frozenset({"p", "y"})]
     assert offered.declined == [frozenset({"c"})]
 
@@ -256,7 +250,10 @@ def test_the_note_does_not_claim_the_rest_merged_after_an_error():
     from mergeset.base import Evaluation, Verdict
 
     offered = _offer_once(
-        lambda s: Evaluation(s, Verdict.ERROR, note="boom"), [], [("a", "b")], parents={}
+        lambda s: Evaluation(s, Verdict.ERROR, note="boom"),
+        [],
+        [("a", "b")],
+        parents={},
     )
     assert "stopped on an evaluation that could not be performed (boom)" in offered.note
     assert "the rest merged" not in offered.note

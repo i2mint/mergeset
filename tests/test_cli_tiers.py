@@ -127,9 +127,9 @@ def test_retries_and_timeout_reach_every_command_tier(repo, monkeypatch):
         retries=2,
         timeout=7.0,
     )
-    assert all(
-        "flake_tolerant" in t.validate.__qualname__ for t in seen["tiers"]
-    ), [t.validate.__qualname__ for t in seen["tiers"]]
+    assert all("flake_tolerant" in t.validate.__qualname__ for t in seen["tiers"]), [
+        t.validate.__qualname__ for t in seen["tiers"]
+    ]
     assert timeouts == [("true", 7.0), ("false", 7.0)]
 
 

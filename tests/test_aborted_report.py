@@ -204,8 +204,10 @@ def test_a_set_the_aborted_tier_refuted_stays_not_verified(repo, tmp_path, monke
     """Review of #58: with the depth at 'screen', a refuted plan lost its flag."""
     _search_erroring(
         monkeypatch,
-        lambda s, seen: s == frozenset({"feat-b"})
-        and seen.get(frozenset({"feat-d"})) is Verdict.FAIL,
+        lambda s, seen: (
+            s == frozenset({"feat-b"})
+            and seen.get(frozenset({"feat-d"})) is Verdict.FAIL
+        ),
     )
     deep_fails_on_d = (
         "import os, sys\nsys.exit(1 if os.path.exists('new-d.txt') else 0)\n"
@@ -226,8 +228,12 @@ def test_a_set_the_aborted_tier_confirmed_is_not_flagged_unverified(
 ):
     _search_erroring(
         monkeypatch,
-        lambda s, seen: len(s) == 3
-        and any(v is Verdict.PASS and len(k) == 3 and k != s for k, v in seen.items()),
+        lambda s, seen: (
+            len(s) == 3
+            and any(
+                v is Verdict.PASS and len(k) == 3 and k != s for k, v in seen.items()
+            )
+        ),
     )
     result = _tiered_names(
         repo, tmp_path, ["feat-a", "feat-b", "feat-c", "feat-d"], _PASS

@@ -33,9 +33,7 @@ def test_a_bare_tier_still_builds_it_once(repo, monkeypatch):
     seen = _captured(monkeypatch)
     built = []
     real = cli._validator
-    monkeypatch.setattr(
-        cli, "_validator", lambda **kw: built.append(kw) or real(**kw)
-    )
+    monkeypatch.setattr(cli, "_validator", lambda **kw: built.append(kw) or real(**kw))
     cli.branches(["feat-a"], repo=repo, base="main", tier=["unit", "b:false"])
     assert [t.name for t in seen["tiers"]] == ["unit", "b"]
     assert len(built) == 1

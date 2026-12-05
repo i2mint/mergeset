@@ -306,7 +306,7 @@ def find_maximal_good_sets(
         result = oracle(subset)
         if not result.cached:
             state.evaluations += 1  # only real runs cost anything
-            if oracle is not evaluate:
+            if oracle is not evaluate and oracle is not confirm:
                 state.narrowed_evaluations += 1
         emit(
             "evaluated",
@@ -407,8 +407,9 @@ def find_maximal_good_sets(
 
         A conflict that does not reproduce is a suspected flake. The failing
         ``candidate`` it was shrunk from is then run again: when that passes
-        it is a good set (returns ``None``); when it fails the failure was
-        real, and is shrunk afresh with real runs only.
+        it is a good set (returns ``None``); when it fails the failure is taken
+        as real, and is shrunk afresh with real runs only (that shrink is not
+        confirmed again: a second flake inside it is not caught).
         """
         if confirm is None or not conflict:
             return conflict
@@ -417,7 +418,6 @@ def find_maximal_good_sets(
         state.suspected_flakes.append(conflict)
         emit("flake", {"subset": set_key(conflict), "candidate": set_key(candidate)})
         if counted_evaluate(candidate, confirm).verdict is Verdict.PASS:
-            state.suspected_flakes.append(candidate)
             return None
         return shrink(lambda sub: counted_evaluate(sub, confirm), sorted(candidate))
 

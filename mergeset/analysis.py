@@ -663,9 +663,10 @@ def analyze(
         # Only a failure this run saw for real needs confirming: an answer
         # from the log was confirmed (or adopted) by the run that made it, and
         # a rerun over an old log must stay free.
-        if subset not in ran:
-            return log.known(subset).answer(subset)
-        return log.record(oracle(subset))
+        known = log.known(subset)
+        if subset not in ran and known.verdict is Verdict.FAIL:
+            return known.answer(subset)
+        return log.record(recording_oracle(subset))
 
     confirm = confirm_run if confirm_conflicts else None
 

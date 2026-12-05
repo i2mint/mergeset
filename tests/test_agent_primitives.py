@@ -54,7 +54,9 @@ _EXTRA = [
 
 _FENCE = re.compile(r"^```(\w*)\n(.*?)^```", re.M | re.S)
 _INLINE = re.compile(r"`([^`\n]+)`")
-_COMMAND = re.compile(r"(?<![/\w-])mergeset\s+([a-z][a-z-]*)")  # not a path like owner/mergeset
+_COMMAND = re.compile(
+    r"(?<![/\w-])mergeset\s+([a-z][a-z-]*)"
+)  # not a path like owner/mergeset
 _FLAG = re.compile(r"^--?[A-Za-z][\w-]*")
 
 

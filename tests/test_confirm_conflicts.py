@@ -60,7 +60,10 @@ def test_a_conflict_that_does_not_reproduce_is_not_recorded():
     assert _keys(state.maximal_good_sets) == [("a", "b")]
     assert _keys(state.suspected_flakes).count(("a", "b")) >= 1
     # the log shows the disagreement, which is the flake estimate's input
-    assert log.monotonicity_violations()
+    assert {e.verdict for e in log.rows if e.subset == {"a", "b"}} == {
+        Verdict.PASS,
+        Verdict.FAIL,
+    }
 
 
 def test_without_confirmation_the_flake_is_believed():
@@ -68,12 +71,38 @@ def test_without_confirmation_the_flake_is_believed():
     assert _keys(state.conflicts) != []  # a wrong conflict: what #76 prevents
 
 
-def test_a_flaky_shrink_with_a_real_failure_is_shrunk_again():
-    # {a, c} is a real conflict, but its first run flakes to PASS inside the
-    # shrink would be invisible; here the confirmation run itself flakes, and the
-    # failing candidate still fails when run again, so the conflict stands.
-    state, _, _ = _search(flaky_once=[])
+def test_a_conflict_that_flakes_on_confirmation_but_is_real_is_shrunk_again():
+    """{a, c} fails, passes once when confirmed, then fails again: the candidate
+    still fails when run again, so the conflict is found again by real runs."""
+    seen = {"ac": 0}
+    runs = []
+
+    def run(subset):
+        subset = frozenset(subset)
+        runs.append(subset)
+        ok = _truth(subset)
+        if subset == {"a", "c"}:
+            seen["ac"] += 1
+            ok = seen["ac"] == 2  # the confirmation run alone passes
+        return Evaluation(subset, Verdict.PASS if ok else Verdict.FAIL)
+
+    log = EvaluationLog(MemoryLines())
+    state = find_maximal_good_sets(
+        ["a", "b", "c"],
+        log.caching(run),
+        confirm=lambda s: log.record(run(s)),
+    )
     assert _keys(state.conflicts) == [("a", "c")]
+    assert _keys(state.suspected_flakes) == [("a", "c")]
+    assert _keys(state.maximal_good_sets) == [("a", "b"), ("b", "c")]
+
+
+def test_a_stale_failure_does_not_condemn_supersets():
+    log = EvaluationLog(MemoryLines())
+    log.record(Evaluation(frozenset("d"), Verdict.FAIL))
+    log.record(Evaluation(frozenset("d"), Verdict.PASS))
+    assert log.known(frozenset("de")).verdict is None
+    assert log.failing == []
 
 
 def test_error_on_confirmation_aborts_instead_of_recording():
