@@ -2752,6 +2752,7 @@ Merging these brings the rest along for free.
 | [`solve`](mergeset.solve.html.md#module-mergeset.solve)               | The search: from expensive yes/no evaluations to maximal good sets.                                           |
 | [`sources`](mergeset.sources.html.md#module-mergeset.sources)           | Change sources: where the candidate changes come from.                                                        |
 | [`stacks`](mergeset.stacks.html.md#module-mergeset.stacks)             | Stacked changes: when the candidates are not independent.                                                     |
+| [`stats`](mergeset.stats.html.md#module-mergeset.stats)               | Statistics of an evaluation log: the inputs a batching policy needs, measured.                                |
 | [`storage`](mergeset.storage.html.md#module-mergeset.storage)           | Where mergeset's artifacts live, and how code reaches them.                                                   |
 | [`tiers`](mergeset.tiers.html.md#module-mergeset.tiers)               | Tiered validation: a cheap oracle screens, an expensive one confirms.                                         |
 | [`validation`](mergeset.validation.html.md#module-mergeset.validation)     | Validation functions: does this merged tree actually work?                                                    |

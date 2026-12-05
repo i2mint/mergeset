@@ -22,6 +22,7 @@
 - [mergeset.solve](mergeset.solve.html.md): The search: from expensive yes/no evaluations to maximal good sets.
 - [mergeset.sources](mergeset.sources.html.md): Change sources: where the candidate changes come from.
 - [mergeset.stacks](mergeset.stacks.html.md): Stacked changes: when the candidates are not independent.
+- [mergeset.stats](mergeset.stats.html.md): Statistics of an evaluation log: the inputs a batching policy needs, measured.
 - [mergeset.storage](mergeset.storage.html.md): Where mergeset’s artifacts live, and how code reaches them.
 - [mergeset.tiers](mergeset.tiers.html.md): Tiered validation: a cheap oracle screens, an expensive one confirms.
 - [mergeset.validation](mergeset.validation.html.md): Validation functions: does this merged tree actually work?

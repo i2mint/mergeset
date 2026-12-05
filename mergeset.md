@@ -1,4 +1,4 @@
-> built 2026-12-04 12:41 UTC from 0696b1d (main) · mergeset 0.0.47. Details: build_info.json
+> built 2026-12-05 23:38 UTC from edc9a65 (main) · mergeset 0.0.48. Details: build_info.json
 
 # index.html.md
 
@@ -255,6 +255,16 @@ python -m mergeset prs OWNER/REPO --repo . \
 ```
 
 With `--validate-command`, give one template. In the library: `analyze(..., narrow_to_failing=True)`, with the template on `ValidationStage(..., narrow=...)` or `command_validation(..., narrow=...)`; `narrowed_validation` builds the narrowed check from a failed outcome. Not yet combined with `--tier` or `--merge-only`, and `--validate-narrow` without `--narrow-to-failing` is refused; with `--resolver` narrowing is off. Follow-ups: [#81](https://github.com/i2mint/mergeset/issues/81).
+
+## Measuring the log: `show-log --stats`
+
+Whether to batch changes, and how many at a time, depends on how often integration fails, whether failures are single changes or interactions, how much sooner failing runs end, and how flaky the tests are. The log already holds all four:
+
+```bash
+python -m mergeset show-log --stats [--since 2026-12-01 --until 2026-12-05]
+```
+
+prints the integration failure rate (p-hat, with a Wilson interval, over searches on distinct commits; textual conflicts found while searching are counted apart, exclusions known up front are not in the log), conflict sizes and the interaction share, median passing and failing durations (per stage when recorded), and a flake estimate (sets re-evaluated against the same commits that disagreed with themselves, plus monotonicity violations). In Python: `mergeset.stats.log_statistics(log.rows, since=..., until=...)`.
 
 ## Output
 
@@ -1337,7 +1347,7 @@ decide that `--max-seconds` is a float rather than the string `"600"`.
 | [`install_skills`](_autosummary/mergeset.cli.html.md#mergeset.cli.install_skills)([target, copy, overwrite])          | Install the agent skill bundled in this package into an agent host.              |
 | [`main`](_autosummary/mergeset.cli.html.md#mergeset.cli.main)([argv])                                       | Entry point: project `_dispatch_funcs` onto a command line parser.               |
 | [`prs`](_autosummary/mergeset.cli.html.md#mergeset.cli.prs)(repo_spec, \*[, repo, author, ...])            | Find maximal mergeable sets among a repository's open pull requests.             |
-| [`show_log`](_autosummary/mergeset.cli.html.md#mergeset.cli.show_log)(\*[, log_path, repo])                     | Print what the evaluation log already knows, without evaluating anything.        |
+| [`show_log`](_autosummary/mergeset.cli.html.md#mergeset.cli.show_log)(\*[, log_path, repo, stats, since, ...])  | Print what the evaluation log already knows, without evaluating anything.        |
 
 ### Classes
 
@@ -1592,7 +1602,7 @@ Find maximal mergeable sets among a repository’s open pull requests.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.cli.show_log(, log_path=None, repo='.')
+### mergeset.cli.show_log(, log_path=None, repo='.', stats=False, since=None, until=None)
 
 Print what the evaluation log already knows, without evaluating anything.
 
@@ -1601,6 +1611,11 @@ source of truth, so re-deriving what it already says costs a reader’s trust.
 (Re-rendering the full Markdown/HTML reports needs the candidate metadata as
 well as the log, so it is a library call — `markdown_report(analysis)` —
 not a command that could pretend the log alone is enough.)
+
+With `stats=True`, print instead the statistics of the log (integration failure
+rate with a Wilson interval, conflict sizes, durations, flake estimate), over
+`since` / `until` (ISO dates, both inclusive) when given: the inputs a
+batching policy needs. Every row in the file counts; none is matched to pins.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -5555,6 +5570,7 @@ Merging these brings the rest along for free.
 | [`solve`](_autosummary/mergeset.solve.html.md#module-mergeset.solve)               | The search: from expensive yes/no evaluations to maximal good sets.                                           |
 | [`sources`](_autosummary/mergeset.sources.html.md#module-mergeset.sources)           | Change sources: where the candidate changes come from.                                                        |
 | [`stacks`](_autosummary/mergeset.stacks.html.md#module-mergeset.stacks)             | Stacked changes: when the candidates are not independent.                                                     |
+| [`stats`](_autosummary/mergeset.stats.html.md#module-mergeset.stats)               | Statistics of an evaluation log: the inputs a batching policy needs, measured.                                |
 | [`storage`](_autosummary/mergeset.storage.html.md#module-mergeset.storage)           | Where mergeset's artifacts live, and how code reaches them.                                                   |
 | [`tiers`](_autosummary/mergeset.tiers.html.md#module-mergeset.tiers)               | Tiered validation: a cheap oracle screens, an expensive one confirms.                                         |
 | [`validation`](_autosummary/mergeset.validation.html.md#module-mergeset.validation)     | Validation functions: does this merged tree actually work?                                                    |
@@ -7205,6 +7221,167 @@ Merging these brings the rest along for free.
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
 
 
+# _autosummary/mergeset.stats.html.md
+
+# mergeset.stats
+
+Statistics of an evaluation log: the inputs a batching policy needs, measured.
+
+Whether to batch changes, and how many at a time, turns on four numbers that used to
+be read out of the log by hand (i2mint/mergeset#70):
+
+- **p-hat**, the share of the changes searched that had to be dropped because of a
+  *validation* conflict (a hidden integration failure), with a Wilson interval.
+  “Had to be dropped” is the smallest set of changes that hits every observed
+  conflict, so an interaction of two changes costs one drop, not two. Changes that
+  could not even be merged (textual conflicts) cost no validation run, so they are
+  counted apart. Only those found while searching leave a row: exclusions known up
+  front (the pairwise pre-oracle, a change’s own red CI) are not in the log.
+- **conflict sizes**: a conflict is a minimal failing set; size 1 is a single bad
+  change, size 2 or more an interaction. Which is more common decides which search
+  strategy is cheaper.
+- **durations**: the median of passing and of failing evaluations, and per stage
+  when the rows recorded stages. Failing runs usually end sooner.
+- **flakes**: a set judged more than once, against the same commits, with
+  disagreeing verdicts (a non-reproducing result), and monotonicity violations (a
+  passing set that contains a failing one: the log’s own definition).
+
+Rows are first grouped into *searches*: rows about the same base, validator and
+resolver whose commits agree. A set that failed on one head and passed on a rewritten
+one is a fix, not a flake. Rows that record no commits are one group of their own,
+used for conflicts and durations but never for flakes. An empty-set row is the base
+itself: a failing one is reported as `base_failing` and is no conflict.
+
+[`log_statistics()`](_autosummary/mergeset.stats.html.md#mergeset.stats.log_statistics) takes rows (an [`EvaluationLog`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog) iterates
+as them) and an optional date range; [`format_statistics()`](_autosummary/mergeset.stats.html.md#mergeset.stats.format_statistics) renders the result,
+and `mergeset show-log --stats` prints it.
+
+```pycon
+>>> from mergeset.base import Evaluation, Stage, Verdict
+>>> rows = [
+...     Evaluation(frozenset('a'), Verdict.PASS, duration=10.0),
+...     Evaluation(frozenset('b'), Verdict.PASS, duration=12.0),
+...     Evaluation(frozenset('c'), Verdict.PASS, duration=11.0),
+...     Evaluation(frozenset('ab'), Verdict.FAIL, stage=Stage.VALIDATE, duration=4.0),
+... ]
+>>> stats = log_statistics(rows)
+>>> stats.changes_searched, stats.changes_dropped, stats.conflict_sizes
+(3, 1, {2: 1})
+>>> round(stats.p_hat, 2), stats.interaction_share
+(0.33, 1.0)
+```
+
+### Module Attributes
+
+| [`DFLT_Z`](_autosummary/mergeset.stats.html.md#mergeset.stats.DFLT_Z)   | The normal quantile of the default 95% Wilson interval.   |
+|-----------------------------------------------------------|-----------------------------------------------------------|
+
+### Functions
+
+| [`format_statistics`](_autosummary/mergeset.stats.html.md#mergeset.stats.format_statistics)(stats)                    | The statistics as plain text, one fact per line.                            |
+|----------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| [`log_statistics`](_autosummary/mergeset.stats.html.md#mergeset.stats.log_statistics)(rows, \*[, since, until, z]) | The statistics of `rows`, optionally restricted to a date range.            |
+| [`wilson_interval`](_autosummary/mergeset.stats.html.md#mergeset.stats.wilson_interval)(k, n, \*[, z])              | The Wilson score interval of a proportion `k / n` (`(0, 1)` when `n == 0`). |
+
+### Classes
+
+| [`LogStatistics`](_autosummary/mergeset.stats.html.md#mergeset.stats.LogStatistics)([evaluations, verdicts, ...])   | What [`log_statistics()`](_autosummary/mergeset.stats.html.md#mergeset.stats.log_statistics) measured; every field is derived from the rows.   |
+|------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
+
+### mergeset.stats.DFLT_Z *= 1.959964*
+
+The normal quantile of the default 95% Wilson interval.
+
+### *class* mergeset.stats.LogStatistics(evaluations=0, verdicts=dict(), searches=0, unpinned_rows=0, changes_searched=0, changes_dropped=0, changes_in_conflicts=0, p_hat=None, p_interval=(0.0, 1.0), textual_exclusions=0, base_failing=False, conflict_sizes=dict(), interaction_share=None, median_pass_seconds=None, median_fail_seconds=None, stage_medians=dict(), monotonicity_violations=0, repeated_sets=0, non_reproducing_sets=0, flake_rate=None, flake_interval=(0.0, 1.0), z=1.959964, since=None, until=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What [`log_statistics()`](_autosummary/mergeset.stats.html.md#mergeset.stats.log_statistics) measured; every field is derived from the rows.
+
+#### base_failing *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Whether a row says the base itself fails validation.
+
+#### changes_dropped *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+Of those, the fewest that hit every validation conflict (what had to go).
+
+#### changes_in_conflicts *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+Changes that are in some validation conflict (an upper bound on the drops).
+
+#### changes_searched *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+Changes that reached validation, summed over searches.
+
+#### conflict_sizes *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[int](https://docs.python.org/3/builtins/functions.html#int), [int](https://docs.python.org/3/builtins/functions.html#int)]*
+
+`{size: how many validation conflicts of that size}`.
+
+#### monotonicity_violations *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+Distinct failing sets that sit inside a passing set (`EvaluationLog.monotonicity_violations()`).
+
+#### searches *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+Groups of rows that are about the same commits (see the module docstring).
+
+#### stage_medians *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[float](https://docs.python.org/3/builtins/functions.html#float)], [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[float](https://docs.python.org/3/builtins/functions.html#float)]]]*
+
+no rows).
+
+* **Type:**
+  `{stage: (median seconds in passing rows, in failing rows)}` (`None`
+
+#### textual_exclusions *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+Changes in a textual (merge-stage) conflict found while searching.
+
+#### unpinned_rows *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+Rows that record no commits (kept for conflicts and durations only).
+
+### mergeset.stats.format_statistics(stats)
+
+The statistics as plain text, one fact per line.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### mergeset.stats.log_statistics(rows, , since=None, until=None, z=1.959964)
+
+The statistics of `rows`, optionally restricted to a date range.
+
+* **Parameters:**
+  * **rows** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`EvaluationLog`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog), [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Evaluation`](_autosummary/mergeset.base.html.md#mergeset.base.Evaluation)]]) – Evaluations, or an [`EvaluationLog`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog) (all its
+    rows are used, and its `rewrites_oracle` exempts the monotonicity pairs a
+    test rewrite explains).
+  * **until** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`date`](https://docs.python.org/3/library/datetime.html#datetime.date), [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – ISO date/datetime strings, dates or datetimes. `since` is
+    inclusive; a bare-date `until` includes that whole day. Rows with no
+    timestamp are left out of a dated range.
+  * **z** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Normal quantile of the Wilson intervals (default 95%).
+* **Return type:**
+  [`LogStatistics`](_autosummary/mergeset.stats.html.md#mergeset.stats.LogStatistics)
+
+Only PASS and FAIL rows speak; ERROR and SKIPPED rows carry no information
+about the changes and are counted in `verdicts` only. A FAIL row with no
+`stage` counts as a validation failure.
+
+### mergeset.stats.wilson_interval(k, n, , z=1.959964)
+
+The Wilson score interval of a proportion `k / n` (`(0, 1)` when `n == 0`).
+
+```pycon
+>>> tuple(round(x, 3) for x in wilson_interval(2, 10))
+(0.057, 0.51)
+>>> wilson_interval(0, 0)
+(0.0, 1.0)
+```
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`float`](https://docs.python.org/3/builtins/functions.html#float), [`float`](https://docs.python.org/3/builtins/functions.html#float)]
+
+
 # _autosummary/mergeset.storage.html.md
 
 # mergeset.storage
@@ -8457,18 +8634,18 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-04 12:41 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/0696b1d1f9c8c17b18d14de59d1827faa8390821"><code>0696b1d</code></a> on branch <code>main</code>, for **mergeset 0.0.47** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 23:38 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/edc9a65707e0f8f448f1d6885a4f0f810836ded3"><code>edc9a65</code></a> on branch <code>main</code>, for **mergeset 0.0.48** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.47) is behind the latest release on PyPI (0.0.48): `pip install mergeset` gives newer code than these docs describe.
+- The documented version (0.0.48) is behind the latest release on PyPI (0.0.49): `pip install mergeset` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/0696b1d1f9c8c17b18d14de59d1827faa8390821"><code>0696b1d1f9c8c17b18d14de59d1827faa8390821</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/edc9a65707e0f8f448f1d6885a4f0f810836ded3"><code>edc9a65707e0f8f448f1d6885a4f0f810836ded3</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -8479,9 +8656,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47336360056">47336360056</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47583354273">47583354273</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>0696b1d1f9c8c17b18d14de59d1827faa8390821</code> (in the history of the built commit) |
+| Event commit | <code>edc9a65707e0f8f448f1d6885a4f0f810836ded3</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8506,13 +8683,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.48/">0.0.48</a>, newer than the documented version (0.0.47).
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.49/">0.0.49</a>, newer than the documented version (0.0.48).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 0696b1d1f9c8c17b18d14de59d1827faa8390821
+git checkout edc9a65707e0f8f448f1d6885a4f0f810836ded3
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

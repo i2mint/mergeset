@@ -24,11 +24,12 @@
 - [mergeset.solve](_autosummary/mergeset.solve.html.md): The search: from expensive yes/no evaluations to maximal good sets.
 - [mergeset.sources](_autosummary/mergeset.sources.html.md): Change sources: where the candidate changes come from.
 - [mergeset.stacks](_autosummary/mergeset.stacks.html.md): Stacked changes: when the candidates are not independent.
+- [mergeset.stats](_autosummary/mergeset.stats.html.md): Statistics of an evaluation log: the inputs a batching policy needs, measured.
 - [mergeset.storage](_autosummary/mergeset.storage.html.md): Where mergeset’s artifacts live, and how code reaches them.
 - [mergeset.tiers](_autosummary/mergeset.tiers.html.md): Tiered validation: a cheap oracle screens, an expensive one confirms.
 - [mergeset.validation](_autosummary/mergeset.validation.html.md): Validation functions: does this merged tree actually work?
 - [For AI agents](ai-agents.html.md): &#96;mergeset&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-04 12:41 UTC&#42;&#42; from commit &lt;a href="https://github.com/i2m...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-05 23:38 UTC&#42;&#42; from commit &lt;a href="https://github.com/i2m...
 
 ## Optional
 

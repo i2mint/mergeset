@@ -25,7 +25,7 @@ decide that `--max-seconds` is a float rather than the string `"600"`.
 | [`install_skills`](#mergeset.cli.install_skills)([target, copy, overwrite])          | Install the agent skill bundled in this package into an agent host.              |
 | [`main`](#mergeset.cli.main)([argv])                                       | Entry point: project `_dispatch_funcs` onto a command line parser.               |
 | [`prs`](#mergeset.cli.prs)(repo_spec, \*[, repo, author, ...])            | Find maximal mergeable sets among a repository's open pull requests.             |
-| [`show_log`](#mergeset.cli.show_log)(\*[, log_path, repo])                     | Print what the evaluation log already knows, without evaluating anything.        |
+| [`show_log`](#mergeset.cli.show_log)(\*[, log_path, repo, stats, since, ...])  | Print what the evaluation log already knows, without evaluating anything.        |
 
 ### Classes
 
@@ -280,7 +280,7 @@ Find maximal mergeable sets among a repository’s open pull requests.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.cli.show_log(, log_path=None, repo='.')
+### mergeset.cli.show_log(, log_path=None, repo='.', stats=False, since=None, until=None)
 
 Print what the evaluation log already knows, without evaluating anything.
 
@@ -289,6 +289,11 @@ source of truth, so re-deriving what it already says costs a reader’s trust.
 (Re-rendering the full Markdown/HTML reports needs the candidate metadata as
 well as the log, so it is a library call — `markdown_report(analysis)` —
 not a command that could pretend the log alone is enough.)
+
+With `stats=True`, print instead the statistics of the log (integration failure
+rate with a Wilson interval, conflict sizes, durations, flake estimate), over
+`since` / `until` (ISO dates, both inclusive) when given: the inputs a
+batching policy needs. Every row in the file counts; none is matched to pins.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

@@ -82,6 +82,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="mergeset.solve.html">mergeset.solve</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.sources.html">mergeset.sources</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.stacks.html">mergeset.stacks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.stats.html">mergeset.stats</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.storage.html">mergeset.storage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.tiers.html">mergeset.tiers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.validation.html">mergeset.validation</a></li>
@@ -195,7 +196,7 @@ decide that <code class="docutils literal notranslate"><span class="pre">--max-s
 <tr class="row-even"><td><p><a class="reference internal" href="#mergeset.cli.prs" title="mergeset.cli.prs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prs</span></code></a>(repo_spec, *[, repo, author, ...])</p></td>
 <td><p>Find maximal mergeable sets among a repository's open pull requests.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.cli.show_log" title="mergeset.cli.show_log"><code class="xref py py-obj docutils literal notranslate"><span class="pre">show_log</span></code></a>(*[, log_path, repo])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.cli.show_log" title="mergeset.cli.show_log"><code class="xref py py-obj docutils literal notranslate"><span class="pre">show_log</span></code></a>(*[, log_path, repo, stats, since, ...])</p></td>
 <td><p>Print what the evaluation log already knows, without evaluating anything.</p></td>
 </tr>
 </tbody>
@@ -505,13 +506,17 @@ markdown and html. <code class="docutils literal notranslate"><span class="pre">
 
 <dl class="py function">
 <dt class="sig sig-object py" id="mergeset.cli.show_log">
-<span class="sig-prename descclassname"><span class="pre">mergeset.cli.</span></span><span class="sig-name descname"><span class="pre">show_log</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">log_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'.'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/cli.html#show_log"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.cli.show_log" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">mergeset.cli.</span></span><span class="sig-name descname"><span class="pre">show_log</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">log_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repo</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'.'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stats</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">until</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/cli.html#show_log"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.cli.show_log" title="Link to this definition">#</a></dt>
 <dd><p>Print what the evaluation log already knows, without evaluating anything.</p>
 <p>Use this to answer questions about a finished run: the log is the single
 source of truth, so re-deriving what it already says costs a reader’s trust.
 (Re-rendering the full Markdown/HTML reports needs the candidate metadata as
 well as the log, so it is a library call — <code class="docutils literal notranslate"><span class="pre">markdown_report(analysis)</span></code> —
 not a command that could pretend the log alone is enough.)</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">stats=True</span></code>, print instead the statistics of the log (integration failure
+rate with a Wilson interval, conflict sizes, durations, flake estimate), over
+<code class="docutils literal notranslate"><span class="pre">since</span></code> / <code class="docutils literal notranslate"><span class="pre">until</span></code> (ISO dates, both inclusive) when given: the inputs a
+batching policy needs. Every row in the file counts; none is matched to pins.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
@@ -561,7 +566,7 @@ not a command that could pretend the log alone is enough.)</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=4f34e5f2"></script>
+      <script src="../_static/documentation_options.js?v=a72e4630"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

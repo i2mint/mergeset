@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="lime" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>mergeset.stats - mergeset</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="mergeset.storage" href="mergeset.storage.html" /><link rel="prev" title="mergeset.stacks" href="mergeset.stacks.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="mergeset.stats"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="mergeset.stats.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>mergeset</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/i2mint/mergeset" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="mergeset.html">mergeset</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="mergeset.analysis.html">mergeset.analysis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.attribution.html">mergeset.attribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.base.html">mergeset.base</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.cli.html">mergeset.cli</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.collide.html">mergeset.collide</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.cost.html">mergeset.cost</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.depends.html">mergeset.depends</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.gitops.html">mergeset.gitops</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.log.html">mergeset.log</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.oracle.html">mergeset.oracle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.oracle_delta.html">mergeset.oracle_delta</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.report.html">mergeset.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.skills.html">mergeset.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.solve.html">mergeset.solve</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.sources.html">mergeset.sources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.stacks.html">mergeset.stacks</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">mergeset.stats</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.storage.html">mergeset.storage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.tiers.html">mergeset.tiers</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.validation.html">mergeset.validation</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#mergeset.stats.DFLT_Z"><code class="docutils literal notranslate"><span class="pre">DFLT_Z</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.stats.LogStatistics"><code class="docutils literal notranslate"><span class="pre">LogStatistics</span></code></a><ul>
+<li><a class="reference internal" href="#mergeset.stats.LogStatistics.base_failing"><code class="docutils literal notranslate"><span class="pre">LogStatistics.base_failing</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.stats.LogStatistics.changes_dropped"><code class="docutils literal notranslate"><span class="pre">LogStatistics.changes_dropped</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.stats.LogStatistics.changes_in_conflicts"><code class="docutils literal notranslate"><span class="pre">LogStatistics.changes_in_conflicts</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.stats.LogStatistics.changes_searched"><code class="docutils literal notranslate"><span class="pre">LogStatistics.changes_searched</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.stats.LogStatistics.conflict_sizes"><code class="docutils literal notranslate"><span class="pre">LogStatistics.conflict_sizes</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.stats.LogStatistics.monotonicity_violations"><code class="docutils literal notranslate"><span class="pre">LogStatistics.monotonicity_violations</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.stats.LogStatistics.searches"><code class="docutils literal notranslate"><span class="pre">LogStatistics.searches</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.stats.LogStatistics.stage_medians"><code class="docutils literal notranslate"><span class="pre">LogStatistics.stage_medians</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.stats.LogStatistics.textual_exclusions"><code class="docutils literal notranslate"><span class="pre">LogStatistics.textual_exclusions</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.stats.LogStatistics.unpinned_rows"><code class="docutils literal notranslate"><span class="pre">LogStatistics.unpinned_rows</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#mergeset.stats.format_statistics"><code class="docutils literal notranslate"><span class="pre">format_statistics()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.stats.log_statistics"><code class="docutils literal notranslate"><span class="pre">log_statistics()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.stats.wilson_interval"><code class="docutils literal notranslate"><span class="pre">wilson_interval()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">mergeset</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="mergeset.html"><span itemprop="name">mergeset</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">mergeset.stats</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-mergeset.stats">
+<span id="mergeset-stats"></span><h1>mergeset.stats<a class="headerlink" href="#module-mergeset.stats" title="Link to this heading">#</a></h1>
+<p>Statistics of an evaluation log: the inputs a batching policy needs, measured.</p>
+<p>Whether to batch changes, and how many at a time, turns on four numbers that used to
+be read out of the log by hand (i2mint/mergeset#70):</p>
+<ul class="simple">
+<li><p><strong>p-hat</strong>, the share of the changes searched that had to be dropped because of a
+<em>validation</em> conflict (a hidden integration failure), with a Wilson interval.
+“Had to be dropped” is the smallest set of changes that hits every observed
+conflict, so an interaction of two changes costs one drop, not two. Changes that
+could not even be merged (textual conflicts) cost no validation run, so they are
+counted apart. Only those found while searching leave a row: exclusions known up
+front (the pairwise pre-oracle, a change’s own red CI) are not in the log.</p></li>
+<li><p><strong>conflict sizes</strong>: a conflict is a minimal failing set; size 1 is a single bad
+change, size 2 or more an interaction. Which is more common decides which search
+strategy is cheaper.</p></li>
+<li><p><strong>durations</strong>: the median of passing and of failing evaluations, and per stage
+when the rows recorded stages. Failing runs usually end sooner.</p></li>
+<li><p><strong>flakes</strong>: a set judged more than once, against the same commits, with
+disagreeing verdicts (a non-reproducing result), and monotonicity violations (a
+passing set that contains a failing one: the log’s own definition).</p></li>
+</ul>
+<p>Rows are first grouped into <em>searches</em>: rows about the same base, validator and
+resolver whose commits agree. A set that failed on one head and passed on a rewritten
+one is a fix, not a flake. Rows that record no commits are one group of their own,
+used for conflicts and durations but never for flakes. An empty-set row is the base
+itself: a failing one is reported as <code class="docutils literal notranslate"><span class="pre">base_failing</span></code> and is no conflict.</p>
+<p><a class="reference internal" href="#mergeset.stats.log_statistics" title="mergeset.stats.log_statistics"><code class="xref py py-func docutils literal notranslate"><span class="pre">log_statistics()</span></code></a> takes rows (an <a class="reference internal" href="mergeset.log.html#mergeset.log.EvaluationLog" title="mergeset.log.EvaluationLog"><code class="xref py py-class docutils literal notranslate"><span class="pre">EvaluationLog</span></code></a> iterates
+as them) and an optional date range; <a class="reference internal" href="#mergeset.stats.format_statistics" title="mergeset.stats.format_statistics"><code class="xref py py-func docutils literal notranslate"><span class="pre">format_statistics()</span></code></a> renders the result,
+and <code class="docutils literal notranslate"><span class="pre">mergeset</span> <span class="pre">show-log</span> <span class="pre">--stats</span></code> prints it.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Evaluation</span><span class="p">,</span> <span class="n">Stage</span><span class="p">,</span> <span class="n">Verdict</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">rows</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="3"><span class="gp">... </span>    <span class="n">Evaluation</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="s1">'a'</span><span class="p">),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">,</span> <span class="n">duration</span><span class="o">=</span><span class="mf">10.0</span><span class="p">),</span>
+</span><span data-line="4"><span class="gp">... </span>    <span class="n">Evaluation</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="s1">'b'</span><span class="p">),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">,</span> <span class="n">duration</span><span class="o">=</span><span class="mf">12.0</span><span class="p">),</span>
+</span><span data-line="5"><span class="gp">... </span>    <span class="n">Evaluation</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="s1">'c'</span><span class="p">),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">,</span> <span class="n">duration</span><span class="o">=</span><span class="mf">11.0</span><span class="p">),</span>
+</span><span data-line="6"><span class="gp">... </span>    <span class="n">Evaluation</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="s1">'ab'</span><span class="p">),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">,</span> <span class="n">stage</span><span class="o">=</span><span class="n">Stage</span><span class="o">.</span><span class="n">VALIDATE</span><span class="p">,</span> <span class="n">duration</span><span class="o">=</span><span class="mf">4.0</span><span class="p">),</span>
+</span><span data-line="7"><span class="gp">... </span><span class="p">]</span>
+</span><span data-line="8"><span class="gp">&gt;&gt;&gt; </span><span class="n">stats</span> <span class="o">=</span> <span class="n">log_statistics</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
+</span><span data-line="9"><span class="gp">&gt;&gt;&gt; </span><span class="n">stats</span><span class="o">.</span><span class="n">changes_searched</span><span class="p">,</span> <span class="n">stats</span><span class="o">.</span><span class="n">changes_dropped</span><span class="p">,</span> <span class="n">stats</span><span class="o">.</span><span class="n">conflict_sizes</span>
+</span><span data-line="10"><span class="go">(3, 1, {2: 1})</span>
+</span><span data-line="11"><span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">stats</span><span class="o">.</span><span class="n">p_hat</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">stats</span><span class="o">.</span><span class="n">interaction_share</span>
+</span><span data-line="12"><span class="go">(0.33, 1.0)</span>
+</span></pre></div>
+</div>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.stats.DFLT_Z" title="mergeset.stats.DFLT_Z"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_Z</span></code></a></p></td>
+<td><p>The normal quantile of the default 95% Wilson interval.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.stats.format_statistics" title="mergeset.stats.format_statistics"><code class="xref py py-obj docutils literal notranslate"><span class="pre">format_statistics</span></code></a>(stats)</p></td>
+<td><p>The statistics as plain text, one fact per line.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.stats.log_statistics" title="mergeset.stats.log_statistics"><code class="xref py py-obj docutils literal notranslate"><span class="pre">log_statistics</span></code></a>(rows, *[, since, until, z])</p></td>
+<td><p>The statistics of <code class="docutils literal notranslate"><span class="pre">rows</span></code>, optionally restricted to a date range.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.stats.wilson_interval" title="mergeset.stats.wilson_interval"><code class="xref py py-obj docutils literal notranslate"><span class="pre">wilson_interval</span></code></a>(k, n, *[, z])</p></td>
+<td><p>The Wilson score interval of a proportion <code class="docutils literal notranslate"><span class="pre">k</span> <span class="pre">/</span> <span class="pre">n</span></code> (<code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">1)</span></code> when <code class="docutils literal notranslate"><span class="pre">n</span> <span class="pre">==</span> <span class="pre">0</span></code>).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Classes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.stats.LogStatistics" title="mergeset.stats.LogStatistics"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LogStatistics</span></code></a>([evaluations, verdicts, ...])</p></td>
+<td><p>What <a class="reference internal" href="#mergeset.stats.log_statistics" title="mergeset.stats.log_statistics"><code class="xref py py-func docutils literal notranslate"><span class="pre">log_statistics()</span></code></a> measured; every field is derived from the rows.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.stats.DFLT_Z">
+<span class="sig-prename descclassname"><span class="pre">mergeset.stats.</span></span><span class="sig-name descname"><span class="pre">DFLT_Z</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1.959964</span></span><a class="headerlink" href="#mergeset.stats.DFLT_Z" title="Link to this definition">#</a></dt>
+<dd><p>The normal quantile of the default 95% Wilson interval.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="mergeset.stats.LogStatistics">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.stats.</span></span><span class="sig-name descname"><span class="pre">LogStatistics</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">evaluations</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verdicts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">searches</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unpinned_rows</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">changes_searched</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">changes_dropped</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">changes_in_conflicts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">p_hat</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">p_interval</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0.0,</span> <span class="pre">1.0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">textual_exclusions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base_failing</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">conflict_sizes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interaction_share</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">median_pass_seconds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">median_fail_seconds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stage_medians</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">monotonicity_violations</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">repeated_sets</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">non_reproducing_sets</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flake_rate</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flake_interval</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0.0,</span> <span class="pre">1.0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">z</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.959964</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">until</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/stats.html#LogStatistics"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.stats.LogStatistics" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>What <a class="reference internal" href="#mergeset.stats.log_statistics" title="mergeset.stats.log_statistics"><code class="xref py py-func docutils literal notranslate"><span class="pre">log_statistics()</span></code></a> measured; every field is derived from the rows.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.stats.LogStatistics.base_failing">
+<span class="sig-name descname"><span class="pre">base_failing</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#mergeset.stats.LogStatistics.base_failing" title="Link to this definition">#</a></dt>
+<dd><p>Whether a row says the base itself fails validation.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.stats.LogStatistics.changes_dropped">
+<span class="sig-name descname"><span class="pre">changes_dropped</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#mergeset.stats.LogStatistics.changes_dropped" title="Link to this definition">#</a></dt>
+<dd><p>Of those, the fewest that hit every validation conflict (what had to go).</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.stats.LogStatistics.changes_in_conflicts">
+<span class="sig-name descname"><span class="pre">changes_in_conflicts</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#mergeset.stats.LogStatistics.changes_in_conflicts" title="Link to this definition">#</a></dt>
+<dd><p>Changes that are in some validation conflict (an upper bound on the drops).</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.stats.LogStatistics.changes_searched">
+<span class="sig-name descname"><span class="pre">changes_searched</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#mergeset.stats.LogStatistics.changes_searched" title="Link to this definition">#</a></dt>
+<dd><p>Changes that reached validation, summed over searches.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.stats.LogStatistics.conflict_sizes">
+<span class="sig-name descname"><span class="pre">conflict_sizes</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><span class="pre">Dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#mergeset.stats.LogStatistics.conflict_sizes" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{size:</span> <span class="pre">how</span> <span class="pre">many</span> <span class="pre">validation</span> <span class="pre">conflicts</span> <span class="pre">of</span> <span class="pre">that</span> <span class="pre">size}</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.stats.LogStatistics.monotonicity_violations">
+<span class="sig-name descname"><span class="pre">monotonicity_violations</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#mergeset.stats.LogStatistics.monotonicity_violations" title="Link to this definition">#</a></dt>
+<dd><p>Distinct failing sets that sit inside a passing set (<code class="xref py py-meth docutils literal notranslate"><span class="pre">EvaluationLog.monotonicity_violations()</span></code>).</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.stats.LogStatistics.searches">
+<span class="sig-name descname"><span class="pre">searches</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#mergeset.stats.LogStatistics.searches" title="Link to this definition">#</a></dt>
+<dd><p>Groups of rows that are about the same commits (see the module docstring).</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.stats.LogStatistics.stage_medians">
+<span class="sig-name descname"><span class="pre">stage_medians</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><span class="pre">Dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><span class="pre">Tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><span class="pre">Optional</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><span class="pre">Optional</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#mergeset.stats.LogStatistics.stage_medians" title="Link to this definition">#</a></dt>
+<dd><p>no rows).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">{stage:</span> <span class="pre">(median</span> <span class="pre">seconds</span> <span class="pre">in</span> <span class="pre">passing</span> <span class="pre">rows,</span> <span class="pre">in</span> <span class="pre">failing</span> <span class="pre">rows)}</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.stats.LogStatistics.textual_exclusions">
+<span class="sig-name descname"><span class="pre">textual_exclusions</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#mergeset.stats.LogStatistics.textual_exclusions" title="Link to this definition">#</a></dt>
+<dd><p>Changes in a textual (merge-stage) conflict found while searching.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.stats.LogStatistics.unpinned_rows">
+<span class="sig-name descname"><span class="pre">unpinned_rows</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#mergeset.stats.LogStatistics.unpinned_rows" title="Link to this definition">#</a></dt>
+<dd><p>Rows that record no commits (kept for conflicts and durations only).</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.stats.format_statistics">
+<span class="sig-prename descclassname"><span class="pre">mergeset.stats.</span></span><span class="sig-name descname"><span class="pre">format_statistics</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">stats</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/stats.html#format_statistics"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.stats.format_statistics" title="Link to this definition">#</a></dt>
+<dd><p>The statistics as plain text, one fact per line.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.stats.log_statistics">
+<span class="sig-prename descclassname"><span class="pre">mergeset.stats.</span></span><span class="sig-name descname"><span class="pre">log_statistics</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">until</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">z</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.959964</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/stats.html#log_statistics"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.stats.log_statistics" title="Link to this definition">#</a></dt>
+<dd><p>The statistics of <code class="docutils literal notranslate"><span class="pre">rows</span></code>, optionally restricted to a date range.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>rows</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Union" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Union</span></code></a>[<a class="reference internal" href="mergeset.log.html#mergeset.log.EvaluationLog" title="mergeset.log.EvaluationLog"><code class="xref py py-class docutils literal notranslate"><span class="pre">EvaluationLog</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterable</span></code></a>[<a class="reference internal" href="mergeset.base.html#mergeset.base.Evaluation" title="mergeset.base.Evaluation"><code class="xref py py-class docutils literal notranslate"><span class="pre">Evaluation</span></code></a>]]</span>) – Evaluations, or an <a class="reference internal" href="mergeset.log.html#mergeset.log.EvaluationLog" title="mergeset.log.EvaluationLog"><code class="xref py py-class docutils literal notranslate"><span class="pre">EvaluationLog</span></code></a> (all its
+rows are used, and its <code class="docutils literal notranslate"><span class="pre">rewrites_oracle</span></code> exempts the monotonicity pairs a
+test rewrite explains).</p></li>
+<li><p><strong>until</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Union" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Union</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.date" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">date</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">datetime</span></code></a>, <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>]</span>) – ISO date/datetime strings, dates or datetimes. <code class="docutils literal notranslate"><span class="pre">since</span></code> is
+inclusive; a bare-date <code class="docutils literal notranslate"><span class="pre">until</span></code> includes that whole day. Rows with no
+timestamp are left out of a dated range.</p></li>
+<li><p><strong>z</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span>) – Normal quantile of the Wilson intervals (default 95%).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#mergeset.stats.LogStatistics" title="mergeset.stats.LogStatistics"><code class="xref py py-class docutils literal notranslate"><span class="pre">LogStatistics</span></code></a></span></p>
+</dd>
+</dl>
+<p>Only PASS and FAIL rows speak; ERROR and SKIPPED rows carry no information
+about the changes and are counted in <code class="docutils literal notranslate"><span class="pre">verdicts</span></code> only. A FAIL row with no
+<code class="docutils literal notranslate"><span class="pre">stage</span></code> counts as a validation failure.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.stats.wilson_interval">
+<span class="sig-prename descclassname"><span class="pre">mergeset.stats.</span></span><span class="sig-name descname"><span class="pre">wilson_interval</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">k</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">z</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.959964</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/stats.html#wilson_interval"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.stats.wilson_interval" title="Link to this definition">#</a></dt>
+<dd><p>The Wilson score interval of a proportion <code class="docutils literal notranslate"><span class="pre">k</span> <span class="pre">/</span> <span class="pre">n</span></code> (<code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">1)</span></code> when <code class="docutils literal notranslate"><span class="pre">n</span> <span class="pre">==</span> <span class="pre">0</span></code>).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="nb">tuple</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">wilson_interval</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">10</span><span class="p">))</span>
+</span><span data-line="2"><span class="go">(0.057, 0.51)</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">wilson_interval</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">(0.0, 1.0)</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="mergeset.stacks.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">mergeset.stacks</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="mergeset.storage.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">mergeset.storage</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/i2mint/mergeset" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=a72e4630"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

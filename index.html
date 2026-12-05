@@ -82,6 +82,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.solve.html">mergeset.solve</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.sources.html">mergeset.sources</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.stacks.html">mergeset.stacks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.stats.html">mergeset.stats</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.storage.html">mergeset.storage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.tiers.html">mergeset.tiers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.validation.html">mergeset.validation</a></li>
@@ -112,6 +113,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#validation-is-a-sequence-not-a-command">Validation is a sequence, not a command</a></li>
 <li><a class="reference internal" href="#tiered-validation-screen-cheaply-confirm-expensively">Tiered validation: screen cheaply, confirm expensively</a></li>
 <li><a class="reference internal" href="#narrowing-rerun-only-what-failed">Narrowing: rerun only what failed</a></li>
+<li><a class="reference internal" href="#measuring-the-log-show-log-stats">Measuring the log: <code class="docutils literal notranslate"><span class="pre">show-log</span> <span class="pre">--stats</span></code></a></li>
 <li><a class="reference internal" href="#output">Output</a></li>
 <li><a class="reference internal" href="#requirements">Requirements</a></li>
 <li><a class="reference internal" href="#reading-further">Reading further</a></li>
@@ -434,6 +436,14 @@ data-aria-dark="Switch to auto color mode">
 </div>
 <p>With <code class="docutils literal notranslate"><span class="pre">--validate-command</span></code>, give one template. In the library: <code class="docutils literal notranslate"><span class="pre">analyze(...,</span> <span class="pre">narrow_to_failing=True)</span></code>, with the template on <code class="docutils literal notranslate"><span class="pre">ValidationStage(...,</span> <span class="pre">narrow=...)</span></code> or <code class="docutils literal notranslate"><span class="pre">command_validation(...,</span> <span class="pre">narrow=...)</span></code>; <code class="docutils literal notranslate"><span class="pre">narrowed_validation</span></code> builds the narrowed check from a failed outcome. Not yet combined with <code class="docutils literal notranslate"><span class="pre">--tier</span></code> or <code class="docutils literal notranslate"><span class="pre">--merge-only</span></code>, and <code class="docutils literal notranslate"><span class="pre">--validate-narrow</span></code> without <code class="docutils literal notranslate"><span class="pre">--narrow-to-failing</span></code> is refused; with <code class="docutils literal notranslate"><span class="pre">--resolver</span></code> narrowing is off. Follow-ups: <a class="reference external" href="https://github.com/i2mint/mergeset/issues/81">#81</a>.</p>
 </section>
+<section id="measuring-the-log-show-log-stats">
+<span id="measuring-the-log-show-log---stats"></span><h2>Measuring the log: <code class="docutils literal notranslate"><span class="pre">show-log</span> <span class="pre">--stats</span></code><a class="headerlink" href="#measuring-the-log-show-log-stats" title="Link to this heading">#</a></h2>
+<p>Whether to batch changes, and how many at a time, depends on how often integration fails, whether failures are single changes or interactions, how much sooner failing runs end, and how flaky the tests are. The log already holds all four:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">python<span class="w"> </span>-m<span class="w"> </span>mergeset<span class="w"> </span>show-log<span class="w"> </span>--stats<span class="w"> </span><span class="o">[</span>--since<span class="w"> </span><span class="m">2026</span>-12-01<span class="w"> </span>--until<span class="w"> </span><span class="m">2026</span>-12-05<span class="o">]</span>
+</span></pre></div>
+</div>
+<p>prints the integration failure rate (p-hat, with a Wilson interval, over searches on distinct commits; textual conflicts found while searching are counted apart, exclusions known up front are not in the log), conflict sizes and the interaction share, median passing and failing durations (per stage when recorded), and a flake estimate (sets re-evaluated against the same commits that disagreed with themselves, plus monotonicity violations). In Python: <code class="docutils literal notranslate"><span class="pre">mergeset.stats.log_statistics(log.rows,</span> <span class="pre">since=...,</span> <span class="pre">until=...)</span></code>.</p>
+</section>
 <section id="output">
 <h2>Output<a class="headerlink" href="#output" title="Link to this heading">#</a></h2>
 <ul class="simple">
@@ -480,7 +490,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-04 12:41 UTC from <a href="https://github.com/i2mint/mergeset/commit/0696b1d1f9c8c17b18d14de59d1827faa8390821">0696b1d</a> (main) · mergeset 0.0.47 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-05 23:38 UTC from <a href="https://github.com/i2mint/mergeset/commit/edc9a65707e0f8f448f1d6885a4f0f810836ded3">edc9a65</a> (main) · mergeset 0.0.48 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -515,7 +525,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=4f34e5f2"></script>
+      <script src="_static/documentation_options.js?v=a72e4630"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

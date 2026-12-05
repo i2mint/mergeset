@@ -1,0 +1,26 @@
+mergeset.stats
+==============
+
+.. automodule:: mergeset.stats
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_Z
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      format_statistics
+      log_statistics
+      wilson_interval
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      LogStatistics
+   

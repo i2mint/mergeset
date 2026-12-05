@@ -131,6 +131,7 @@
    solve
    sources
    stacks
+   stats
    storage
    tiers
    validation

@@ -252,6 +252,16 @@ python -m mergeset prs OWNER/REPO --repo . \
 
 With `--validate-command`, give one template. In the library: `analyze(..., narrow_to_failing=True)`, with the template on `ValidationStage(..., narrow=...)` or `command_validation(..., narrow=...)`; `narrowed_validation` builds the narrowed check from a failed outcome. Not yet combined with `--tier` or `--merge-only`, and `--validate-narrow` without `--narrow-to-failing` is refused; with `--resolver` narrowing is off. Follow-ups: [#81](https://github.com/i2mint/mergeset/issues/81).
 
+## Measuring the log: `show-log --stats`
+
+Whether to batch changes, and how many at a time, depends on how often integration fails, whether failures are single changes or interactions, how much sooner failing runs end, and how flaky the tests are. The log already holds all four:
+
+```bash
+python -m mergeset show-log --stats [--since 2026-12-01 --until 2026-12-05]
+```
+
+prints the integration failure rate (p-hat, with a Wilson interval, over searches on distinct commits; textual conflicts found while searching are counted apart, exclusions known up front are not in the log), conflict sizes and the interaction share, median passing and failing durations (per stage when recorded), and a flake estimate (sets re-evaluated against the same commits that disagreed with themselves, plus monotonicity violations). In Python: `mergeset.stats.log_statistics(log.rows, since=..., until=...)`.
+
 ## Output
 
 - **Markdown report** — the merge plans first, then what stops the rest, then the evidence.
