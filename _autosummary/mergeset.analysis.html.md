@@ -180,6 +180,10 @@ blamed for it, and no culprit search ran (i2mint/mergeset#68).
 
 Changes that will not even merge onto base alone -> conflicting files.
 
+#### *property* suspected_flakes *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
+
+Failing sets that passed when run again, over every search (#76).
+
 #### tier_logs *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [EvaluationLog](mergeset.log.html.md#mergeset.log.EvaluationLog)]*
 
 Each tier’s log, cheapest first, when validation was tiered
@@ -201,7 +205,7 @@ Cost of dropping each change *including its descendant cone*.
 The artifact-store key of the narrowed checks’ log. Not a valid tier name
 (tiers are identifiers), so it cannot collide with one.
 
-### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', narrow_to_failing=False, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', narrow_to_failing=False, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -259,6 +263,16 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     with [`Analysis.pre_existing`](#mergeset.analysis.Analysis.pre_existing) set, blames no change, runs no
     culprit search, and leaves the base row in the evaluation log
     (i2mint/mergeset#68).
+  * **confirm_conflicts** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Run each minimal conflict once more, for real
+    (never from the log), before recording it (i2mint/mergeset#76).
+    Under monotone validation only a FAIL can be a flake, and only a
+    failure that decides something (the conflict that drops a change)
+    matters, so this costs one run per conflict where retrying every
+    failure ([`flake_tolerant()`](mergeset.validation.html.md#mergeset.validation.flake_tolerant), kept for
+    whole-run paranoia) runs every genuine failure twice. A conflict
+    that does not reproduce is not recorded: it is listed in
+    [`Analysis.suspected_flakes`](#mergeset.analysis.Analysis.suspected_flakes), noted, and its failing set is
+    searched again. `False` records a conflict on its first failure.
   * **narrow_to_failing** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Once a set fails, shrink it to a conflict with
     only the check that reproduces that failure (the failing tests;
     the stages up to the failing one), when the validator can narrow

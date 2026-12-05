@@ -314,7 +314,7 @@ data-aria-dark="Switch to auto color mode">
 <p>Three things break the clean picture, and <code class="docutils literal notranslate"><span class="pre">mergeset</span></code> handles each explicitly rather than pretending.</p>
 <p><strong>Stacked changes.</strong> A change cut from another change’s branch already contains it, so subsets are not free: a valid set must be <em>downward-closed</em> under the parent relation — and stacks branch, so this is a forest, not a chain. <code class="docutils literal notranslate"><span class="pre">mergeset</span></code> closes sets before evaluating them, merges only the <em>tips</em> (merging a tip brings its ancestors), and charges the cost of a change’s whole descendant cone when deciding what to drop. On 15 changes in four stacks this also cuts the search space from 32768 subsets to 576 [11].</p>
 <p><strong>A green PR that will not land.</strong> GitHub’s <code class="docutils literal notranslate"><span class="pre">mergeable</span></code> and CI status are computed against the PR’s <em>own</em> base branch (measured once: a pairwise sweep that trusted stale bases reported 13 conflicting pairs where 2 were real [12]). If that branch has moved on, a PR can be green and “CLEAN” on GitHub and still refuse to merge onto <code class="docutils literal notranslate"><span class="pre">main</span></code>. <code class="docutils literal notranslate"><span class="pre">mergeset</span></code> ignores the forge’s verdict whenever the bases disagree, and checks by actually merging.</p>
-<p><strong>Monotonicity is a prior, not a law.</strong> A change can contain the fix that makes another one work, and flaky tests break closure outright. Violations are detected and reported loudly rather than silently trusted; <code class="docutils literal notranslate"><span class="pre">flake_tolerant(validate,</span> <span class="pre">retries=1)</span></code> is the cheap mitigation. Large CI systems treat the same noise statistically: probabilistic bisection [13] and Google’s flake-aware culprit finding [14] weigh repeated noisy answers instead of trusting one, against a backdrop where very few tests ever fail [15].</p>
+<p><strong>Monotonicity is a prior, not a law.</strong> A change can contain the fix that makes another one work, and flaky tests break closure outright. Violations are detected and reported loudly rather than silently trusted; the default defence is to <strong>confirm each minimal conflict once</strong> before recording it (<code class="docutils literal notranslate"><span class="pre">analyze(confirm_conflicts=True)</span></code>): under monotone validation only a FAIL can be a flake, and only the conflict that drops a change matters, so this costs one extra run per conflict, where retrying every failure runs every genuine failure twice. A conflict that does not reproduce is not recorded; it is listed in <code class="docutils literal notranslate"><span class="pre">Analysis.suspected_flakes</span></code>, noted, and its failing set is searched again, and the log keeps both rows (so <code class="docutils literal notranslate"><span class="pre">show-log</span> <span class="pre">--stats</span></code> counts it in the flake estimate). <code class="docutils literal notranslate"><span class="pre">flake_tolerant(validate,</span> <span class="pre">retries=1)</span></code> stays for whole-run paranoia. Large CI systems treat the same noise statistically: probabilistic bisection [13] and Google’s flake-aware culprit finding [14] weigh repeated noisy answers instead of trusting one, against a backdrop where very few tests ever fail [15].</p>
 </section>
 <section id="when-each-change-brings-its-own-tests">
 <h2>When each change brings its own tests<a class="headerlink" href="#when-each-change-brings-its-own-tests" title="Link to this heading">#</a></h2>
@@ -490,7 +490,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-05 23:38 UTC from <a href="https://github.com/i2mint/mergeset/commit/edc9a65707e0f8f448f1d6885a4f0f810836ded3">edc9a65</a> (main) · mergeset 0.0.48 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-05 23:47 UTC from <a href="https://github.com/i2mint/mergeset/commit/8c2dc1cb48f85fa860f9ce36f6dd9ec35f6bdef2">8c2dc1c</a> (main) · mergeset 0.0.49 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -525,7 +525,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=a72e4630"></script>
+      <script src="_static/documentation_options.js?v=0356c229"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

@@ -799,181 +799,191 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="617">    <span class="nd">@property</span>
 </span><span data-line="618">    <span class="k">def</span><span class="w"> </span><span class="nf">failing</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">ChangeSet</span><span class="p">]:</span>
 </span><span data-line="619"><span class="w">        </span><span class="sd">"""Sets recorded as bad, smallest first (smallest are the most useful)."""</span>
-</span><span data-line="620">        <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span>
-</span><span data-line="621">            <span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">subset</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_evaluations</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">),</span>
-</span><span data-line="622">            <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span>
-</span><span data-line="623">        <span class="p">)</span>
-</span><span data-line="624">
+</span><span data-line="620">        <span class="c1"># A failure that a later run of the same set contradicted (a flake the</span>
+</span><span data-line="621">        <span class="c1"># search confirmed, i2mint/mergeset#76) no longer speaks for its supersets.</span>
+</span><span data-line="622">        <span class="n">latest</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="623">        <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_evaluations</span><span class="p">:</span>
+</span><span data-line="624">            <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">in</span> <span class="p">(</span><span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">):</span>
+</span><span data-line="625">                <span class="n">latest</span><span class="p">[</span><span class="n">e</span><span class="o">.</span><span class="n">subset</span><span class="p">]</span> <span class="o">=</span> <span class="n">e</span><span class="o">.</span><span class="n">verdict</span>
+</span><span data-line="626">        <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span>
+</span><span data-line="627">            <span class="p">(</span>
+</span><span data-line="628">                <span class="n">e</span><span class="o">.</span><span class="n">subset</span>
+</span><span data-line="629">                <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_evaluations</span>
+</span><span data-line="630">                <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span> <span class="ow">and</span> <span class="n">latest</span><span class="p">[</span><span class="n">e</span><span class="o">.</span><span class="n">subset</span><span class="p">]</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span>
+</span><span data-line="631">            <span class="p">),</span>
+</span><span data-line="632">            <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span>
+</span><span data-line="633">        <span class="p">)</span>
+</span><span data-line="634">
 <div class="viewcode-block" id="EvaluationLog.exact">
 <a class="viewcode-back" href="../../_autosummary/mergeset.log.html#mergeset.EvaluationLog.exact">[docs]</a>
-</span><span data-line="625">    <span class="k">def</span><span class="w"> </span><span class="nf">exact</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">subset</span><span class="p">:</span> <span class="n">ChangeSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Evaluation</span><span class="p">]:</span>
-</span><span data-line="626"><span class="w">        </span><span class="sd">"""The most recent evaluation of exactly this set, if any."""</span>
-</span><span data-line="627">        <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_evaluations</span><span class="p">):</span>
-</span><span data-line="628">            <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">subset</span> <span class="o">==</span> <span class="n">subset</span> <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">in</span> <span class="p">(</span><span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">):</span>
-</span><span data-line="629">                <span class="k">return</span> <span class="n">e</span>
-</span><span data-line="630">        <span class="k">return</span> <span class="kc">None</span></div>
+</span><span data-line="635">    <span class="k">def</span><span class="w"> </span><span class="nf">exact</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">subset</span><span class="p">:</span> <span class="n">ChangeSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Evaluation</span><span class="p">]:</span>
+</span><span data-line="636"><span class="w">        </span><span class="sd">"""The most recent evaluation of exactly this set, if any."""</span>
+</span><span data-line="637">        <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_evaluations</span><span class="p">):</span>
+</span><span data-line="638">            <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">subset</span> <span class="o">==</span> <span class="n">subset</span> <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">in</span> <span class="p">(</span><span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">):</span>
+</span><span data-line="639">                <span class="k">return</span> <span class="n">e</span>
+</span><span data-line="640">        <span class="k">return</span> <span class="kc">None</span></div>
 
-</span><span data-line="631">
+</span><span data-line="641">
 <div class="viewcode-block" id="EvaluationLog.known">
 <a class="viewcode-back" href="../../_autosummary/mergeset.log.html#mergeset.EvaluationLog.known">[docs]</a>
-</span><span data-line="632">    <span class="k">def</span><span class="w"> </span><span class="nf">known</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">subset</span><span class="p">:</span> <span class="n">ChangeSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Known</span><span class="p">:</span>
-</span><span data-line="633"><span class="w">        </span><span class="sd">"""What we know about ``subset`` without evaluating it.</span>
-</span><span data-line="634">
-</span><span data-line="635"><span class="sd">        Exact hits win; otherwise the monotone closure decides, preferring the</span>
-</span><span data-line="636"><span class="sd">        cheapest witness (the largest passing superset, the smallest failing</span>
-</span><span data-line="637"><span class="sd">        subset). A passing superset is a witness only when every change it</span>
-</span><span data-line="638"><span class="sd">        holds beyond ``subset`` leaves the oracle alone: leaving out a change</span>
-</span><span data-line="639"><span class="sd">        that edits or removes tests brings back the base's version of them,</span>
-</span><span data-line="640"><span class="sd">        which ``good`` was never judged by (ADR 0044).</span>
-</span><span data-line="641"><span class="sd">        """</span>
-</span><span data-line="642">        <span class="n">exact</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">exact</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
-</span><span data-line="643">        <span class="k">if</span> <span class="n">exact</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="644">            <span class="k">return</span> <span class="n">Known</span><span class="p">(</span><span class="n">exact</span><span class="o">.</span><span class="n">verdict</span><span class="p">,</span> <span class="n">exact</span><span class="o">=</span><span class="n">exact</span><span class="p">)</span>
-</span><span data-line="645">        <span class="k">for</span> <span class="n">good</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">passing</span><span class="p">:</span>  <span class="c1"># largest first</span>
-</span><span data-line="646">            <span class="k">if</span> <span class="n">subset</span> <span class="o">&lt;=</span> <span class="n">good</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">good</span> <span class="o">-</span> <span class="n">subset</span><span class="p">)</span> <span class="o">&amp;</span> <span class="bp">self</span><span class="o">.</span><span class="n">rewrites_oracle</span><span class="p">:</span>
-</span><span data-line="647">                <span class="k">return</span> <span class="n">Known</span><span class="p">(</span><span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">,</span> <span class="n">witness</span><span class="o">=</span><span class="n">good</span><span class="p">)</span>
-</span><span data-line="648">        <span class="k">for</span> <span class="n">bad</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failing</span><span class="p">:</span>  <span class="c1"># smallest first</span>
-</span><span data-line="649">            <span class="k">if</span> <span class="n">bad</span> <span class="o">&lt;=</span> <span class="n">subset</span><span class="p">:</span>
-</span><span data-line="650">                <span class="k">return</span> <span class="n">Known</span><span class="p">(</span><span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">,</span> <span class="n">witness</span><span class="o">=</span><span class="n">bad</span><span class="p">)</span>
-</span><span data-line="651">        <span class="k">return</span> <span class="n">Known</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span></div>
-
-</span><span data-line="652">
-<div class="viewcode-block" id="EvaluationLog.minimal_failing_sets">
-<a class="viewcode-back" href="../../_autosummary/mergeset.log.html#mergeset.EvaluationLog.minimal_failing_sets">[docs]</a>
-</span><span data-line="653">    <span class="k">def</span><span class="w"> </span><span class="nf">minimal_failing_sets</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">ChangeSet</span><span class="p">]:</span>
-</span><span data-line="654"><span class="w">        </span><span class="sd">"""Recorded failing sets with no recorded failing proper subset.</span>
-</span><span data-line="655">
-</span><span data-line="656"><span class="sd">        These are the *conflicts* the solver hits. They are minimal with respect</span>
-</span><span data-line="657"><span class="sd">        to what has been observed, which is not necessarily globally minimal —</span>
-</span><span data-line="658"><span class="sd">        the solver shrinks them further with QuickXplain as it goes.</span>
-</span><span data-line="659"><span class="sd">        """</span>
-</span><span data-line="660">        <span class="n">failing</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">failing</span>
-</span><span data-line="661">        <span class="k">return</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">failing</span> <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">other</span> <span class="o">&lt;</span> <span class="n">s</span> <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="n">failing</span><span class="p">)]</span></div>
+</span><span data-line="642">    <span class="k">def</span><span class="w"> </span><span class="nf">known</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">subset</span><span class="p">:</span> <span class="n">ChangeSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Known</span><span class="p">:</span>
+</span><span data-line="643"><span class="w">        </span><span class="sd">"""What we know about ``subset`` without evaluating it.</span>
+</span><span data-line="644">
+</span><span data-line="645"><span class="sd">        Exact hits win; otherwise the monotone closure decides, preferring the</span>
+</span><span data-line="646"><span class="sd">        cheapest witness (the largest passing superset, the smallest failing</span>
+</span><span data-line="647"><span class="sd">        subset). A passing superset is a witness only when every change it</span>
+</span><span data-line="648"><span class="sd">        holds beyond ``subset`` leaves the oracle alone: leaving out a change</span>
+</span><span data-line="649"><span class="sd">        that edits or removes tests brings back the base's version of them,</span>
+</span><span data-line="650"><span class="sd">        which ``good`` was never judged by (ADR 0044).</span>
+</span><span data-line="651"><span class="sd">        """</span>
+</span><span data-line="652">        <span class="n">exact</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">exact</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
+</span><span data-line="653">        <span class="k">if</span> <span class="n">exact</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="654">            <span class="k">return</span> <span class="n">Known</span><span class="p">(</span><span class="n">exact</span><span class="o">.</span><span class="n">verdict</span><span class="p">,</span> <span class="n">exact</span><span class="o">=</span><span class="n">exact</span><span class="p">)</span>
+</span><span data-line="655">        <span class="k">for</span> <span class="n">good</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">passing</span><span class="p">:</span>  <span class="c1"># largest first</span>
+</span><span data-line="656">            <span class="k">if</span> <span class="n">subset</span> <span class="o">&lt;=</span> <span class="n">good</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">good</span> <span class="o">-</span> <span class="n">subset</span><span class="p">)</span> <span class="o">&amp;</span> <span class="bp">self</span><span class="o">.</span><span class="n">rewrites_oracle</span><span class="p">:</span>
+</span><span data-line="657">                <span class="k">return</span> <span class="n">Known</span><span class="p">(</span><span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">,</span> <span class="n">witness</span><span class="o">=</span><span class="n">good</span><span class="p">)</span>
+</span><span data-line="658">        <span class="k">for</span> <span class="n">bad</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failing</span><span class="p">:</span>  <span class="c1"># smallest first</span>
+</span><span data-line="659">            <span class="k">if</span> <span class="n">bad</span> <span class="o">&lt;=</span> <span class="n">subset</span><span class="p">:</span>
+</span><span data-line="660">                <span class="k">return</span> <span class="n">Known</span><span class="p">(</span><span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">,</span> <span class="n">witness</span><span class="o">=</span><span class="n">bad</span><span class="p">)</span>
+</span><span data-line="661">        <span class="k">return</span> <span class="n">Known</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span></div>
 
 </span><span data-line="662">
+<div class="viewcode-block" id="EvaluationLog.minimal_failing_sets">
+<a class="viewcode-back" href="../../_autosummary/mergeset.log.html#mergeset.EvaluationLog.minimal_failing_sets">[docs]</a>
+</span><span data-line="663">    <span class="k">def</span><span class="w"> </span><span class="nf">minimal_failing_sets</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">ChangeSet</span><span class="p">]:</span>
+</span><span data-line="664"><span class="w">        </span><span class="sd">"""Recorded failing sets with no recorded failing proper subset.</span>
+</span><span data-line="665">
+</span><span data-line="666"><span class="sd">        These are the *conflicts* the solver hits. They are minimal with respect</span>
+</span><span data-line="667"><span class="sd">        to what has been observed, which is not necessarily globally minimal —</span>
+</span><span data-line="668"><span class="sd">        the solver shrinks them further with QuickXplain as it goes.</span>
+</span><span data-line="669"><span class="sd">        """</span>
+</span><span data-line="670">        <span class="n">failing</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">failing</span>
+</span><span data-line="671">        <span class="k">return</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">failing</span> <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">other</span> <span class="o">&lt;</span> <span class="n">s</span> <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="n">failing</span><span class="p">)]</span></div>
+
+</span><span data-line="672">
 <div class="viewcode-block" id="EvaluationLog.maximal_passing_sets">
 <a class="viewcode-back" href="../../_autosummary/mergeset.log.html#mergeset.EvaluationLog.maximal_passing_sets">[docs]</a>
-</span><span data-line="663">    <span class="k">def</span><span class="w"> </span><span class="nf">maximal_passing_sets</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">ChangeSet</span><span class="p">]:</span>
-</span><span data-line="664"><span class="w">        </span><span class="sd">"""Recorded passing sets with no recorded passing proper superset."""</span>
-</span><span data-line="665">        <span class="n">passing</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">passing</span>
-</span><span data-line="666">        <span class="k">return</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">passing</span> <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">s</span> <span class="o">&lt;</span> <span class="n">other</span> <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="n">passing</span><span class="p">)]</span></div>
+</span><span data-line="673">    <span class="k">def</span><span class="w"> </span><span class="nf">maximal_passing_sets</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">ChangeSet</span><span class="p">]:</span>
+</span><span data-line="674"><span class="w">        </span><span class="sd">"""Recorded passing sets with no recorded passing proper superset."""</span>
+</span><span data-line="675">        <span class="n">passing</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">passing</span>
+</span><span data-line="676">        <span class="k">return</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">passing</span> <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">s</span> <span class="o">&lt;</span> <span class="n">other</span> <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="n">passing</span><span class="p">)]</span></div>
 
-</span><span data-line="667">
+</span><span data-line="677">
 <div class="viewcode-block" id="EvaluationLog.monotonicity_violations">
 <a class="viewcode-back" href="../../_autosummary/mergeset.log.html#mergeset.EvaluationLog.monotonicity_violations">[docs]</a>
-</span><span data-line="668">    <span class="k">def</span><span class="w"> </span><span class="nf">monotonicity_violations</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">ChangeSet</span><span class="p">,</span> <span class="n">ChangeSet</span><span class="p">]]:</span>
-</span><span data-line="669"><span class="w">        </span><span class="sd">"""``(good, bad)`` pairs where a *subset* of a good set was seen failing.</span>
-</span><span data-line="670">
-</span><span data-line="671"><span class="sd">        A non-empty result means the downward-closure assumption broke here:</span>
-</span><span data-line="672"><span class="sd">        a flaky test, a non-deterministic build, or a change that *fixes*</span>
-</span><span data-line="673"><span class="sd">        another. Reported, never silently smoothed over.</span>
-</span><span data-line="674">
-</span><span data-line="675"><span class="sd">        A pair whose difference holds a change that rewrote the tests the</span>
-</span><span data-line="676"><span class="sd">        smaller set failed is not one: the two sets were judged by different</span>
-</span><span data-line="677"><span class="sd">        tests. See :meth:`oracle_rewrite_pairs`. A rewrite of other tests</span>
-</span><span data-line="678"><span class="sd">        explains nothing, and the pair is still reported.</span>
-</span><span data-line="679"><span class="sd">        """</span>
-</span><span data-line="680">        <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="681">        <span class="k">for</span> <span class="n">good</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">passing</span><span class="p">:</span>
-</span><span data-line="682">            <span class="k">for</span> <span class="n">bad</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failing</span><span class="p">:</span>
-</span><span data-line="683">                <span class="k">if</span> <span class="p">(</span><span class="n">bad</span> <span class="o">&lt;</span> <span class="n">good</span> <span class="ow">or</span> <span class="n">bad</span> <span class="o">==</span> <span class="n">good</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rewrite_explains</span><span class="p">(</span>
-</span><span data-line="684">                    <span class="n">good</span><span class="p">,</span> <span class="n">bad</span>
-</span><span data-line="685">                <span class="p">):</span>
-</span><span data-line="686">                    <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">good</span><span class="p">,</span> <span class="n">bad</span><span class="p">))</span>
-</span><span data-line="687">        <span class="k">return</span> <span class="n">out</span></div>
+</span><span data-line="678">    <span class="k">def</span><span class="w"> </span><span class="nf">monotonicity_violations</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">ChangeSet</span><span class="p">,</span> <span class="n">ChangeSet</span><span class="p">]]:</span>
+</span><span data-line="679"><span class="w">        </span><span class="sd">"""``(good, bad)`` pairs where a *subset* of a good set was seen failing.</span>
+</span><span data-line="680">
+</span><span data-line="681"><span class="sd">        A non-empty result means the downward-closure assumption broke here:</span>
+</span><span data-line="682"><span class="sd">        a flaky test, a non-deterministic build, or a change that *fixes*</span>
+</span><span data-line="683"><span class="sd">        another. Reported, never silently smoothed over.</span>
+</span><span data-line="684">
+</span><span data-line="685"><span class="sd">        A pair whose difference holds a change that rewrote the tests the</span>
+</span><span data-line="686"><span class="sd">        smaller set failed is not one: the two sets were judged by different</span>
+</span><span data-line="687"><span class="sd">        tests. See :meth:`oracle_rewrite_pairs`. A rewrite of other tests</span>
+</span><span data-line="688"><span class="sd">        explains nothing, and the pair is still reported.</span>
+</span><span data-line="689"><span class="sd">        """</span>
+</span><span data-line="690">        <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="691">        <span class="k">for</span> <span class="n">good</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">passing</span><span class="p">:</span>
+</span><span data-line="692">            <span class="k">for</span> <span class="n">bad</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failing</span><span class="p">:</span>
+</span><span data-line="693">                <span class="k">if</span> <span class="p">(</span><span class="n">bad</span> <span class="o">&lt;</span> <span class="n">good</span> <span class="ow">or</span> <span class="n">bad</span> <span class="o">==</span> <span class="n">good</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rewrite_explains</span><span class="p">(</span>
+</span><span data-line="694">                    <span class="n">good</span><span class="p">,</span> <span class="n">bad</span>
+</span><span data-line="695">                <span class="p">):</span>
+</span><span data-line="696">                    <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">good</span><span class="p">,</span> <span class="n">bad</span><span class="p">))</span>
+</span><span data-line="697">        <span class="k">return</span> <span class="n">out</span></div>
 
-</span><span data-line="688">
+</span><span data-line="698">
 <div class="viewcode-block" id="EvaluationLog.oracle_rewrite_pairs">
 <a class="viewcode-back" href="../../_autosummary/mergeset.log.html#mergeset.EvaluationLog.oracle_rewrite_pairs">[docs]</a>
-</span><span data-line="689">    <span class="k">def</span><span class="w"> </span><span class="nf">oracle_rewrite_pairs</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">ChangeSet</span><span class="p">,</span> <span class="n">ChangeSet</span><span class="p">,</span> <span class="n">ChangeSet</span><span class="p">]]:</span>
-</span><span data-line="690"><span class="w">        </span><span class="sd">"""``(good, bad, rewriters)``: a subset failed, a superset passed, and</span>
-</span><span data-line="691"><span class="sd">        the superset adds changes that edit or remove tests.</span>
-</span><span data-line="692">
-</span><span data-line="693"><span class="sd">        Not a monotonicity violation: the superset was judged by the rewritten</span>
-</span><span data-line="694"><span class="sd">        tests, the subset by the base's. Either the added change fixes the</span>
-</span><span data-line="695"><span class="sd">        subset, or its rewrite hides what the subset fails. The oracle guard</span>
-</span><span data-line="696"><span class="sd">        (ADR 0045) is what tells them apart.</span>
-</span><span data-line="697">
-</span><span data-line="698"><span class="sd">        &gt;&gt;&gt; log = EvaluationLog(MemoryLines(), rewrites_oracle={'c'})</span>
-</span><span data-line="699"><span class="sd">        &gt;&gt;&gt; _ = log.record(Evaluation(frozenset('b'), Verdict.FAIL))</span>
-</span><span data-line="700"><span class="sd">        &gt;&gt;&gt; _ = log.record(Evaluation(frozenset('bc'), Verdict.PASS))</span>
-</span><span data-line="701"><span class="sd">        &gt;&gt;&gt; log.monotonicity_violations(), [set_key(r) for *_, r in log.oracle_rewrite_pairs()]</span>
-</span><span data-line="702"><span class="sd">        ([], [('c',)])</span>
-</span><span data-line="703"><span class="sd">        """</span>
-</span><span data-line="704">        <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="705">        <span class="k">for</span> <span class="n">good</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">passing</span><span class="p">:</span>
-</span><span data-line="706">            <span class="k">for</span> <span class="n">bad</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failing</span><span class="p">:</span>
-</span><span data-line="707">                <span class="n">rewrote</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rewrite_explains</span><span class="p">(</span><span class="n">good</span><span class="p">,</span> <span class="n">bad</span><span class="p">)</span> <span class="k">if</span> <span class="n">bad</span> <span class="o">&lt;</span> <span class="n">good</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="708">                <span class="k">if</span> <span class="n">rewrote</span><span class="p">:</span>
-</span><span data-line="709">                    <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">good</span><span class="p">,</span> <span class="n">bad</span><span class="p">,</span> <span class="n">rewrote</span><span class="p">))</span>
-</span><span data-line="710">        <span class="k">return</span> <span class="n">out</span></div>
+</span><span data-line="699">    <span class="k">def</span><span class="w"> </span><span class="nf">oracle_rewrite_pairs</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">ChangeSet</span><span class="p">,</span> <span class="n">ChangeSet</span><span class="p">,</span> <span class="n">ChangeSet</span><span class="p">]]:</span>
+</span><span data-line="700"><span class="w">        </span><span class="sd">"""``(good, bad, rewriters)``: a subset failed, a superset passed, and</span>
+</span><span data-line="701"><span class="sd">        the superset adds changes that edit or remove tests.</span>
+</span><span data-line="702">
+</span><span data-line="703"><span class="sd">        Not a monotonicity violation: the superset was judged by the rewritten</span>
+</span><span data-line="704"><span class="sd">        tests, the subset by the base's. Either the added change fixes the</span>
+</span><span data-line="705"><span class="sd">        subset, or its rewrite hides what the subset fails. The oracle guard</span>
+</span><span data-line="706"><span class="sd">        (ADR 0045) is what tells them apart.</span>
+</span><span data-line="707">
+</span><span data-line="708"><span class="sd">        &gt;&gt;&gt; log = EvaluationLog(MemoryLines(), rewrites_oracle={'c'})</span>
+</span><span data-line="709"><span class="sd">        &gt;&gt;&gt; _ = log.record(Evaluation(frozenset('b'), Verdict.FAIL))</span>
+</span><span data-line="710"><span class="sd">        &gt;&gt;&gt; _ = log.record(Evaluation(frozenset('bc'), Verdict.PASS))</span>
+</span><span data-line="711"><span class="sd">        &gt;&gt;&gt; log.monotonicity_violations(), [set_key(r) for *_, r in log.oracle_rewrite_pairs()]</span>
+</span><span data-line="712"><span class="sd">        ([], [('c',)])</span>
+</span><span data-line="713"><span class="sd">        """</span>
+</span><span data-line="714">        <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="715">        <span class="k">for</span> <span class="n">good</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">passing</span><span class="p">:</span>
+</span><span data-line="716">            <span class="k">for</span> <span class="n">bad</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failing</span><span class="p">:</span>
+</span><span data-line="717">                <span class="n">rewrote</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rewrite_explains</span><span class="p">(</span><span class="n">good</span><span class="p">,</span> <span class="n">bad</span><span class="p">)</span> <span class="k">if</span> <span class="n">bad</span> <span class="o">&lt;</span> <span class="n">good</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="718">                <span class="k">if</span> <span class="n">rewrote</span><span class="p">:</span>
+</span><span data-line="719">                    <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">good</span><span class="p">,</span> <span class="n">bad</span><span class="p">,</span> <span class="n">rewrote</span><span class="p">))</span>
+</span><span data-line="720">        <span class="k">return</span> <span class="n">out</span></div>
 
-</span><span data-line="711">
-</span><span data-line="712">    <span class="c1"># -- writing -----------------------------------------------------------</span>
-</span><span data-line="713">
+</span><span data-line="721">
+</span><span data-line="722">    <span class="c1"># -- writing -----------------------------------------------------------</span>
+</span><span data-line="723">
 <div class="viewcode-block" id="EvaluationLog.record">
 <a class="viewcode-back" href="../../_autosummary/mergeset.log.html#mergeset.EvaluationLog.record">[docs]</a>
-</span><span data-line="714">    <span class="k">def</span><span class="w"> </span><span class="nf">record</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">evaluation</span><span class="p">:</span> <span class="n">Evaluation</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Evaluation</span><span class="p">:</span>
-</span><span data-line="715"><span class="w">        </span><span class="sd">"""Append ``evaluation`` and return it.</span>
-</span><span data-line="716">
-</span><span data-line="717"><span class="sd">        ``at`` is stamped if absent, and so are the pinned commits: a row that</span>
-</span><span data-line="718"><span class="sd">        does not say what it was run against cannot be told apart from one</span>
-</span><span data-line="719"><span class="sd">        about a branch that has since been rewritten.</span>
-</span><span data-line="720"><span class="sd">        """</span>
-</span><span data-line="721">        <span class="k">if</span> <span class="n">evaluation</span><span class="o">.</span><span class="n">at</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="722">            <span class="n">evaluation</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">evaluation</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">_now</span><span class="p">())</span>
-</span><span data-line="723">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">pins</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="724">            <span class="n">evaluation</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pins</span><span class="o">.</span><span class="n">stamp</span><span class="p">(</span><span class="n">evaluation</span><span class="p">)</span>
-</span><span data-line="725">        <span class="bp">self</span><span class="o">.</span><span class="n">store</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">evaluation</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">())</span>
-</span><span data-line="726">        <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">evaluation</span><span class="p">)</span>
-</span><span data-line="727">        <span class="k">return</span> <span class="n">evaluation</span></div>
+</span><span data-line="724">    <span class="k">def</span><span class="w"> </span><span class="nf">record</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">evaluation</span><span class="p">:</span> <span class="n">Evaluation</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Evaluation</span><span class="p">:</span>
+</span><span data-line="725"><span class="w">        </span><span class="sd">"""Append ``evaluation`` and return it.</span>
+</span><span data-line="726">
+</span><span data-line="727"><span class="sd">        ``at`` is stamped if absent, and so are the pinned commits: a row that</span>
+</span><span data-line="728"><span class="sd">        does not say what it was run against cannot be told apart from one</span>
+</span><span data-line="729"><span class="sd">        about a branch that has since been rewritten.</span>
+</span><span data-line="730"><span class="sd">        """</span>
+</span><span data-line="731">        <span class="k">if</span> <span class="n">evaluation</span><span class="o">.</span><span class="n">at</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="732">            <span class="n">evaluation</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">evaluation</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">_now</span><span class="p">())</span>
+</span><span data-line="733">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">pins</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="734">            <span class="n">evaluation</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pins</span><span class="o">.</span><span class="n">stamp</span><span class="p">(</span><span class="n">evaluation</span><span class="p">)</span>
+</span><span data-line="735">        <span class="bp">self</span><span class="o">.</span><span class="n">store</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">evaluation</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">())</span>
+</span><span data-line="736">        <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">evaluation</span><span class="p">)</span>
+</span><span data-line="737">        <span class="k">return</span> <span class="n">evaluation</span></div>
 
-</span><span data-line="728">
+</span><span data-line="738">
 <div class="viewcode-block" id="EvaluationLog.caching">
 <a class="viewcode-back" href="../../_autosummary/mergeset.log.html#mergeset.EvaluationLog.caching">[docs]</a>
-</span><span data-line="729">    <span class="k">def</span><span class="w"> </span><span class="nf">caching</span><span class="p">(</span>
-</span><span data-line="730">        <span class="bp">self</span><span class="p">,</span> <span class="n">evaluate</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ChangeSet</span><span class="p">],</span> <span class="n">Evaluation</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">infer_pass</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="731">    <span class="p">):</span>
-</span><span data-line="732"><span class="w">        </span><span class="sd">"""Wrap ``evaluate`` so known sets are answered from the log.</span>
-</span><span data-line="733">
-</span><span data-line="734"><span class="sd">        The returned callable is what the solver should be handed: it never</span>
-</span><span data-line="735"><span class="sd">        spends a real evaluation on a set the log can already decide.</span>
-</span><span data-line="736">
-</span><span data-line="737"><span class="sd">        ``infer_pass=False`` runs a set whose PASS would only be *inferred*</span>
-</span><span data-line="738"><span class="sd">        from a passing superset, and records it: for a caller that needs an</span>
-</span><span data-line="739"><span class="sd">        exact PASS behind every claim (a cheaper tier on the way to a deeper</span>
-</span><span data-line="740"><span class="sd">        one). Exact rows and inferred FAILs are still answered from the log.</span>
-</span><span data-line="741">
-</span><span data-line="742"><span class="sd">        &gt;&gt;&gt; log = EvaluationLog(MemoryLines())</span>
-</span><span data-line="743"><span class="sd">        &gt;&gt;&gt; _ = log.record(Evaluation(frozenset('ab'), Verdict.PASS))</span>
-</span><span data-line="744"><span class="sd">        &gt;&gt;&gt; runs = []</span>
-</span><span data-line="745"><span class="sd">        &gt;&gt;&gt; def run(s):</span>
-</span><span data-line="746"><span class="sd">        ...     runs.append(set_key(s))</span>
-</span><span data-line="747"><span class="sd">        ...     return Evaluation(s, Verdict.PASS)</span>
-</span><span data-line="748"><span class="sd">        &gt;&gt;&gt; log.caching(run)(frozenset('a')).cached, runs</span>
-</span><span data-line="749"><span class="sd">        (True, [])</span>
-</span><span data-line="750"><span class="sd">        &gt;&gt;&gt; log.caching(run, infer_pass=False)(frozenset('a')).cached, runs</span>
-</span><span data-line="751"><span class="sd">        (False, [('a',)])</span>
-</span><span data-line="752"><span class="sd">        """</span>
-</span><span data-line="753">
-</span><span data-line="754">        <span class="k">def</span><span class="w"> </span><span class="nf">cached</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">ChangeSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Evaluation</span><span class="p">:</span>
-</span><span data-line="755">            <span class="n">known</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">known</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
-</span><span data-line="756">            <span class="n">inferred_pass</span> <span class="o">=</span> <span class="n">known</span><span class="o">.</span><span class="n">exact</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">known</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span>
-</span><span data-line="757">            <span class="k">if</span> <span class="n">known</span> <span class="ow">and</span> <span class="p">(</span><span class="n">infer_pass</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">inferred_pass</span><span class="p">):</span>
-</span><span data-line="758">                <span class="k">return</span> <span class="n">known</span><span class="o">.</span><span class="n">answer</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
-</span><span data-line="759">            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">evaluate</span><span class="p">(</span><span class="n">subset</span><span class="p">))</span>
-</span><span data-line="760">
-</span><span data-line="761">        <span class="k">return</span> <span class="n">cached</span></div>
+</span><span data-line="739">    <span class="k">def</span><span class="w"> </span><span class="nf">caching</span><span class="p">(</span>
+</span><span data-line="740">        <span class="bp">self</span><span class="p">,</span> <span class="n">evaluate</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ChangeSet</span><span class="p">],</span> <span class="n">Evaluation</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">infer_pass</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="741">    <span class="p">):</span>
+</span><span data-line="742"><span class="w">        </span><span class="sd">"""Wrap ``evaluate`` so known sets are answered from the log.</span>
+</span><span data-line="743">
+</span><span data-line="744"><span class="sd">        The returned callable is what the solver should be handed: it never</span>
+</span><span data-line="745"><span class="sd">        spends a real evaluation on a set the log can already decide.</span>
+</span><span data-line="746">
+</span><span data-line="747"><span class="sd">        ``infer_pass=False`` runs a set whose PASS would only be *inferred*</span>
+</span><span data-line="748"><span class="sd">        from a passing superset, and records it: for a caller that needs an</span>
+</span><span data-line="749"><span class="sd">        exact PASS behind every claim (a cheaper tier on the way to a deeper</span>
+</span><span data-line="750"><span class="sd">        one). Exact rows and inferred FAILs are still answered from the log.</span>
+</span><span data-line="751">
+</span><span data-line="752"><span class="sd">        &gt;&gt;&gt; log = EvaluationLog(MemoryLines())</span>
+</span><span data-line="753"><span class="sd">        &gt;&gt;&gt; _ = log.record(Evaluation(frozenset('ab'), Verdict.PASS))</span>
+</span><span data-line="754"><span class="sd">        &gt;&gt;&gt; runs = []</span>
+</span><span data-line="755"><span class="sd">        &gt;&gt;&gt; def run(s):</span>
+</span><span data-line="756"><span class="sd">        ...     runs.append(set_key(s))</span>
+</span><span data-line="757"><span class="sd">        ...     return Evaluation(s, Verdict.PASS)</span>
+</span><span data-line="758"><span class="sd">        &gt;&gt;&gt; log.caching(run)(frozenset('a')).cached, runs</span>
+</span><span data-line="759"><span class="sd">        (True, [])</span>
+</span><span data-line="760"><span class="sd">        &gt;&gt;&gt; log.caching(run, infer_pass=False)(frozenset('a')).cached, runs</span>
+</span><span data-line="761"><span class="sd">        (False, [('a',)])</span>
+</span><span data-line="762"><span class="sd">        """</span>
+</span><span data-line="763">
+</span><span data-line="764">        <span class="k">def</span><span class="w"> </span><span class="nf">cached</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">ChangeSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Evaluation</span><span class="p">:</span>
+</span><span data-line="765">            <span class="n">known</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">known</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
+</span><span data-line="766">            <span class="n">inferred_pass</span> <span class="o">=</span> <span class="n">known</span><span class="o">.</span><span class="n">exact</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">known</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span>
+</span><span data-line="767">            <span class="k">if</span> <span class="n">known</span> <span class="ow">and</span> <span class="p">(</span><span class="n">infer_pass</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">inferred_pass</span><span class="p">):</span>
+</span><span data-line="768">                <span class="k">return</span> <span class="n">known</span><span class="o">.</span><span class="n">answer</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
+</span><span data-line="769">            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">evaluate</span><span class="p">(</span><span class="n">subset</span><span class="p">))</span>
+</span><span data-line="770">
+</span><span data-line="771">        <span class="k">return</span> <span class="n">cached</span></div>
 </div>
 
-</span><span data-line="762">
-</span><span data-line="763">
+</span><span data-line="772">
+</span><span data-line="773">
 <div class="viewcode-block" id="sets_evaluated">
 <a class="viewcode-back" href="../../_autosummary/mergeset.log.html#mergeset.sets_evaluated">[docs]</a>
-</span><span data-line="764"><span class="k">def</span><span class="w"> </span><span class="nf">sets_evaluated</span><span class="p">(</span><span class="n">log</span><span class="p">:</span> <span class="n">EvaluationLog</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]:</span>
-</span><span data-line="765"><span class="w">    </span><span class="sd">"""Yield ``(sorted ids, verdict)`` for every row — handy for reports."""</span>
-</span><span data-line="766">    <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span><span class="p">:</span>
-</span><span data-line="767">        <span class="k">yield</span> <span class="n">set_key</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">subset</span><span class="p">),</span> <span class="n">e</span><span class="o">.</span><span class="n">verdict</span><span class="o">.</span><span class="n">value</span></div>
+</span><span data-line="774"><span class="k">def</span><span class="w"> </span><span class="nf">sets_evaluated</span><span class="p">(</span><span class="n">log</span><span class="p">:</span> <span class="n">EvaluationLog</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]:</span>
+</span><span data-line="775"><span class="w">    </span><span class="sd">"""Yield ``(sorted ids, verdict)`` for every row — handy for reports."""</span>
+</span><span data-line="776">    <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span><span class="p">:</span>
+</span><span data-line="777">        <span class="k">yield</span> <span class="n">set_key</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">subset</span><span class="p">),</span> <span class="n">e</span><span class="o">.</span><span class="n">verdict</span><span class="o">.</span><span class="n">value</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -1002,7 +1012,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=a72e4630"></script>
+      <script src="../../_static/documentation_options.js?v=0356c229"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

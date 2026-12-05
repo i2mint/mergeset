@@ -513,7 +513,10 @@ only other validators that cannot say what they run either.</p>
 <span class="sig-prename descclassname"><span class="pre">mergeset.validation.</span></span><span class="sig-name descname"><span class="pre">flake_tolerant</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">validate</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retries</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/validation.html#flake_tolerant"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.validation.flake_tolerant" title="Link to this definition">#</a></dt>
 <dd><p>Re-run a failing validation <code class="docutils literal notranslate"><span class="pre">retries</span></code> times before believing it.</p>
 <p>Monotonicity is a prior, not a law, and flaky tests are the usual way it
-breaks. This is the cheap defense; the honest one is
+breaks. This is the whole-run paranoia option: it runs every genuine
+failure <code class="docutils literal notranslate"><span class="pre">retries</span></code> extra times. The default defence in a search is cheaper
+(<code class="docutils literal notranslate"><span class="pre">analyze(confirm_conflicts=True)</span></code> confirms each conflict once, and
+records the ones that do not reproduce); the honest report is
 <code class="docutils literal notranslate"><span class="pre">EvaluationLog.monotonicity_violations</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -720,7 +723,7 @@ contents join the fingerprint (see <a class="reference internal" href="#mergeset
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=a72e4630"></script>
+      <script src="../_static/documentation_options.js?v=0356c229"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

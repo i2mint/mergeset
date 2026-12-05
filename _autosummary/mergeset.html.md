@@ -281,6 +281,10 @@ blamed for it, and no culprit search ran (i2mint/mergeset#68).
 
 Changes that will not even merge onto base alone -> conflicting files.
 
+#### *property* suspected_flakes *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
+
+Failing sets that passed when run again, over every search (#76).
+
 #### tier_logs *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [EvaluationLog](mergeset.log.html.md#mergeset.log.EvaluationLog)]*
 
 Each tier’s log, cheapest first, when validation was tiered
@@ -1407,7 +1411,7 @@ A validator that runs the repository’s GitHub Actions locally with `act`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', narrow_to_failing=False, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', narrow_to_failing=False, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -1465,6 +1469,16 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     with [`Analysis.pre_existing`](#mergeset.Analysis.pre_existing) set, blames no change, runs no
     culprit search, and leaves the base row in the evaluation log
     (i2mint/mergeset#68).
+  * **confirm_conflicts** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Run each minimal conflict once more, for real
+    (never from the log), before recording it (i2mint/mergeset#76).
+    Under monotone validation only a FAIL can be a flake, and only a
+    failure that decides something (the conflict that drops a change)
+    matters, so this costs one run per conflict where retrying every
+    failure ([`flake_tolerant()`](mergeset.validation.html.md#mergeset.validation.flake_tolerant), kept for
+    whole-run paranoia) runs every genuine failure twice. A conflict
+    that does not reproduce is not recorded: it is listed in
+    [`Analysis.suspected_flakes`](#mergeset.Analysis.suspected_flakes), noted, and its failing set is
+    searched again. `False` records a conflict on its first failure.
   * **narrow_to_failing** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Once a set fails, shrink it to a conflict with
     only the check that reproduces that failure (the failing tests;
     the stages up to the failing one), when the validator can narrow
@@ -2092,7 +2106,7 @@ The canonical use is a lockfile: install dependencies again only when
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, narrow=None, on_event=None)
+### mergeset.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, on_event=None)
 
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
@@ -2127,6 +2141,17 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     the base; otherwise, or if the confirmation fails, the failure is
     shrunk with `evaluate` (i2mint/mergeset#72). Sets of two changes
     or fewer are never narrowed: there is nothing to save.
+  * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Evaluation`](mergeset.base.html.md#mergeset.base.Evaluation)]]) – An oracle that really runs the set (never answered from the
+    log), used to confirm each minimal conflict once before it is
+    recorded (i2mint/mergeset#76). Only a FAIL can be a flake under
+    monotone validation, and only a conflict decides anything, so one
+    extra run per conflict does what retrying every failure does at a
+    fraction of the cost. A conflict that passes the second time is
+    *not* recorded: it goes to `SearchState.suspected_flakes`, and the
+    failing set it came from is run again, so the supersets are
+    searched afresh (if that passes too, it is a good set; if it fails
+    again the failure was real and is shrunk with fresh runs). `None`
+    (the default here) records a conflict on its first failure.
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback.
 * **Return type:**
   [`SearchState`](mergeset.solve.html.md#mergeset.solve.SearchState)
@@ -2151,7 +2176,10 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 Re-run a failing validation `retries` times before believing it.
 
 Monotonicity is a prior, not a law, and flaky tests are the usual way it
-breaks. This is the cheap defense; the honest one is
+breaks. This is the whole-run paranoia option: it runs every genuine
+failure `retries` extra times. The default defence in a search is cheaper
+(`analyze(confirm_conflicts=True)` confirms each conflict once, and
+records the ones that do not reproduce); the honest report is
 `EvaluationLog.monotonicity_violations`.
 
 * **Return type:**

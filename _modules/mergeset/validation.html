@@ -995,286 +995,289 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="822"><span class="w">    </span><span class="sd">"""Re-run a failing validation ``retries`` times before believing it.</span>
 </span><span data-line="823">
 </span><span data-line="824"><span class="sd">    Monotonicity is a prior, not a law, and flaky tests are the usual way it</span>
-</span><span data-line="825"><span class="sd">    breaks. This is the cheap defense; the honest one is</span>
-</span><span data-line="826"><span class="sd">    ``EvaluationLog.monotonicity_violations``.</span>
-</span><span data-line="827"><span class="sd">    """</span>
-</span><span data-line="828">
-</span><span data-line="829">    <span class="k">def</span><span class="w"> </span><span class="nf">validate_with_retries</span><span class="p">(</span><span class="n">worktree</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ValidationOutcome</span><span class="p">:</span>
-</span><span data-line="830">        <span class="n">outcome</span> <span class="o">=</span> <span class="n">validate</span><span class="p">(</span><span class="n">worktree</span><span class="p">)</span>
-</span><span data-line="831">        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">retries</span><span class="p">):</span>
-</span><span data-line="832">            <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
-</span><span data-line="833">                <span class="k">return</span> <span class="n">outcome</span>
-</span><span data-line="834">            <span class="n">outcome</span> <span class="o">=</span> <span class="n">validate</span><span class="p">(</span><span class="n">worktree</span><span class="p">)</span>
-</span><span data-line="835">        <span class="k">return</span> <span class="n">outcome</span>
-</span><span data-line="836">
-</span><span data-line="837">    <span class="n">narrow</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">validate</span><span class="p">,</span> <span class="n">NARROW_ATTR</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span data-line="838">    <span class="k">if</span> <span class="n">narrow</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="839">        <span class="c1"># The narrowed check is retried too: a flake while narrowing would</span>
-</span><span data-line="840">        <span class="c1"># otherwise record a conflict the full, retried check never would.</span>
-</span><span data-line="841">        <span class="k">def</span><span class="w"> </span><span class="nf">narrow_with_retries</span><span class="p">(</span><span class="n">outcome</span><span class="p">:</span> <span class="n">ValidationOutcome</span><span class="p">):</span>
-</span><span data-line="842">            <span class="n">narrowed</span> <span class="o">=</span> <span class="n">narrow</span><span class="p">(</span><span class="n">outcome</span><span class="p">)</span>
-</span><span data-line="843">            <span class="k">return</span> <span class="p">(</span>
-</span><span data-line="844">                <span class="kc">None</span> <span class="k">if</span> <span class="n">narrowed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">flake_tolerant</span><span class="p">(</span><span class="n">narrowed</span><span class="p">,</span> <span class="n">retries</span><span class="o">=</span><span class="n">retries</span><span class="p">)</span>
-</span><span data-line="845">            <span class="p">)</span>
-</span><span data-line="846">
-</span><span data-line="847">        <span class="nb">setattr</span><span class="p">(</span><span class="n">validate_with_retries</span><span class="p">,</span> <span class="n">NARROW_ATTR</span><span class="p">,</span> <span class="n">narrow_with_retries</span><span class="p">)</span>
-</span><span data-line="848">
-</span><span data-line="849">    <span class="n">inner</span> <span class="o">=</span> <span class="n">fingerprint_of</span><span class="p">(</span><span class="n">validate</span><span class="p">)</span>
-</span><span data-line="850">    <span class="k">if</span> <span class="n">inner</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="851">        <span class="k">return</span> <span class="n">validate_with_retries</span>
-</span><span data-line="852">    <span class="k">return</span> <span class="n">_bind_narrow</span><span class="p">(</span>
-</span><span data-line="853">        <span class="n">_fingerprinted</span><span class="p">(</span><span class="n">validate_with_retries</span><span class="p">,</span> <span class="s2">"retried"</span><span class="p">,</span> <span class="n">inner</span><span class="o">=</span><span class="n">inner</span><span class="p">,</span> <span class="n">retries</span><span class="o">=</span><span class="n">retries</span><span class="p">)</span>
-</span><span data-line="854">    <span class="p">)</span></div>
+</span><span data-line="825"><span class="sd">    breaks. This is the whole-run paranoia option: it runs every genuine</span>
+</span><span data-line="826"><span class="sd">    failure ``retries`` extra times. The default defence in a search is cheaper</span>
+</span><span data-line="827"><span class="sd">    (``analyze(confirm_conflicts=True)`` confirms each conflict once, and</span>
+</span><span data-line="828"><span class="sd">    records the ones that do not reproduce); the honest report is</span>
+</span><span data-line="829"><span class="sd">    ``EvaluationLog.monotonicity_violations``.</span>
+</span><span data-line="830"><span class="sd">    """</span>
+</span><span data-line="831">
+</span><span data-line="832">    <span class="k">def</span><span class="w"> </span><span class="nf">validate_with_retries</span><span class="p">(</span><span class="n">worktree</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ValidationOutcome</span><span class="p">:</span>
+</span><span data-line="833">        <span class="n">outcome</span> <span class="o">=</span> <span class="n">validate</span><span class="p">(</span><span class="n">worktree</span><span class="p">)</span>
+</span><span data-line="834">        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">retries</span><span class="p">):</span>
+</span><span data-line="835">            <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
+</span><span data-line="836">                <span class="k">return</span> <span class="n">outcome</span>
+</span><span data-line="837">            <span class="n">outcome</span> <span class="o">=</span> <span class="n">validate</span><span class="p">(</span><span class="n">worktree</span><span class="p">)</span>
+</span><span data-line="838">        <span class="k">return</span> <span class="n">outcome</span>
+</span><span data-line="839">
+</span><span data-line="840">    <span class="n">narrow</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">validate</span><span class="p">,</span> <span class="n">NARROW_ATTR</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="841">    <span class="k">if</span> <span class="n">narrow</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="842">        <span class="c1"># The narrowed check is retried too: a flake while narrowing would</span>
+</span><span data-line="843">        <span class="c1"># otherwise record a conflict the full, retried check never would.</span>
+</span><span data-line="844">        <span class="k">def</span><span class="w"> </span><span class="nf">narrow_with_retries</span><span class="p">(</span><span class="n">outcome</span><span class="p">:</span> <span class="n">ValidationOutcome</span><span class="p">):</span>
+</span><span data-line="845">            <span class="n">narrowed</span> <span class="o">=</span> <span class="n">narrow</span><span class="p">(</span><span class="n">outcome</span><span class="p">)</span>
+</span><span data-line="846">            <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="847">                <span class="kc">None</span> <span class="k">if</span> <span class="n">narrowed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">flake_tolerant</span><span class="p">(</span><span class="n">narrowed</span><span class="p">,</span> <span class="n">retries</span><span class="o">=</span><span class="n">retries</span><span class="p">)</span>
+</span><span data-line="848">            <span class="p">)</span>
+</span><span data-line="849">
+</span><span data-line="850">        <span class="nb">setattr</span><span class="p">(</span><span class="n">validate_with_retries</span><span class="p">,</span> <span class="n">NARROW_ATTR</span><span class="p">,</span> <span class="n">narrow_with_retries</span><span class="p">)</span>
+</span><span data-line="851">
+</span><span data-line="852">    <span class="n">inner</span> <span class="o">=</span> <span class="n">fingerprint_of</span><span class="p">(</span><span class="n">validate</span><span class="p">)</span>
+</span><span data-line="853">    <span class="k">if</span> <span class="n">inner</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="854">        <span class="k">return</span> <span class="n">validate_with_retries</span>
+</span><span data-line="855">    <span class="k">return</span> <span class="n">_bind_narrow</span><span class="p">(</span>
+</span><span data-line="856">        <span class="n">_fingerprinted</span><span class="p">(</span><span class="n">validate_with_retries</span><span class="p">,</span> <span class="s2">"retried"</span><span class="p">,</span> <span class="n">inner</span><span class="o">=</span><span class="n">inner</span><span class="p">,</span> <span class="n">retries</span><span class="o">=</span><span class="n">retries</span><span class="p">)</span>
+</span><span data-line="857">    <span class="p">)</span></div>
 
-</span><span data-line="855">
-</span><span data-line="856">
-</span><span data-line="857"><span class="c1"># --------------------------------------------------------------------------</span>
-</span><span data-line="858"><span class="c1"># Staged validation</span>
-</span><span data-line="859"><span class="c1"># --------------------------------------------------------------------------</span>
-</span><span data-line="860">
-</span><span data-line="861">
+</span><span data-line="858">
+</span><span data-line="859">
+</span><span data-line="860"><span class="c1"># --------------------------------------------------------------------------</span>
+</span><span data-line="861"><span class="c1"># Staged validation</span>
+</span><span data-line="862"><span class="c1"># --------------------------------------------------------------------------</span>
+</span><span data-line="863">
+</span><span data-line="864">
 <div class="viewcode-block" id="ValidationStage">
 <a class="viewcode-back" href="../../_autosummary/mergeset.validation.html#mergeset.ValidationStage">[docs]</a>
-</span><span data-line="862"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="863"><span class="k">class</span><span class="w"> </span><span class="nc">ValidationStage</span><span class="p">:</span>
-</span><span data-line="864"><span class="w">    </span><span class="sd">"""One step of a staged validation.</span>
-</span><span data-line="865">
-</span><span data-line="866"><span class="sd">    Args:</span>
-</span><span data-line="867"><span class="sd">        name: What this step is (``setup``, ``build``, ``test``, ``lint``...).</span>
-</span><span data-line="868"><span class="sd">            It ends up in the log and in the report, which is the whole point:</span>
-</span><span data-line="869"><span class="sd">            "failed to build" and "tests failed" are different facts and a</span>
-</span><span data-line="870"><span class="sd">            single pass/fail bit throws away the one you need.</span>
-</span><span data-line="871"><span class="sd">        command: Shell command, run in the merged worktree.</span>
-</span><span data-line="872"><span class="sd">        fingerprint: Optional ``worktree -&gt; str``. When given, the stage is</span>
-</span><span data-line="873"><span class="sd">            skipped if it already ran in this worktree with the same value —</span>
-</span><span data-line="874"><span class="sd">            this is how an expensive dependency install is amortized across</span>
-</span><span data-line="875"><span class="sd">            evaluations instead of being paid every time (keyed on, say, the</span>
-</span><span data-line="876"><span class="sd">            hash of the lockfile).</span>
-</span><span data-line="877"><span class="sd">        timeout: Seconds before the stage is declared failed.</span>
-</span><span data-line="878"><span class="sd">        required: A failing required stage fails the whole validation and stops</span>
-</span><span data-line="879"><span class="sd">            the sequence (the default). A non-required stage's failure is</span>
-</span><span data-line="880"><span class="sd">            recorded in ``failing_tests`` and the set still counts as good —</span>
-</span><span data-line="881"><span class="sd">            for an advisory pass, such as a lint the project runs as a separate</span>
-</span><span data-line="882"><span class="sd">            CI job rather than a gate.</span>
-</span><span data-line="883"><span class="sd">        narrow: A command template that reruns only what failed in this</span>
-</span><span data-line="884"><span class="sd">            stage, with ``{tests}`` and/or ``{files}``, e.g.</span>
-</span><span data-line="885"><span class="sd">            ``'pnpm vitest run {files}'`` (i2mint/mergeset#72). Without it a</span>
-</span><span data-line="886"><span class="sd">            narrowed check still stops after this stage when it is the one that</span>
-</span><span data-line="887"><span class="sd">            failed, but reruns it whole.</span>
-</span><span data-line="888"><span class="sd">    """</span>
-</span><span data-line="889">
-</span><span data-line="890">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="891">    <span class="n">command</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="892">    <span class="n">fingerprint</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="893">    <span class="n">timeout</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="894">    <span class="n">required</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="895">    <span class="n">narrow</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="896">
-</span><span data-line="897">    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-</span><span data-line="898">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">narrow</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="899">            <span class="n">check_narrow_template</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">narrow</span><span class="p">)</span></div>
+</span><span data-line="865"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="866"><span class="k">class</span><span class="w"> </span><span class="nc">ValidationStage</span><span class="p">:</span>
+</span><span data-line="867"><span class="w">    </span><span class="sd">"""One step of a staged validation.</span>
+</span><span data-line="868">
+</span><span data-line="869"><span class="sd">    Args:</span>
+</span><span data-line="870"><span class="sd">        name: What this step is (``setup``, ``build``, ``test``, ``lint``...).</span>
+</span><span data-line="871"><span class="sd">            It ends up in the log and in the report, which is the whole point:</span>
+</span><span data-line="872"><span class="sd">            "failed to build" and "tests failed" are different facts and a</span>
+</span><span data-line="873"><span class="sd">            single pass/fail bit throws away the one you need.</span>
+</span><span data-line="874"><span class="sd">        command: Shell command, run in the merged worktree.</span>
+</span><span data-line="875"><span class="sd">        fingerprint: Optional ``worktree -&gt; str``. When given, the stage is</span>
+</span><span data-line="876"><span class="sd">            skipped if it already ran in this worktree with the same value —</span>
+</span><span data-line="877"><span class="sd">            this is how an expensive dependency install is amortized across</span>
+</span><span data-line="878"><span class="sd">            evaluations instead of being paid every time (keyed on, say, the</span>
+</span><span data-line="879"><span class="sd">            hash of the lockfile).</span>
+</span><span data-line="880"><span class="sd">        timeout: Seconds before the stage is declared failed.</span>
+</span><span data-line="881"><span class="sd">        required: A failing required stage fails the whole validation and stops</span>
+</span><span data-line="882"><span class="sd">            the sequence (the default). A non-required stage's failure is</span>
+</span><span data-line="883"><span class="sd">            recorded in ``failing_tests`` and the set still counts as good —</span>
+</span><span data-line="884"><span class="sd">            for an advisory pass, such as a lint the project runs as a separate</span>
+</span><span data-line="885"><span class="sd">            CI job rather than a gate.</span>
+</span><span data-line="886"><span class="sd">        narrow: A command template that reruns only what failed in this</span>
+</span><span data-line="887"><span class="sd">            stage, with ``{tests}`` and/or ``{files}``, e.g.</span>
+</span><span data-line="888"><span class="sd">            ``'pnpm vitest run {files}'`` (i2mint/mergeset#72). Without it a</span>
+</span><span data-line="889"><span class="sd">            narrowed check still stops after this stage when it is the one that</span>
+</span><span data-line="890"><span class="sd">            failed, but reruns it whole.</span>
+</span><span data-line="891"><span class="sd">    """</span>
+</span><span data-line="892">
+</span><span data-line="893">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="894">    <span class="n">command</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="895">    <span class="n">fingerprint</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="896">    <span class="n">timeout</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="897">    <span class="n">required</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="898">    <span class="n">narrow</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="899">
+</span><span data-line="900">    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+</span><span data-line="901">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">narrow</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="902">            <span class="n">check_narrow_template</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">narrow</span><span class="p">)</span></div>
 
-</span><span data-line="900">
-</span><span data-line="901">
+</span><span data-line="903">
+</span><span data-line="904">
 <div class="viewcode-block" id="file_fingerprint">
 <a class="viewcode-back" href="../../_autosummary/mergeset.validation.html#mergeset.file_fingerprint">[docs]</a>
-</span><span data-line="902"><span class="k">def</span><span class="w"> </span><span class="nf">file_fingerprint</span><span class="p">(</span><span class="o">*</span><span class="n">paths</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="903"><span class="w">    </span><span class="sd">"""A fingerprint function over the contents of the given repo-relative files.</span>
-</span><span data-line="904">
-</span><span data-line="905"><span class="sd">    The canonical use is a lockfile: install dependencies again only when</span>
-</span><span data-line="906"><span class="sd">    ``pnpm-lock.yaml`` actually changed between two candidate merges.</span>
-</span><span data-line="907"><span class="sd">    """</span>
-</span><span data-line="908">    <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
-</span><span data-line="909">
-</span><span data-line="910">    <span class="k">def</span><span class="w"> </span><span class="nf">fingerprint</span><span class="p">(</span><span class="n">worktree</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="911">        <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">()</span>
-</span><span data-line="912">        <span class="k">for</span> <span class="n">rel</span> <span class="ow">in</span> <span class="n">paths</span><span class="p">:</span>
-</span><span data-line="913">            <span class="n">full</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">worktree</span><span class="p">,</span> <span class="n">rel</span><span class="p">)</span>
-</span><span data-line="914">            <span class="n">digest</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">rel</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span>
-</span><span data-line="915">            <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">full</span><span class="p">):</span>
-</span><span data-line="916">                <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">full</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-</span><span data-line="917">                    <span class="n">digest</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">read</span><span class="p">())</span>
-</span><span data-line="918">        <span class="k">return</span> <span class="n">digest</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">16</span><span class="p">]</span>
-</span><span data-line="919">
-</span><span data-line="920">    <span class="k">return</span> <span class="n">fingerprint</span></div>
-
-</span><span data-line="921">
+</span><span data-line="905"><span class="k">def</span><span class="w"> </span><span class="nf">file_fingerprint</span><span class="p">(</span><span class="o">*</span><span class="n">paths</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="906"><span class="w">    </span><span class="sd">"""A fingerprint function over the contents of the given repo-relative files.</span>
+</span><span data-line="907">
+</span><span data-line="908"><span class="sd">    The canonical use is a lockfile: install dependencies again only when</span>
+</span><span data-line="909"><span class="sd">    ``pnpm-lock.yaml`` actually changed between two candidate merges.</span>
+</span><span data-line="910"><span class="sd">    """</span>
+</span><span data-line="911">    <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+</span><span data-line="912">
+</span><span data-line="913">    <span class="k">def</span><span class="w"> </span><span class="nf">fingerprint</span><span class="p">(</span><span class="n">worktree</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="914">        <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">()</span>
+</span><span data-line="915">        <span class="k">for</span> <span class="n">rel</span> <span class="ow">in</span> <span class="n">paths</span><span class="p">:</span>
+</span><span data-line="916">            <span class="n">full</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">worktree</span><span class="p">,</span> <span class="n">rel</span><span class="p">)</span>
+</span><span data-line="917">            <span class="n">digest</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">rel</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span>
+</span><span data-line="918">            <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">full</span><span class="p">):</span>
+</span><span data-line="919">                <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">full</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+</span><span data-line="920">                    <span class="n">digest</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">read</span><span class="p">())</span>
+</span><span data-line="921">        <span class="k">return</span> <span class="n">digest</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">16</span><span class="p">]</span>
 </span><span data-line="922">
+</span><span data-line="923">    <span class="k">return</span> <span class="n">fingerprint</span></div>
+
+</span><span data-line="924">
+</span><span data-line="925">
 <div class="viewcode-block" id="staged_validation">
 <a class="viewcode-back" href="../../_autosummary/mergeset.validation.html#mergeset.staged_validation">[docs]</a>
-</span><span data-line="923"><span class="k">def</span><span class="w"> </span><span class="nf">staged_validation</span><span class="p">(</span>
-</span><span data-line="924">    <span class="n">stages</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">ValidationStage</span><span class="p">],</span>
-</span><span data-line="925">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="926">    <span class="n">env</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="927">    <span class="n">inputs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span data-line="928"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">ValidationOutcome</span><span class="p">]:</span>
-</span><span data-line="929"><span class="w">    </span><span class="sd">"""Run an ordered list of :class:`ValidationStage` steps, reporting which one failed.</span>
-</span><span data-line="930">
-</span><span data-line="931"><span class="sd">    Real projects do not have "the test command"; they have a sequence, and the</span>
-</span><span data-line="932"><span class="sd">    steps are not equally interesting. A JS repo may need</span>
-</span><span data-line="933"><span class="sd">    ``pnpm install`` (slow, only when the lockfile moved), then a build (a</span>
-</span><span data-line="934"><span class="sd">    *prerequisite* of testing — without it the tests do not even collect, and a</span>
-</span><span data-line="935"><span class="sd">    validator that skipped it would report a false failure), then the tests,</span>
-</span><span data-line="936"><span class="sd">    then a lint pass.</span>
-</span><span data-line="937">
-</span><span data-line="938"><span class="sd">    The failing stage's name is prefixed onto every reported failure id, so the</span>
-</span><span data-line="939"><span class="sd">    log distinguishes ``build: ...`` from ``test: tests/x.ts::y``.</span>
+</span><span data-line="926"><span class="k">def</span><span class="w"> </span><span class="nf">staged_validation</span><span class="p">(</span>
+</span><span data-line="927">    <span class="n">stages</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">ValidationStage</span><span class="p">],</span>
+</span><span data-line="928">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="929">    <span class="n">env</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="930">    <span class="n">inputs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span data-line="931"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">ValidationOutcome</span><span class="p">]:</span>
+</span><span data-line="932"><span class="w">    </span><span class="sd">"""Run an ordered list of :class:`ValidationStage` steps, reporting which one failed.</span>
+</span><span data-line="933">
+</span><span data-line="934"><span class="sd">    Real projects do not have "the test command"; they have a sequence, and the</span>
+</span><span data-line="935"><span class="sd">    steps are not equally interesting. A JS repo may need</span>
+</span><span data-line="936"><span class="sd">    ``pnpm install`` (slow, only when the lockfile moved), then a build (a</span>
+</span><span data-line="937"><span class="sd">    *prerequisite* of testing — without it the tests do not even collect, and a</span>
+</span><span data-line="938"><span class="sd">    validator that skipped it would report a false failure), then the tests,</span>
+</span><span data-line="939"><span class="sd">    then a lint pass.</span>
 </span><span data-line="940">
-</span><span data-line="941"><span class="sd">    ``inputs`` names files outside the repository that any stage runs; their</span>
-</span><span data-line="942"><span class="sd">    contents join the fingerprint (see :func:`inputs_digest`).</span>
-</span><span data-line="943"><span class="sd">    """</span>
-</span><span data-line="944">    <span class="n">done</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="945">
-</span><span data-line="946">    <span class="k">def</span><span class="w"> </span><span class="nf">run_stages</span><span class="p">(</span>
-</span><span data-line="947">        <span class="n">stages</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">ValidationStage</span><span class="p">],</span> <span class="n">worktree</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="948">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ValidationOutcome</span><span class="p">:</span>
-</span><span data-line="949">        <span class="n">started</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
-</span><span data-line="950">        <span class="n">failures</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="951">        <span class="n">files</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="952">        <span class="n">tail</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="953">        <span class="n">ok</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="954">        <span class="n">runs</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">StageRun</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="955">        <span class="k">for</span> <span class="n">stage</span> <span class="ow">in</span> <span class="n">stages</span><span class="p">:</span>
-</span><span data-line="956">            <span class="k">if</span> <span class="n">stage</span><span class="o">.</span><span class="n">fingerprint</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="957">                <span class="n">value</span> <span class="o">=</span> <span class="n">stage</span><span class="o">.</span><span class="n">fingerprint</span><span class="p">(</span><span class="n">worktree</span><span class="p">)</span>
-</span><span data-line="958">                <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">worktree</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="o">==</span> <span class="n">value</span><span class="p">:</span>
-</span><span data-line="959">                    <span class="n">runs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">StageRun</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">skipped</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
-</span><span data-line="960">                    <span class="k">continue</span>
-</span><span data-line="961">            <span class="n">stage_started</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
-</span><span data-line="962">            <span class="n">outcome</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span>
-</span><span data-line="963">                <span class="p">[</span><span class="n">stage</span><span class="o">.</span><span class="n">command</span><span class="p">],</span> <span class="n">worktree</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">stage</span><span class="o">.</span><span class="n">timeout</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="kc">True</span>
-</span><span data-line="964">            <span class="p">)</span>
-</span><span data-line="965">            <span class="n">runs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="966">                <span class="n">StageRun</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">-</span> <span class="n">stage_started</span><span class="p">,</span> <span class="n">outcome</span><span class="o">.</span><span class="n">returncode</span><span class="p">)</span>
+</span><span data-line="941"><span class="sd">    The failing stage's name is prefixed onto every reported failure id, so the</span>
+</span><span data-line="942"><span class="sd">    log distinguishes ``build: ...`` from ``test: tests/x.ts::y``.</span>
+</span><span data-line="943">
+</span><span data-line="944"><span class="sd">    ``inputs`` names files outside the repository that any stage runs; their</span>
+</span><span data-line="945"><span class="sd">    contents join the fingerprint (see :func:`inputs_digest`).</span>
+</span><span data-line="946"><span class="sd">    """</span>
+</span><span data-line="947">    <span class="n">done</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="948">
+</span><span data-line="949">    <span class="k">def</span><span class="w"> </span><span class="nf">run_stages</span><span class="p">(</span>
+</span><span data-line="950">        <span class="n">stages</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">ValidationStage</span><span class="p">],</span> <span class="n">worktree</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="951">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ValidationOutcome</span><span class="p">:</span>
+</span><span data-line="952">        <span class="n">started</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+</span><span data-line="953">        <span class="n">failures</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="954">        <span class="n">files</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="955">        <span class="n">tail</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="956">        <span class="n">ok</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="957">        <span class="n">runs</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">StageRun</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="958">        <span class="k">for</span> <span class="n">stage</span> <span class="ow">in</span> <span class="n">stages</span><span class="p">:</span>
+</span><span data-line="959">            <span class="k">if</span> <span class="n">stage</span><span class="o">.</span><span class="n">fingerprint</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="960">                <span class="n">value</span> <span class="o">=</span> <span class="n">stage</span><span class="o">.</span><span class="n">fingerprint</span><span class="p">(</span><span class="n">worktree</span><span class="p">)</span>
+</span><span data-line="961">                <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">worktree</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="o">==</span> <span class="n">value</span><span class="p">:</span>
+</span><span data-line="962">                    <span class="n">runs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">StageRun</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">skipped</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+</span><span data-line="963">                    <span class="k">continue</span>
+</span><span data-line="964">            <span class="n">stage_started</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+</span><span data-line="965">            <span class="n">outcome</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span>
+</span><span data-line="966">                <span class="p">[</span><span class="n">stage</span><span class="o">.</span><span class="n">command</span><span class="p">],</span> <span class="n">worktree</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">stage</span><span class="o">.</span><span class="n">timeout</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="kc">True</span>
 </span><span data-line="967">            <span class="p">)</span>
-</span><span data-line="968">            <span class="n">tail</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">]</span><span class="se">\n</span><span class="si">{</span><span class="n">outcome</span><span class="o">.</span><span class="n">stdout_tail</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="969">            <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
-</span><span data-line="970">                <span class="k">if</span> <span class="n">stage</span><span class="o">.</span><span class="n">fingerprint</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="971">                    <span class="n">done</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">worktree</span><span class="p">,</span> <span class="p">{})[</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">stage</span><span class="o">.</span><span class="n">fingerprint</span><span class="p">(</span>
-</span><span data-line="972">                        <span class="n">worktree</span>
-</span><span data-line="973">                    <span class="p">)</span>
-</span><span data-line="974">                <span class="k">continue</span>
-</span><span data-line="975">            <span class="n">found</span> <span class="o">=</span> <span class="n">outcome</span><span class="o">.</span><span class="n">failing_tests</span> <span class="ow">or</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"&lt;</span><span class="si">{</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> failed&gt;"</span><span class="p">]</span>
-</span><span data-line="976">            <span class="n">failures</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">f</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">found</span><span class="p">]</span>
-</span><span data-line="977">            <span class="n">files</span> <span class="o">+=</span> <span class="n">outcome</span><span class="o">.</span><span class="n">failing_files</span>
-</span><span data-line="978">            <span class="k">if</span> <span class="n">stage</span><span class="o">.</span><span class="n">required</span><span class="p">:</span>
-</span><span data-line="979">                <span class="n">ok</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span data-line="980">                <span class="k">break</span>
-</span><span data-line="981">            <span class="c1"># A non-required stage is *recorded* and does not veto. Otherwise the</span>
-</span><span data-line="982">            <span class="c1"># flag would be nearly pointless: an advisory lint pass would exclude</span>
-</span><span data-line="983">            <span class="c1"># every change set, and a project whose lint is a separate CI job</span>
-</span><span data-line="984">            <span class="c1"># could not be described at all.</span>
-</span><span data-line="985">        <span class="k">return</span> <span class="n">ValidationOutcome</span><span class="p">(</span>
-</span><span data-line="986">            <span class="n">ok</span><span class="o">=</span><span class="n">ok</span><span class="p">,</span>
-</span><span data-line="987">            <span class="n">failing_tests</span><span class="o">=</span><span class="n">failures</span><span class="p">,</span>
-</span><span data-line="988">            <span class="n">failing_files</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">files</span><span class="p">)),</span>
-</span><span data-line="989">            <span class="n">duration</span><span class="o">=</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">-</span> <span class="n">started</span><span class="p">,</span>
-</span><span data-line="990">            <span class="n">stdout_tail</span><span class="o">=</span><span class="n">tail</span><span class="p">,</span>
-</span><span data-line="991">            <span class="n">returncode</span><span class="o">=</span><span class="mi">0</span> <span class="k">if</span> <span class="n">ok</span> <span class="k">else</span> <span class="mi">1</span><span class="p">,</span>
-</span><span data-line="992">            <span class="n">stages</span><span class="o">=</span><span class="n">runs</span><span class="p">,</span>
-</span><span data-line="993">        <span class="p">)</span>
-</span><span data-line="994">
-</span><span data-line="995">    <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="n">worktree</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ValidationOutcome</span><span class="p">:</span>
-</span><span data-line="996">        <span class="k">return</span> <span class="n">run_stages</span><span class="p">(</span><span class="n">stages</span><span class="p">,</span> <span class="n">worktree</span><span class="p">)</span>
+</span><span data-line="968">            <span class="n">runs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="969">                <span class="n">StageRun</span><span class="p">(</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">-</span> <span class="n">stage_started</span><span class="p">,</span> <span class="n">outcome</span><span class="o">.</span><span class="n">returncode</span><span class="p">)</span>
+</span><span data-line="970">            <span class="p">)</span>
+</span><span data-line="971">            <span class="n">tail</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">]</span><span class="se">\n</span><span class="si">{</span><span class="n">outcome</span><span class="o">.</span><span class="n">stdout_tail</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="972">            <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
+</span><span data-line="973">                <span class="k">if</span> <span class="n">stage</span><span class="o">.</span><span class="n">fingerprint</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="974">                    <span class="n">done</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">worktree</span><span class="p">,</span> <span class="p">{})[</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">stage</span><span class="o">.</span><span class="n">fingerprint</span><span class="p">(</span>
+</span><span data-line="975">                        <span class="n">worktree</span>
+</span><span data-line="976">                    <span class="p">)</span>
+</span><span data-line="977">                <span class="k">continue</span>
+</span><span data-line="978">            <span class="n">found</span> <span class="o">=</span> <span class="n">outcome</span><span class="o">.</span><span class="n">failing_tests</span> <span class="ow">or</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"&lt;</span><span class="si">{</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> failed&gt;"</span><span class="p">]</span>
+</span><span data-line="979">            <span class="n">failures</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">stage</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">f</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">found</span><span class="p">]</span>
+</span><span data-line="980">            <span class="n">files</span> <span class="o">+=</span> <span class="n">outcome</span><span class="o">.</span><span class="n">failing_files</span>
+</span><span data-line="981">            <span class="k">if</span> <span class="n">stage</span><span class="o">.</span><span class="n">required</span><span class="p">:</span>
+</span><span data-line="982">                <span class="n">ok</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="983">                <span class="k">break</span>
+</span><span data-line="984">            <span class="c1"># A non-required stage is *recorded* and does not veto. Otherwise the</span>
+</span><span data-line="985">            <span class="c1"># flag would be nearly pointless: an advisory lint pass would exclude</span>
+</span><span data-line="986">            <span class="c1"># every change set, and a project whose lint is a separate CI job</span>
+</span><span data-line="987">            <span class="c1"># could not be described at all.</span>
+</span><span data-line="988">        <span class="k">return</span> <span class="n">ValidationOutcome</span><span class="p">(</span>
+</span><span data-line="989">            <span class="n">ok</span><span class="o">=</span><span class="n">ok</span><span class="p">,</span>
+</span><span data-line="990">            <span class="n">failing_tests</span><span class="o">=</span><span class="n">failures</span><span class="p">,</span>
+</span><span data-line="991">            <span class="n">failing_files</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">files</span><span class="p">)),</span>
+</span><span data-line="992">            <span class="n">duration</span><span class="o">=</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">-</span> <span class="n">started</span><span class="p">,</span>
+</span><span data-line="993">            <span class="n">stdout_tail</span><span class="o">=</span><span class="n">tail</span><span class="p">,</span>
+</span><span data-line="994">            <span class="n">returncode</span><span class="o">=</span><span class="mi">0</span> <span class="k">if</span> <span class="n">ok</span> <span class="k">else</span> <span class="mi">1</span><span class="p">,</span>
+</span><span data-line="995">            <span class="n">stages</span><span class="o">=</span><span class="n">runs</span><span class="p">,</span>
+</span><span data-line="996">        <span class="p">)</span>
 </span><span data-line="997">
-</span><span data-line="998">    <span class="k">def</span><span class="w"> </span><span class="nf">spec_of</span><span class="p">(</span><span class="n">stage_list</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">ValidationStage</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
-</span><span data-line="999">        <span class="c1"># A stage's own `fingerprint` is left out: it decides whether a setup</span>
-</span><span data-line="1000">        <span class="c1"># step that already ran in this worktree runs again, not the verdict.</span>
-</span><span data-line="1001">        <span class="k">return</span> <span class="p">[</span>
-</span><span data-line="1002">            <span class="p">[</span>
-</span><span data-line="1003">                <span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
-</span><span data-line="1004">                <span class="n">s</span><span class="o">.</span><span class="n">command</span><span class="p">,</span>
-</span><span data-line="1005">                <span class="n">_same_verdicts</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="n">s</span><span class="o">.</span><span class="n">timeout</span><span class="p">)[</span><span class="s2">"timeout"</span><span class="p">],</span>
-</span><span data-line="1006">                <span class="n">s</span><span class="o">.</span><span class="n">required</span><span class="p">,</span>
-</span><span data-line="1007">            <span class="p">]</span>
-</span><span data-line="1008">            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">stage_list</span>
-</span><span data-line="1009">        <span class="p">]</span>
-</span><span data-line="1010">
-</span><span data-line="1011">    <span class="k">def</span><span class="w"> </span><span class="nf">narrow</span><span class="p">(</span><span class="n">outcome</span><span class="p">:</span> <span class="n">ValidationOutcome</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">]:</span>
-</span><span data-line="1012"><span class="w">        </span><span class="sd">"""The stages up to the one that failed, that one narrowed if it can be (#72).</span>
+</span><span data-line="998">    <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="n">worktree</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ValidationOutcome</span><span class="p">:</span>
+</span><span data-line="999">        <span class="k">return</span> <span class="n">run_stages</span><span class="p">(</span><span class="n">stages</span><span class="p">,</span> <span class="n">worktree</span><span class="p">)</span>
+</span><span data-line="1000">
+</span><span data-line="1001">    <span class="k">def</span><span class="w"> </span><span class="nf">spec_of</span><span class="p">(</span><span class="n">stage_list</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">ValidationStage</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+</span><span data-line="1002">        <span class="c1"># A stage's own `fingerprint` is left out: it decides whether a setup</span>
+</span><span data-line="1003">        <span class="c1"># step that already ran in this worktree runs again, not the verdict.</span>
+</span><span data-line="1004">        <span class="k">return</span> <span class="p">[</span>
+</span><span data-line="1005">            <span class="p">[</span>
+</span><span data-line="1006">                <span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+</span><span data-line="1007">                <span class="n">s</span><span class="o">.</span><span class="n">command</span><span class="p">,</span>
+</span><span data-line="1008">                <span class="n">_same_verdicts</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="n">s</span><span class="o">.</span><span class="n">timeout</span><span class="p">)[</span><span class="s2">"timeout"</span><span class="p">],</span>
+</span><span data-line="1009">                <span class="n">s</span><span class="o">.</span><span class="n">required</span><span class="p">,</span>
+</span><span data-line="1010">            <span class="p">]</span>
+</span><span data-line="1011">            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">stage_list</span>
+</span><span data-line="1012">        <span class="p">]</span>
 </span><span data-line="1013">
-</span><span data-line="1014"><span class="sd">        The setup stage's fingerprint cache is shared with the full check, so a</span>
-</span><span data-line="1015"><span class="sd">        narrowed run in a reused worktree does not reinstall.</span>
-</span><span data-line="1016"><span class="sd">        """</span>
-</span><span data-line="1017">        <span class="n">position</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">outcome</span><span class="o">.</span><span class="n">stages</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span>
-</span><span data-line="1018">        <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">ok</span> <span class="ow">or</span> <span class="n">position</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">position</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">stages</span><span class="p">):</span>
-</span><span data-line="1019">            <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="1020">        <span class="n">failed</span> <span class="o">=</span> <span class="n">stages</span><span class="p">[</span><span class="n">position</span><span class="p">]</span>
-</span><span data-line="1021">        <span class="k">if</span> <span class="n">failed</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stages</span><span class="p">[</span><span class="n">position</span><span class="p">]</span><span class="o">.</span><span class="n">name</span><span class="p">:</span>
-</span><span data-line="1022">            <span class="k">return</span> <span class="kc">None</span>  <span class="c1"># an outcome from some other sequence of stages</span>
-</span><span data-line="1023">        <span class="n">prefix</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">failed</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: "</span>
-</span><span data-line="1024">        <span class="n">tests</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="1025">            <span class="n">f</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span> <span class="p">:]</span>
-</span><span data-line="1026">            <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">outcome</span><span class="o">.</span><span class="n">failing_tests</span>
-</span><span data-line="1027">            <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">f</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span> <span class="p">:]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"&lt;"</span><span class="p">)</span>
-</span><span data-line="1028">        <span class="p">]</span>
-</span><span data-line="1029">        <span class="n">command</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="1030">            <span class="n">_fill</span><span class="p">(</span><span class="n">failed</span><span class="o">.</span><span class="n">narrow</span><span class="p">,</span> <span class="n">tests</span><span class="o">=</span><span class="n">tests</span><span class="p">,</span> <span class="n">files</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">outcome</span><span class="o">.</span><span class="n">failing_files</span><span class="p">))</span>
-</span><span data-line="1031">            <span class="k">if</span> <span class="n">failed</span><span class="o">.</span><span class="n">narrow</span>
-</span><span data-line="1032">            <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="1033">        <span class="p">)</span>
-</span><span data-line="1034">        <span class="n">narrowed</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">stages</span><span class="p">[:</span><span class="n">position</span><span class="p">])</span> <span class="o">+</span> <span class="p">[</span>
-</span><span data-line="1035">            <span class="c1"># Without the stage's own `fingerprint`: a narrowed run that passes</span>
-</span><span data-line="1036">            <span class="c1"># must not mark the full stage as done in a reused worktree.</span>
-</span><span data-line="1037">            <span class="p">(</span>
-</span><span data-line="1038">                <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">failed</span><span class="p">,</span> <span class="n">command</span><span class="o">=</span><span class="n">command</span><span class="p">,</span> <span class="n">fingerprint</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
-</span><span data-line="1039">                <span class="k">if</span> <span class="n">command</span>
-</span><span data-line="1040">                <span class="k">else</span> <span class="n">failed</span>
-</span><span data-line="1041">            <span class="p">)</span>
-</span><span data-line="1042">        <span class="p">]</span>
-</span><span data-line="1043">        <span class="k">if</span> <span class="n">command</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">narrowed</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">stages</span><span class="p">):</span>
-</span><span data-line="1044">            <span class="k">return</span> <span class="kc">None</span>  <span class="c1"># nothing narrower than the full check exists</span>
-</span><span data-line="1045">
-</span><span data-line="1046">        <span class="k">def</span><span class="w"> </span><span class="nf">validate_failing</span><span class="p">(</span><span class="n">worktree</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ValidationOutcome</span><span class="p">:</span>
-</span><span data-line="1047">            <span class="k">return</span> <span class="n">run_stages</span><span class="p">(</span><span class="n">narrowed</span><span class="p">,</span> <span class="n">worktree</span><span class="p">)</span>
+</span><span data-line="1014">    <span class="k">def</span><span class="w"> </span><span class="nf">narrow</span><span class="p">(</span><span class="n">outcome</span><span class="p">:</span> <span class="n">ValidationOutcome</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">]:</span>
+</span><span data-line="1015"><span class="w">        </span><span class="sd">"""The stages up to the one that failed, that one narrowed if it can be (#72).</span>
+</span><span data-line="1016">
+</span><span data-line="1017"><span class="sd">        The setup stage's fingerprint cache is shared with the full check, so a</span>
+</span><span data-line="1018"><span class="sd">        narrowed run in a reused worktree does not reinstall.</span>
+</span><span data-line="1019"><span class="sd">        """</span>
+</span><span data-line="1020">        <span class="n">position</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">outcome</span><span class="o">.</span><span class="n">stages</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span>
+</span><span data-line="1021">        <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">ok</span> <span class="ow">or</span> <span class="n">position</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">position</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">stages</span><span class="p">):</span>
+</span><span data-line="1022">            <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="1023">        <span class="n">failed</span> <span class="o">=</span> <span class="n">stages</span><span class="p">[</span><span class="n">position</span><span class="p">]</span>
+</span><span data-line="1024">        <span class="k">if</span> <span class="n">failed</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stages</span><span class="p">[</span><span class="n">position</span><span class="p">]</span><span class="o">.</span><span class="n">name</span><span class="p">:</span>
+</span><span data-line="1025">            <span class="k">return</span> <span class="kc">None</span>  <span class="c1"># an outcome from some other sequence of stages</span>
+</span><span data-line="1026">        <span class="n">prefix</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">failed</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: "</span>
+</span><span data-line="1027">        <span class="n">tests</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="1028">            <span class="n">f</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span> <span class="p">:]</span>
+</span><span data-line="1029">            <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">outcome</span><span class="o">.</span><span class="n">failing_tests</span>
+</span><span data-line="1030">            <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">f</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span> <span class="p">:]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"&lt;"</span><span class="p">)</span>
+</span><span data-line="1031">        <span class="p">]</span>
+</span><span data-line="1032">        <span class="n">command</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="1033">            <span class="n">_fill</span><span class="p">(</span><span class="n">failed</span><span class="o">.</span><span class="n">narrow</span><span class="p">,</span> <span class="n">tests</span><span class="o">=</span><span class="n">tests</span><span class="p">,</span> <span class="n">files</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">outcome</span><span class="o">.</span><span class="n">failing_files</span><span class="p">))</span>
+</span><span data-line="1034">            <span class="k">if</span> <span class="n">failed</span><span class="o">.</span><span class="n">narrow</span>
+</span><span data-line="1035">            <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="1036">        <span class="p">)</span>
+</span><span data-line="1037">        <span class="n">narrowed</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">stages</span><span class="p">[:</span><span class="n">position</span><span class="p">])</span> <span class="o">+</span> <span class="p">[</span>
+</span><span data-line="1038">            <span class="c1"># Without the stage's own `fingerprint`: a narrowed run that passes</span>
+</span><span data-line="1039">            <span class="c1"># must not mark the full stage as done in a reused worktree.</span>
+</span><span data-line="1040">            <span class="p">(</span>
+</span><span data-line="1041">                <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">failed</span><span class="p">,</span> <span class="n">command</span><span class="o">=</span><span class="n">command</span><span class="p">,</span> <span class="n">fingerprint</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+</span><span data-line="1042">                <span class="k">if</span> <span class="n">command</span>
+</span><span data-line="1043">                <span class="k">else</span> <span class="n">failed</span>
+</span><span data-line="1044">            <span class="p">)</span>
+</span><span data-line="1045">        <span class="p">]</span>
+</span><span data-line="1046">        <span class="k">if</span> <span class="n">command</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">narrowed</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">stages</span><span class="p">):</span>
+</span><span data-line="1047">            <span class="k">return</span> <span class="kc">None</span>  <span class="c1"># nothing narrower than the full check exists</span>
 </span><span data-line="1048">
-</span><span data-line="1049">        <span class="k">return</span> <span class="n">_fingerprinted</span><span class="p">(</span>
-</span><span data-line="1050">            <span class="n">validate_failing</span><span class="p">,</span>
-</span><span data-line="1051">            <span class="s2">"staged-narrowed"</span><span class="p">,</span>
-</span><span data-line="1052">            <span class="n">stages</span><span class="o">=</span><span class="n">spec_of</span><span class="p">(</span><span class="n">narrowed</span><span class="p">),</span>
-</span><span data-line="1053">            <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span>
-</span><span data-line="1054">            <span class="n">inputs</span><span class="o">=</span><span class="n">inputs</span><span class="p">,</span>
-</span><span data-line="1055">        <span class="p">)</span>
-</span><span data-line="1056">
-</span><span data-line="1057">    <span class="nb">setattr</span><span class="p">(</span><span class="n">validate</span><span class="p">,</span> <span class="n">NARROW_ATTR</span><span class="p">,</span> <span class="n">narrow</span><span class="p">)</span>
-</span><span data-line="1058">    <span class="k">return</span> <span class="n">_bind_narrow</span><span class="p">(</span>
-</span><span data-line="1059">        <span class="n">_fingerprinted</span><span class="p">(</span>
-</span><span data-line="1060">            <span class="n">validate</span><span class="p">,</span> <span class="s2">"staged"</span><span class="p">,</span> <span class="n">stages</span><span class="o">=</span><span class="n">spec_of</span><span class="p">(</span><span class="n">stages</span><span class="p">),</span> <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="n">inputs</span>
-</span><span data-line="1061">        <span class="p">)</span>
-</span><span data-line="1062">    <span class="p">)</span></div>
+</span><span data-line="1049">        <span class="k">def</span><span class="w"> </span><span class="nf">validate_failing</span><span class="p">(</span><span class="n">worktree</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ValidationOutcome</span><span class="p">:</span>
+</span><span data-line="1050">            <span class="k">return</span> <span class="n">run_stages</span><span class="p">(</span><span class="n">narrowed</span><span class="p">,</span> <span class="n">worktree</span><span class="p">)</span>
+</span><span data-line="1051">
+</span><span data-line="1052">        <span class="k">return</span> <span class="n">_fingerprinted</span><span class="p">(</span>
+</span><span data-line="1053">            <span class="n">validate_failing</span><span class="p">,</span>
+</span><span data-line="1054">            <span class="s2">"staged-narrowed"</span><span class="p">,</span>
+</span><span data-line="1055">            <span class="n">stages</span><span class="o">=</span><span class="n">spec_of</span><span class="p">(</span><span class="n">narrowed</span><span class="p">),</span>
+</span><span data-line="1056">            <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span>
+</span><span data-line="1057">            <span class="n">inputs</span><span class="o">=</span><span class="n">inputs</span><span class="p">,</span>
+</span><span data-line="1058">        <span class="p">)</span>
+</span><span data-line="1059">
+</span><span data-line="1060">    <span class="nb">setattr</span><span class="p">(</span><span class="n">validate</span><span class="p">,</span> <span class="n">NARROW_ATTR</span><span class="p">,</span> <span class="n">narrow</span><span class="p">)</span>
+</span><span data-line="1061">    <span class="k">return</span> <span class="n">_bind_narrow</span><span class="p">(</span>
+</span><span data-line="1062">        <span class="n">_fingerprinted</span><span class="p">(</span>
+</span><span data-line="1063">            <span class="n">validate</span><span class="p">,</span> <span class="s2">"staged"</span><span class="p">,</span> <span class="n">stages</span><span class="o">=</span><span class="n">spec_of</span><span class="p">(</span><span class="n">stages</span><span class="p">),</span> <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="n">inputs</span>
+</span><span data-line="1064">        <span class="p">)</span>
+</span><span data-line="1065">    <span class="p">)</span></div>
 
-</span><span data-line="1063">
-</span><span data-line="1064">
+</span><span data-line="1066">
+</span><span data-line="1067">
 <div class="viewcode-block" id="js_validation">
 <a class="viewcode-back" href="../../_autosummary/mergeset.validation.html#mergeset.js_validation">[docs]</a>
-</span><span data-line="1065"><span class="k">def</span><span class="w"> </span><span class="nf">js_validation</span><span class="p">(</span>
-</span><span data-line="1066">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="1067">    <span class="n">install</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"pnpm install --frozen-lockfile"</span><span class="p">,</span>
-</span><span data-line="1068">    <span class="n">build</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1069">    <span class="n">test</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"pnpm run test"</span><span class="p">,</span>
-</span><span data-line="1070">    <span class="n">lint</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1071">    <span class="n">lockfile</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"pnpm-lock.yaml"</span><span class="p">,</span>
-</span><span data-line="1072">    <span class="n">timeout</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1073">    <span class="n">inputs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span data-line="1074"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">ValidationOutcome</span><span class="p">]:</span>
-</span><span data-line="1075"><span class="w">    </span><span class="sd">"""A staged validator shaped like a JavaScript project.</span>
-</span><span data-line="1076">
-</span><span data-line="1077"><span class="sd">    Install is fingerprinted on the lockfile so it runs only when dependencies</span>
-</span><span data-line="1078"><span class="sd">    actually changed; the build, when given, is a required prerequisite of the</span>
-</span><span data-line="1079"><span class="sd">    tests rather than part of them. ``inputs``: files outside the repository</span>
-</span><span data-line="1080"><span class="sd">    that any step runs (see :func:`inputs_digest`).</span>
-</span><span data-line="1081"><span class="sd">    """</span>
-</span><span data-line="1082">    <span class="n">stages</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="1083">        <span class="n">ValidationStage</span><span class="p">(</span>
-</span><span data-line="1084">            <span class="s2">"setup"</span><span class="p">,</span> <span class="n">install</span><span class="p">,</span> <span class="n">fingerprint</span><span class="o">=</span><span class="n">file_fingerprint</span><span class="p">(</span><span class="n">lockfile</span><span class="p">),</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span>
-</span><span data-line="1085">        <span class="p">)</span>
-</span><span data-line="1086">    <span class="p">]</span>
-</span><span data-line="1087">    <span class="k">if</span> <span class="n">build</span><span class="p">:</span>
-</span><span data-line="1088">        <span class="n">stages</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ValidationStage</span><span class="p">(</span><span class="s2">"build"</span><span class="p">,</span> <span class="n">build</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">))</span>
-</span><span data-line="1089">    <span class="n">stages</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ValidationStage</span><span class="p">(</span><span class="s2">"test"</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">))</span>
-</span><span data-line="1090">    <span class="k">if</span> <span class="n">lint</span><span class="p">:</span>
-</span><span data-line="1091">        <span class="n">stages</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ValidationStage</span><span class="p">(</span><span class="s2">"lint"</span><span class="p">,</span> <span class="n">lint</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
-</span><span data-line="1092">    <span class="k">return</span> <span class="n">staged_validation</span><span class="p">(</span><span class="n">stages</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="n">inputs</span><span class="p">)</span></div>
+</span><span data-line="1068"><span class="k">def</span><span class="w"> </span><span class="nf">js_validation</span><span class="p">(</span>
+</span><span data-line="1069">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="1070">    <span class="n">install</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"pnpm install --frozen-lockfile"</span><span class="p">,</span>
+</span><span data-line="1071">    <span class="n">build</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1072">    <span class="n">test</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"pnpm run test"</span><span class="p">,</span>
+</span><span data-line="1073">    <span class="n">lint</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1074">    <span class="n">lockfile</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"pnpm-lock.yaml"</span><span class="p">,</span>
+</span><span data-line="1075">    <span class="n">timeout</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1076">    <span class="n">inputs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span data-line="1077"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">ValidationOutcome</span><span class="p">]:</span>
+</span><span data-line="1078"><span class="w">    </span><span class="sd">"""A staged validator shaped like a JavaScript project.</span>
+</span><span data-line="1079">
+</span><span data-line="1080"><span class="sd">    Install is fingerprinted on the lockfile so it runs only when dependencies</span>
+</span><span data-line="1081"><span class="sd">    actually changed; the build, when given, is a required prerequisite of the</span>
+</span><span data-line="1082"><span class="sd">    tests rather than part of them. ``inputs``: files outside the repository</span>
+</span><span data-line="1083"><span class="sd">    that any step runs (see :func:`inputs_digest`).</span>
+</span><span data-line="1084"><span class="sd">    """</span>
+</span><span data-line="1085">    <span class="n">stages</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="1086">        <span class="n">ValidationStage</span><span class="p">(</span>
+</span><span data-line="1087">            <span class="s2">"setup"</span><span class="p">,</span> <span class="n">install</span><span class="p">,</span> <span class="n">fingerprint</span><span class="o">=</span><span class="n">file_fingerprint</span><span class="p">(</span><span class="n">lockfile</span><span class="p">),</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span>
+</span><span data-line="1088">        <span class="p">)</span>
+</span><span data-line="1089">    <span class="p">]</span>
+</span><span data-line="1090">    <span class="k">if</span> <span class="n">build</span><span class="p">:</span>
+</span><span data-line="1091">        <span class="n">stages</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ValidationStage</span><span class="p">(</span><span class="s2">"build"</span><span class="p">,</span> <span class="n">build</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">))</span>
+</span><span data-line="1092">    <span class="n">stages</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ValidationStage</span><span class="p">(</span><span class="s2">"test"</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">))</span>
+</span><span data-line="1093">    <span class="k">if</span> <span class="n">lint</span><span class="p">:</span>
+</span><span data-line="1094">        <span class="n">stages</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ValidationStage</span><span class="p">(</span><span class="s2">"lint"</span><span class="p">,</span> <span class="n">lint</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+</span><span data-line="1095">    <span class="k">return</span> <span class="n">staged_validation</span><span class="p">(</span><span class="n">stages</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="n">inputs</span><span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -1303,7 +1306,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=a72e4630"></script>
+      <script src="../../_static/documentation_options.js?v=0356c229"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
