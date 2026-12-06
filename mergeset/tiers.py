@@ -99,6 +99,7 @@ from mergeset.cost import CostModel, MeasuredCost
 from mergeset.log import EvaluationLog, JsonlLines, StoreLines
 from mergeset.oracle import git_oracle, resolver_fingerprint_of
 from mergeset.solve import (
+    confirm_conflict,
     SearchState,
     find_maximal_good_sets,
     minimal_hitting_sets,
@@ -744,6 +745,7 @@ def best_set_including(
     depends_on: Optional[Mapping[ChangeId, ChangeId]] = None,
     max_evaluations: Optional[int] = None,
     shrink: Callable[..., ChangeSet] = quickxplain,
+    confirm: Optional[Callable[[ChangeSet], Evaluation]] = None,
 ) -> Tuple[Optional[ChangeSet], List[ChangeSet], int]:
     """The heaviest validated set that **contains** every change in ``must_include``.
 
@@ -768,6 +770,11 @@ def best_set_including(
         depends_on: ``child -> parent`` for stacked changes.
         max_evaluations: Budget, in real (uncached) evaluations.
         shrink: Conflict-minimization strategy.
+        confirm: An oracle that really runs a set (never answered from the log). Each
+            minimal conflict found is run once with it before it is recorded, as
+            :func:`mergeset.solve.find_maximal_good_sets` does (#92, #93); stops once
+            ``max_evaluations`` is spent. ``None`` records a conflict on its first
+            failure.
 
     Returns:
         ``(best set or None, the conflicts now known, evaluations spent)``.
@@ -805,9 +812,9 @@ def best_set_including(
     tried: set = set()
     spent = 0
 
-    def counted(subset: ChangeSet) -> Evaluation:
+    def counted(subset: ChangeSet, oracle=evaluate) -> Evaluation:
         nonlocal spent
-        result = evaluate(frozenset(subset))
+        result = oracle(frozenset(subset))
         if not result.cached:
             spent += 1
         if result.verdict is Verdict.ERROR:
@@ -817,6 +824,24 @@ def best_set_including(
                 result.note or "an evaluation could not be performed", known
             )
         return result
+
+    def accept(candidate: ChangeSet):
+        """The answer once ``candidate`` is known to pass: grown within what is known."""
+        # Proposals arrive in hitting-set weight order, but stack closure
+        # shrinks them *after* that order is fixed, so the first passing
+        # proposal need not be the heaviest -- it can be a whole change
+        # short. `solve.py::_grow_within_known` exists for exactly this and
+        # says so; re-implementing the loop here without it re-introduced
+        # the bug it documents. Growing costs no evaluations of its own: it
+        # only consults conflicts already known.
+        grown = _grow_within(candidate, universe, known, parents)
+        try:
+            grown_passes = grown != candidate and counted(grown).verdict is Verdict.PASS
+        except EvaluationAborted as stop:
+            # `candidate` itself passed: do not lose it (as in solve.py).
+            stop.best_so_far = candidate
+            raise
+        return (grown if grown_passes else candidate), known, spent
 
     while max_evaluations is None or spent < max_evaluations:
         candidate = None
@@ -836,26 +861,22 @@ def best_set_including(
         tried.add(candidate)
         result = counted(candidate)
         if result.verdict is Verdict.PASS:
-            # Proposals arrive in hitting-set weight order, but stack closure
-            # shrinks them *after* that order is fixed, so the first passing
-            # proposal need not be the heaviest -- it can be a whole change
-            # short. `solve.py::_grow_within_known` exists for exactly this and
-            # says so; re-implementing the loop here without it re-introduced
-            # the bug it documents. Growing costs no evaluations of its own: it
-            # only consults conflicts already known.
-            grown = _grow_within(candidate, universe, known, parents)
-            try:
-                grown_passes = (
-                    grown != candidate and counted(grown).verdict is Verdict.PASS
-                )
-            except EvaluationAborted as stop:
-                # `candidate` itself passed: do not lose it (as in solve.py).
-                stop.best_so_far = candidate
-                raise
-            return (grown if grown_passes else candidate), known, spent
+            return accept(candidate)
         if result.verdict is not Verdict.FAIL:
             return None, known, spent
         conflict = shrink(counted, sorted(candidate))
+        if confirm is not None:
+            conflict = confirm_conflict(
+                conflict,
+                candidate,
+                run=lambda subset: counted(subset, confirm),
+                shrink=shrink,
+                out_of_budget=lambda: (
+                    max_evaluations is not None and spent >= max_evaluations
+                ),
+            )
+            if conflict is None:  # it did not reproduce: the candidate is good
+                return accept(candidate)
         known = _minimal(known + [conflict])
         if conflict <= must:
             # The required changes conflict with each other (or with the base).
@@ -1298,6 +1319,12 @@ def analyze_tiered(
                 weight=weight_of_id,
                 depends_on=analysis.stacks,
                 max_evaluations=constrained_allowance,
+                # as each tier's search does (#92): a conflict is run once more
+                confirm=(
+                    _confirming_run(evaluators, ran)
+                    if analyze_kwargs.get("confirm_conflicts", True)
+                    else None
+                ),
             )
         except EvaluationAborted as stop:
             # Reported as the abort it is (exit status, banner), not as the
