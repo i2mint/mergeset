@@ -285,11 +285,16 @@ def find_maximal_good_sets(
     started = time.time()
     emit = on_event or (lambda name, payload: None)
 
-    def budget_exceeded() -> Optional[str]:
+    def run_budget_spent() -> Optional[str]:
         if max_evaluations is not None and state.evaluations >= max_evaluations:
             return f"max_evaluations ({max_evaluations}) reached"
         if max_seconds is not None and time.time() - started >= max_seconds:
             return f"max_seconds ({max_seconds}) reached"
+        return None
+
+    def budget_exceeded() -> Optional[str]:
+        if (spent := run_budget_spent()) is not None:
+            return spent
         if max_sets is not None and len(state.maximal_good_sets) >= max_sets:
             return f"max_sets ({max_sets}) reached"
         return None
@@ -403,23 +408,20 @@ def find_maximal_good_sets(
         emit("maximal_good_set", {"subset": set_key(candidate)})
 
     def confirmed(conflict: ChangeSet, candidate: ChangeSet) -> Optional[ChangeSet]:
-        """``conflict`` if it fails again when run for real, else what to record.
-
-        A conflict that does not reproduce is a suspected flake. The failing
-        ``candidate`` it was shrunk from is then run again: when that passes
-        it is a good set (returns ``None``); when it fails the failure is taken
-        as real, and is shrunk afresh with real runs only (that shrink is not
-        confirmed again: a second flake inside it is not caught).
-        """
-        if confirm is None or not conflict:
+        """:func:`confirm_conflict` with this search's counted runs and budget."""
+        if confirm is None:
             return conflict
-        if counted_evaluate(conflict, confirm).verdict is Verdict.FAIL:
-            return conflict
-        state.suspected_flakes.append(conflict)
-        emit("flake", {"subset": set_key(conflict), "candidate": set_key(candidate)})
-        if counted_evaluate(candidate, confirm).verdict is Verdict.PASS:
-            return None
-        return shrink(lambda sub: counted_evaluate(sub, confirm), sorted(candidate))
+        return confirm_conflict(
+            conflict,
+            candidate,
+            run=lambda subset: counted_evaluate(subset, confirm),
+            shrink=shrink,
+            out_of_budget=lambda: run_budget_spent() is not None,
+            on_flake=lambda flaky: (
+                state.suspected_flakes.append(flaky),
+                emit("flake", {"subset": set_key(flaky), "candidate": set_key(candidate)}),
+            ),
+        )
 
     # Complements of minimal hitting sets are the only candidates worth trying.
     # The conflict list grows as we go, so the enumeration is restarted each
@@ -469,6 +471,49 @@ def find_maximal_good_sets(
     state.elapsed = time.time() - started
     state.maximal_good_sets = _keep_maximal(state.maximal_good_sets)
     return state
+
+
+def confirm_conflict(
+    conflict: ChangeSet,
+    candidate: ChangeSet,
+    *,
+    run: Evaluate,
+    shrink: Callable[..., ChangeSet],
+    out_of_budget: Callable[[], bool] = lambda: False,
+    on_flake: Callable[[ChangeSet], object] = lambda conflict: None,
+) -> Optional[ChangeSet]:
+    """``conflict`` if it fails again when run for real, else what to record.
+
+    ``run`` is a real, counted run (never answered from a log). A conflict that does not
+    reproduce is a suspected flake (``on_flake``). The failing ``candidate`` it was shrunk
+    from is then run again: when that passes it is a good set (returns ``None``); when it
+    fails the failure is taken as real, and is shrunk afresh with real runs only (that
+    shrink is not confirmed again: a second flake inside it is not caught).
+
+    Confirmation stops when ``out_of_budget()`` says the run budget is spent (a probe
+    with ``max_runs=1`` once spent four runs on confirming; mergeset#93): what is not yet
+    confirmed stays recorded rather than being dropped or called good unrun. Before the
+    first run that is the ``conflict``; once its flake is suspected and the ``candidate``
+    cannot be re-run, ``None`` would call an unrun set good, so the ``candidate`` itself
+    (it failed once, and is a conflict, if not a minimal one) is returned.
+
+    >>> passes = lambda s: Evaluation(s, Verdict.PASS)  # neither run reproduces a failure
+    >>> run = passes
+    >>> confirm_conflict(frozenset('a'), frozenset('ab'), run=run, shrink=None) is None
+    True
+    """
+    if not conflict or out_of_budget():
+        return conflict
+    if run(conflict).verdict is Verdict.FAIL:
+        return conflict
+    on_flake(conflict)
+    if out_of_budget():
+        return candidate
+    if run(candidate).verdict is Verdict.PASS:
+        return None
+    if out_of_budget():
+        return candidate
+    return shrink(run, sorted(candidate))
 
 
 class _Aborted(Exception):

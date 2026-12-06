@@ -115,3 +115,106 @@ def test_error_on_confirmation_aborts_instead_of_recording():
 
     state = find_maximal_good_sets(["a", "c"], run, confirm=boom)
     assert state.conflicts == [] and "worktree gone" in state.error
+
+
+# --- the budget bounds confirmation, and the must_include phase confirms (#93) ---
+
+
+def test_confirmation_stops_once_the_run_budget_is_spent():
+    """A probe with a budget of one run used to spend four on confirming."""
+    run, runs = _oracle()
+    log = EvaluationLog(MemoryLines())
+    confirm_runs = []
+
+    def confirm(subset):
+        confirm_runs.append(frozenset(subset))
+        return log.record(run(subset))
+
+    state = find_maximal_good_sets(
+        ("a", "b", "c"), log.caching(run), confirm=confirm, max_evaluations=1
+    )
+    assert confirm_runs == [], "the budget was spent before any confirmation"
+    assert _keys(state.conflicts) == [("a", "c")], "the unconfirmed conflict is still kept"
+    # (the shrink that found it is the search's own, not confirmation, and is not cut)
+    again = []
+    find_maximal_good_sets(
+        ("a", "b", "c"),
+        log.caching(run),
+        confirm=lambda s: (again.append(s), log.record(run(s)))[1],
+    )
+    assert again, "with budget to spare the same conflict is confirmed"
+
+
+def test_a_conflict_unconfirmed_for_want_of_budget_is_never_called_a_good_set():
+    from mergeset.solve import confirm_conflict
+
+    passes = [Verdict.PASS]
+    spent = []
+
+    def run(subset):
+        spent.append(subset)
+        return Evaluation(subset, passes[0])
+
+    ac, abc = frozenset("ac"), frozenset("abc")
+    # the conflict did not reproduce, and the budget is gone before the candidate reruns
+    out = confirm_conflict(
+        ac,
+        abc,
+        run=run,
+        shrink=None,
+        out_of_budget=lambda: len(spent) >= 1,
+    )
+    assert len(spent) == 1 and out == abc
+
+
+def test_the_must_include_phase_confirms_its_conflicts():
+    from mergeset.tiers import best_set_including
+
+    flaked = set()
+    runs = []
+
+    def run(subset):
+        subset = frozenset(subset)
+        runs.append(subset)
+        if subset == frozenset("hab") and subset not in flaked:
+            flaked.add(subset)  # one false failure of the first proposal
+            return Evaluation(subset, Verdict.FAIL)
+        bad = {"h", "a"} <= subset
+        return Evaluation(subset, Verdict.FAIL if bad else Verdict.PASS)
+
+    log = EvaluationLog(MemoryLines())
+    plain, _, _ = best_set_including("abh", log.caching(run), must_include=["h"])
+
+    flaked.clear()
+    log2 = EvaluationLog(MemoryLines())
+    best, known, _ = best_set_including(
+        "abh",
+        log2.caching(run),
+        must_include=["h"],
+        confirm=lambda s: log2.record(run(s)),
+    )
+    assert set_key(best) == ("b", "h")
+    assert all(set(c) != {"a", "b", "h"} for c in known), "a flake is not a conflict"
+    assert plain is not None
+
+
+def test_the_must_include_phase_stops_confirming_when_its_budget_is_spent():
+    from mergeset.tiers import best_set_including
+
+    runs = []
+
+    def run(subset):
+        runs.append(frozenset(subset))
+        bad = {"h", "a"} <= frozenset(subset)
+        return Evaluation(frozenset(subset), Verdict.FAIL if bad else Verdict.PASS)
+
+    confirm_runs = []
+
+    def confirm(subset):
+        confirm_runs.append(frozenset(subset))
+        return run(subset)
+
+    best_set_including(
+        "abh", run, must_include=["h"], confirm=confirm, max_evaluations=1
+    )
+    assert confirm_runs == []
