@@ -1,0 +1,12 @@
+mergeset.confirm
+================
+
+.. automodule:: mergeset.confirm
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      confirming_run
+   

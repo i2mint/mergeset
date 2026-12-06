@@ -120,6 +120,7 @@
    base
    cli
    collide
+   confirm
    cost
    depends
    gitops

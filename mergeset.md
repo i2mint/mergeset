@@ -1,4 +1,4 @@
-> built 2026-12-06 16:58 UTC from 5ce23b0 (main) · mergeset 0.0.51. Details: build_info.json
+> built 2026-12-06 20:11 UTC from 208ea8b (main) · mergeset 0.0.52. Details: build_info.json
 
 # index.html.md
 
@@ -1879,6 +1879,48 @@ The report as a JSON string.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
+# _autosummary/mergeset.confirm.html.md
+
+# mergeset.confirm
+
+The one rule for confirming a failure: rerun it for real, unless this run did not see it.
+
+Shared by [`mergeset.analysis.analyze()`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.analyze) (one stage, the screen) and
+[`mergeset.tiers`](_autosummary/mergeset.tiers.html.md#module-mergeset.tiers) (a stage per tier), so the two cannot drift apart. It lives below
+both: `tiers` imports `analysis`.
+
+### Functions
+
+| [`confirming_run`](_autosummary/mergeset.confirm.html.md#mergeset.confirm.confirming_run)(stages, ran)   | The `confirm` oracle of a tier's search: a real run of its chain.   |
+|--------------------------------------------------------------------------------|---------------------------------------------------------------------|
+
+### mergeset.confirm.confirming_run(stages, ran)
+
+The `confirm` oracle of a tier’s search: a real run of its chain.
+
+The one confirm rule of the package: [`mergeset.analyze()`](_autosummary/mergeset.html.md#mergeset.analyze) uses it with the screen
+as the only stage (i2mint/mergeset#76, #96), [`mergeset.tiers.analyze_tiered()`](_autosummary/mergeset.tiers.html.md#mergeset.tiers.analyze_tiered)
+with a stage per tier. The chain is walked cheapest first, as
+`_confirming_chain()` does, and stops at the first FAIL. The stage that
+failed the set is run again for real, and its row is recorded in its own log
+(it replaces the one it contradicts, the log reading the most recent exact row).
+A stage that passed the set keeps its exact PASS, and one whose FAIL this run did
+not see for real (`ran`) is not run again: the run that made it confirmed or
+adopted it, so a rerun over an old log stays free. A stage with no exact answer
+is run, as the chain would.
+
+`stages` pairs each tier’s log with its oracle, in tier order, and is read when
+called, so it holds every tier entered so far. `ran` maps tier names (in the
+same order) to the sets this run really evaluated. A result that spent nothing
+of the deepest tier’s runs is marked cached, so the search’s budget counts only
+what that tier paid for. With three or more tiers a middle tier with no exact
+answer for the set is run (as the chain would), and that run is not counted
+against any budget.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Evaluation`](_autosummary/mergeset.base.html.md#mergeset.base.Evaluation)]
 
 
 # _autosummary/mergeset.cost.html.md
@@ -5606,6 +5648,7 @@ Merging these brings the rest along for free.
 | [`base`](_autosummary/mergeset.base.html.md#module-mergeset.base)                 | Core data structures and vocabulary of `mergeset`.                                                            |
 | [`cli`](_autosummary/mergeset.cli.html.md#module-mergeset.cli)                   | Command line surface.                                                                                         |
 | [`collide`](_autosummary/mergeset.collide.html.md#module-mergeset.collide)           | Collisions: which other changes one change will run into, and on which files.                                 |
+| [`confirm`](_autosummary/mergeset.confirm.html.md#module-mergeset.confirm)           | The one rule for confirming a failure: rerun it for real, unless this run did not see it.                     |
 | [`cost`](_autosummary/mergeset.cost.html.md#module-mergeset.cost)                 | What an evaluation costs — per validation tier, and per change.                                               |
 | [`depends`](_autosummary/mergeset.depends.html.md#module-mergeset.depends)           | Cross-repo dependencies: a change that needs changes in other repositories.                                   |
 | [`gitops`](_autosummary/mergeset.gitops.html.md#module-mergeset.gitops)             | Git primitives: the cheap pre-oracles and the isolated merge.                                                 |
@@ -8737,16 +8780,18 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-06 16:58 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/5ce23b0e5aaa78a2884892f3ae796242945f1614"><code>5ce23b0</code></a> on branch <code>main</code>, for **mergeset 0.0.51** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 20:11 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/208ea8bb4d852b7d86ae93660b27c0b14762320a"><code>208ea8b</code></a> on branch <code>main</code>, for **mergeset 0.0.52** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.52) is behind the latest release on PyPI (0.0.53): `pip install mergeset` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/5ce23b0e5aaa78a2884892f3ae796242945f1614"><code>5ce23b0e5aaa78a2884892f3ae796242945f1614</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/208ea8bb4d852b7d86ae93660b27c0b14762320a"><code>208ea8bb4d852b7d86ae93660b27c0b14762320a</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -8757,9 +8802,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47676091555">47676091555</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47695889272">47695889272</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>5ce23b0e5aaa78a2884892f3ae796242945f1614</code> (in the history of the built commit) |
+| Event commit | <code>208ea8bb4d852b7d86ae93660b27c0b14762320a</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8784,13 +8829,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.51/">0.0.51</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.53/">0.0.53</a>, newer than the documented version (0.0.52).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 5ce23b0e5aaa78a2884892f3ae796242945f1614
+git checkout 208ea8bb4d852b7d86ae93660b27c0b14762320a
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

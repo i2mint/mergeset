@@ -2774,6 +2774,7 @@ Merging these brings the rest along for free.
 | [`base`](mergeset.base.html.md#module-mergeset.base)                 | Core data structures and vocabulary of `mergeset`.                                                            |
 | [`cli`](mergeset.cli.html.md#module-mergeset.cli)                   | Command line surface.                                                                                         |
 | [`collide`](mergeset.collide.html.md#module-mergeset.collide)           | Collisions: which other changes one change will run into, and on which files.                                 |
+| [`confirm`](mergeset.confirm.html.md#module-mergeset.confirm)           | The one rule for confirming a failure: rerun it for real, unless this run did not see it.                     |
 | [`cost`](mergeset.cost.html.md#module-mergeset.cost)                 | What an evaluation costs — per validation tier, and per change.                                               |
 | [`depends`](mergeset.depends.html.md#module-mergeset.depends)           | Cross-repo dependencies: a change that needs changes in other repositories.                                   |
 | [`gitops`](mergeset.gitops.html.md#module-mergeset.gitops)             | Git primitives: the cheap pre-oracles and the isolated merge.                                                 |
