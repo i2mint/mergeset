@@ -1699,7 +1699,7 @@ A store for one kind of artifact — `str` values, or `bytes`.
 'all green'
 ```
 
-### mergeset.best_set_including(change_ids, evaluate, \*, must_include, conflicts=(), weight=None, depends_on=None, max_evaluations=None, shrink=<function quickxplain>)
+### mergeset.best_set_including(change_ids, evaluate, \*, must_include, conflicts=(), weight=None, depends_on=None, max_evaluations=None, shrink=<function quickxplain>, confirm=None)
 
 The heaviest validated set that **contains** every change in `must_include`.
 
@@ -1724,6 +1724,11 @@ enumerates.
   * **depends_on** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – `child -> parent` for stacked changes.
   * **max_evaluations** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budget, in real (uncached) evaluations.
   * **shrink** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – Conflict-minimization strategy.
+  * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Evaluation`](mergeset.base.html.md#mergeset.base.Evaluation)]]) – An oracle that really runs a set (never answered from the log). Each
+    minimal conflict found is run once with it before it is recorded, as
+    [`mergeset.solve.find_maximal_good_sets()`](mergeset.solve.html.md#mergeset.solve.find_maximal_good_sets) does (#92, #93); stops once
+    `max_evaluations` is spent. `None` records a conflict on its first
+    failure.
 * **Return type:**
   [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 * **Returns:**

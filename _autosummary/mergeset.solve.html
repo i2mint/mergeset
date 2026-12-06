@@ -111,6 +111,7 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li><a class="reference internal" href="#mergeset.solve.combine_components"><code class="docutils literal notranslate"><span class="pre">combine_components()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.solve.confirm_conflict"><code class="docutils literal notranslate"><span class="pre">confirm_conflict()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.solve.find_maximal_good_sets"><code class="docutils literal notranslate"><span class="pre">find_maximal_good_sets()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.solve.independent_components"><code class="docutils literal notranslate"><span class="pre">independent_components()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.solve.minimal_hitting_sets"><code class="docutils literal notranslate"><span class="pre">minimal_hitting_sets()</span></code></a></li>
@@ -178,19 +179,22 @@ set — record it and ask for the next-cheapest hitting set.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.solve.combine_components" title="mergeset.solve.combine_components"><code class="xref py py-obj docutils literal notranslate"><span class="pre">combine_components</span></code></a>(per_component)</p></td>
 <td><p>Cartesian-combine per-component maximal sets into global ones.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.solve.find_maximal_good_sets" title="mergeset.solve.find_maximal_good_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find_maximal_good_sets</span></code></a>(changes, evaluate, *)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.solve.confirm_conflict" title="mergeset.solve.confirm_conflict"><code class="xref py py-obj docutils literal notranslate"><span class="pre">confirm_conflict</span></code></a>(conflict, candidate, *, ...)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">conflict</span></code> if it fails again when run for real, else what to record.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.solve.find_maximal_good_sets" title="mergeset.solve.find_maximal_good_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find_maximal_good_sets</span></code></a>(changes, evaluate, *)</p></td>
 <td><p>Enumerate maximal good subsets of <code class="docutils literal notranslate"><span class="pre">changes</span></code>, cheapest-dropped first.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.solve.independent_components" title="mergeset.solve.independent_components"><code class="xref py py-obj docutils literal notranslate"><span class="pre">independent_components</span></code></a>(changes, files_of)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.solve.independent_components" title="mergeset.solve.independent_components"><code class="xref py py-obj docutils literal notranslate"><span class="pre">independent_components</span></code></a>(changes, files_of)</p></td>
 <td><p>Split changes into groups that cannot possibly interact via files.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.solve.minimal_hitting_sets" title="mergeset.solve.minimal_hitting_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">minimal_hitting_sets</span></code></a>(conflicts, *[, weight, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.solve.minimal_hitting_sets" title="mergeset.solve.minimal_hitting_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">minimal_hitting_sets</span></code></a>(conflicts, *[, weight, ...])</p></td>
 <td><p>Yield minimal hitting sets of <code class="docutils literal notranslate"><span class="pre">conflicts</span></code>, cheapest total weight first.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.solve.quickxplain" title="mergeset.solve.quickxplain"><code class="xref py py-obj docutils literal notranslate"><span class="pre">quickxplain</span></code></a>(evaluate, candidates, *[, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.solve.quickxplain" title="mergeset.solve.quickxplain"><code class="xref py py-obj docutils literal notranslate"><span class="pre">quickxplain</span></code></a>(evaluate, candidates, *[, ...])</p></td>
 <td><p>Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.solve.shrink_linear" title="mergeset.solve.shrink_linear"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shrink_linear</span></code></a>(evaluate, candidates, *[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.solve.shrink_linear" title="mergeset.solve.shrink_linear"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shrink_linear</span></code></a>(evaluate, candidates, *[, ...])</p></td>
 <td><p>One-at-a-time conflict shrinking: <code class="docutils literal notranslate"><span class="pre">n</span></code> evaluations, dead simple.</p></td>
 </tr>
 </tbody>
@@ -265,6 +269,34 @@ have hidden. Each is also in the log as a pass after a fail.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.solve.confirm_conflict">
+<span class="sig-prename descclassname"><span class="pre">mergeset.solve.</span></span><span class="sig-name descname"><span class="pre">confirm_conflict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conflict</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shrink</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out_of_budget</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">&lt;lambda&gt;&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on_flake</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">&lt;lambda&gt;&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/solve.html#confirm_conflict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.solve.confirm_conflict" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">conflict</span></code> if it fails again when run for real, else what to record.</p>
+<p><code class="docutils literal notranslate"><span class="pre">run</span></code> is a real, counted run (never answered from a log). A conflict that does not
+reproduce is a suspected flake (<code class="docutils literal notranslate"><span class="pre">on_flake</span></code>). The failing <code class="docutils literal notranslate"><span class="pre">candidate</span></code> it was shrunk
+from is then run again: when that passes it is a good set (returns <code class="docutils literal notranslate"><span class="pre">None</span></code>); when it
+fails the failure is taken as real, and is shrunk afresh with real runs only (that
+shrink is not confirmed again: a second flake inside it is not caught).</p>
+<p>Confirmation stops when <code class="docutils literal notranslate"><span class="pre">out_of_budget()</span></code> says the run budget is spent (a probe
+with <code class="docutils literal notranslate"><span class="pre">max_runs=1</span></code> once spent four runs on confirming; mergeset#93): what is not yet
+confirmed stays recorded rather than being dropped or called good unrun. Before the
+first run that is the <code class="docutils literal notranslate"><span class="pre">conflict</span></code>; once its flake is suspected and the <code class="docutils literal notranslate"><span class="pre">candidate</span></code>
+cannot be re-run, <code class="docutils literal notranslate"><span class="pre">None</span></code> would call an unrun set good, so the <code class="docutils literal notranslate"><span class="pre">candidate</span></code> itself
+(it failed once, and is a conflict, if not a minimal one) is returned.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">passes</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="n">Evaluation</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">)</span>  <span class="c1"># neither run reproduces a failure</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">run</span> <span class="o">=</span> <span class="n">passes</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">confirm_conflict</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="s1">'a'</span><span class="p">),</span> <span class="nb">frozenset</span><span class="p">(</span><span class="s1">'ab'</span><span class="p">),</span> <span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">,</span> <span class="n">shrink</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+</span><span data-line="4"><span class="go">True</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -469,7 +501,7 @@ is not actually slower.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e072a57b"></script>
+      <script src="../_static/documentation_options.js?v=440a2162"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

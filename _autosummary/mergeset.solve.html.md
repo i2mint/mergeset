@@ -22,6 +22,7 @@ Evaluation`, which is why the whole package is testable without a repository.
 
 | [`combine_components`](#mergeset.solve.combine_components)(per_component)                  | Cartesian-combine per-component maximal sets into global ones.             |
 |-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
+| [`confirm_conflict`](#mergeset.solve.confirm_conflict)(conflict, candidate, \*, ...)     | `conflict` if it fails again when run for real, else what to record.       |
 | [`find_maximal_good_sets`](#mergeset.solve.find_maximal_good_sets)(changes, evaluate, \*)      | Enumerate maximal good subsets of `changes`, cheapest-dropped first.       |
 | [`independent_components`](#mergeset.solve.independent_components)(changes, files_of)          | Split changes into groups that cannot possibly interact via files.         |
 | [`minimal_hitting_sets`](#mergeset.solve.minimal_hitting_sets)(conflicts, \*[, weight, ...]) | Yield minimal hitting sets of `conflicts`, cheapest total weight first.    |
@@ -77,6 +78,33 @@ Cartesian-combine per-component maximal sets into global ones.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+### mergeset.solve.confirm_conflict(conflict, candidate, \*, run, shrink, out_of_budget=<function <lambda>>, on_flake=<function <lambda>>)
+
+`conflict` if it fails again when run for real, else what to record.
+
+`run` is a real, counted run (never answered from a log). A conflict that does not
+reproduce is a suspected flake (`on_flake`). The failing `candidate` it was shrunk
+from is then run again: when that passes it is a good set (returns `None`); when it
+fails the failure is taken as real, and is shrunk afresh with real runs only (that
+shrink is not confirmed again: a second flake inside it is not caught).
+
+Confirmation stops when `out_of_budget()` says the run budget is spent (a probe
+with `max_runs=1` once spent four runs on confirming; mergeset#93): what is not yet
+confirmed stays recorded rather than being dropped or called good unrun. Before the
+first run that is the `conflict`; once its flake is suspected and the `candidate`
+cannot be re-run, `None` would call an unrun set good, so the `candidate` itself
+(it failed once, and is a conflict, if not a minimal one) is returned.
+
+```pycon
+>>> passes = lambda s: Evaluation(s, Verdict.PASS)  # neither run reproduces a failure
+>>> run = passes
+>>> confirm_conflict(frozenset('a'), frozenset('ab'), run=run, shrink=None) is None
+True
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
 ### mergeset.solve.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, on_event=None)
 

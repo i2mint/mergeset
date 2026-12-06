@@ -9,6 +9,7 @@ mergeset.solve
    .. autosummary::
    
       combine_components
+      confirm_conflict
       find_maximal_good_sets
       independent_components
       minimal_hitting_sets

@@ -1,4 +1,4 @@
-> built 2026-12-06 15:07 UTC from b680c23 (main) · mergeset 0.0.50. Details: build_info.json
+> built 2026-12-06 16:58 UTC from 5ce23b0 (main) · mergeset 0.0.51. Details: build_info.json
 
 # index.html.md
 
@@ -4531,7 +4531,7 @@ A store for one kind of artifact — `str` values, or `bytes`.
 'all green'
 ```
 
-### mergeset.best_set_including(change_ids, evaluate, \*, must_include, conflicts=(), weight=None, depends_on=None, max_evaluations=None, shrink=<function quickxplain>)
+### mergeset.best_set_including(change_ids, evaluate, \*, must_include, conflicts=(), weight=None, depends_on=None, max_evaluations=None, shrink=<function quickxplain>, confirm=None)
 
 The heaviest validated set that **contains** every change in `must_include`.
 
@@ -4556,6 +4556,11 @@ enumerates.
   * **depends_on** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – `child -> parent` for stacked changes.
   * **max_evaluations** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budget, in real (uncached) evaluations.
   * **shrink** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – Conflict-minimization strategy.
+  * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Evaluation`](_autosummary/mergeset.base.html.md#mergeset.base.Evaluation)]]) – An oracle that really runs a set (never answered from the log). Each
+    minimal conflict found is run once with it before it is recorded, as
+    [`mergeset.solve.find_maximal_good_sets()`](_autosummary/mergeset.solve.html.md#mergeset.solve.find_maximal_good_sets) does (#92, #93); stops once
+    `max_evaluations` is spent. `None` records a conflict on its first
+    failure.
 * **Return type:**
   [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 * **Returns:**
@@ -6787,6 +6792,7 @@ Evaluation`, which is why the whole package is testable without a repository.
 
 | [`combine_components`](_autosummary/mergeset.solve.html.md#mergeset.solve.combine_components)(per_component)                  | Cartesian-combine per-component maximal sets into global ones.             |
 |-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
+| [`confirm_conflict`](_autosummary/mergeset.solve.html.md#mergeset.solve.confirm_conflict)(conflict, candidate, \*, ...)     | `conflict` if it fails again when run for real, else what to record.       |
 | [`find_maximal_good_sets`](_autosummary/mergeset.solve.html.md#mergeset.solve.find_maximal_good_sets)(changes, evaluate, \*)      | Enumerate maximal good subsets of `changes`, cheapest-dropped first.       |
 | [`independent_components`](_autosummary/mergeset.solve.html.md#mergeset.solve.independent_components)(changes, files_of)          | Split changes into groups that cannot possibly interact via files.         |
 | [`minimal_hitting_sets`](_autosummary/mergeset.solve.html.md#mergeset.solve.minimal_hitting_sets)(conflicts, \*[, weight, ...]) | Yield minimal hitting sets of `conflicts`, cheapest total weight first.    |
@@ -6842,6 +6848,33 @@ Cartesian-combine per-component maximal sets into global ones.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+### mergeset.solve.confirm_conflict(conflict, candidate, \*, run, shrink, out_of_budget=<function <lambda>>, on_flake=<function <lambda>>)
+
+`conflict` if it fails again when run for real, else what to record.
+
+`run` is a real, counted run (never answered from a log). A conflict that does not
+reproduce is a suspected flake (`on_flake`). The failing `candidate` it was shrunk
+from is then run again: when that passes it is a good set (returns `None`); when it
+fails the failure is taken as real, and is shrunk afresh with real runs only (that
+shrink is not confirmed again: a second flake inside it is not caught).
+
+Confirmation stops when `out_of_budget()` says the run budget is spent (a probe
+with `max_runs=1` once spent four runs on confirming; mergeset#93): what is not yet
+confirmed stays recorded rather than being dropped or called good unrun. Before the
+first run that is the `conflict`; once its flake is suspected and the `candidate`
+cannot be re-run, `None` would call an unrun set good, so the `candidate` itself
+(it failed once, and is a conflict, if not a minimal one) is returned.
+
+```pycon
+>>> passes = lambda s: Evaluation(s, Verdict.PASS)  # neither run reproduces a failure
+>>> run = passes
+>>> confirm_conflict(frozenset('a'), frozenset('ab'), run=run, shrink=None) is None
+True
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
 ### mergeset.solve.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, on_event=None)
 
@@ -8159,7 +8192,7 @@ tier that passed:
 (False, False, 'unit')
 ```
 
-### mergeset.tiers.best_set_including(change_ids, evaluate, \*, must_include, conflicts=(), weight=None, depends_on=None, max_evaluations=None, shrink=<function quickxplain>)
+### mergeset.tiers.best_set_including(change_ids, evaluate, \*, must_include, conflicts=(), weight=None, depends_on=None, max_evaluations=None, shrink=<function quickxplain>, confirm=None)
 
 The heaviest validated set that **contains** every change in `must_include`.
 
@@ -8184,6 +8217,11 @@ enumerates.
   * **depends_on** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – `child -> parent` for stacked changes.
   * **max_evaluations** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budget, in real (uncached) evaluations.
   * **shrink** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – Conflict-minimization strategy.
+  * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Evaluation`](_autosummary/mergeset.base.html.md#mergeset.base.Evaluation)]]) – An oracle that really runs a set (never answered from the log). Each
+    minimal conflict found is run once with it before it is recorded, as
+    [`mergeset.solve.find_maximal_good_sets()`](_autosummary/mergeset.solve.html.md#mergeset.solve.find_maximal_good_sets) does (#92, #93); stops once
+    `max_evaluations` is spent. `None` records a conflict on its first
+    failure.
 * **Return type:**
   [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 * **Returns:**
@@ -8699,7 +8737,7 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-06 15:07 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/b680c233a38adf6165ccf5441a8cfd0bd994fd16"><code>b680c23</code></a> on branch <code>main</code>, for **mergeset 0.0.50** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 16:58 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/5ce23b0e5aaa78a2884892f3ae796242945f1614"><code>5ce23b0</code></a> on branch <code>main</code>, for **mergeset 0.0.51** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -8708,7 +8746,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/b680c233a38adf6165ccf5441a8cfd0bd994fd16"><code>b680c233a38adf6165ccf5441a8cfd0bd994fd16</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/5ce23b0e5aaa78a2884892f3ae796242945f1614"><code>5ce23b0e5aaa78a2884892f3ae796242945f1614</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -8719,9 +8757,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47664849697">47664849697</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47676091555">47676091555</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>b680c233a38adf6165ccf5441a8cfd0bd994fd16</code> (in the history of the built commit) |
+| Event commit | <code>5ce23b0e5aaa78a2884892f3ae796242945f1614</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8746,13 +8784,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.50/">0.0.50</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.51/">0.0.51</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout b680c233a38adf6165ccf5441a8cfd0bd994fd16
+git checkout 5ce23b0e5aaa78a2884892f3ae796242945f1614
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
