@@ -1480,7 +1480,9 @@ def _confirming_run(
     called, so it holds every tier entered so far. ``ran`` maps tier names (in the
     same order) to the sets this run really evaluated. A result that spent nothing
     of the deepest tier's runs is marked cached, so the search's budget counts only
-    what that tier paid for.
+    what that tier paid for. With three or more tiers a middle tier with no exact
+    answer for the set is run (as the chain would), and that run is not counted
+    against any budget.
     """
     names = list(ran)
 
