@@ -419,7 +419,9 @@ def find_maximal_good_sets(
             out_of_budget=lambda: run_budget_spent() is not None,
             on_flake=lambda flaky: (
                 state.suspected_flakes.append(flaky),
-                emit("flake", {"subset": set_key(flaky), "candidate": set_key(candidate)}),
+                emit(
+                    "flake", {"subset": set_key(flaky), "candidate": set_key(candidate)}
+                ),
             ),
         )
 
