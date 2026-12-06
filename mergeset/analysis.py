@@ -55,6 +55,7 @@ from mergeset.attribution import (
     probe_direction,
     suspects as attribute_suspects,
 )
+from mergeset.confirm import confirming_run
 from mergeset.log import EvaluationLog, MemoryLines
 from mergeset.oracle import Resolver, git_oracle, merge_order, resolver_fingerprint_of
 from mergeset.oracle_delta import (
@@ -658,17 +659,12 @@ def analyze(
     evaluate = log.caching(recording_oracle)
 
     # A real run, never answered from the log, whose row replaces the one it
-    # contradicts (the log reads the most recent exact row).
-    def confirm_run(subset):
-        # Only a failure this run saw for real needs confirming: an answer
-        # from the log was confirmed (or adopted) by the run that made it, and
-        # a rerun over an old log must stay free.
-        known = log.known(subset)
-        if subset not in ran and known.verdict is Verdict.FAIL:
-            return known.answer(subset)
-        return log.record(recording_oracle(subset))
-
-    confirm = confirm_run if confirm_conflicts else None
+    # contradicts (the log reads the most recent exact row): the one confirm rule.
+    confirm = (
+        confirming_run([(log, recording_oracle)], {"screen": ran})
+        if confirm_conflicts
+        else None
+    )
 
     if check_base:
         # One evaluation of the empty set. If the base does not validate, every

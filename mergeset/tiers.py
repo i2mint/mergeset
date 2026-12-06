@@ -95,6 +95,7 @@ from mergeset.base import (
     Verdict,
     set_key,
 )
+from mergeset.confirm import confirming_run as _confirming_run
 from mergeset.cost import CostModel, MeasuredCost
 from mergeset.log import EvaluationLog, JsonlLines, StoreLines
 from mergeset.oracle import git_oracle, resolver_fingerprint_of
@@ -1485,52 +1486,6 @@ def _recording(
         return oracle(subset)
 
     return recording
-
-
-def _confirming_run(
-    stages: Sequence[Tuple[EvaluationLog, Callable[[ChangeSet], Evaluation]]],
-    ran: Mapping[str, Set[ChangeSet]],
-) -> Callable[[ChangeSet], Evaluation]:
-    """The ``confirm`` oracle of a tier's search: a real run of its chain.
-
-    Mirrors what :func:`mergeset.analyze` does for the screen (i2mint/mergeset#76),
-    one tier at a time. The chain is walked cheapest first, as
-    :func:`_confirming_chain` does, and stops at the first FAIL. The stage that
-    failed the set is run again for real, and its row is recorded in its own log
-    (it replaces the one it contradicts, the log reading the most recent exact row).
-    A stage that passed the set keeps its exact PASS, and one whose FAIL this run did
-    not see for real (``ran``) is not run again: the run that made it confirmed or
-    adopted it, so a rerun over an old log stays free. A stage with no exact answer
-    is run, as the chain would.
-
-    ``stages`` pairs each tier's log with its oracle, in tier order, and is read when
-    called, so it holds every tier entered so far. ``ran`` maps tier names (in the
-    same order) to the sets this run really evaluated. A result that spent nothing
-    of the deepest tier's runs is marked cached, so the search's budget counts only
-    what that tier paid for. With three or more tiers a middle tier with no exact
-    answer for the set is run (as the chain would), and that run is not counted
-    against any budget.
-    """
-    names = list(ran)
-
-    def confirm(subset: ChangeSet) -> Evaluation:
-        log = stages[-1][0]
-        before = len(log.rows)
-        for (own_log, oracle), name in zip(stages, names):
-            known = own_log.known(subset)
-            if known.verdict is Verdict.FAIL and subset not in ran[name]:
-                result = known.answer(subset)
-            elif known.exact is not None and known.verdict is Verdict.PASS:
-                result = known.answer(subset)
-            else:
-                result = own_log.record(oracle(subset))
-            if result.verdict is not Verdict.PASS:
-                break
-        if len(log.rows) == before:
-            result = replace(result, cached=True)
-        return result
-
-    return confirm
 
 
 def _maximal_among(sets: Sequence[ChangeSet]) -> List[ChangeSet]:
