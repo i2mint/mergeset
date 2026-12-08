@@ -21,7 +21,7 @@ from mergeset.analysis import analyze as _analyze
 from mergeset.base import NO_RESOLVER, CapabilityError, MergesetError, Verdict
 from mergeset.gitops import create_integration_branch, git
 from mergeset.oracle import claude_code_resolver
-from mergeset.log import EvaluationLog
+from mergeset.log import EvaluationLog, rewriters_recorded
 from mergeset.report import (
     REPORT_FORMATS,
     markdown_report,
@@ -1092,10 +1092,12 @@ def show_log(
     """
     log_path = log_path or evaluation_log_path(repo)
     log = EvaluationLog(log_path)
+    # The same rows, knowing which changes rewrote tests: for what is a violation.
+    judged = EvaluationLog(log_path, rewrites_oracle=rewriters_recorded(log))
     if stats:
         from mergeset.stats import format_statistics, log_statistics
 
-        return format_statistics(log_statistics(log, since=since, until=until))
+        return format_statistics(log_statistics(judged, since=since, until=until))
     lines = [f"{len(log)} evaluations in {log_path}", ""]
     for e in log:
         on = f"@{e.base_sha[:8]}" if e.base_sha else "@unpinned"
@@ -1121,7 +1123,7 @@ def show_log(
     lines += ["Minimal failing sets (conflicts):"]
     lines += [f"  {', '.join(sorted(s))}" for s in log.minimal_failing_sets()]
     # One line per pair: the log lists a pair once per row on each side.
-    for good, bad in dict.fromkeys(log.monotonicity_violations()):
+    for good, bad in dict.fromkeys(judged.monotonicity_violations()):
         apart = _resolved_apart(log, good, bad)
         if apart:
             lines.append(

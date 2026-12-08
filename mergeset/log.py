@@ -771,6 +771,25 @@ class EvaluationLog:
         return cached
 
 
+def rewriters_recorded(rows: Iterable[Evaluation]) -> Dict[ChangeId, tuple]:
+    """``{change: test paths it rewrote}``, as the rows' oracle guards say.
+
+    A log read without the changes in hand (``show-log``) learns from this
+    which changes rewrote tests, so a pair explained by a rewrite is not shown
+    as a monotonicity violation (ADR 0044, i2mint/mergeset#88). A set that
+    passed with a rewriter in it carries a guard, which is the side that counts.
+    """
+    paths: Dict[ChangeId, dict] = {}
+    for row in rows:
+        guard = row.oracle_guard
+        if guard is None:
+            continue
+        for record in (guard.restored, guard.skipped):
+            for change, rewritten in record.items():
+                paths.setdefault(change, {}).update(dict.fromkeys(rewritten))
+    return {change: tuple(found) for change, found in paths.items()}
+
+
 def sets_evaluated(log: EvaluationLog) -> Iterable[Tuple[Tuple[str, ...], str]]:
     """Yield ``(sorted ids, verdict)`` for every row — handy for reports."""
     for e in log:
