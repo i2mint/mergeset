@@ -1,4 +1,4 @@
-> built 2026-12-06 20:11 UTC from 208ea8b (main) · mergeset 0.0.52. Details: build_info.json
+> built 2026-12-08 09:44 UTC from 20ed572 (main) · mergeset 0.0.53. Details: build_info.json
 
 # index.html.md
 
@@ -53,7 +53,7 @@ The unit is a **change**, as Gerrit [1] and Zuul [2] use the word: something pro
 
 Evaluating a subset means merging it and running a test suite. That is minutes, and there are `2**n` subsets. So `mergeset` spends its evaluations the way a person would if each one cost real money.
 
-**Ask the cheap oracles first.** Nothing expensive runs until everything free has had its say: a change whose own CI is red is a conflict of size one; `git merge-tree --write-tree` [3] finds textual conflicts in milliseconds without ever creating a working tree; and changes touching disjoint files form independent subproblems that are solved separately and combined.
+**Ask the cheap oracles first.** Nothing expensive runs until everything free has had its say: a change whose own CI is red is a conflict of size one (and with `trust_green_ci`, for a CI that checks all your validation does, a green change already holding the base needs no run of its own); `git merge-tree --write-tree` [3] finds textual conflicts in milliseconds without ever creating a working tree; and changes touching disjoint files form independent subproblems that are solved separately and combined.
 
 **Never evaluate the same set twice.** Every evaluation is appended to `~/.local/share/mergeset/evaluations/<repo>.jsonl`, which is the single source of truth. Each row records the base and head shas it was merged at, and only rows about the current commits are reused, so rewriting a branch never answers from its old tree. Re-running is nearly free, a crashed run resumes, and reports regenerate without re-running anything. The log also propagates monotonicity: a passing set marks all its subsets good, a failing set marks all its supersets bad.
 
@@ -329,13 +329,14 @@ The order of operations is the whole point, because it is the order of *cost*:
 
 ### Functions
 
-| [`analyze`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.analyze)(repo, changes, \*[, base, validate, ...])   | Find the maximal sets of `changes` that merge and validate on `base`.     |
-|------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
-| [`base_failure_of`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.base_failure_of)(evaluate)                           | Run `evaluate` on the base alone (the empty change set).                  |
-| [`direct_conflicts`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.direct_conflicts)(analysis, log, validate, \*)       | Give each conflict found by `log`'s validator its direction (ADR 0046).   |
-| [`guard_unguarded`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.guard_unguarded)(analysis, log, oracle)              | Run once more, guarded, each recommended set whose PASS carries no guard. |
-| [`note_oracle_rewrites`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.note_oracle_rewrites)(analysis, log)                 | Say where a recommended set passes only under tests its changes rewrote.  |
-| [`unmatched_log_notes`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.         |
+| [`analyze`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.analyze)(repo, changes, \*[, base, validate, ...])   | Find the maximal sets of `changes` that merge and validate on `base`.       |
+|------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| [`base_failure_of`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.base_failure_of)(evaluate)                           | Run `evaluate` on the base alone (the empty change set).                    |
+| [`direct_conflicts`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.direct_conflicts)(analysis, log, validate, \*)       | Give each conflict found by `log`'s validator its direction (ADR 0046).     |
+| [`green_ci_changes`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.green_ci_changes)(repo, changes, \*, base, ...)      | The changes whose green forge CI judged the tree this analysis would build. |
+| [`guard_unguarded`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.guard_unguarded)(analysis, log, oracle)              | Run once more, guarded, each recommended set whose PASS carries no guard.   |
+| [`note_oracle_rewrites`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.note_oracle_rewrites)(analysis, log)                 | Say where a recommended set passes only under tests its changes rewrote.    |
+| [`unmatched_log_notes`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.           |
 
 ### Classes
 
@@ -513,7 +514,7 @@ Cost of dropping each change *including its descendant cone*.
 The artifact-store key of the narrowed checks’ log. Not a valid tier name
 (tiers are identifiers), so it cannot collide with one.
 
-### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', narrow_to_failing=False, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -593,6 +594,16 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     *other* tests is a failure, never a pass, and is noted
     (i2mint/mergeset#72).
   * **use_ci_status** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Treat a change whose own CI is red as a size-1 conflict.
+  * **trust_green_ci** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Collection`](https://docs.python.org/3/library/typing.html#typing.Collection)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – Also take a change’s green CI as a PASS of that change
+    alone, so the search never pays to run it
+    (i2mint/mergeset#78). Off by default: turn it on only when the
+    forge’s CI checks everything `validate` checks. Pass the names of
+    the checks that must have succeeded, so that a green run of some
+    other check (a labeler, a preview) is not taken for the tests.
+    Even then the verdict is taken only when it is about the very tree
+    this run would build (see [`green_ci_changes()`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.green_ci_changes)), is never
+    written to the log, yields to any row the log holds, and a set
+    recommended on it alone is run once for real.
   * **max_evaluations** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; partial results are
     always returned. Narrowed runs count against them.
   * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets; partial results are
@@ -646,6 +657,21 @@ owner and tests. Appended to [`Analysis.directions`](_autosummary/mergeset.analy
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Direction`](_autosummary/mergeset.attribution.html.md#mergeset.attribution.Direction)]
+
+### mergeset.analysis.green_ci_changes(repo, changes, , base, base_sha, head_shas, skip=frozenset({}), required=())
+
+The changes whose green forge CI judged the tree this analysis would build.
+
+All of these must hold: `meta['ci_green']`, with every check named in
+`required` among `meta['ci_succeeded']`; the CI ran on the head being
+merged (`meta['head_sha']`) for this base branch (ADR 0016) and this base
+commit (`meta['base_sha']`, which a local ref that was not fetched does
+not match); and the head already contains `base_sha`, so merging it alone
+gives exactly the head’s tree. `skip` leaves out changes that need a run
+of their own anyway (stacked ones, and those that rewrite tests, ADR 0045).
+
+* **Return type:**
+  [`FrozenSet`](https://docs.python.org/3/library/typing.html#typing.FrozenSet)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### mergeset.analysis.guard_unguarded(analysis, log, oracle)
 
@@ -1563,7 +1589,7 @@ merges the declarations on top.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### mergeset.cli.prs(repo_spec, , repo='.', author=None, updated_within_hours=None, base=None, include_drafts=False, validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False)
+### mergeset.cli.prs(repo_spec, , repo='.', author=None, updated_within_hours=None, base=None, include_drafts=False, validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False, trust_green_ci=False, green_check=None)
 
 Find maximal mergeable sets among a repository’s open pull requests.
 
@@ -1574,6 +1600,12 @@ Find maximal mergeable sets among a repository’s open pull requests.
   * **updated_within_hours** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Only PRs updated this recently.
   * **base** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Override the base commit; default is each PR’s own base.
   * **include_drafts** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Include draft PRs (excluded by default).
+  * **trust_green_ci** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Take a PR’s green CI as a pass of that PR alone, so it is
+    not run again. Only when CI checks everything your validation does,
+    and only for a PR whose head already contains the base.
+  * **green_check** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)) – Check name, repeatable — a check that must have succeeded
+    for the CI to count (implies –trust-green-ci). Name your test jobs,
+    so that another check passing is not taken for them.
   * **validate_stage** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)) – `'name:command'`, repeatable and ordered — see
     `mergeset branches --help`.
   * **validate_fingerprint** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)) – `'stage:path'`, repeatable — skip a stage unless
@@ -4285,7 +4317,7 @@ A validator that runs the repository’s GitHub Actions locally with `act`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', narrow_to_failing=False, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -4365,6 +4397,16 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     *other* tests is a failure, never a pass, and is noted
     (i2mint/mergeset#72).
   * **use_ci_status** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Treat a change whose own CI is red as a size-1 conflict.
+  * **trust_green_ci** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Collection`](https://docs.python.org/3/library/typing.html#typing.Collection)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – Also take a change’s green CI as a PASS of that change
+    alone, so the search never pays to run it
+    (i2mint/mergeset#78). Off by default: turn it on only when the
+    forge’s CI checks everything `validate` checks. Pass the names of
+    the checks that must have succeeded, so that a green run of some
+    other check (a labeler, a preview) is not taken for the tests.
+    Even then the verdict is taken only when it is about the very tree
+    this run would build (see `green_ci_changes()`), is never
+    written to the log, yields to any row the log holds, and a set
+    recommended on it alone is run once for real.
   * **max_evaluations** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; partial results are
     always returned. Narrowed runs count against them.
   * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets; partial results are
@@ -7091,7 +7133,7 @@ solver.
 | [`pr_changes`](_autosummary/mergeset.sources.html.md#mergeset.sources.pr_changes)(repo, pull_requests, \*[, base, ...])     | Turn `gh pr list` records into changes.                               |
 | [`size_weight`](_autosummary/mergeset.sources.html.md#mergeset.sources.size_weight)(repo, change)                            | Default weight: how much it costs to drop this change.                |
 
-### mergeset.sources.PR_FIELDS *= 'number,title,author,headRefName,headRefOid,baseRefName,isCrossRepository,isDraft,updatedAt,createdAt,state,mergeable,statusCheckRollup,url,additions,deletions,changedFiles'*
+### mergeset.sources.PR_FIELDS *= 'number,title,author,headRefName,headRefOid,baseRefName,baseRefOid,isCrossRepository,isDraft,updatedAt,createdAt,state,mergeable,statusCheckRollup,url,additions,deletions,changedFiles'*
 
 Fields worth asking `gh` for; anything else is noise in the report.
 
@@ -8780,18 +8822,16 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-06 20:11 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/208ea8bb4d852b7d86ae93660b27c0b14762320a"><code>208ea8b</code></a> on branch <code>main</code>, for **mergeset 0.0.52** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 09:44 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/20ed5723847d4267a5ebaa5405a496a24a30a6e6"><code>20ed572</code></a> on branch <code>main</code>, for **mergeset 0.0.53** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.52) is behind the latest release on PyPI (0.0.53): `pip install mergeset` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/208ea8bb4d852b7d86ae93660b27c0b14762320a"><code>208ea8bb4d852b7d86ae93660b27c0b14762320a</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/20ed5723847d4267a5ebaa5405a496a24a30a6e6"><code>20ed5723847d4267a5ebaa5405a496a24a30a6e6</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -8802,9 +8842,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/47695889272">47695889272</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48032212234">48032212234</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>208ea8bb4d852b7d86ae93660b27c0b14762320a</code> (in the history of the built commit) |
+| Event commit | <code>20ed5723847d4267a5ebaa5405a496a24a30a6e6</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8829,13 +8869,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.53/">0.0.53</a>, newer than the documented version (0.0.52).
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.53/">0.0.53</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 208ea8bb4d852b7d86ae93660b27c0b14762320a
+git checkout 20ed5723847d4267a5ebaa5405a496a24a30a6e6
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

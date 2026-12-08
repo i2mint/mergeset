@@ -17,6 +17,7 @@ mergeset.analysis
       analyze
       base_failure_of
       direct_conflicts
+      green_ci_changes
       guard_unguarded
       note_oracle_rewrites
       unmatched_log_notes

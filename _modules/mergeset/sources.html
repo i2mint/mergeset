@@ -159,7 +159,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="23">
 </span><span data-line="24"><span class="c1">#: Fields worth asking `gh` for; anything else is noise in the report.</span>
 </span><span data-line="25"><span class="n">PR_FIELDS</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="26">    <span class="s2">"number,title,author,headRefName,headRefOid,baseRefName,isCrossRepository,isDraft,updatedAt,createdAt,"</span>
+</span><span data-line="26">    <span class="s2">"number,title,author,headRefName,headRefOid,baseRefName,baseRefOid,isCrossRepository,isDraft,updatedAt,createdAt,"</span>
 </span><span data-line="27">    <span class="s2">"state,mergeable,statusCheckRollup,url,additions,deletions,changedFiles"</span>
 </span><span data-line="28"><span class="p">)</span>
 </span><span data-line="29">
@@ -319,83 +319,109 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="166">                <span class="s2">"state"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">),</span>
 </span><span data-line="167">                <span class="s2">"mergeable"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mergeable"</span><span class="p">),</span>
 </span><span data-line="168">                <span class="s2">"ci"</span><span class="p">:</span> <span class="n">_rollup_state</span><span class="p">(</span><span class="n">checks</span><span class="p">),</span>
-</span><span data-line="169">                <span class="s2">"additions"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"additions"</span><span class="p">),</span>
-</span><span data-line="170">                <span class="s2">"deletions"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deletions"</span><span class="p">),</span>
-</span><span data-line="171">                <span class="s2">"changed_files"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"changedFiles"</span><span class="p">),</span>
-</span><span data-line="172">            <span class="p">},</span>
-</span><span data-line="173">        <span class="p">)</span></div>
+</span><span data-line="169">                <span class="s2">"ci_green"</span><span class="p">:</span> <span class="n">_is_green</span><span class="p">(</span><span class="n">checks</span><span class="p">),</span>
+</span><span data-line="170">                <span class="s2">"head_sha"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"headRefOid"</span><span class="p">),</span>
+</span><span data-line="171">                <span class="s2">"base_sha"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"baseRefOid"</span><span class="p">),</span>
+</span><span data-line="172">                <span class="s2">"ci_succeeded"</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span>
+</span><span data-line="173">                    <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"context"</span><span class="p">)</span>
+</span><span data-line="174">                    <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">checks</span>
+</span><span data-line="175">                    <span class="k">if</span> <span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"conclusion"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+</span><span data-line="176">                    <span class="o">==</span> <span class="s2">"SUCCESS"</span>
+</span><span data-line="177">                <span class="p">),</span>
+</span><span data-line="178">                <span class="s2">"additions"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"additions"</span><span class="p">),</span>
+</span><span data-line="179">                <span class="s2">"deletions"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deletions"</span><span class="p">),</span>
+</span><span data-line="180">                <span class="s2">"changed_files"</span><span class="p">:</span> <span class="n">pr</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"changedFiles"</span><span class="p">),</span>
+</span><span data-line="181">            <span class="p">},</span>
+</span><span data-line="182">        <span class="p">)</span></div>
 
-</span><span data-line="174">
-</span><span data-line="175">
-</span><span data-line="176"><span class="k">def</span><span class="w"> </span><span class="nf">_rollup_state</span><span class="p">(</span><span class="n">checks</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="177"><span class="w">    </span><span class="sd">"""Reduce a ``statusCheckRollup`` to one word.</span>
-</span><span data-line="178">
-</span><span data-line="179"><span class="sd">    &gt;&gt;&gt; _rollup_state([{'conclusion': 'SUCCESS'}, {'conclusion': 'FAILURE'}])</span>
-</span><span data-line="180"><span class="sd">    'failure'</span>
-</span><span data-line="181"><span class="sd">    &gt;&gt;&gt; _rollup_state([]) is None</span>
-</span><span data-line="182"><span class="sd">    True</span>
-</span><span data-line="183"><span class="sd">    """</span>
-</span><span data-line="184">    <span class="k">if</span> <span class="ow">not</span> <span class="n">checks</span><span class="p">:</span>
-</span><span data-line="185">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="186">    <span class="n">states</span> <span class="o">=</span> <span class="p">{(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"conclusion"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">checks</span><span class="p">}</span>
-</span><span data-line="187">    <span class="k">if</span> <span class="p">{</span><span class="s2">"FAILURE"</span><span class="p">,</span> <span class="s2">"ERROR"</span><span class="p">,</span> <span class="s2">"TIMED_OUT"</span><span class="p">,</span> <span class="s2">"CANCELLED"</span><span class="p">}</span> <span class="o">&amp;</span> <span class="n">states</span><span class="p">:</span>
-</span><span data-line="188">        <span class="k">return</span> <span class="s2">"failure"</span>
-</span><span data-line="189">    <span class="k">if</span> <span class="p">{</span><span class="s2">"PENDING"</span><span class="p">,</span> <span class="s2">"IN_PROGRESS"</span><span class="p">,</span> <span class="s2">"QUEUED"</span><span class="p">,</span> <span class="s2">""</span><span class="p">}</span> <span class="o">&amp;</span> <span class="n">states</span><span class="p">:</span>
-</span><span data-line="190">        <span class="k">return</span> <span class="s2">"pending"</span>
-</span><span data-line="191">    <span class="k">return</span> <span class="s2">"success"</span>
-</span><span data-line="192">
-</span><span data-line="193">
+</span><span data-line="183">
+</span><span data-line="184">
+</span><span data-line="185"><span class="k">def</span><span class="w"> </span><span class="nf">_rollup_state</span><span class="p">(</span><span class="n">checks</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="186"><span class="w">    </span><span class="sd">"""Reduce a ``statusCheckRollup`` to one word.</span>
+</span><span data-line="187">
+</span><span data-line="188"><span class="sd">    &gt;&gt;&gt; _rollup_state([{'conclusion': 'SUCCESS'}, {'conclusion': 'FAILURE'}])</span>
+</span><span data-line="189"><span class="sd">    'failure'</span>
+</span><span data-line="190"><span class="sd">    &gt;&gt;&gt; _rollup_state([]) is None</span>
+</span><span data-line="191"><span class="sd">    True</span>
+</span><span data-line="192"><span class="sd">    """</span>
+</span><span data-line="193">    <span class="k">if</span> <span class="ow">not</span> <span class="n">checks</span><span class="p">:</span>
+</span><span data-line="194">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="195">    <span class="n">states</span> <span class="o">=</span> <span class="p">{(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"conclusion"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">checks</span><span class="p">}</span>
+</span><span data-line="196">    <span class="k">if</span> <span class="p">{</span><span class="s2">"FAILURE"</span><span class="p">,</span> <span class="s2">"ERROR"</span><span class="p">,</span> <span class="s2">"TIMED_OUT"</span><span class="p">,</span> <span class="s2">"CANCELLED"</span><span class="p">}</span> <span class="o">&amp;</span> <span class="n">states</span><span class="p">:</span>
+</span><span data-line="197">        <span class="k">return</span> <span class="s2">"failure"</span>
+</span><span data-line="198">    <span class="k">if</span> <span class="p">{</span><span class="s2">"PENDING"</span><span class="p">,</span> <span class="s2">"IN_PROGRESS"</span><span class="p">,</span> <span class="s2">"QUEUED"</span><span class="p">,</span> <span class="s2">""</span><span class="p">}</span> <span class="o">&amp;</span> <span class="n">states</span><span class="p">:</span>
+</span><span data-line="199">        <span class="k">return</span> <span class="s2">"pending"</span>
+</span><span data-line="200">    <span class="k">return</span> <span class="s2">"success"</span>
+</span><span data-line="201">
+</span><span data-line="202">
+</span><span data-line="203"><span class="k">def</span><span class="w"> </span><span class="nf">_is_green</span><span class="p">(</span><span class="n">checks</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="204"><span class="w">    </span><span class="sd">"""True iff something succeeded and nothing did anything but succeed or skip.</span>
+</span><span data-line="205">
+</span><span data-line="206"><span class="sd">    Stricter than :func:`_rollup_state`'s ``'success'``, which only means "not</span>
+</span><span data-line="207"><span class="sd">    seen to fail": a PASS taken on trust needs a check that really ran.</span>
+</span><span data-line="208">
+</span><span data-line="209"><span class="sd">    &gt;&gt;&gt; _is_green([{'conclusion': 'SUCCESS'}, {'conclusion': 'SKIPPED'}])</span>
+</span><span data-line="210"><span class="sd">    True</span>
+</span><span data-line="211"><span class="sd">    &gt;&gt;&gt; _is_green([{'conclusion': 'SKIPPED'}]), _is_green([])</span>
+</span><span data-line="212"><span class="sd">    (False, False)</span>
+</span><span data-line="213"><span class="sd">    &gt;&gt;&gt; _is_green([{'conclusion': 'SUCCESS'}, {'conclusion': 'ACTION_REQUIRED'}])</span>
+</span><span data-line="214"><span class="sd">    False</span>
+</span><span data-line="215"><span class="sd">    """</span>
+</span><span data-line="216">    <span class="n">states</span> <span class="o">=</span> <span class="p">{(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"conclusion"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">checks</span><span class="p">}</span>
+</span><span data-line="217">    <span class="k">return</span> <span class="s2">"SUCCESS"</span> <span class="ow">in</span> <span class="n">states</span> <span class="ow">and</span> <span class="n">states</span> <span class="o">&lt;=</span> <span class="p">{</span><span class="s2">"SUCCESS"</span><span class="p">,</span> <span class="s2">"SKIPPED"</span><span class="p">,</span> <span class="s2">"NEUTRAL"</span><span class="p">}</span>
+</span><span data-line="218">
+</span><span data-line="219">
 <div class="viewcode-block" id="detect_stacks">
 <a class="viewcode-back" href="../../_autosummary/mergeset.sources.html#mergeset.detect_stacks">[docs]</a>
-</span><span data-line="194"><span class="k">def</span><span class="w"> </span><span class="nf">detect_stacks</span><span class="p">(</span><span class="n">changes</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Change</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="195"><span class="w">    </span><span class="sd">"""Map change id -&gt; the change id it is stacked on, for PR stacks.</span>
-</span><span data-line="196">
-</span><span data-line="197"><span class="sd">    A PR whose base ref is another candidate's head ref is *stacked*: only</span>
-</span><span data-line="198"><span class="sd">    prefixes of the chain make sense as a merge set, because the child contains</span>
-</span><span data-line="199"><span class="sd">    the parent. Recorded so the report can say so and the solver can be told.</span>
-</span><span data-line="200">
-</span><span data-line="201"><span class="sd">    &gt;&gt;&gt; a = Change(id='pr1', head='origin/a', base='origin/main', source='pr',</span>
-</span><span data-line="202"><span class="sd">    ...            meta={'head_ref': 'a', 'base_ref': 'main'})</span>
-</span><span data-line="203"><span class="sd">    &gt;&gt;&gt; b = Change(id='pr2', head='origin/b', base='origin/a', source='pr',</span>
-</span><span data-line="204"><span class="sd">    ...            meta={'head_ref': 'b', 'base_ref': 'a'})</span>
-</span><span data-line="205"><span class="sd">    &gt;&gt;&gt; detect_stacks([a, b])</span>
-</span><span data-line="206"><span class="sd">    {'pr2': 'pr1'}</span>
-</span><span data-line="207"><span class="sd">    """</span>
-</span><span data-line="208">    <span class="n">by_head_ref</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="209">        <span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"head_ref"</span><span class="p">):</span> <span class="n">c</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">changes</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"head_ref"</span><span class="p">)</span>
-</span><span data-line="210">    <span class="p">}</span>
-</span><span data-line="211">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="212">        <span class="n">c</span><span class="o">.</span><span class="n">id</span><span class="p">:</span> <span class="n">by_head_ref</span><span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="p">[</span><span class="s2">"base_ref"</span><span class="p">]]</span>
-</span><span data-line="213">        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">changes</span>
-</span><span data-line="214">        <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"base_ref"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">by_head_ref</span>
-</span><span data-line="215">        <span class="ow">and</span> <span class="n">by_head_ref</span><span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="p">[</span><span class="s2">"base_ref"</span><span class="p">]]</span> <span class="o">!=</span> <span class="n">c</span><span class="o">.</span><span class="n">id</span>
-</span><span data-line="216">    <span class="p">}</span></div>
+</span><span data-line="220"><span class="k">def</span><span class="w"> </span><span class="nf">detect_stacks</span><span class="p">(</span><span class="n">changes</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Change</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="221"><span class="w">    </span><span class="sd">"""Map change id -&gt; the change id it is stacked on, for PR stacks.</span>
+</span><span data-line="222">
+</span><span data-line="223"><span class="sd">    A PR whose base ref is another candidate's head ref is *stacked*: only</span>
+</span><span data-line="224"><span class="sd">    prefixes of the chain make sense as a merge set, because the child contains</span>
+</span><span data-line="225"><span class="sd">    the parent. Recorded so the report can say so and the solver can be told.</span>
+</span><span data-line="226">
+</span><span data-line="227"><span class="sd">    &gt;&gt;&gt; a = Change(id='pr1', head='origin/a', base='origin/main', source='pr',</span>
+</span><span data-line="228"><span class="sd">    ...            meta={'head_ref': 'a', 'base_ref': 'main'})</span>
+</span><span data-line="229"><span class="sd">    &gt;&gt;&gt; b = Change(id='pr2', head='origin/b', base='origin/a', source='pr',</span>
+</span><span data-line="230"><span class="sd">    ...            meta={'head_ref': 'b', 'base_ref': 'a'})</span>
+</span><span data-line="231"><span class="sd">    &gt;&gt;&gt; detect_stacks([a, b])</span>
+</span><span data-line="232"><span class="sd">    {'pr2': 'pr1'}</span>
+</span><span data-line="233"><span class="sd">    """</span>
+</span><span data-line="234">    <span class="n">by_head_ref</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="235">        <span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"head_ref"</span><span class="p">):</span> <span class="n">c</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">changes</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"head_ref"</span><span class="p">)</span>
+</span><span data-line="236">    <span class="p">}</span>
+</span><span data-line="237">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="238">        <span class="n">c</span><span class="o">.</span><span class="n">id</span><span class="p">:</span> <span class="n">by_head_ref</span><span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="p">[</span><span class="s2">"base_ref"</span><span class="p">]]</span>
+</span><span data-line="239">        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">changes</span>
+</span><span data-line="240">        <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"base_ref"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">by_head_ref</span>
+</span><span data-line="241">        <span class="ow">and</span> <span class="n">by_head_ref</span><span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">meta</span><span class="p">[</span><span class="s2">"base_ref"</span><span class="p">]]</span> <span class="o">!=</span> <span class="n">c</span><span class="o">.</span><span class="n">id</span>
+</span><span data-line="242">    <span class="p">}</span></div>
 
-</span><span data-line="217">
-</span><span data-line="218">
+</span><span data-line="243">
+</span><span data-line="244">
 <div class="viewcode-block" id="size_weight">
 <a class="viewcode-back" href="../../_autosummary/mergeset.sources.html#mergeset.size_weight">[docs]</a>
-</span><span data-line="219"><span class="k">def</span><span class="w"> </span><span class="nf">size_weight</span><span class="p">(</span><span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">change</span><span class="p">:</span> <span class="n">Change</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span data-line="220"><span class="w">    </span><span class="sd">"""Default weight: how much it costs to drop this change.</span>
-</span><span data-line="221">
-</span><span data-line="222"><span class="sd">    Bigger changes are worth more (dropping a 900-line PR wastes more work than</span>
-</span><span data-line="223"><span class="sd">    dropping a typo fix), so the weighted hitting set prefers to drop the small</span>
-</span><span data-line="224"><span class="sd">    ones. ``log``-shaped so one huge branch does not dominate everything.</span>
-</span><span data-line="225">
-</span><span data-line="226"><span class="sd">    Override with any ``Change -&gt; float``; PR metadata (priority labels,</span>
-</span><span data-line="227"><span class="sd">    author, age) is right there in ``change.meta`` for the taking.</span>
-</span><span data-line="228"><span class="sd">    """</span>
-</span><span data-line="229">    <span class="kn">from</span><span class="w"> </span><span class="nn">math</span><span class="w"> </span><span class="kn">import</span> <span class="n">log1p</span>
-</span><span data-line="230">
-</span><span data-line="231">    <span class="n">added</span> <span class="o">=</span> <span class="n">change</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"additions"</span><span class="p">)</span>
-</span><span data-line="232">    <span class="n">deleted</span> <span class="o">=</span> <span class="n">change</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deletions"</span><span class="p">)</span>
-</span><span data-line="233">    <span class="k">if</span> <span class="n">added</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="234">        <span class="n">stat</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"diff"</span><span class="p">,</span> <span class="s2">"--shortstat"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">change</span><span class="o">.</span><span class="n">base</span><span class="si">}</span><span class="s2">...</span><span class="si">{</span><span class="n">change</span><span class="o">.</span><span class="n">head</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">stdout</span>
-</span><span data-line="235">        <span class="n">numbers</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">stat</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">","</span><span class="p">,</span> <span class="s2">" "</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()]</span>
-</span><span data-line="236">        <span class="n">size</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">numbers</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">numbers</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">numbers</span><span class="p">)</span>
-</span><span data-line="237">    <span class="k">else</span><span class="p">:</span>
-</span><span data-line="238">        <span class="n">size</span> <span class="o">=</span> <span class="p">(</span><span class="n">added</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="n">deleted</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
-</span><span data-line="239">    <span class="k">return</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="n">log1p</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">size</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span></div>
+</span><span data-line="245"><span class="k">def</span><span class="w"> </span><span class="nf">size_weight</span><span class="p">(</span><span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">change</span><span class="p">:</span> <span class="n">Change</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span data-line="246"><span class="w">    </span><span class="sd">"""Default weight: how much it costs to drop this change.</span>
+</span><span data-line="247">
+</span><span data-line="248"><span class="sd">    Bigger changes are worth more (dropping a 900-line PR wastes more work than</span>
+</span><span data-line="249"><span class="sd">    dropping a typo fix), so the weighted hitting set prefers to drop the small</span>
+</span><span data-line="250"><span class="sd">    ones. ``log``-shaped so one huge branch does not dominate everything.</span>
+</span><span data-line="251">
+</span><span data-line="252"><span class="sd">    Override with any ``Change -&gt; float``; PR metadata (priority labels,</span>
+</span><span data-line="253"><span class="sd">    author, age) is right there in ``change.meta`` for the taking.</span>
+</span><span data-line="254"><span class="sd">    """</span>
+</span><span data-line="255">    <span class="kn">from</span><span class="w"> </span><span class="nn">math</span><span class="w"> </span><span class="kn">import</span> <span class="n">log1p</span>
+</span><span data-line="256">
+</span><span data-line="257">    <span class="n">added</span> <span class="o">=</span> <span class="n">change</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"additions"</span><span class="p">)</span>
+</span><span data-line="258">    <span class="n">deleted</span> <span class="o">=</span> <span class="n">change</span><span class="o">.</span><span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deletions"</span><span class="p">)</span>
+</span><span data-line="259">    <span class="k">if</span> <span class="n">added</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="260">        <span class="n">stat</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"diff"</span><span class="p">,</span> <span class="s2">"--shortstat"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">change</span><span class="o">.</span><span class="n">base</span><span class="si">}</span><span class="s2">...</span><span class="si">{</span><span class="n">change</span><span class="o">.</span><span class="n">head</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">stdout</span>
+</span><span data-line="261">        <span class="n">numbers</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">stat</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">","</span><span class="p">,</span> <span class="s2">" "</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()]</span>
+</span><span data-line="262">        <span class="n">size</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">numbers</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">numbers</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">numbers</span><span class="p">)</span>
+</span><span data-line="263">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="264">        <span class="n">size</span> <span class="o">=</span> <span class="p">(</span><span class="n">added</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="n">deleted</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
+</span><span data-line="265">    <span class="k">return</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="n">log1p</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">size</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -424,7 +450,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=73f2ab08"></script>
+      <script src="../../_static/documentation_options.js?v=d78a2f11"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

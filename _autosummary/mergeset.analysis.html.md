@@ -21,13 +21,14 @@ The order of operations is the whole point, because it is the order of *cost*:
 
 ### Functions
 
-| [`analyze`](#mergeset.analysis.analyze)(repo, changes, \*[, base, validate, ...])   | Find the maximal sets of `changes` that merge and validate on `base`.     |
-|------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
-| [`base_failure_of`](#mergeset.analysis.base_failure_of)(evaluate)                           | Run `evaluate` on the base alone (the empty change set).                  |
-| [`direct_conflicts`](#mergeset.analysis.direct_conflicts)(analysis, log, validate, \*)       | Give each conflict found by `log`'s validator its direction (ADR 0046).   |
-| [`guard_unguarded`](#mergeset.analysis.guard_unguarded)(analysis, log, oracle)              | Run once more, guarded, each recommended set whose PASS carries no guard. |
-| [`note_oracle_rewrites`](#mergeset.analysis.note_oracle_rewrites)(analysis, log)                 | Say where a recommended set passes only under tests its changes rewrote.  |
-| [`unmatched_log_notes`](#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.         |
+| [`analyze`](#mergeset.analysis.analyze)(repo, changes, \*[, base, validate, ...])   | Find the maximal sets of `changes` that merge and validate on `base`.       |
+|------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| [`base_failure_of`](#mergeset.analysis.base_failure_of)(evaluate)                           | Run `evaluate` on the base alone (the empty change set).                    |
+| [`direct_conflicts`](#mergeset.analysis.direct_conflicts)(analysis, log, validate, \*)       | Give each conflict found by `log`'s validator its direction (ADR 0046).     |
+| [`green_ci_changes`](#mergeset.analysis.green_ci_changes)(repo, changes, \*, base, ...)      | The changes whose green forge CI judged the tree this analysis would build. |
+| [`guard_unguarded`](#mergeset.analysis.guard_unguarded)(analysis, log, oracle)              | Run once more, guarded, each recommended set whose PASS carries no guard.   |
+| [`note_oracle_rewrites`](#mergeset.analysis.note_oracle_rewrites)(analysis, log)                 | Say where a recommended set passes only under tests its changes rewrote.    |
+| [`unmatched_log_notes`](#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.           |
 
 ### Classes
 
@@ -205,7 +206,7 @@ Cost of dropping each change *including its descendant cone*.
 The artifact-store key of the narrowed checks’ log. Not a valid tier name
 (tiers are identifiers), so it cannot collide with one.
 
-### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, check_base=True, base_failure='raise', narrow_to_failing=False, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -285,6 +286,16 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     *other* tests is a failure, never a pass, and is noted
     (i2mint/mergeset#72).
   * **use_ci_status** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Treat a change whose own CI is red as a size-1 conflict.
+  * **trust_green_ci** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Collection`](https://docs.python.org/3/library/typing.html#typing.Collection)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – Also take a change’s green CI as a PASS of that change
+    alone, so the search never pays to run it
+    (i2mint/mergeset#78). Off by default: turn it on only when the
+    forge’s CI checks everything `validate` checks. Pass the names of
+    the checks that must have succeeded, so that a green run of some
+    other check (a labeler, a preview) is not taken for the tests.
+    Even then the verdict is taken only when it is about the very tree
+    this run would build (see [`green_ci_changes()`](#mergeset.analysis.green_ci_changes)), is never
+    written to the log, yields to any row the log holds, and a set
+    recommended on it alone is run once for real.
   * **max_evaluations** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; partial results are
     always returned. Narrowed runs count against them.
   * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets; partial results are
@@ -338,6 +349,21 @@ owner and tests. Appended to [`Analysis.directions`](#mergeset.analysis.Analysis
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Direction`](mergeset.attribution.html.md#mergeset.attribution.Direction)]
+
+### mergeset.analysis.green_ci_changes(repo, changes, , base, base_sha, head_shas, skip=frozenset({}), required=())
+
+The changes whose green forge CI judged the tree this analysis would build.
+
+All of these must hold: `meta['ci_green']`, with every check named in
+`required` among `meta['ci_succeeded']`; the CI ran on the head being
+merged (`meta['head_sha']`) for this base branch (ADR 0016) and this base
+commit (`meta['base_sha']`, which a local ref that was not fetched does
+not match); and the head already contains `base_sha`, so merging it alone
+gives exactly the head’s tree. `skip` leaves out changes that need a run
+of their own anyway (stacked ones, and those that rewrite tests, ADR 0045).
+
+* **Return type:**
+  [`FrozenSet`](https://docs.python.org/3/library/typing.html#typing.FrozenSet)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### mergeset.analysis.guard_unguarded(analysis, log, oracle)
 

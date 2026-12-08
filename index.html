@@ -211,7 +211,7 @@ data-aria-dark="Switch to auto color mode">
 <section id="why-it-is-not-just-try-every-subset">
 <h2>Why it is not just “try every subset”<a class="headerlink" href="#why-it-is-not-just-try-every-subset" title="Link to this heading">#</a></h2>
 <p>Evaluating a subset means merging it and running a test suite. That is minutes, and there are <code class="docutils literal notranslate"><span class="pre">2**n</span></code> subsets. So <code class="docutils literal notranslate"><span class="pre">mergeset</span></code> spends its evaluations the way a person would if each one cost real money.</p>
-<p><strong>Ask the cheap oracles first.</strong> Nothing expensive runs until everything free has had its say: a change whose own CI is red is a conflict of size one; <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">merge-tree</span> <span class="pre">--write-tree</span></code> [3] finds textual conflicts in milliseconds without ever creating a working tree; and changes touching disjoint files form independent subproblems that are solved separately and combined.</p>
+<p><strong>Ask the cheap oracles first.</strong> Nothing expensive runs until everything free has had its say: a change whose own CI is red is a conflict of size one (and with <code class="docutils literal notranslate"><span class="pre">trust_green_ci</span></code>, for a CI that checks all your validation does, a green change already holding the base needs no run of its own); <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">merge-tree</span> <span class="pre">--write-tree</span></code> [3] finds textual conflicts in milliseconds without ever creating a working tree; and changes touching disjoint files form independent subproblems that are solved separately and combined.</p>
 <p><strong>Never evaluate the same set twice.</strong> Every evaluation is appended to <code class="docutils literal notranslate"><span class="pre">~/.local/share/mergeset/evaluations/&lt;repo&gt;.jsonl</span></code>, which is the single source of truth. Each row records the base and head shas it was merged at, and only rows about the current commits are reused, so rewriting a branch never answers from its old tree. Re-running is nearly free, a crashed run resumes, and reports regenerate without re-running anything. The log also propagates monotonicity: a passing set marks all its subsets good, a failing set marks all its supersets bad.</p>
 <p><strong>Search like a SAT solver, not like a loop</strong> (the MARCO scheme [4]). A failure is shrunk to a minimal conflict by QuickXplain [5] (<code class="docutils literal notranslate"><span class="pre">O(k</span> <span class="pre">log(n/k))</span></code> evaluations instead of <code class="docutils literal notranslate"><span class="pre">O(n)</span></code>; about 6 instead of 15 for a 2-change conflict among 15 [6]), and the next candidate to try is the complement of the cheapest minimal hitting set of all conflicts found so far — Reiter’s hitting-set duality [7], which says exactly that complements of maximal good sets <em>are</em> the minimal hitting sets of the conflicts. Delta debugging [8] solves the same shrinking problem; it is the fallback when monotonicity fails.</p>
 <p><strong>Merge all, validate once, split only on failure.</strong> This is group testing [9]: when failures are rare, one run of the union replaces many runs of single changes, and the union run is the only one that sees two changes that pass alone but fail together. Merge queues batch the same way (bors, GitLab merge trains, Uber’s SubmitQueue [10]); when batching pays, measured against real failure rates, is tracked in <a class="reference external" href="https://github.com/i2mint/mergeset/issues/70">#70</a>.</p>
@@ -491,7 +491,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 20:11 UTC from <a href="https://github.com/i2mint/mergeset/commit/208ea8bb4d852b7d86ae93660b27c0b14762320a">208ea8b</a> (main) · mergeset 0.0.52 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-08 09:44 UTC from <a href="https://github.com/i2mint/mergeset/commit/20ed5723847d4267a5ebaa5405a496a24a30a6e6">20ed572</a> (main) · mergeset 0.0.53 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -526,7 +526,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=73f2ab08"></script>
+      <script src="_static/documentation_options.js?v=d78a2f11"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

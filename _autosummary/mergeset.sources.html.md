@@ -29,7 +29,7 @@ solver.
 | [`pr_changes`](#mergeset.sources.pr_changes)(repo, pull_requests, \*[, base, ...])     | Turn `gh pr list` records into changes.                               |
 | [`size_weight`](#mergeset.sources.size_weight)(repo, change)                            | Default weight: how much it costs to drop this change.                |
 
-### mergeset.sources.PR_FIELDS *= 'number,title,author,headRefName,headRefOid,baseRefName,isCrossRepository,isDraft,updatedAt,createdAt,state,mergeable,statusCheckRollup,url,additions,deletions,changedFiles'*
+### mergeset.sources.PR_FIELDS *= 'number,title,author,headRefName,headRefOid,baseRefName,baseRefOid,isCrossRepository,isDraft,updatedAt,createdAt,state,mergeable,statusCheckRollup,url,additions,deletions,changedFiles'*
 
 Fields worth asking `gh` for; anything else is noise in the report.
 
