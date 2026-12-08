@@ -169,3 +169,20 @@ def test_pr_records_carry_what_the_trust_needs(pair):
     meta = change.meta
     assert (meta["head_sha"], meta["base_sha"]) == ("H", "B")
     assert meta["ci_green"] and meta["ci_succeeded"] == ("tests",)
+
+
+def test_a_combination_of_vouched_changes_is_run_before_it_is_recommended(
+    pair, tmp_path
+):
+    """``component_local`` combines per-component answers without a run."""
+    result = analyze(
+        pair,
+        _changes(pair),
+        base="main",
+        validate=command_validation("test ! -e a"),
+        trust_green_ci=True,
+        component_local=True,
+        log_path=str(tmp_path / "log.jsonl"),
+    )
+    assert not any("a" in s for s in result.maximal_sets)
+    assert any(n.startswith("CI DISAGREES") for n in result.notes)
