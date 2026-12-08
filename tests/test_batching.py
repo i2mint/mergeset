@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from mergeset import analyze
+from mergeset import analyze, cli
 from mergeset.base import Change, set_key
 from mergeset.validation import command_validation
 from conftest import run
@@ -111,3 +111,27 @@ def test_a_bad_failure_rate_is_refused(four, tmp_path, kwargs):
         kwargs["batch_size"] = "auto"
     with pytest.raises(ValueError, match="failure.rate"):
         _analyze(four, tmp_path, **kwargs)
+
+
+def test_the_command_line_takes_a_batch_size(four, tmp_path):
+    def branches(**kwargs):
+        return cli.branches(
+            list("abcd"),
+            repo=four,
+            base="main",
+            validate_command="true",
+            log_path=str(tmp_path / "cli.jsonl"),
+            report_dir=str(tmp_path / "report"),
+            quiet=True,
+            **kwargs,
+        )
+
+    assert "batches of 2" in branches(max_batch="auto", failure_rate=0.2)
+    assert "batch_size is" in branches(max_batch="many")
+
+
+def test_the_new_flags_keep_the_short_base_flag(four, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(cli, "_run", lambda repo, changes, **k: seen.update(k))
+    cli.main(["branches", "a", "--repo", four, "-b", "main", "--max-batch", "2"])
+    assert (seen["base"], seen["max_batch"]) == ("main", "2")
