@@ -176,10 +176,17 @@ class StageRun:
     duration: float = 0.0
     returncode: Optional[int] = None  # None when skipped
     skipped: bool = False
+    #: The files *this* stage's failure named, for narrowing it (#81).
+    failing_files: Tuple[str, ...] = field(default=(), repr=False)
 
     def to_jdict(self) -> dict:
         """JSON-able view."""
         return {
+            **(
+                {"failing_files": list(self.failing_files)}
+                if self.failing_files
+                else {}
+            ),
             "name": self.name,
             "duration": self.duration,
             "returncode": self.returncode,
@@ -194,6 +201,7 @@ class StageRun:
             duration=d.get("duration") or 0.0,
             returncode=d.get("returncode"),
             skipped=d.get("skipped", False),
+            failing_files=tuple(d.get("failing_files") or ()),
         )
 
 
