@@ -966,7 +966,12 @@ def staged_validation(
                 [stage.command], worktree, timeout=stage.timeout, env=env, shell=True
             )
             runs.append(
-                StageRun(stage.name, time.time() - stage_started, outcome.returncode)
+                StageRun(
+                    stage.name,
+                    time.time() - stage_started,
+                    outcome.returncode,
+                    failing_files=() if outcome.ok else tuple(outcome.failing_files),
+                )
             )
             tail = f"[{stage.name}]\n{outcome.stdout_tail}"
             if outcome.ok:
@@ -1029,10 +1034,11 @@ def staged_validation(
             for f in outcome.failing_tests
             if f.startswith(prefix) and not f[len(prefix) :].startswith("<")
         ]
+        files = list(outcome.stages[position].failing_files)
+        if not any(run.failing_files for run in outcome.stages):
+            files = list(outcome.failing_files)  # a row from before they were kept
         command = (
-            _fill(failed.narrow, tests=tests, files=list(outcome.failing_files))
-            if failed.narrow
-            else None
+            _fill(failed.narrow, tests=tests, files=files) if failed.narrow else None
         )
         narrowed = list(stages[:position]) + [
             # Without the stage's own `fingerprint`: a narrowed run that passes
