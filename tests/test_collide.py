@@ -199,6 +199,9 @@ def test_pr_collisions_fetches_heads_it_does_not_have(lanes, tmp_path):
         ["git", "clone", "-q", "--branch", "main", "--single-branch", lanes, clone],
         check=True,
     )
+    # A merge writes a commit object, and a CI runner has no global identity.
+    run(clone, "config", "user.email", "t@example.com")
+    run(clone, "config", "user.name", "T")
     # The PR refs a forge keeps: refs/pull/N/head on the remote.
     run(lanes, "update-ref", "refs/pull/2/head", "clash")
     run(lanes, "update-ref", "refs/pull/1/head", "opened")

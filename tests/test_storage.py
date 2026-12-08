@@ -402,6 +402,8 @@ def test_the_suite_cannot_reach_the_real_artifact_store():
 def test_write_reports_names_and_places_every_format(tmp_path):
     from mergeset.report import write_reports
 
+    pytest.importorskip("pdfdol")  # the optional ``pdf`` extra
+
     written = write_reports(
         _stub_analysis(),
         key="run-1",
