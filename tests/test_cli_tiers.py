@@ -141,7 +141,7 @@ def test_prs_carries_the_whole_tier_surface(repo, monkeypatch):
     monkeypatch.setattr(
         cli,
         "pr_changes",
-        lambda repo, prs, base=None: [Change(id="pr7", head="feat-a", base="main")],
+        lambda repo, prs, **kwargs: [Change(id="pr7", head="feat-a", base="main")],
     )
     cli.prs(
         "o/r",
