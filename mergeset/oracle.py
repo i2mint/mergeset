@@ -36,7 +36,14 @@ from mergeset.base import (
     Verdict,
     set_key,
 )
-from mergeset.gitops import git, is_ancestor, merged_worktree, resolve
+from mergeset.gitops import (
+    TEMP_ROOT_PREFIX,
+    git,
+    is_ancestor,
+    merged_worktree,
+    remove_if_empty,
+    resolve,
+)
 from mergeset.oracle_delta import (
     OracleDelta,
     focused,
@@ -553,7 +560,7 @@ def _new_worktree(repo, commit, worktree_root) -> Optional[str]:
     """A fresh detached worktree at ``commit``, under ``worktree_root``."""
     import tempfile
 
-    root = worktree_root or tempfile.mkdtemp(prefix="mergeset-")
+    root = worktree_root or tempfile.mkdtemp(prefix=TEMP_ROOT_PREFIX)
     os.makedirs(root, exist_ok=True)
     path = tempfile.mkdtemp(prefix="assist-", dir=root)
     os.rmdir(path)
@@ -578,8 +585,16 @@ def _merge_into(path, head) -> bool:
 
 
 def _remove_worktree(repo, path) -> None:
+    """Remove a worktree, and the temporary folder made to hold it."""
+    import tempfile
+
     git(repo, "worktree", "remove", "--force", path)
     git(repo, "worktree", "prune")
+    parent = os.path.dirname(path)
+    if os.path.basename(parent).startswith(TEMP_ROOT_PREFIX) and os.path.samefile(
+        os.path.dirname(parent), tempfile.gettempdir()
+    ):
+        remove_if_empty(parent)
 
 
 def claude_code_resolver(
