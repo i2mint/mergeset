@@ -38,6 +38,7 @@ from mergeset.storage import (
 from mergeset.skills import install_skills as _install_skills
 from mergeset.sources import (
     branch_changes,
+    fetch_failed_steps,
     fetch_pull_requests,
     local_branch_names,
     pr_changes,
@@ -711,7 +712,9 @@ def prs(
         ]
     if not pull_requests:
         return "No pull requests matched the filters."
-    changes = list(pr_changes(repo, pull_requests, base=base))
+    changes = list(
+        pr_changes(repo, pull_requests, base=base, failed_steps=fetch_failed_steps)
+    )
     return _run(
         repo,
         changes,

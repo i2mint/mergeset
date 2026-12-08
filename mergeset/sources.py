@@ -14,6 +14,7 @@ solver.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Sequence
@@ -129,12 +130,94 @@ def fetch_pull_requests(
     return json.loads(proc.stdout or "[]")
 
 
+#: A failed CI step that says something about the code ...
+CODE_STEP = re.compile(
+    r"\b(test|lint|build|compile|type.?check|validat|pytest|unittest|tox|ruff|flake8|"
+    r"black|format|mypy|pyright|tsc|clippy|cargo (check|test)|pre-commit)",
+    re.IGNORECASE,
+)
+#: ... unless it is about getting ready, or shipping, whatever else it says.
+NOT_CODE_STEP = re.compile(
+    r"\b(install|set ?up|checkout|cache\b|restore|download|upload|publish|deploy|"
+    r"release|attest)",
+    re.IGNORECASE,
+)
+
+#: What a failed check's ``detailsUrl`` looks like when GitHub Actions ran it.
+_ACTIONS_JOB_URL = re.compile(r"github\.com/([^/]+/[^/]+)/actions/runs/\d+/job/(\d+)")
+
+#: Seconds one ``gh api`` call about a failed job may take.
+STEPS_TIMEOUT = 30
+
+
+def red_is_from_code(step_names: Optional[Iterable[str]]) -> bool:
+    """Whether the failed steps show the *code* failing (i2mint/mergeset#78).
+
+    A red from installing dependencies, fetching, publishing or runner setup is
+    an experiment that could not be performed, not evidence against the change
+    (ADR 0017). ``None`` (the steps cannot be told) is not evidence either.
+
+    >>> red_is_from_code(['Run Tests']), red_is_from_code(['Install Dependencies'])
+    (True, False)
+    >>> red_is_from_code(['Set up Python', 'Lint']), red_is_from_code(None)
+    (True, False)
+    >>> [red_is_from_code([s]) for s in ('Install test dependencies',
+    ...      'Build and publish', 'Attest build provenance', 'Fetch latest tags')]
+    [False, False, False, False]
+    >>> red_is_from_code(['Run pytest -p no:cacheprovider tests/test_install.py'])
+    True
+    """
+    return any(
+        CODE_STEP.search(name) and not NOT_CODE_STEP.search(name)
+        for name in step_names or ()
+    )
+
+
+def fetch_failed_steps(
+    checks: Sequence[dict], *, timeout: float = STEPS_TIMEOUT
+) -> Optional[List[str]]:
+    """Names of the failed steps behind a PR's failed checks, read with ``gh``.
+
+    ``None`` when they cannot be told: a check that is not a GitHub Actions job,
+    or a job ``gh`` cannot read. Steps found before that still count.
+    """
+    steps: List[str] = []
+    untold = False
+    for check in checks:
+        if (check.get("conclusion") or check.get("state") or "").upper() != "FAILURE":
+            continue
+        job = _ACTIONS_JOB_URL.search(check.get("detailsUrl") or "")
+        if job is None:
+            untold = True
+            continue
+        try:
+            proc = subprocess.run(
+                ["gh", "api", f"repos/{job[1]}/actions/jobs/{job[2]}"],
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+            )
+            record = json.loads(proc.stdout) if proc.returncode == 0 else None
+        except (subprocess.TimeoutExpired, OSError, ValueError):
+            record = None
+        if record is None:
+            untold = True
+            continue
+        steps += [
+            step["name"]
+            for step in record.get("steps") or ()
+            if step.get("conclusion") == "failure"
+        ]
+    return None if untold and not steps else steps
+
+
 def pr_changes(
     repo: str,
     pull_requests: Iterable[dict],
     *,
     base: Optional[str] = None,
     ref_of: Optional[Callable[[dict], str]] = None,
+    failed_steps: Optional[Callable[[Sequence[dict]], Optional[Sequence[str]]]] = None,
 ) -> Iterator[Change]:
     """Turn ``gh pr list`` records into changes.
 
@@ -143,11 +226,21 @@ def pr_changes(
         pull_requests: Records as produced by :func:`fetch_pull_requests`.
         base: Override base for every change. Default: each PR's own base ref,
             which is what makes stacked PRs visible rather than silently wrong.
+        failed_steps: ``checks -> names of the failed steps`` (or ``None``),
+            asked only about a red PR: :func:`fetch_failed_steps`. The result
+            decides ``meta['ci_from_code']``; without it every red is taken to
+            be the code's.
         ref_of: How to name a PR's head ref locally. Default ``origin/<headRef>``.
     """
     ref_of = ref_of or (lambda pr: f"origin/{pr['headRefName']}")
     for pr in pull_requests:
         checks = pr.get("statusCheckRollup") or []
+        state = _rollup_state(checks)
+        from_code = (
+            {"ci_from_code": red_is_from_code(failed_steps(checks))}
+            if failed_steps and state == "failure"
+            else {}
+        )
         yield Change(
             id=f"pr{pr['number']}",
             head=ref_of(pr),
@@ -165,7 +258,8 @@ def pr_changes(
                 "updated_at": pr.get("updatedAt"),
                 "state": pr.get("state"),
                 "mergeable": pr.get("mergeable"),
-                "ci": _rollup_state(checks),
+                "ci": state,
+                **from_code,
                 "ci_green": _is_green(checks),
                 "head_sha": pr.get("headRefOid"),
                 "base_sha": pr.get("baseRefOid"),
