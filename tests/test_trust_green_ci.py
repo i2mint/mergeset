@@ -186,3 +186,29 @@ def test_a_combination_of_vouched_changes_is_run_before_it_is_recommended(
     )
     assert not any("a" in s for s in result.maximal_sets)
     assert any(n.startswith("CI DISAGREES") for n in result.notes)
+
+
+def _combined(repo, tmp_path, **kwargs):
+    return analyze(
+        repo,
+        _changes(repo),
+        base="main",
+        validate=command_validation("test ! -e a"),
+        trust_green_ci=True,
+        component_local=True,
+        log_path=str(tmp_path / "log.jsonl"),
+        **kwargs,
+    )
+
+
+def test_only_the_failing_vouched_change_is_taken_out(pair, tmp_path):
+    result = _combined(pair, tmp_path)
+    assert [set_key(s) for s in result.maximal_sets] == [("b", "c")]
+    assert frozenset("a") in result.conflicts
+    assert not result.unverified_sets
+
+
+def test_vouched_runs_stay_within_the_budget(pair, tmp_path):
+    result = _combined(pair, tmp_path, max_evaluations=1)
+    assert [set_key(s) for s in result.unverified_sets] == [("a", "b", "c")]
+    assert len((tmp_path / "log.jsonl").read_text().splitlines()) <= 1  # runs made
