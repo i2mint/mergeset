@@ -132,12 +132,14 @@ def fetch_pull_requests(
 
 #: A failed CI step that says something about the code ...
 CODE_STEP = re.compile(
-    r"test|lint|build|compile|type.?check|\b(pytest|ruff|mypy|pyright|tsc|clippy|validat)",
+    r"\b(test|lint|build|compile|type.?check|validat|pytest|unittest|tox|ruff|flake8|"
+    r"black|format|mypy|pyright|tsc|clippy|cargo (check|test)|pre-commit)",
     re.IGNORECASE,
 )
 #: ... unless it is about getting ready, or shipping, whatever else it says.
 NOT_CODE_STEP = re.compile(
-    r"install|set ?up|setup|checkout|cache|download|upload|publish|deploy|release",
+    r"\b(install|set ?up|checkout|cache\b|restore|download|upload|publish|deploy|"
+    r"release|attest)",
     re.IGNORECASE,
 )
 
@@ -159,6 +161,11 @@ def red_is_from_code(step_names: Optional[Iterable[str]]) -> bool:
     (True, False)
     >>> red_is_from_code(['Set up Python', 'Lint']), red_is_from_code(None)
     (True, False)
+    >>> [red_is_from_code([s]) for s in ('Install test dependencies',
+    ...      'Build and publish', 'Attest build provenance', 'Fetch latest tags')]
+    [False, False, False, False]
+    >>> red_is_from_code(['Run pytest -p no:cacheprovider tests/test_install.py'])
+    True
     """
     return any(
         CODE_STEP.search(name) and not NOT_CODE_STEP.search(name)

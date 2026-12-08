@@ -625,8 +625,9 @@ def analyze(
                 and c.meta.get("ci_from_code") is False
             ):
                 analysis.notes.append(
-                    f"{c.id}'s CI is red, but no failed step is a test, build, "
-                    "lint or typecheck one, so it is not held against the change."
+                    f"{c.id}'s CI is red, but no failed step could be told to be "
+                    "a test, build, lint or typecheck one, so it is not held "
+                    "against the change."
                 )
             elif c.meta.get("ci") == "failure" and same_base:
                 known_conflicts.append(frozenset({c.id}))

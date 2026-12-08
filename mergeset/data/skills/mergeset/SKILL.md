@@ -72,6 +72,7 @@ In Python: `collisions(repo, change, others)` for any changes, `pr_collisions(sp
 ```python
 from mergeset import (
     analyze,
+    fetch_failed_steps,
     fetch_pull_requests,
     pr_changes,
     staged_validation,
@@ -97,7 +98,7 @@ validate = staged_validation(
 prs = fetch_pull_requests("owner/repo", author="someone")
 analysis = analyze(
     ".",
-    list(pr_changes(".", prs)),
+    list(pr_changes(".", prs, failed_steps=fetch_failed_steps)),
     base="origin/main",
     validate=validate,
     reuse_worktree="/tmp/mergeset-wt",  # install paid once, not per evaluation

@@ -3,7 +3,7 @@
 import json
 import subprocess
 
-from mergeset import analyze
+from mergeset import analyze, cli
 from mergeset.base import Change
 from mergeset.sources import fetch_failed_steps, pr_changes
 from mergeset.validation import command_validation
@@ -75,3 +75,17 @@ def test_an_infrastructure_red_does_not_exclude_the_change(repo, tmp_path):
 
     assert excluded()
     assert not excluded(ci_from_code=False)
+
+
+def test_the_prs_command_reads_the_failed_steps(monkeypatch):
+    record = {
+        "number": 1,
+        "headRefName": "a",
+        "statusCheckRollup": [{"conclusion": "FAILURE"}],
+    }
+    seen = []
+    monkeypatch.setattr(cli, "fetch_pull_requests", lambda *a, **k: [record])
+    monkeypatch.setattr(cli, "fetch_failed_steps", lambda checks: ["Run Tests"])
+    monkeypatch.setattr(cli, "_run", lambda repo, changes, **k: seen.extend(changes))
+    cli.prs("o/r", repo=".")
+    assert seen[0].meta["ci_from_code"] is True
