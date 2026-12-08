@@ -226,13 +226,13 @@ solver.</p>
 </div>
 <dl class="py data">
 <dt class="sig sig-object py" id="mergeset.sources.CODE_STEP">
-<span class="sig-prename descclassname"><span class="pre">mergeset.sources.</span></span><span class="sig-name descname"><span class="pre">CODE_STEP</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('\\b(test|lint|build|compile|type.?check|validat|pytest|unittest|tox|ruff|flake8|black|format|mypy|pyright|tsc|clippy|cargo</span> <span class="pre">(check|test)|pre-commit)',</span> <span class="pre">re.IGNORECASE)</span></span><a class="headerlink" href="#mergeset.sources.CODE_STEP" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">mergeset.sources.</span></span><span class="sig-name descname"><span class="pre">CODE_STEP</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('\\b(test|lint|build|compile|type.?check|validat|pytest|unittest|doctest|vitest|jest|tox|ruff|flake8|black|format|mypy|pyright|tsc|clippy|cargo</span> <span class="pre">(check|test)|pre-commit)',</span> <span class="pre">re.IGNORECASE)</span></span><a class="headerlink" href="#mergeset.sources.CODE_STEP" title="Link to this definition">#</a></dt>
 <dd><p>A failed CI step that says something about the code …</p>
 </dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="mergeset.sources.NOT_CODE_STEP">
-<span class="sig-prename descclassname"><span class="pre">mergeset.sources.</span></span><span class="sig-name descname"><span class="pre">NOT_CODE_STEP</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('\\b(install|set</span> <span class="pre">?up|checkout|cache\\b|restore|download|upload|publish|deploy|release|attest)',</span> <span class="pre">re.IGNORECASE)</span></span><a class="headerlink" href="#mergeset.sources.NOT_CODE_STEP" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">mergeset.sources.</span></span><span class="sig-name descname"><span class="pre">NOT_CODE_STEP</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('\\b(install|set</span> <span class="pre">?up|checkout|cache\\b|restore|download|publish|deploy|release|attest)|^(run</span> <span class="pre">)?upload',</span> <span class="pre">re.IGNORECASE)</span></span><a class="headerlink" href="#mergeset.sources.NOT_CODE_STEP" title="Link to this definition">#</a></dt>
 <dd><p>… unless it is about getting ready, or shipping, whatever else it says.</p>
 </dd></dl>
 
@@ -383,6 +383,9 @@ an experiment that could not be performed, not evidence against the change
 </span><span data-line="7"><span class="go">[False, False, False, False]</span>
 </span><span data-line="8"><span class="gp">&gt;&gt;&gt; </span><span class="n">red_is_from_code</span><span class="p">([</span><span class="s1">'Run pytest -p no:cacheprovider tests/test_install.py'</span><span class="p">])</span>
 </span><span data-line="9"><span class="go">True</span>
+</span><span data-line="10"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">red_is_from_code</span><span class="p">([</span><span class="n">s</span><span class="p">])</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'Run doctests'</span><span class="p">,</span> <span class="s1">'Run vitest'</span><span class="p">,</span>
+</span><span data-line="11"><span class="gp">... </span>     <span class="s1">'Run tests and upload coverage'</span><span class="p">,</span> <span class="s1">'Upload test results'</span><span class="p">)]</span>
+</span><span data-line="12"><span class="go">[True, True, True, False]</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -450,7 +453,7 @@ author, age) is right there in <code class="docutils literal notranslate"><span 
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=b153cf10"></script>
+      <script src="../_static/documentation_options.js?v=152b4b09"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-08T12:30:15Z",
+  "built_at": "2026-12-08T12:35:47Z",
   "package": {
     "name": "mergeset",
-    "version": "0.0.64",
+    "version": "0.0.65",
     "display_name": "mergeset",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "d70256ec4eee5d0603f97502f54359321ef519bd",
-    "short_commit": "d70256e",
+    "commit": "5e6ae638fcdcf985dde39a23b994b4267f983892",
+    "short_commit": "5e6ae63",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/mergeset",
-    "commit_url": "https://github.com/i2mint/mergeset/commit/d70256ec4eee5d0603f97502f54359321ef519bd",
+    "commit_url": "https://github.com/i2mint/mergeset/commit/5e6ae638fcdcf985dde39a23b994b4267f983892",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/mergeset",
-    "sha": "d70256ec4eee5d0603f97502f54359321ef519bd",
+    "sha": "5e6ae638fcdcf985dde39a23b994b4267f983892",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "48059928232",
-    "run_url": "https://github.com/i2mint/mergeset/actions/runs/48059928232",
+    "run_id": "48060812231",
+    "run_url": "https://github.com/i2mint/mergeset/actions/runs/48060812231",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,14 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.64",
-    "relation": "same",
+    "latest": "0.0.66",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/mergeset && cd mergeset\ngit checkout d70256ec4eee5d0603f97502f54359321ef519bd\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/mergeset && cd mergeset\ngit checkout 5e6ae638fcdcf985dde39a23b994b4267f983892\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.0.65) is behind the latest release on PyPI (0.0.66): `pip install mergeset` gives newer code than these docs describe."
+    ]
   }
 }

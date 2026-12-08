@@ -34,11 +34,11 @@ solver.
 | [`red_is_from_code`](#mergeset.sources.red_is_from_code)(step_names)                         | Whether the failed steps show the *code* failing (i2mint/mergeset#78). |
 | [`size_weight`](#mergeset.sources.size_weight)(repo, change)                            | Default weight: how much it costs to drop this change.                 |
 
-### mergeset.sources.CODE_STEP *= re.compile('\\\\b(test|lint|build|compile|type.?check|validat|pytest|unittest|tox|ruff|flake8|black|format|mypy|pyright|tsc|clippy|cargo (check|test)|pre-commit)', re.IGNORECASE)*
+### mergeset.sources.CODE_STEP *= re.compile('\\\\b(test|lint|build|compile|type.?check|validat|pytest|unittest|doctest|vitest|jest|tox|ruff|flake8|black|format|mypy|pyright|tsc|clippy|cargo (check|test)|pre-commit)', re.IGNORECASE)*
 
 A failed CI step that says something about the code …
 
-### mergeset.sources.NOT_CODE_STEP *= re.compile('\\\\b(install|set ?up|checkout|cache\\\\b|restore|download|upload|publish|deploy|release|attest)', re.IGNORECASE)*
+### mergeset.sources.NOT_CODE_STEP *= re.compile('\\\\b(install|set ?up|checkout|cache\\\\b|restore|download|publish|deploy|release|attest)|^(run )?upload', re.IGNORECASE)*
 
 … unless it is about getting ready, or shipping, whatever else it says.
 
@@ -157,6 +157,9 @@ an experiment that could not be performed, not evidence against the change
 [False, False, False, False]
 >>> red_is_from_code(['Run pytest -p no:cacheprovider tests/test_install.py'])
 True
+>>> [red_is_from_code([s]) for s in ('Run doctests', 'Run vitest',
+...      'Run tests and upload coverage', 'Upload test results')]
+[True, True, True, False]
 ```
 
 * **Return type:**

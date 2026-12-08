@@ -1,4 +1,4 @@
-> built 2026-12-08 12:30 UTC from d70256e (main) · mergeset 0.0.64. Details: build_info.json
+> built 2026-12-08 12:35 UTC from 5e6ae63 (main) · mergeset 0.0.65. Details: build_info.json
 
 # index.html.md
 
@@ -7331,11 +7331,11 @@ solver.
 | [`red_is_from_code`](_autosummary/mergeset.sources.html.md#mergeset.sources.red_is_from_code)(step_names)                         | Whether the failed steps show the *code* failing (i2mint/mergeset#78). |
 | [`size_weight`](_autosummary/mergeset.sources.html.md#mergeset.sources.size_weight)(repo, change)                            | Default weight: how much it costs to drop this change.                 |
 
-### mergeset.sources.CODE_STEP *= re.compile('\\\\b(test|lint|build|compile|type.?check|validat|pytest|unittest|tox|ruff|flake8|black|format|mypy|pyright|tsc|clippy|cargo (check|test)|pre-commit)', re.IGNORECASE)*
+### mergeset.sources.CODE_STEP *= re.compile('\\\\b(test|lint|build|compile|type.?check|validat|pytest|unittest|doctest|vitest|jest|tox|ruff|flake8|black|format|mypy|pyright|tsc|clippy|cargo (check|test)|pre-commit)', re.IGNORECASE)*
 
 A failed CI step that says something about the code …
 
-### mergeset.sources.NOT_CODE_STEP *= re.compile('\\\\b(install|set ?up|checkout|cache\\\\b|restore|download|upload|publish|deploy|release|attest)', re.IGNORECASE)*
+### mergeset.sources.NOT_CODE_STEP *= re.compile('\\\\b(install|set ?up|checkout|cache\\\\b|restore|download|publish|deploy|release|attest)|^(run )?upload', re.IGNORECASE)*
 
 … unless it is about getting ready, or shipping, whatever else it says.
 
@@ -7454,6 +7454,9 @@ an experiment that could not be performed, not evidence against the change
 [False, False, False, False]
 >>> red_is_from_code(['Run pytest -p no:cacheprovider tests/test_install.py'])
 True
+>>> [red_is_from_code([s]) for s in ('Run doctests', 'Run vitest',
+...      'Run tests and upload coverage', 'Upload test results')]
+[True, True, True, False]
 ```
 
 * **Return type:**
@@ -9069,16 +9072,18 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-08 12:30 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/d70256ec4eee5d0603f97502f54359321ef519bd"><code>d70256e</code></a> on branch <code>main</code>, for **mergeset 0.0.64** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 12:35 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/5e6ae638fcdcf985dde39a23b994b4267f983892"><code>5e6ae63</code></a> on branch <code>main</code>, for **mergeset 0.0.65** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.65) is behind the latest release on PyPI (0.0.66): `pip install mergeset` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/d70256ec4eee5d0603f97502f54359321ef519bd"><code>d70256ec4eee5d0603f97502f54359321ef519bd</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/5e6ae638fcdcf985dde39a23b994b4267f983892"><code>5e6ae638fcdcf985dde39a23b994b4267f983892</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -9089,9 +9094,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48059928232">48059928232</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48060812231">48060812231</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>d70256ec4eee5d0603f97502f54359321ef519bd</code> (in the history of the built commit) |
+| Event commit | <code>5e6ae638fcdcf985dde39a23b994b4267f983892</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -9116,13 +9121,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.64/">0.0.64</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.66/">0.0.66</a>, newer than the documented version (0.0.65).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout d70256ec4eee5d0603f97502f54359321ef519bd
+git checkout 5e6ae638fcdcf985dde39a23b994b4267f983892
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
