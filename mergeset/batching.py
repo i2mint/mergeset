@@ -19,6 +19,10 @@ AUTO = "auto"
 #: mergeset's own search, i2mint/mergeset#70).
 ONE_BY_ONE_RATE = 0.3
 
+#: Changes the log must have searched before ``'auto'`` believes its rate: a few
+#: rows give any rate at all, and a high one means the costliest batch size.
+MIN_CHANGES_MEASURED = 20
+
 BatchSize = Union[None, int, str]
 
 
@@ -37,14 +41,20 @@ def batch_size_for(failure_rate: float) -> Optional[int]:
     return max(1, round(1 / math.sqrt(failure_rate)))
 
 
-def check_batch_size(batch_size: BatchSize) -> None:
-    """Refuse a ``batch_size`` that is not ``None``, ``'auto'`` or a positive int.
+def check_batch_size(
+    batch_size: BatchSize, *, failure_rate: Optional[float] = None
+) -> None:
+    """Refuse a bad ``batch_size`` or ``failure_rate`` before anything runs.
 
     >>> check_batch_size(0)
     Traceback (most recent call last):
     ...
     ValueError: batch_size is None, 'auto' or a positive integer, not 0.
     """
+    if failure_rate is not None:
+        if batch_size != AUTO:
+            raise ValueError("failure_rate is only read with batch_size='auto'.")
+        batch_size_for(failure_rate)
     if batch_size is None or batch_size == AUTO:
         return
     if (

@@ -72,10 +72,42 @@ def test_auto_takes_its_size_from_the_rate(four, tmp_path):
 def test_auto_with_nothing_measured_does_not_split(four, tmp_path):
     result = _analyze(four, tmp_path, batch_size="auto")
     assert _first_tried(result) == ("a", "b", "c", "d")
-    assert any("no failure rate" in n for n in result.notes)
+    assert any("too little is measured" in n for n in result.notes)
 
 
 @pytest.mark.parametrize("bad", [0, -1, "many", True, 1.5])
 def test_a_bad_batch_size_is_refused(four, tmp_path, bad):
     with pytest.raises(ValueError, match="batch_size"):
         _analyze(four, tmp_path, batch_size=bad)
+
+
+def test_a_budget_is_shared_by_the_batches(four, tmp_path):
+    result = _analyze(four, tmp_path, batch_size=1, max_evaluations=2, check_base=False)
+    assert sum(state.evaluations for state in result.searches) <= 2
+
+
+def test_auto_reads_a_measured_rate(four, tmp_path, monkeypatch):
+    monkeypatch.setattr("mergeset.analysis.MIN_CHANGES_MEASURED", 1)
+    _analyze(four, tmp_path)  # measures: one of four changes has to go
+    result = _analyze(four, tmp_path, batch_size="auto")
+    assert any("failure rate 25.0%" in n for n in result.notes)
+
+
+def test_a_textual_conflict_parted_by_batches_still_seeds(four, tmp_path):
+    for branch in "ac":
+        run(four, "checkout", "-q", branch)
+        with open(os.path.join(four, "same"), "w") as f:
+            f.write(branch)
+        run(four, "add", "-A")
+        run(four, "commit", "-qm", "same")
+    result = _analyze(four, tmp_path, batch_size=2)
+    assert not any({"a", "c"} <= e.subset for e in result.log)
+    assert _keys(result.conflicts) == [("a", "c")]
+
+
+@pytest.mark.parametrize("kwargs", [{"failure_rate": 0.1}, {"failure_rate": 2}])
+def test_a_bad_failure_rate_is_refused(four, tmp_path, kwargs):
+    if kwargs["failure_rate"] > 1:
+        kwargs["batch_size"] = "auto"
+    with pytest.raises(ValueError, match="failure.rate"):
+        _analyze(four, tmp_path, **kwargs)
