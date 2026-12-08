@@ -1,4 +1,4 @@
-> built 2026-12-08 09:55 UTC from 61c0d23 (main) · mergeset 0.0.55. Details: build_info.json
+> built 2026-12-08 10:46 UTC from 6895f6a (main) · mergeset 0.0.56. Details: build_info.json
 
 # index.html.md
 
@@ -9001,18 +9001,16 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-08 09:55 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/61c0d23ce64c64c66dd97856b95d47ab2f30c374"><code>61c0d23</code></a> on branch <code>main</code>, for **mergeset 0.0.55** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 10:46 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/6895f6a96671e993bc070a3f9da983514b1952cb"><code>6895f6a</code></a> on branch <code>main</code>, for **mergeset 0.0.56** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.55) is behind the latest release on PyPI (0.0.56): `pip install mergeset` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/61c0d23ce64c64c66dd97856b95d47ab2f30c374"><code>61c0d23ce64c64c66dd97856b95d47ab2f30c374</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/6895f6a96671e993bc070a3f9da983514b1952cb"><code>6895f6a96671e993bc070a3f9da983514b1952cb</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -9023,9 +9021,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48034173783">48034173783</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48042761441">48042761441</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>61c0d23ce64c64c66dd97856b95d47ab2f30c374</code> (in the history of the built commit) |
+| Event commit | <code>6895f6a96671e993bc070a3f9da983514b1952cb</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -9050,13 +9048,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.56/">0.0.56</a>, newer than the documented version (0.0.55).
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.56/">0.0.56</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 61c0d23ce64c64c66dd97856b95d47ab2f30c374
+git checkout 6895f6a96671e993bc070a3f9da983514b1952cb
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
