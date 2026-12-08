@@ -60,6 +60,14 @@ from mergeset.attribution import (
     probe_direction,
     suspects as attribute_suspects,
 )
+from mergeset.batching import (
+    AUTO,
+    BatchSize,
+    MIN_CHANGES_MEASURED,
+    batch_size_for,
+    check_batch_size,
+    split_into_batches,
+)
 from mergeset.confirm import confirming_run
 from mergeset.log import EvaluationLog, MemoryLines
 from mergeset.oracle import Resolver, git_oracle, merge_order, resolver_fingerprint_of
@@ -79,6 +87,7 @@ from mergeset.solve import (
 )
 from mergeset.stacks import close_down
 from mergeset.sources import detect_stacks, size_weight
+from mergeset.stats import log_statistics
 from mergeset.storage import evaluation_lines
 from mergeset.validation import (
     fingerprint_of,
@@ -352,6 +361,8 @@ def analyze(
     weight: Optional[Callable[[Change], float]] = None,
     pairwise_preoracle: Optional[bool] = None,
     decompose: bool = True,
+    batch_size: BatchSize = None,
+    failure_rate: Optional[float] = None,
     component_local: Optional[bool] = None,
     use_ci_status: bool = True,
     trust_green_ci: Union[bool, Collection[str]] = False,
@@ -444,6 +455,17 @@ def analyze(
             (:attr:`Analysis.narrowed_log`). A narrowed run that fails with
             *other* tests is a failure, never a pass, and is noted
             (i2mint/mergeset#72).
+        batch_size: Search at most this many changes together, then validate
+            the batches' answers as a whole (i2mint/mergeset#73). ``None``
+            (default) does not split. ``'auto'`` takes about
+            ``1/sqrt(failure_rate)``, one at a time past the break-even
+            (:func:`mergeset.batching.batch_size_for`). A stack is never cut.
+        failure_rate: How often one change breaks the integration, for
+            ``batch_size='auto'``. Default: what the log has measured
+            for this validator (:func:`mergeset.stats.log_statistics`); under
+            :data:`mergeset.batching.MIN_CHANGES_MEASURED` changes, no split.
+            When split, ``max_evaluations`` and ``max_seconds`` are shared by
+            the batches and the final check.
         use_ci_status: Treat a change whose own CI is red as a size-1 conflict.
         trust_green_ci: Also take a change's green CI as a PASS of that change
             alone, so the search never pays to run it
@@ -478,6 +500,7 @@ def analyze(
     Returns:
         An :class:`Analysis`.
     """
+    check_batch_size(batch_size, failure_rate=failure_rate)
     check_git_capability()
     changes = list(changes)
     emit = on_event or (lambda name, payload: None)
@@ -791,8 +814,48 @@ def analyze(
             diff_of=diff_of,
         )
 
+    batches = analysis.components
+    if batch_size is not None:
+        size = batch_size
+        if batch_size == AUTO:
+            rate = failure_rate
+            if rate is None:
+                judged = recorded_fingerprint(validate)
+                measured = log_statistics(
+                    [row for row in log.rows if row.validator == judged]
+                )
+                if measured.changes_searched >= MIN_CHANGES_MEASURED:
+                    rate = measured.p_hat
+            size = None if rate is None else batch_size_for(rate)
+            analysis.notes.append(
+                "batch_size='auto': too little is measured to know a failure rate, "
+                "so nothing is split."
+                if rate is None
+                else f"batch_size='auto': failure rate {rate:.1%}, "
+                + ("no split." if size is None else f"batches of {size}.")
+            )
+        if size is not None:
+            batches = split_into_batches(
+                analysis.components, size, depends_on=analysis.stacks
+            )
+    # A component cut into batches was never searched whole, so no declaration
+    # that components cannot interact covers combining its batches.
+    split = len(batches) > len(analysis.components)
+
+    started = time.time()
+
+    def budgets() -> dict:
+        """What the next search may spend. Batches share one budget."""
+        evaluations, seconds = max_evaluations, max_seconds
+        if split and evaluations is not None:
+            spent = sum(state.evaluations for state in analysis.searches)
+            evaluations = max(0, evaluations - spent)
+        if split and seconds is not None:
+            seconds = max(0.0, seconds - (time.time() - started))
+        return dict(max_evaluations=evaluations, max_seconds=seconds)
+
     per_component: List[List[ChangeSet]] = []
-    for component in analysis.components:
+    for component in batches:
         if any(state.error for state in analysis.searches):
             break  # an ERROR cannot be cured by asking again (ADR 0036)
         component_conflicts = [c for c in known_conflicts if c <= component]
@@ -803,8 +866,7 @@ def analyze(
             known_conflicts=component_conflicts,
             depends_on=analysis.stacks,
             weight=lambda cid: weights.get(cid, 1.0),
-            max_evaluations=max_evaluations,
-            max_seconds=max_seconds,
+            **budgets(),
             max_sets=max_sets,
             suspects=suspects_from_failure,
             narrow=narrow_failure,
@@ -815,10 +877,18 @@ def analyze(
         analysis.conflicts.extend(state.conflicts)
         per_component.append(state.maximal_good_sets or [frozenset()])
 
-    combined = combine_components(per_component)
-    if component_local or len(analysis.components) <= 1:
+    # Built only when read: a cartesian product over many batches is large.
+    # When split there are too many of them to be worth a fallback: the log's
+    # own passing sets are used instead.
+    def combined() -> List[ChangeSet]:
+        return combine_components(per_component)
+
+    def fallback() -> List[ChangeSet]:
+        return _fallback_sets([] if split else combined(), log, analysis)
+
+    if len(batches) <= 1 or (component_local and not split):
         analysis.components_combined = True
-        analysis.maximal_sets = combined
+        analysis.maximal_sets = combined()
     else:
         # Decomposition is sound for *textual* conflicts and unsound for
         # anything a whole-repo run can see: a drift test in one component can
@@ -827,24 +897,29 @@ def analyze(
         # and then one global search -- seeded with every one of them, so it
         # starts almost finished -- decides the answer.
         analysis.notes.append(
-            f"{len(analysis.components)} file-overlap components were searched "
+            f"{len(batches)} {'batches' if split else 'file-overlap components'} were searched "
             "first to find conflicts cheaply, then verified globally: a whole-repo "
             "validator can fail on changes that share no file, so component "
             "results are not assumed to combine freely "
-            "(pass component_local=True if your validator cannot see across them)."
+            + (
+                "."
+                if split
+                else " (pass component_local=True if your validator cannot see "
+                "across them)."
+            )
         )
         if any(state.error for state in analysis.searches):
             # Verifying globally would ask the same failing question again.
-            analysis.maximal_sets = _fallback_sets(combined, log, analysis)
+            analysis.maximal_sets = fallback()
         else:
             global_state = find_maximal_good_sets(
                 [c.id for c in changes],
                 evaluate,
-                known_conflicts=analysis.conflicts,
+                # Batching can part the two sides of a textual conflict.
+                known_conflicts=_dedupe_conflicts(analysis.conflicts + known_conflicts),
                 depends_on=analysis.stacks,
                 weight=lambda cid: weights.get(cid, 1.0),
-                max_evaluations=max_evaluations,
-                max_seconds=max_seconds,
+                **budgets(),
                 max_sets=max_sets,
                 suspects=suspects_from_failure,
                 narrow=narrow_failure,
@@ -855,9 +930,7 @@ def analyze(
             analysis.conflicts = _dedupe_conflicts(
                 analysis.conflicts + global_state.conflicts
             )
-            analysis.maximal_sets = global_state.maximal_good_sets or _fallback_sets(
-                combined, log, analysis
-            )
+            analysis.maximal_sets = global_state.maximal_good_sets or fallback()
 
     for state in analysis.searches:
         for flake in state.suspected_flakes:
@@ -873,7 +946,7 @@ def analyze(
             )
     if forge_passed and not analysis.aborted:
         _run_vouched(analysis, log, recording_oracle, forge_passed)
-    _mark_unverified(analysis, log, trusted=component_local)
+    _mark_unverified(analysis, log, trusted=component_local and not split)
     if analysis.narrowed_evaluations:
         analysis.notes.append(
             f"Narrowing: {analysis.narrowed_evaluations} runs this run checked only "
