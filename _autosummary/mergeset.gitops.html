@@ -115,6 +115,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.gitops.SequenceMerge.order"><code class="docutils literal notranslate"><span class="pre">SequenceMerge.order</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#mergeset.gitops.TEMP_ROOT_PREFIX"><code class="docutils literal notranslate"><span class="pre">TEMP_ROOT_PREFIX</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.gitops.changed_files"><code class="docutils literal notranslate"><span class="pre">changed_files()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.gitops.changed_paths_status"><code class="docutils literal notranslate"><span class="pre">changed_paths_status()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.gitops.check_git_capability"><code class="docutils literal notranslate"><span class="pre">check_git_capability()</span></code></a></li>
@@ -127,6 +128,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.gitops.merged_worktree"><code class="docutils literal notranslate"><span class="pre">merged_worktree()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.gitops.pairwise_textual_conflicts"><code class="docutils literal notranslate"><span class="pre">pairwise_textual_conflicts()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.gitops.persistent_worktree"><code class="docutils literal notranslate"><span class="pre">persistent_worktree()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.gitops.remove_if_empty"><code class="docutils literal notranslate"><span class="pre">remove_if_empty()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.gitops.resolve"><code class="docutils literal notranslate"><span class="pre">resolve()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.gitops.singleton_textual_conflicts"><code class="docutils literal notranslate"><span class="pre">singleton_textual_conflicts()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.gitops.textual_conflict"><code class="docutils literal notranslate"><span class="pre">textual_conflict()</span></code></a></li>
@@ -187,6 +189,9 @@ throwaway worktree so a test suite can run on it.</p></li>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.gitops.MIN_GIT_VERSION" title="mergeset.gitops.MIN_GIT_VERSION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_GIT_VERSION</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">merge-tree</span> <span class="pre">--write-tree</span></code> needs this; it is also when <code class="docutils literal notranslate"><span class="pre">--merge-base</span></code> landed.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.gitops.TEMP_ROOT_PREFIX" title="mergeset.gitops.TEMP_ROOT_PREFIX"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TEMP_ROOT_PREFIX</span></code></a></p></td>
+<td><p>Prefix of the temporary folder made to hold one worktree.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -230,13 +235,16 @@ throwaway worktree so a test suite can run on it.</p></li>
 <tr class="row-even"><td><p><a class="reference internal" href="#mergeset.gitops.persistent_worktree" title="mergeset.gitops.persistent_worktree"><code class="xref py py-obj docutils literal notranslate"><span class="pre">persistent_worktree</span></code></a>(repo, base, path)</p></td>
 <td><p>Create (once) a worktree meant to be reused across many evaluations.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.gitops.resolve" title="mergeset.gitops.resolve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve</span></code></a>(repo, rev)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.gitops.remove_if_empty" title="mergeset.gitops.remove_if_empty"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remove_if_empty</span></code></a>(folder)</p></td>
+<td><p>Remove <code class="docutils literal notranslate"><span class="pre">folder</span></code> if nothing is in it; leave it alone otherwise.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.gitops.resolve" title="mergeset.gitops.resolve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve</span></code></a>(repo, rev)</p></td>
 <td><p>Full sha of <code class="docutils literal notranslate"><span class="pre">rev</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.gitops.singleton_textual_conflicts" title="mergeset.gitops.singleton_textual_conflicts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">singleton_textual_conflicts</span></code></a>(repo, base, heads)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.gitops.singleton_textual_conflicts" title="mergeset.gitops.singleton_textual_conflicts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">singleton_textual_conflicts</span></code></a>(repo, base, heads)</p></td>
 <td><p>Yield <code class="docutils literal notranslate"><span class="pre">(id,</span> <span class="pre">files)</span></code> for every change that will not even merge onto base.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.gitops.textual_conflict" title="mergeset.gitops.textual_conflict"><code class="xref py py-obj docutils literal notranslate"><span class="pre">textual_conflict</span></code></a>(repo, base, head_a, head_b)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.gitops.textual_conflict" title="mergeset.gitops.textual_conflict"><code class="xref py py-obj docutils literal notranslate"><span class="pre">textual_conflict</span></code></a>(repo, base, head_a, head_b)</p></td>
 <td><p>Conflicting files if merging both heads onto <code class="docutils literal notranslate"><span class="pre">base</span></code> clashes textually.</p></td>
 </tr>
 </tbody>
@@ -295,6 +303,12 @@ throwaway worktree so a test suite can run on it.</p></li>
 <dd><p>The changes merged so far; the last one is the one that conflicted.</p>
 </dd></dl>
 
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.gitops.TEMP_ROOT_PREFIX">
+<span class="sig-prename descclassname"><span class="pre">mergeset.gitops.</span></span><span class="sig-name descname"><span class="pre">TEMP_ROOT_PREFIX</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'mergeset-'</span></span><a class="headerlink" href="#mergeset.gitops.TEMP_ROOT_PREFIX" title="Link to this definition">#</a></dt>
+<dd><p>Prefix of the temporary folder made to hold one worktree.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -478,6 +492,17 @@ directory. Returns <code class="docutils literal notranslate"><span class="pre">
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="mergeset.gitops.remove_if_empty">
+<span class="sig-prename descclassname"><span class="pre">mergeset.gitops.</span></span><span class="sig-name descname"><span class="pre">remove_if_empty</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/gitops.html#remove_if_empty"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.gitops.remove_if_empty" title="Link to this definition">#</a></dt>
+<dd><p>Remove <code class="docutils literal notranslate"><span class="pre">folder</span></code> if nothing is in it; leave it alone otherwise.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="mergeset.gitops.resolve">
 <span class="sig-prename descclassname"><span class="pre">mergeset.gitops.</span></span><span class="sig-name descname"><span class="pre">resolve</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rev</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/gitops.html#resolve"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.gitops.resolve" title="Link to this definition">#</a></dt>
 <dd><p>Full sha of <code class="docutils literal notranslate"><span class="pre">rev</span></code>.</p>
@@ -569,7 +594,7 @@ whether B then conflicts with <em>that</em>.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=dea2dbc4"></script>
+      <script src="../_static/documentation_options.js?v=7ada5fdd"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -1,4 +1,4 @@
-> built 2026-12-08 12:01 UTC from a40bf71 (main) · mergeset 0.0.62. Details: build_info.json
+> built 2026-12-08 12:21 UTC from 215ad1b (main) · mergeset 0.0.63. Details: build_info.json
 
 # index.html.md
 
@@ -2803,6 +2803,7 @@ Two very different costs live here, and keeping them apart is the point:
 
 | [`MIN_GIT_VERSION`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.MIN_GIT_VERSION)   | `git merge-tree --write-tree` needs this; it is also when `--merge-base` landed.   |
 |--------------------------------------------------------------------|------------------------------------------------------------------------------------|
+| [`TEMP_ROOT_PREFIX`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.TEMP_ROOT_PREFIX)  | Prefix of the temporary folder made to hold one worktree.                          |
 
 ### Functions
 
@@ -2819,6 +2820,7 @@ Two very different costs live here, and keeping them apart is the point:
 | [`merged_worktree`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.merged_worktree)(repo, base, heads, \*[, ...])    | Materialize `base` plus every head in a worktree, ready for validation.  |
 | [`pairwise_textual_conflicts`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.pairwise_textual_conflicts)(repo, base, heads)    | Yield `(id_a, id_b, files)` for every pair that conflicts textually.     |
 | [`persistent_worktree`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.persistent_worktree)(repo, base, path)            | Create (once) a worktree meant to be reused across many evaluations.     |
+| [`remove_if_empty`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.remove_if_empty)(folder)                          | Remove `folder` if nothing is in it; leave it alone otherwise.           |
 | [`resolve`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.resolve)(repo, rev)                               | Full sha of `rev`.                                                       |
 | [`singleton_textual_conflicts`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.singleton_textual_conflicts)(repo, base, heads)   | Yield `(id, files)` for every change that will not even merge onto base. |
 | [`textual_conflict`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.textual_conflict)(repo, base, head_a, head_b)     | Conflicting files if merging both heads onto `base` clashes textually.   |
@@ -2856,6 +2858,10 @@ Commit holding base + every merged head, when the whole sequence was clean.
 #### order *: [Sequence](https://docs.python.org/3/library/typing.html#typing.Sequence)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= ()*
 
 The changes merged so far; the last one is the one that conflicted.
+
+### mergeset.gitops.TEMP_ROOT_PREFIX *= 'mergeset-'*
+
+Prefix of the temporary folder made to hold one worktree.
 
 ### mergeset.gitops.changed_files(repo, base, head)
 
@@ -2998,6 +3004,13 @@ directory. Returns `path`.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### mergeset.gitops.remove_if_empty(folder)
+
+Remove `folder` if nothing is in it; leave it alone otherwise.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### mergeset.gitops.resolve(repo, rev)
 
@@ -9056,18 +9069,18 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-08 12:01 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/a40bf710fd714d4c0718463fa5e94125ca41f4a2"><code>a40bf71</code></a> on branch <code>main</code>, for **mergeset 0.0.62** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 12:21 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/215ad1b81122265c9f2c0e12be57b56f2d4ec757"><code>215ad1b</code></a> on branch <code>main</code>, for **mergeset 0.0.63** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.62) is behind the latest release on PyPI (0.0.63): `pip install mergeset` gives newer code than these docs describe.
+- The documented version (0.0.63) is behind the latest release on PyPI (0.0.64): `pip install mergeset` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/a40bf710fd714d4c0718463fa5e94125ca41f4a2"><code>a40bf710fd714d4c0718463fa5e94125ca41f4a2</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/215ad1b81122265c9f2c0e12be57b56f2d4ec757"><code>215ad1b81122265c9f2c0e12be57b56f2d4ec757</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -9078,9 +9091,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48054946426">48054946426</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48058283925">48058283925</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>a40bf710fd714d4c0718463fa5e94125ca41f4a2</code> (in the history of the built commit) |
+| Event commit | <code>215ad1b81122265c9f2c0e12be57b56f2d4ec757</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -9105,13 +9118,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.63/">0.0.63</a>, newer than the documented version (0.0.62).
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.64/">0.0.64</a>, newer than the documented version (0.0.63).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout a40bf710fd714d4c0718463fa5e94125ca41f4a2
+git checkout 215ad1b81122265c9f2c0e12be57b56f2d4ec757
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

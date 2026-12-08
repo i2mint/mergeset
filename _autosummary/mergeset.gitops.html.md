@@ -15,6 +15,7 @@ Two very different costs live here, and keeping them apart is the point:
 
 | [`MIN_GIT_VERSION`](#mergeset.gitops.MIN_GIT_VERSION)   | `git merge-tree --write-tree` needs this; it is also when `--merge-base` landed.   |
 |--------------------------------------------------------------------|------------------------------------------------------------------------------------|
+| [`TEMP_ROOT_PREFIX`](#mergeset.gitops.TEMP_ROOT_PREFIX)  | Prefix of the temporary folder made to hold one worktree.                          |
 
 ### Functions
 
@@ -31,6 +32,7 @@ Two very different costs live here, and keeping them apart is the point:
 | [`merged_worktree`](#mergeset.gitops.merged_worktree)(repo, base, heads, \*[, ...])    | Materialize `base` plus every head in a worktree, ready for validation.  |
 | [`pairwise_textual_conflicts`](#mergeset.gitops.pairwise_textual_conflicts)(repo, base, heads)    | Yield `(id_a, id_b, files)` for every pair that conflicts textually.     |
 | [`persistent_worktree`](#mergeset.gitops.persistent_worktree)(repo, base, path)            | Create (once) a worktree meant to be reused across many evaluations.     |
+| [`remove_if_empty`](#mergeset.gitops.remove_if_empty)(folder)                          | Remove `folder` if nothing is in it; leave it alone otherwise.           |
 | [`resolve`](#mergeset.gitops.resolve)(repo, rev)                               | Full sha of `rev`.                                                       |
 | [`singleton_textual_conflicts`](#mergeset.gitops.singleton_textual_conflicts)(repo, base, heads)   | Yield `(id, files)` for every change that will not even merge onto base. |
 | [`textual_conflict`](#mergeset.gitops.textual_conflict)(repo, base, head_a, head_b)     | Conflicting files if merging both heads onto `base` clashes textually.   |
@@ -68,6 +70,10 @@ Commit holding base + every merged head, when the whole sequence was clean.
 #### order *: [Sequence](https://docs.python.org/3/library/typing.html#typing.Sequence)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= ()*
 
 The changes merged so far; the last one is the one that conflicted.
+
+### mergeset.gitops.TEMP_ROOT_PREFIX *= 'mergeset-'*
+
+Prefix of the temporary folder made to hold one worktree.
 
 ### mergeset.gitops.changed_files(repo, base, head)
 
@@ -210,6 +216,13 @@ directory. Returns `path`.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### mergeset.gitops.remove_if_empty(folder)
+
+Remove `folder` if nothing is in it; leave it alone otherwise.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### mergeset.gitops.resolve(repo, rev)
 

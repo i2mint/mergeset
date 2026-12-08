@@ -9,6 +9,7 @@ mergeset.gitops
    .. autosummary::
    
       MIN_GIT_VERSION
+      TEMP_ROOT_PREFIX
    
    .. rubric:: Functions
 
@@ -26,6 +27,7 @@ mergeset.gitops
       merged_worktree
       pairwise_textual_conflicts
       persistent_worktree
+      remove_if_empty
       resolve
       singleton_textual_conflicts
       textual_conflict
