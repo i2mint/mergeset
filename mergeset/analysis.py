@@ -619,7 +619,16 @@ def analyze(
             # agree, and say so when they do not.
             own_base = c.meta.get("base_ref")
             same_base = own_base is None or base.endswith(own_base)
-            if c.meta.get("ci") == "failure" and same_base:
+            if (
+                c.meta.get("ci") == "failure"
+                and same_base
+                and c.meta.get("ci_from_code") is False
+            ):
+                analysis.notes.append(
+                    f"{c.id}'s CI is red, but no failed step is a test, build, "
+                    "lint or typecheck one, so it is not held against the change."
+                )
+            elif c.meta.get("ci") == "failure" and same_base:
                 known_conflicts.append(frozenset({c.id}))
                 analysis.notes.append(
                     f"{c.id} is excluded for free: its own CI is red against "
