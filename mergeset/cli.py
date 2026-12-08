@@ -468,6 +468,7 @@ def branches(
     quiet: bool = False,
     max_batch: Optional[str] = None,
     failure_rate: Optional[float] = None,
+    no_oracle_delta: bool = False,
 ) -> str:
     """Find maximal mergeable sets among the given branches.
 
@@ -569,6 +570,9 @@ def branches(
             rate. Default: no split.
         failure_rate: With --max-batch auto, how often one change breaks the
             integration (0 to 1). Default: what the evaluation log measured.
+        no_oracle_delta: Judge every set with one test suite: do not treat the
+            tests a change adds, edits or removes as part of it, so no base
+            version of rewritten tests is run beside it.
     """
     changes = list(branch_changes(repo, branch, base=base))
     return _run(
@@ -606,6 +610,7 @@ def branches(
         quiet=quiet,
         max_batch=max_batch,
         failure_rate=failure_rate,
+        no_oracle_delta=no_oracle_delta,
         title=f"mergeset — branches on {base}",
     )
 
@@ -652,6 +657,7 @@ def prs(
     green_check: list = None,
     max_batch: Optional[str] = None,
     failure_rate: Optional[float] = None,
+    no_oracle_delta: bool = False,
 ) -> str:
     """Find maximal mergeable sets among a repository's open pull requests.
 
@@ -712,6 +718,9 @@ def prs(
             rate. Default: no split.
         failure_rate: With --max-batch auto, how often one change breaks the
             integration (0 to 1). Default: what the evaluation log measured.
+        no_oracle_delta: Judge every set with one test suite: do not treat the
+            tests a change adds, edits or removes as part of it, so no base
+            version of rewritten tests is run beside it.
     """
     from datetime import datetime, timedelta, timezone
 
@@ -766,6 +775,7 @@ def prs(
         quiet=quiet,
         max_batch=max_batch,
         failure_rate=failure_rate,
+        no_oracle_delta=no_oracle_delta,
         trust_green_ci=tuple(green_check) if green_check else trust_green_ci,
         title=f"mergeset — {repo_spec} PRs",
     )
@@ -820,6 +830,7 @@ def _run(
     trust_green_ci=False,
     max_batch=None,
     failure_rate=None,
+    no_oracle_delta=False,
 ) -> str:
     if resolver not in ("none", "claude"):
         return f"Unknown resolver {resolver!r}; expected 'none' or 'claude'."
@@ -974,6 +985,7 @@ def _run(
             decompose=not no_decompose,
             batch_size=_batch_size(max_batch),
             failure_rate=failure_rate,
+            **({"oracle_classifier": None} if no_oracle_delta else {}),
             max_evaluations=max_evaluations,
             max_seconds=max_seconds,
             max_sets=max_sets,
@@ -1030,6 +1042,8 @@ def _integration_branches(analysis) -> list:
     out = []
     for plan in analysis.merge_plan():
         name = f"integration/{date.today().isoformat()}-{plan['rank']}"
+        if plan.get("oracle_weakened"):
+            name += "-oracle-weakened"  # whoever merges it should see this
         created, detail = create_integration_branch(
             analysis.repo,
             name,
