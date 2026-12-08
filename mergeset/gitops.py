@@ -365,7 +365,8 @@ def merged_worktree(
         yield reuse, outcome
         return
 
-    root = root or tempfile.mkdtemp(prefix="mergeset-")
+    made_root = not root
+    root = root or tempfile.mkdtemp(prefix=TEMP_ROOT_PREFIX)
     os.makedirs(root, exist_ok=True)
     path = tempfile.mkdtemp(prefix="wt-", dir=root)
     os.rmdir(path)  # `git worktree add` wants to create it
@@ -389,6 +390,20 @@ def merged_worktree(
         if added and not keep:
             git(repo, "worktree", "remove", "--force", path)
             git(repo, "worktree", "prune")
+        if made_root and not (added and keep):
+            remove_if_empty(root)
+
+
+#: Prefix of the temporary folder made to hold one worktree.
+TEMP_ROOT_PREFIX = "mergeset-"
+
+
+def remove_if_empty(folder: str) -> None:
+    """Remove ``folder`` if nothing is in it; leave it alone otherwise."""
+    try:
+        os.rmdir(folder)
+    except OSError:
+        pass
 
 
 def persistent_worktree(repo: str, base: str, path: str) -> str:
