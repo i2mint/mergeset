@@ -722,8 +722,12 @@ def analyze(
     )
     ran: set = set()  # the sets this run really evaluated
 
-    given_evaluations, given_seconds = max_evaluations, max_seconds  # whole run
+    # the whole run's budget, before earlier steps take their share out of it
+    given_evaluations, given_seconds = max_evaluations, max_seconds
+    began, runs = time.time(), []
+
     def recording_oracle(subset):
+        runs.append(subset)  # repeats (a confirming run) count too
         ran.add(frozenset(subset))
         return oracle(subset)
 
@@ -1014,8 +1018,8 @@ def analyze(
             recording_oracle,
             forge_passed,
             may_run=lambda: (
-                (given_evaluations is None or len(ran) < given_evaluations)
-                and (given_seconds is None or time.time() - started < given_seconds)
+                (given_evaluations is None or len(runs) < given_evaluations)
+                and (given_seconds is None or time.time() - began < given_seconds)
             ),
         )
     _mark_unverified(
@@ -1571,7 +1575,7 @@ def _run_vouched(
         """``subset`` less ``bad`` and whatever is stacked on them."""
         gone = set(bad)
         while True:
-            more = {c for c in subset - gone if gone & set(analysis.stacks.get(c, ()))}
+            more = {c for c in subset - gone if analysis.stacks.get(c) in gone}
             if not more:
                 return frozenset(subset - gone)
             gone |= more
