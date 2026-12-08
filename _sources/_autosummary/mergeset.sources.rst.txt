@@ -9,6 +9,9 @@ mergeset.sources
    .. autosummary::
    
       PR_FIELDS
+      CODE_STEP
+      NOT_CODE_STEP
+      STEPS_TIMEOUT
    
    .. rubric:: Functions
 
@@ -18,8 +21,10 @@ mergeset.sources
       check_gh_capability
       commit_changes
       detect_stacks
+      fetch_failed_steps
       fetch_pull_requests
       local_branch_names
       pr_changes
+      red_is_from_code
       size_weight
    

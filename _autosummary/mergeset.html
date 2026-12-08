@@ -303,6 +303,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.detect_stacks"><code class="docutils literal notranslate"><span class="pre">detect_stacks()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.evaluation_lines"><code class="docutils literal notranslate"><span class="pre">evaluation_lines()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.evaluation_log_path"><code class="docutils literal notranslate"><span class="pre">evaluation_log_path()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.fetch_failed_steps"><code class="docutils literal notranslate"><span class="pre">fetch_failed_steps()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.fetch_pull_requests"><code class="docutils literal notranslate"><span class="pre">fetch_pull_requests()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.file_fingerprint"><code class="docutils literal notranslate"><span class="pre">file_fingerprint()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.find_maximal_good_sets"><code class="docutils literal notranslate"><span class="pre">find_maximal_good_sets()</span></code></a></li>
@@ -456,145 +457,148 @@ changes.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#mergeset.fetch_pull_requests" title="mergeset.fetch_pull_requests"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fetch_pull_requests</span></code></a>(repo_spec, *[, author, ...])</p></td>
 <td><p>Raw <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">list</span></code> records for <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code> (<code class="docutils literal notranslate"><span class="pre">owner/name</span></code>).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.local_branch_names" title="mergeset.local_branch_names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">local_branch_names</span></code></a>(repo, *[, pattern, exclude])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.fetch_failed_steps" title="mergeset.fetch_failed_steps"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fetch_failed_steps</span></code></a>(checks, *[, timeout])</p></td>
+<td><p>Names of the failed steps behind a PR's failed checks, read with <code class="docutils literal notranslate"><span class="pre">gh</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.local_branch_names" title="mergeset.local_branch_names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">local_branch_names</span></code></a>(repo, *[, pattern, exclude])</p></td>
 <td><p>Local branch names, optionally filtered by a glob <code class="docutils literal notranslate"><span class="pre">pattern</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.detect_stacks" title="mergeset.detect_stacks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">detect_stacks</span></code></a>(changes)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.detect_stacks" title="mergeset.detect_stacks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">detect_stacks</span></code></a>(changes)</p></td>
 <td><p>Map change id -&gt; the change id it is stacked on, for PR stacks.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.pytest_validation" title="mergeset.pytest_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pytest_validation</span></code></a>(*[, args, timeout, env, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.pytest_validation" title="mergeset.pytest_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pytest_validation</span></code></a>(*[, args, timeout, env, ...])</p></td>
 <td><p>A validator that runs the project's pytest suite, fail-fast by default.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.command_validation" title="mergeset.command_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">command_validation</span></code></a>(command, *[, timeout, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.command_validation" title="mergeset.command_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">command_validation</span></code></a>(command, *[, timeout, ...])</p></td>
 <td><p>A validator that runs an arbitrary shell command in the merged worktree.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.act_validation" title="mergeset.act_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">act_validation</span></code></a>(*[, job, timeout, env, inputs])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.act_validation" title="mergeset.act_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">act_validation</span></code></a>(*[, job, timeout, env, inputs])</p></td>
 <td><p>A validator that runs the repository's GitHub Actions locally with <code class="docutils literal notranslate"><span class="pre">act</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.callable_validation" title="mergeset.callable_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">callable_validation</span></code></a>(func)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.callable_validation" title="mergeset.callable_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">callable_validation</span></code></a>(func)</p></td>
 <td><p>Adapt a plain user callable into a validator.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.merge_only_validation" title="mergeset.merge_only_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merge_only_validation</span></code></a>()</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.merge_only_validation" title="mergeset.merge_only_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merge_only_validation</span></code></a>()</p></td>
 <td><p>A validator that accepts anything that merged cleanly.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.flake_tolerant" title="mergeset.flake_tolerant"><code class="xref py py-obj docutils literal notranslate"><span class="pre">flake_tolerant</span></code></a>(validate, *[, retries])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.flake_tolerant" title="mergeset.flake_tolerant"><code class="xref py py-obj docutils literal notranslate"><span class="pre">flake_tolerant</span></code></a>(validate, *[, retries])</p></td>
 <td><p>Re-run a failing validation <code class="docutils literal notranslate"><span class="pre">retries</span></code> times before believing it.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.narrowed_validation" title="mergeset.narrowed_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">narrowed_validation</span></code></a>(validate, outcome)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.narrowed_validation" title="mergeset.narrowed_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">narrowed_validation</span></code></a>(validate, outcome)</p></td>
 <td><p>The cheapest check that reproduces the failure in <code class="docutils literal notranslate"><span class="pre">outcome</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.staged_validation" title="mergeset.staged_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">staged_validation</span></code></a>(stages, *[, env, inputs])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.staged_validation" title="mergeset.staged_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">staged_validation</span></code></a>(stages, *[, env, inputs])</p></td>
 <td><p>Run an ordered list of <a class="reference internal" href="#mergeset.ValidationStage" title="mergeset.ValidationStage"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValidationStage</span></code></a> steps, reporting which one failed.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.js_validation" title="mergeset.js_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">js_validation</span></code></a>(*[, install, build, test, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.js_validation" title="mergeset.js_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">js_validation</span></code></a>(*[, install, build, test, ...])</p></td>
 <td><p>A staged validator shaped like a JavaScript project.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.file_fingerprint" title="mergeset.file_fingerprint"><code class="xref py py-obj docutils literal notranslate"><span class="pre">file_fingerprint</span></code></a>(*paths)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.file_fingerprint" title="mergeset.file_fingerprint"><code class="xref py py-obj docutils literal notranslate"><span class="pre">file_fingerprint</span></code></a>(*paths)</p></td>
 <td><p>A fingerprint function over the contents of the given repo-relative files.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.inputs_digest" title="mergeset.inputs_digest"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inputs_digest</span></code></a>(paths, *[, cache])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.inputs_digest" title="mergeset.inputs_digest"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inputs_digest</span></code></a>(paths, *[, cache])</p></td>
 <td><p>A digest of each path's current contents, keyed by its real path.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.tips" title="mergeset.tips"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tips</span></code></a>(subset, parents)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.tips" title="mergeset.tips"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tips</span></code></a>(subset, parents)</p></td>
 <td><p>The members of <code class="docutils literal notranslate"><span class="pre">subset</span></code> that nothing else in <code class="docutils literal notranslate"><span class="pre">subset</span></code> is stacked on.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.close_down" title="mergeset.close_down"><code class="xref py py-obj docutils literal notranslate"><span class="pre">close_down</span></code></a>(subset, parents)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.close_down" title="mergeset.close_down"><code class="xref py py-obj docutils literal notranslate"><span class="pre">close_down</span></code></a>(subset, parents)</p></td>
 <td><p>Add every ancestor, so the set becomes a valid thing to ask for.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.close_up" title="mergeset.close_up"><code class="xref py py-obj docutils literal notranslate"><span class="pre">close_up</span></code></a>(subset, parents)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.close_up" title="mergeset.close_up"><code class="xref py py-obj docutils literal notranslate"><span class="pre">close_up</span></code></a>(subset, parents)</p></td>
 <td><p>Add every descendant — what dropping these changes actually costs.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.largest_closed_subset" title="mergeset.largest_closed_subset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">largest_closed_subset</span></code></a>(subset, parents)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.largest_closed_subset" title="mergeset.largest_closed_subset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">largest_closed_subset</span></code></a>(subset, parents)</p></td>
 <td><p>Drop members whose ancestors are missing — the set you can actually merge.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.cone_weights" title="mergeset.cone_weights"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cone_weights</span></code></a>(weights, parents)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.cone_weights" title="mergeset.cone_weights"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cone_weights</span></code></a>(weights, parents)</p></td>
 <td><p>Re-weight each change by the cost of dropping its whole descendant cone.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.ancestors" title="mergeset.ancestors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ancestors</span></code></a>(change, parents)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.ancestors" title="mergeset.ancestors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ancestors</span></code></a>(change, parents)</p></td>
 <td><p>Every change <code class="docutils literal notranslate"><span class="pre">change</span></code> is stacked on, transitively.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.descendants" title="mergeset.descendants"><code class="xref py py-obj docutils literal notranslate"><span class="pre">descendants</span></code></a>(change, parents)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.descendants" title="mergeset.descendants"><code class="xref py py-obj docutils literal notranslate"><span class="pre">descendants</span></code></a>(change, parents)</p></td>
 <td><p>Every change stacked on <code class="docutils literal notranslate"><span class="pre">change</span></code>, transitively — its <em>cone</em>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.count_closed_subsets" title="mergeset.count_closed_subsets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">count_closed_subsets</span></code></a>(parents, changes)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.count_closed_subsets" title="mergeset.count_closed_subsets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">count_closed_subsets</span></code></a>(parents, changes)</p></td>
 <td><p>How many downward-closed subsets exist — the size of the real search space.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.git_oracle" title="mergeset.git_oracle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">git_oracle</span></code></a>(repo, base, changes, *[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.git_oracle" title="mergeset.git_oracle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">git_oracle</span></code></a>(repo, base, changes, *[, ...])</p></td>
 <td><p>Build the evaluator: merge the set onto <code class="docutils literal notranslate"><span class="pre">base</span></code>, then validate the tree.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.merge_order" title="mergeset.merge_order"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merge_order</span></code></a>(subset, changes)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.merge_order" title="mergeset.merge_order"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merge_order</span></code></a>(subset, changes)</p></td>
 <td><p>A deterministic merge order for a change set.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.claude_code_resolver" title="mergeset.claude_code_resolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">claude_code_resolver</span></code></a>(*[, timeout, command])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.claude_code_resolver" title="mergeset.claude_code_resolver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">claude_code_resolver</span></code></a>(*[, timeout, command])</p></td>
 <td><p>Resolve conflicts with a Claude Code subagent, under a strict policy.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.find_maximal_good_sets" title="mergeset.find_maximal_good_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find_maximal_good_sets</span></code></a>(changes, evaluate, *)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.find_maximal_good_sets" title="mergeset.find_maximal_good_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find_maximal_good_sets</span></code></a>(changes, evaluate, *)</p></td>
 <td><p>Enumerate maximal good subsets of <code class="docutils literal notranslate"><span class="pre">changes</span></code>, cheapest-dropped first.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.quickxplain" title="mergeset.quickxplain"><code class="xref py py-obj docutils literal notranslate"><span class="pre">quickxplain</span></code></a>(evaluate, candidates, *[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.quickxplain" title="mergeset.quickxplain"><code class="xref py py-obj docutils literal notranslate"><span class="pre">quickxplain</span></code></a>(evaluate, candidates, *[, ...])</p></td>
 <td><p>Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.minimal_hitting_sets" title="mergeset.minimal_hitting_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">minimal_hitting_sets</span></code></a>(conflicts, *[, weight, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.minimal_hitting_sets" title="mergeset.minimal_hitting_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">minimal_hitting_sets</span></code></a>(conflicts, *[, weight, ...])</p></td>
 <td><p>Yield minimal hitting sets of <code class="docutils literal notranslate"><span class="pre">conflicts</span></code>, cheapest total weight first.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.independent_components" title="mergeset.independent_components"><code class="xref py py-obj docutils literal notranslate"><span class="pre">independent_components</span></code></a>(changes, files_of)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.independent_components" title="mergeset.independent_components"><code class="xref py py-obj docutils literal notranslate"><span class="pre">independent_components</span></code></a>(changes, files_of)</p></td>
 <td><p>Split changes into groups that cannot possibly interact via files.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.combine_components" title="mergeset.combine_components"><code class="xref py py-obj docutils literal notranslate"><span class="pre">combine_components</span></code></a>(per_component)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.combine_components" title="mergeset.combine_components"><code class="xref py py-obj docutils literal notranslate"><span class="pre">combine_components</span></code></a>(per_component)</p></td>
 <td><p>Cartesian-combine per-component maximal sets into global ones.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.textual_conflict" title="mergeset.textual_conflict"><code class="xref py py-obj docutils literal notranslate"><span class="pre">textual_conflict</span></code></a>(repo, base, head_a, head_b)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.textual_conflict" title="mergeset.textual_conflict"><code class="xref py py-obj docutils literal notranslate"><span class="pre">textual_conflict</span></code></a>(repo, base, head_a, head_b)</p></td>
 <td><p>Conflicting files if merging both heads onto <code class="docutils literal notranslate"><span class="pre">base</span></code> clashes textually.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.pairwise_textual_conflicts" title="mergeset.pairwise_textual_conflicts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pairwise_textual_conflicts</span></code></a>(repo, base, heads)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.pairwise_textual_conflicts" title="mergeset.pairwise_textual_conflicts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pairwise_textual_conflicts</span></code></a>(repo, base, heads)</p></td>
 <td><p>Yield <code class="docutils literal notranslate"><span class="pre">(id_a,</span> <span class="pre">id_b,</span> <span class="pre">files)</span></code> for every pair that conflicts textually.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.singleton_textual_conflicts" title="mergeset.singleton_textual_conflicts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">singleton_textual_conflicts</span></code></a>(repo, base, heads)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.singleton_textual_conflicts" title="mergeset.singleton_textual_conflicts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">singleton_textual_conflicts</span></code></a>(repo, base, heads)</p></td>
 <td><p>Yield <code class="docutils literal notranslate"><span class="pre">(id,</span> <span class="pre">files)</span></code> for every change that will not even merge onto base.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.changed_files" title="mergeset.changed_files"><code class="xref py py-obj docutils literal notranslate"><span class="pre">changed_files</span></code></a>(repo, base, head)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.changed_files" title="mergeset.changed_files"><code class="xref py py-obj docutils literal notranslate"><span class="pre">changed_files</span></code></a>(repo, base, head)</p></td>
 <td><p>Files a change touches, as <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">diff</span> <span class="pre">--name-only</span> <span class="pre">base...head</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.merge_sequence" title="mergeset.merge_sequence"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merge_sequence</span></code></a>(repo, base, heads)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.merge_sequence" title="mergeset.merge_sequence"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merge_sequence</span></code></a>(repo, base, heads)</p></td>
 <td><p>Merge every head onto <code class="docutils literal notranslate"><span class="pre">base</span></code>, one at a time, without any worktree.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.merged_worktree" title="mergeset.merged_worktree"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merged_worktree</span></code></a>(repo, base, heads, *[, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.merged_worktree" title="mergeset.merged_worktree"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merged_worktree</span></code></a>(repo, base, heads, *[, ...])</p></td>
 <td><p>Materialize <code class="docutils literal notranslate"><span class="pre">base</span></code> plus every head in a worktree, ready for validation.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.persistent_worktree" title="mergeset.persistent_worktree"><code class="xref py py-obj docutils literal notranslate"><span class="pre">persistent_worktree</span></code></a>(repo, base, path)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.persistent_worktree" title="mergeset.persistent_worktree"><code class="xref py py-obj docutils literal notranslate"><span class="pre">persistent_worktree</span></code></a>(repo, base, path)</p></td>
 <td><p>Create (once) a worktree meant to be reused across many evaluations.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.create_integration_branch" title="mergeset.create_integration_branch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">create_integration_branch</span></code></a>(repo, name, base, ...)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.create_integration_branch" title="mergeset.create_integration_branch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">create_integration_branch</span></code></a>(repo, name, base, ...)</p></td>
 <td><p>Create a local branch holding <code class="docutils literal notranslate"><span class="pre">base</span></code> + all heads, for manual testing.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.markdown_report" title="mergeset.markdown_report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">markdown_report</span></code></a>(analysis, *[, title])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.markdown_report" title="mergeset.markdown_report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">markdown_report</span></code></a>(analysis, *[, title])</p></td>
 <td><p>Render the analysis as Markdown.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.html_report" title="mergeset.html_report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">html_report</span></code></a>(analysis, *[, title])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.html_report" title="mergeset.html_report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">html_report</span></code></a>(analysis, *[, title])</p></td>
 <td><p>Render the analysis as one self-contained HTML file.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.artifact_store" title="mergeset.artifact_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">artifact_store</span></code></a>(kind, *[, rootdir, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.artifact_store" title="mergeset.artifact_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">artifact_store</span></code></a>(kind, *[, rootdir, ...])</p></td>
 <td><p>A store for one kind of artifact — <code class="docutils literal notranslate"><span class="pre">str</span></code> values, or <code class="docutils literal notranslate"><span class="pre">bytes</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.artifact_mall" title="mergeset.artifact_mall"><code class="xref py py-obj docutils literal notranslate"><span class="pre">artifact_mall</span></code></a>(*[, rootdir, store_factory, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.artifact_mall" title="mergeset.artifact_mall"><code class="xref py py-obj docutils literal notranslate"><span class="pre">artifact_mall</span></code></a>(*[, rootdir, store_factory, ...])</p></td>
 <td><p>All the artifact stores, keyed by kind — a <em>mall</em>, in <code class="docutils literal notranslate"><span class="pre">dol</span></code> terms.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.artifact_path" title="mergeset.artifact_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">artifact_path</span></code></a>(kind[, key, rootdir, app_name])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.artifact_path" title="mergeset.artifact_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">artifact_path</span></code></a>(kind[, key, rootdir, app_name])</p></td>
 <td><p>Filesystem path for <code class="docutils literal notranslate"><span class="pre">kind</span></code>/<code class="docutils literal notranslate"><span class="pre">key</span></code> under the <em>local</em> artifact root.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.app_data_rootdir" title="mergeset.app_data_rootdir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">app_data_rootdir</span></code></a>(*[, app_name, envvar])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.app_data_rootdir" title="mergeset.app_data_rootdir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">app_data_rootdir</span></code></a>(*[, app_name, envvar])</p></td>
 <td><p>The artifact root for <code class="docutils literal notranslate"><span class="pre">app_name</span></code>, honouring <code class="docutils literal notranslate"><span class="pre">$MERGESET_DATA_DIR</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.evaluation_log_path" title="mergeset.evaluation_log_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluation_log_path</span></code></a>(repo, *[, rootdir, app_name])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.evaluation_log_path" title="mergeset.evaluation_log_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluation_log_path</span></code></a>(repo, *[, rootdir, app_name])</p></td>
 <td><p>Default evaluation-log path for <code class="docutils literal notranslate"><span class="pre">repo</span></code> — in the artifact store.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.evaluation_lines" title="mergeset.evaluation_lines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluation_lines</span></code></a>(repo, *[, store, rootdir, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.evaluation_lines" title="mergeset.evaluation_lines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluation_lines</span></code></a>(repo, *[, store, rootdir, ...])</p></td>
 <td><p>The append-only lines object backing this repo's evaluation log.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.run_key" title="mergeset.run_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_key</span></code></a>(repo, *[, at])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.run_key" title="mergeset.run_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_key</span></code></a>(repo, *[, at])</p></td>
 <td><p>A key naming one run of one repository: <code class="docutils literal notranslate"><span class="pre">&lt;repo-slug&gt;/&lt;timestamp&gt;</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.slash_separated_keys" title="mergeset.slash_separated_keys"><code class="xref py py-obj docutils literal notranslate"><span class="pre">slash_separated_keys</span></code></a>(store, *[, sep])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.slash_separated_keys" title="mergeset.slash_separated_keys"><code class="xref py py-obj docutils literal notranslate"><span class="pre">slash_separated_keys</span></code></a>(store, *[, sep])</p></td>
 <td><p>Make <code class="docutils literal notranslate"><span class="pre">/</span></code> the key separator whatever the platform's is.</p></td>
 </tr>
 </tbody>
@@ -3089,6 +3093,19 @@ directory rather than collapsing every project into one <code class="docutils li
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="mergeset.fetch_failed_steps">
+<span class="sig-prename descclassname"><span class="pre">mergeset.</span></span><span class="sig-name descname"><span class="pre">fetch_failed_steps</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">checks</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/sources.html#fetch_failed_steps"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.fetch_failed_steps" title="Link to this definition">#</a></dt>
+<dd><p>Names of the failed steps behind a PR’s failed checks, read with <code class="docutils literal notranslate"><span class="pre">gh</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">None</span></code> when they cannot be told: a check that is not a GitHub Actions job,
+or a job <code class="docutils literal notranslate"><span class="pre">gh</span></code> cannot read. Steps found before that still count.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="mergeset.fetch_pull_requests">
 <span class="sig-prename descclassname"><span class="pre">mergeset.</span></span><span class="sig-name descname"><span class="pre">fetch_pull_requests</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo_spec</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">author</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'open'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">100</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">extra_args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/sources.html#fetch_pull_requests"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.fetch_pull_requests" title="Link to this definition">#</a></dt>
 <dd><p>Raw <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">list</span></code> records for <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code> (<code class="docutils literal notranslate"><span class="pre">owner/name</span></code>).</p>
@@ -3578,7 +3595,7 @@ directory. Returns <code class="docutils literal notranslate"><span class="pre">
 
 <dl class="py function">
 <dt class="sig sig-object py" id="mergeset.pr_changes">
-<span class="sig-prename descclassname"><span class="pre">mergeset.</span></span><span class="sig-name descname"><span class="pre">pr_changes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pull_requests</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ref_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/sources.html#pr_changes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.pr_changes" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">mergeset.</span></span><span class="sig-name descname"><span class="pre">pr_changes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pull_requests</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ref_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">failed_steps</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/sources.html#pr_changes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.pr_changes" title="Link to this definition">#</a></dt>
 <dd><p>Turn <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">list</span></code> records into changes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -3587,6 +3604,10 @@ directory. Returns <code class="docutils literal notranslate"><span class="pre">
 <li><p><strong>pull_requests</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span>) – Records as produced by <a class="reference internal" href="#mergeset.fetch_pull_requests" title="mergeset.fetch_pull_requests"><code class="xref py py-func docutils literal notranslate"><span class="pre">fetch_pull_requests()</span></code></a>.</p></li>
 <li><p><strong>base</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – Override base for every change. Default: each PR’s own base ref,
 which is what makes stacked PRs visible rather than silently wrong.</p></li>
+<li><p><strong>failed_steps</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]]]</span>) – <code class="docutils literal notranslate"><span class="pre">checks</span> <span class="pre">-&gt;</span> <span class="pre">names</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">failed</span> <span class="pre">steps</span></code> (or <code class="docutils literal notranslate"><span class="pre">None</span></code>),
+asked only about a red PR: <a class="reference internal" href="#mergeset.fetch_failed_steps" title="mergeset.fetch_failed_steps"><code class="xref py py-func docutils literal notranslate"><span class="pre">fetch_failed_steps()</span></code></a>. The result
+decides <code class="docutils literal notranslate"><span class="pre">meta['ci_from_code']</span></code>; without it every red is taken to
+be the code’s.</p></li>
 <li><p><strong>ref_of</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span>) – How to name a PR’s head ref locally. Default <code class="docutils literal notranslate"><span class="pre">origin/&lt;headRef&gt;</span></code>.</p></li>
 </ul>
 </dd>
@@ -3981,7 +4002,7 @@ exists to prevent — so both halves of the key are slugified.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=1c03bfdc"></script>
+      <script src="../_static/documentation_options.js?v=b87b3bc5"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

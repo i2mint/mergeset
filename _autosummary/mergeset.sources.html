@@ -105,14 +105,19 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#mergeset.sources.CODE_STEP"><code class="docutils literal notranslate"><span class="pre">CODE_STEP</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.sources.NOT_CODE_STEP"><code class="docutils literal notranslate"><span class="pre">NOT_CODE_STEP</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.sources.PR_FIELDS"><code class="docutils literal notranslate"><span class="pre">PR_FIELDS</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.sources.STEPS_TIMEOUT"><code class="docutils literal notranslate"><span class="pre">STEPS_TIMEOUT</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.sources.branch_changes"><code class="docutils literal notranslate"><span class="pre">branch_changes()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.sources.check_gh_capability"><code class="docutils literal notranslate"><span class="pre">check_gh_capability()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.sources.commit_changes"><code class="docutils literal notranslate"><span class="pre">commit_changes()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.sources.detect_stacks"><code class="docutils literal notranslate"><span class="pre">detect_stacks()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.sources.fetch_failed_steps"><code class="docutils literal notranslate"><span class="pre">fetch_failed_steps()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.sources.fetch_pull_requests"><code class="docutils literal notranslate"><span class="pre">fetch_pull_requests()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.sources.local_branch_names"><code class="docutils literal notranslate"><span class="pre">local_branch_names()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.sources.pr_changes"><code class="docutils literal notranslate"><span class="pre">pr_changes()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.sources.red_is_from_code"><code class="docutils literal notranslate"><span class="pre">red_is_from_code()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.sources.size_weight"><code class="docutils literal notranslate"><span class="pre">size_weight()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
@@ -170,6 +175,15 @@ solver.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.sources.PR_FIELDS" title="mergeset.sources.PR_FIELDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PR_FIELDS</span></code></a></p></td>
 <td><p>Fields worth asking <code class="code docutils literal notranslate"><span class="pre">gh</span></code> for; anything else is noise in the report.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.sources.CODE_STEP" title="mergeset.sources.CODE_STEP"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CODE_STEP</span></code></a></p></td>
+<td><p>A failed CI step that says something about the code ...</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.sources.NOT_CODE_STEP" title="mergeset.sources.NOT_CODE_STEP"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NOT_CODE_STEP</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.sources.STEPS_TIMEOUT" title="mergeset.sources.STEPS_TIMEOUT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STEPS_TIMEOUT</span></code></a></p></td>
+<td><p>Seconds one <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">api</span></code> call about a failed job may take.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -189,14 +203,20 @@ solver.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#mergeset.sources.detect_stacks" title="mergeset.sources.detect_stacks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">detect_stacks</span></code></a>(changes)</p></td>
 <td><p>Map change id -&gt; the change id it is stacked on, for PR stacks.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.sources.fetch_pull_requests" title="mergeset.sources.fetch_pull_requests"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fetch_pull_requests</span></code></a>(repo_spec, *[, author, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.sources.fetch_failed_steps" title="mergeset.sources.fetch_failed_steps"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fetch_failed_steps</span></code></a>(checks, *[, timeout])</p></td>
+<td><p>Names of the failed steps behind a PR's failed checks, read with <code class="docutils literal notranslate"><span class="pre">gh</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.sources.fetch_pull_requests" title="mergeset.sources.fetch_pull_requests"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fetch_pull_requests</span></code></a>(repo_spec, *[, author, ...])</p></td>
 <td><p>Raw <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">list</span></code> records for <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code> (<code class="docutils literal notranslate"><span class="pre">owner/name</span></code>).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.sources.local_branch_names" title="mergeset.sources.local_branch_names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">local_branch_names</span></code></a>(repo, *[, pattern, exclude])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.sources.local_branch_names" title="mergeset.sources.local_branch_names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">local_branch_names</span></code></a>(repo, *[, pattern, exclude])</p></td>
 <td><p>Local branch names, optionally filtered by a glob <code class="docutils literal notranslate"><span class="pre">pattern</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.sources.pr_changes" title="mergeset.sources.pr_changes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pr_changes</span></code></a>(repo, pull_requests, *[, base, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.sources.pr_changes" title="mergeset.sources.pr_changes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pr_changes</span></code></a>(repo, pull_requests, *[, base, ...])</p></td>
 <td><p>Turn <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">list</span></code> records into changes.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.sources.red_is_from_code" title="mergeset.sources.red_is_from_code"><code class="xref py py-obj docutils literal notranslate"><span class="pre">red_is_from_code</span></code></a>(step_names)</p></td>
+<td><p>Whether the failed steps show the <em>code</em> failing (i2mint/mergeset#78).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#mergeset.sources.size_weight" title="mergeset.sources.size_weight"><code class="xref py py-obj docutils literal notranslate"><span class="pre">size_weight</span></code></a>(repo, change)</p></td>
 <td><p>Default weight: how much it costs to drop this change.</p></td>
@@ -205,9 +225,27 @@ solver.</p>
 </table>
 </div>
 <dl class="py data">
+<dt class="sig sig-object py" id="mergeset.sources.CODE_STEP">
+<span class="sig-prename descclassname"><span class="pre">mergeset.sources.</span></span><span class="sig-name descname"><span class="pre">CODE_STEP</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('\\b(test|lint|build|compile|type.?check|validat|pytest|unittest|tox|ruff|flake8|black|format|mypy|pyright|tsc|clippy|cargo</span> <span class="pre">(check|test)|pre-commit)',</span> <span class="pre">re.IGNORECASE)</span></span><a class="headerlink" href="#mergeset.sources.CODE_STEP" title="Link to this definition">#</a></dt>
+<dd><p>A failed CI step that says something about the code …</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.sources.NOT_CODE_STEP">
+<span class="sig-prename descclassname"><span class="pre">mergeset.sources.</span></span><span class="sig-name descname"><span class="pre">NOT_CODE_STEP</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('\\b(install|set</span> <span class="pre">?up|checkout|cache\\b|restore|download|upload|publish|deploy|release|attest)',</span> <span class="pre">re.IGNORECASE)</span></span><a class="headerlink" href="#mergeset.sources.NOT_CODE_STEP" title="Link to this definition">#</a></dt>
+<dd><p>… unless it is about getting ready, or shipping, whatever else it says.</p>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="mergeset.sources.PR_FIELDS">
 <span class="sig-prename descclassname"><span class="pre">mergeset.sources.</span></span><span class="sig-name descname"><span class="pre">PR_FIELDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'number,title,author,headRefName,headRefOid,baseRefName,baseRefOid,isCrossRepository,isDraft,updatedAt,createdAt,state,mergeable,statusCheckRollup,url,additions,deletions,changedFiles'</span></span><a class="headerlink" href="#mergeset.sources.PR_FIELDS" title="Link to this definition">#</a></dt>
 <dd><p>Fields worth asking <code class="code docutils literal notranslate"><span class="pre">gh</span></code> for; anything else is noise in the report.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.sources.STEPS_TIMEOUT">
+<span class="sig-prename descclassname"><span class="pre">mergeset.sources.</span></span><span class="sig-name descname"><span class="pre">STEPS_TIMEOUT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">30</span></span><a class="headerlink" href="#mergeset.sources.STEPS_TIMEOUT" title="Link to this definition">#</a></dt>
+<dd><p>Seconds one <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">api</span></code> call about a failed job may take.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -270,6 +308,19 @@ the parent. Recorded so the report can say so and the solver can be told.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="mergeset.sources.fetch_failed_steps">
+<span class="sig-prename descclassname"><span class="pre">mergeset.sources.</span></span><span class="sig-name descname"><span class="pre">fetch_failed_steps</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">checks</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/sources.html#fetch_failed_steps"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.sources.fetch_failed_steps" title="Link to this definition">#</a></dt>
+<dd><p>Names of the failed steps behind a PR’s failed checks, read with <code class="docutils literal notranslate"><span class="pre">gh</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">None</span></code> when they cannot be told: a check that is not a GitHub Actions job,
+or a job <code class="docutils literal notranslate"><span class="pre">gh</span></code> cannot read. Steps found before that still count.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="mergeset.sources.fetch_pull_requests">
 <span class="sig-prename descclassname"><span class="pre">mergeset.sources.</span></span><span class="sig-name descname"><span class="pre">fetch_pull_requests</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo_spec</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">author</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'open'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">100</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">extra_args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/sources.html#fetch_pull_requests"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.sources.fetch_pull_requests" title="Link to this definition">#</a></dt>
 <dd><p>Raw <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">list</span></code> records for <code class="docutils literal notranslate"><span class="pre">repo_spec</span></code> (<code class="docutils literal notranslate"><span class="pre">owner/name</span></code>).</p>
@@ -294,7 +345,7 @@ the parent. Recorded so the report can say so and the solver can be told.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="mergeset.sources.pr_changes">
-<span class="sig-prename descclassname"><span class="pre">mergeset.sources.</span></span><span class="sig-name descname"><span class="pre">pr_changes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pull_requests</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ref_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/sources.html#pr_changes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.sources.pr_changes" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">mergeset.sources.</span></span><span class="sig-name descname"><span class="pre">pr_changes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pull_requests</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ref_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">failed_steps</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/sources.html#pr_changes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.sources.pr_changes" title="Link to this definition">#</a></dt>
 <dd><p>Turn <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">list</span></code> records into changes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -303,11 +354,40 @@ the parent. Recorded so the report can say so and the solver can be told.</p>
 <li><p><strong>pull_requests</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span>) – Records as produced by <a class="reference internal" href="#mergeset.sources.fetch_pull_requests" title="mergeset.sources.fetch_pull_requests"><code class="xref py py-func docutils literal notranslate"><span class="pre">fetch_pull_requests()</span></code></a>.</p></li>
 <li><p><strong>base</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – Override base for every change. Default: each PR’s own base ref,
 which is what makes stacked PRs visible rather than silently wrong.</p></li>
+<li><p><strong>failed_steps</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]]]</span>) – <code class="docutils literal notranslate"><span class="pre">checks</span> <span class="pre">-&gt;</span> <span class="pre">names</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">failed</span> <span class="pre">steps</span></code> (or <code class="docutils literal notranslate"><span class="pre">None</span></code>),
+asked only about a red PR: <a class="reference internal" href="#mergeset.sources.fetch_failed_steps" title="mergeset.sources.fetch_failed_steps"><code class="xref py py-func docutils literal notranslate"><span class="pre">fetch_failed_steps()</span></code></a>. The result
+decides <code class="docutils literal notranslate"><span class="pre">meta['ci_from_code']</span></code>; without it every red is taken to
+be the code’s.</p></li>
 <li><p><strong>ref_of</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span>) – How to name a PR’s head ref locally. Default <code class="docutils literal notranslate"><span class="pre">origin/&lt;headRef&gt;</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference internal" href="mergeset.base.html#mergeset.base.Change" title="mergeset.base.Change"><code class="xref py py-class docutils literal notranslate"><span class="pre">Change</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.sources.red_is_from_code">
+<span class="sig-prename descclassname"><span class="pre">mergeset.sources.</span></span><span class="sig-name descname"><span class="pre">red_is_from_code</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">step_names</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/sources.html#red_is_from_code"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.sources.red_is_from_code" title="Link to this definition">#</a></dt>
+<dd><p>Whether the failed steps show the <em>code</em> failing (i2mint/mergeset#78).</p>
+<p>A red from installing dependencies, fetching, publishing or runner setup is
+an experiment that could not be performed, not evidence against the change
+(ADR 0017). <code class="docutils literal notranslate"><span class="pre">None</span></code> (the steps cannot be told) is not evidence either.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">red_is_from_code</span><span class="p">([</span><span class="s1">'Run Tests'</span><span class="p">]),</span> <span class="n">red_is_from_code</span><span class="p">([</span><span class="s1">'Install Dependencies'</span><span class="p">])</span>
+</span><span data-line="2"><span class="go">(True, False)</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">red_is_from_code</span><span class="p">([</span><span class="s1">'Set up Python'</span><span class="p">,</span> <span class="s1">'Lint'</span><span class="p">]),</span> <span class="n">red_is_from_code</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">(True, False)</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">red_is_from_code</span><span class="p">([</span><span class="n">s</span><span class="p">])</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'Install test dependencies'</span><span class="p">,</span>
+</span><span data-line="6"><span class="gp">... </span>     <span class="s1">'Build and publish'</span><span class="p">,</span> <span class="s1">'Attest build provenance'</span><span class="p">,</span> <span class="s1">'Fetch latest tags'</span><span class="p">)]</span>
+</span><span data-line="7"><span class="go">[False, False, False, False]</span>
+</span><span data-line="8"><span class="gp">&gt;&gt;&gt; </span><span class="n">red_is_from_code</span><span class="p">([</span><span class="s1">'Run pytest -p no:cacheprovider tests/test_install.py'</span><span class="p">])</span>
+</span><span data-line="9"><span class="go">True</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -370,7 +450,7 @@ author, age) is right there in <code class="docutils literal notranslate"><span 
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=1c03bfdc"></script>
+      <script src="../_static/documentation_options.js?v=b87b3bc5"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

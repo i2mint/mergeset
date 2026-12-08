@@ -28,6 +28,7 @@
       commit_changes
       pr_changes
       fetch_pull_requests
+      fetch_failed_steps
       local_branch_names
       detect_stacks
       pytest_validation

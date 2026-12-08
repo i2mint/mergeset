@@ -1,4 +1,4 @@
-> built 2026-12-08 09:53 UTC from 6fdadfc (main) · mergeset 0.0.54. Details: build_info.json
+> built 2026-12-08 09:55 UTC from 61c0d23 (main) · mergeset 0.0.55. Details: build_info.json
 
 # index.html.md
 
@@ -53,7 +53,7 @@ The unit is a **change**, as Gerrit [1] and Zuul [2] use the word: something pro
 
 Evaluating a subset means merging it and running a test suite. That is minutes, and there are `2**n` subsets. So `mergeset` spends its evaluations the way a person would if each one cost real money.
 
-**Ask the cheap oracles first.** Nothing expensive runs until everything free has had its say: a change whose own CI is red is a conflict of size one (and with `trust_green_ci`, for a CI that checks all your validation does, a green change already holding the base needs no run of its own); `git merge-tree --write-tree` [3] finds textual conflicts in milliseconds without ever creating a working tree; and changes touching disjoint files form independent subproblems that are solved separately and combined.
+**Ask the cheap oracles first.** Nothing expensive runs until everything free has had its say: a change whose own CI is red (from a test, build, lint or typecheck step) is a conflict of size one (and with `trust_green_ci`, for a CI that checks all your validation does, a green change already holding the base needs no run of its own); `git merge-tree --write-tree` [3] finds textual conflicts in milliseconds without ever creating a working tree; and changes touching disjoint files form independent subproblems that are solved separately and combined.
 
 **Never evaluate the same set twice.** Every evaluation is appended to `~/.local/share/mergeset/evaluations/<repo>.jsonl`, which is the single source of truth. Each row records the base and head shas it was merged at, and only rows about the current commits are reused, so rewriting a branch never answers from its old tree. Re-running is nearly free, a crashed run resumes, and reports regenerate without re-running anything. The log also propagates monotonicity: a passing set marks all its subsets good, a failing set marks all its supersets bad.
 
@@ -3060,6 +3060,7 @@ changes.
 | [`commit_changes`](_autosummary/mergeset.html.md#mergeset.commit_changes)(repo, commits, \*[, base])           | Changes from an explicit list of commit-ishes, one change per commit.                                                      |
 | [`pr_changes`](_autosummary/mergeset.html.md#mergeset.pr_changes)(repo, pull_requests, \*[, base, ...])    | Turn `gh pr list` records into changes.                                                                                    |
 | [`fetch_pull_requests`](_autosummary/mergeset.html.md#mergeset.fetch_pull_requests)(repo_spec, \*[, author, ...])   | Raw `gh pr list` records for `repo_spec` (`owner/name`).                                                                   |
+| [`fetch_failed_steps`](_autosummary/mergeset.html.md#mergeset.fetch_failed_steps)(checks, \*[, timeout])           | Names of the failed steps behind a PR's failed checks, read with `gh`.                                                     |
 | [`local_branch_names`](_autosummary/mergeset.html.md#mergeset.local_branch_names)(repo, \*[, pattern, exclude])    | Local branch names, optionally filtered by a glob `pattern`.                                                               |
 | [`detect_stacks`](_autosummary/mergeset.html.md#mergeset.detect_stacks)(changes)                              | Map change id -> the change id it is stacked on, for PR stacks.                                                            |
 | [`pytest_validation`](_autosummary/mergeset.html.md#mergeset.pytest_validation)(\*[, args, timeout, env, ...])    | A validator that runs the project's pytest suite, fail-fast by default.                                                    |
@@ -5117,6 +5118,16 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### mergeset.fetch_failed_steps(checks, , timeout=30)
+
+Names of the failed steps behind a PR’s failed checks, read with `gh`.
+
+`None` when they cannot be told: a check that is not a GitHub Actions job,
+or a job `gh` cannot read. Steps found before that still count.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
 ### mergeset.fetch_pull_requests(repo_spec, , author=None, state='open', limit=100, extra_args=(), timeout=None)
 
 Raw `gh pr list` records for `repo_spec` (`owner/name`).
@@ -5545,7 +5556,7 @@ directory. Returns `path`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.pr_changes(repo, pull_requests, , base=None, ref_of=None)
+### mergeset.pr_changes(repo, pull_requests, , base=None, ref_of=None, failed_steps=None)
 
 Turn `gh pr list` records into changes.
 
@@ -5554,6 +5565,10 @@ Turn `gh pr list` records into changes.
   * **pull_requests** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]) – Records as produced by [`fetch_pull_requests()`](_autosummary/mergeset.html.md#mergeset.fetch_pull_requests).
   * **base** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Override base for every change. Default: each PR’s own base ref,
     which is what makes stacked PRs visible rather than silently wrong.
+  * **failed_steps** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]]) – `checks -> names of the failed steps` (or `None`),
+    asked only about a red PR: [`fetch_failed_steps()`](_autosummary/mergeset.html.md#mergeset.fetch_failed_steps). The result
+    decides `meta['ci_from_code']`; without it every red is taken to
+    be the code’s.
   * **ref_of** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – How to name a PR’s head ref locally. Default `origin/<headRef>`.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`Change`](_autosummary/mergeset.base.html.md#mergeset.base.Change)]
@@ -7228,24 +7243,41 @@ solver.
 
 ### Module Attributes
 
-| [`PR_FIELDS`](_autosummary/mergeset.sources.html.md#mergeset.sources.PR_FIELDS)   | Fields worth asking `gh` for; anything else is noise in the report.   |
-|--------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`PR_FIELDS`](_autosummary/mergeset.sources.html.md#mergeset.sources.PR_FIELDS)     | Fields worth asking `gh` for; anything else is noise in the report.   |
+|----------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`CODE_STEP`](_autosummary/mergeset.sources.html.md#mergeset.sources.CODE_STEP)     | A failed CI step that says something about the code ...               |
+| [`NOT_CODE_STEP`](_autosummary/mergeset.sources.html.md#mergeset.sources.NOT_CODE_STEP) |                                                                       |
+| [`STEPS_TIMEOUT`](_autosummary/mergeset.sources.html.md#mergeset.sources.STEPS_TIMEOUT) | Seconds one `gh api` call about a failed job may take.                |
 
 ### Functions
 
-| [`branch_changes`](_autosummary/mergeset.sources.html.md#mergeset.sources.branch_changes)(repo, branches, \*[, base, prefix])   | Changes from local or remote branches.                                |
-|-------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
-| [`check_gh_capability`](_autosummary/mergeset.sources.html.md#mergeset.sources.check_gh_capability)()                                | Raise a fixable error if the GitHub CLI is unusable.                  |
-| [`commit_changes`](_autosummary/mergeset.sources.html.md#mergeset.sources.commit_changes)(repo, commits, \*[, base])            | Changes from an explicit list of commit-ishes, one change per commit. |
-| [`detect_stacks`](_autosummary/mergeset.sources.html.md#mergeset.sources.detect_stacks)(changes)                               | Map change id -> the change id it is stacked on, for PR stacks.       |
-| [`fetch_pull_requests`](_autosummary/mergeset.sources.html.md#mergeset.sources.fetch_pull_requests)(repo_spec, \*[, author, ...])    | Raw `gh pr list` records for `repo_spec` (`owner/name`).              |
-| [`local_branch_names`](_autosummary/mergeset.sources.html.md#mergeset.sources.local_branch_names)(repo, \*[, pattern, exclude])     | Local branch names, optionally filtered by a glob `pattern`.          |
-| [`pr_changes`](_autosummary/mergeset.sources.html.md#mergeset.sources.pr_changes)(repo, pull_requests, \*[, base, ...])     | Turn `gh pr list` records into changes.                               |
-| [`size_weight`](_autosummary/mergeset.sources.html.md#mergeset.sources.size_weight)(repo, change)                            | Default weight: how much it costs to drop this change.                |
+| [`branch_changes`](_autosummary/mergeset.sources.html.md#mergeset.sources.branch_changes)(repo, branches, \*[, base, prefix])   | Changes from local or remote branches.                                 |
+|-------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------|
+| [`check_gh_capability`](_autosummary/mergeset.sources.html.md#mergeset.sources.check_gh_capability)()                                | Raise a fixable error if the GitHub CLI is unusable.                   |
+| [`commit_changes`](_autosummary/mergeset.sources.html.md#mergeset.sources.commit_changes)(repo, commits, \*[, base])            | Changes from an explicit list of commit-ishes, one change per commit.  |
+| [`detect_stacks`](_autosummary/mergeset.sources.html.md#mergeset.sources.detect_stacks)(changes)                               | Map change id -> the change id it is stacked on, for PR stacks.        |
+| [`fetch_failed_steps`](_autosummary/mergeset.sources.html.md#mergeset.sources.fetch_failed_steps)(checks, \*[, timeout])            | Names of the failed steps behind a PR's failed checks, read with `gh`. |
+| [`fetch_pull_requests`](_autosummary/mergeset.sources.html.md#mergeset.sources.fetch_pull_requests)(repo_spec, \*[, author, ...])    | Raw `gh pr list` records for `repo_spec` (`owner/name`).               |
+| [`local_branch_names`](_autosummary/mergeset.sources.html.md#mergeset.sources.local_branch_names)(repo, \*[, pattern, exclude])     | Local branch names, optionally filtered by a glob `pattern`.           |
+| [`pr_changes`](_autosummary/mergeset.sources.html.md#mergeset.sources.pr_changes)(repo, pull_requests, \*[, base, ...])     | Turn `gh pr list` records into changes.                                |
+| [`red_is_from_code`](_autosummary/mergeset.sources.html.md#mergeset.sources.red_is_from_code)(step_names)                         | Whether the failed steps show the *code* failing (i2mint/mergeset#78). |
+| [`size_weight`](_autosummary/mergeset.sources.html.md#mergeset.sources.size_weight)(repo, change)                            | Default weight: how much it costs to drop this change.                 |
+
+### mergeset.sources.CODE_STEP *= re.compile('\\\\b(test|lint|build|compile|type.?check|validat|pytest|unittest|tox|ruff|flake8|black|format|mypy|pyright|tsc|clippy|cargo (check|test)|pre-commit)', re.IGNORECASE)*
+
+A failed CI step that says something about the code …
+
+### mergeset.sources.NOT_CODE_STEP *= re.compile('\\\\b(install|set ?up|checkout|cache\\\\b|restore|download|upload|publish|deploy|release|attest)', re.IGNORECASE)*
+
+… unless it is about getting ready, or shipping, whatever else it says.
 
 ### mergeset.sources.PR_FIELDS *= 'number,title,author,headRefName,headRefOid,baseRefName,baseRefOid,isCrossRepository,isDraft,updatedAt,createdAt,state,mergeable,statusCheckRollup,url,additions,deletions,changedFiles'*
 
 Fields worth asking `gh` for; anything else is noise in the report.
+
+### mergeset.sources.STEPS_TIMEOUT *= 30*
+
+Seconds one `gh api` call about a failed job may take.
 
 ### mergeset.sources.branch_changes(repo, branches, , base='HEAD', prefix='')
 
@@ -7293,6 +7325,16 @@ the parent. Recorded so the report can say so and the solver can be told.
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+### mergeset.sources.fetch_failed_steps(checks, , timeout=30)
+
+Names of the failed steps behind a PR’s failed checks, read with `gh`.
+
+`None` when they cannot be told: a check that is not a GitHub Actions job,
+or a job `gh` cannot read. Steps found before that still count.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
 ### mergeset.sources.fetch_pull_requests(repo_spec, , author=None, state='open', limit=100, extra_args=(), timeout=None)
 
 Raw `gh pr list` records for `repo_spec` (`owner/name`).
@@ -7309,7 +7351,7 @@ Local branch names, optionally filtered by a glob `pattern`.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.sources.pr_changes(repo, pull_requests, , base=None, ref_of=None)
+### mergeset.sources.pr_changes(repo, pull_requests, , base=None, ref_of=None, failed_steps=None)
 
 Turn `gh pr list` records into changes.
 
@@ -7318,9 +7360,36 @@ Turn `gh pr list` records into changes.
   * **pull_requests** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]) – Records as produced by [`fetch_pull_requests()`](_autosummary/mergeset.sources.html.md#mergeset.sources.fetch_pull_requests).
   * **base** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Override base for every change. Default: each PR’s own base ref,
     which is what makes stacked PRs visible rather than silently wrong.
+  * **failed_steps** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]]) – `checks -> names of the failed steps` (or `None`),
+    asked only about a red PR: [`fetch_failed_steps()`](_autosummary/mergeset.sources.html.md#mergeset.sources.fetch_failed_steps). The result
+    decides `meta['ci_from_code']`; without it every red is taken to
+    be the code’s.
   * **ref_of** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – How to name a PR’s head ref locally. Default `origin/<headRef>`.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`Change`](_autosummary/mergeset.base.html.md#mergeset.base.Change)]
+
+### mergeset.sources.red_is_from_code(step_names)
+
+Whether the failed steps show the *code* failing (i2mint/mergeset#78).
+
+A red from installing dependencies, fetching, publishing or runner setup is
+an experiment that could not be performed, not evidence against the change
+(ADR 0017). `None` (the steps cannot be told) is not evidence either.
+
+```pycon
+>>> red_is_from_code(['Run Tests']), red_is_from_code(['Install Dependencies'])
+(True, False)
+>>> red_is_from_code(['Set up Python', 'Lint']), red_is_from_code(None)
+(True, False)
+>>> [red_is_from_code([s]) for s in ('Install test dependencies',
+...      'Build and publish', 'Attest build provenance', 'Fetch latest tags')]
+[False, False, False, False]
+>>> red_is_from_code(['Run pytest -p no:cacheprovider tests/test_install.py'])
+True
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### mergeset.sources.size_weight(repo, change)
 
@@ -8932,18 +9001,18 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-08 09:53 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/6fdadfc5c8638b27f59c180f10c574e38dfcf534"><code>6fdadfc</code></a> on branch <code>main</code>, for **mergeset 0.0.54** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 09:55 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/61c0d23ce64c64c66dd97856b95d47ab2f30c374"><code>61c0d23</code></a> on branch <code>main</code>, for **mergeset 0.0.55** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.54) is behind the latest release on PyPI (0.0.55): `pip install mergeset` gives newer code than these docs describe.
+- The documented version (0.0.55) is behind the latest release on PyPI (0.0.56): `pip install mergeset` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/6fdadfc5c8638b27f59c180f10c574e38dfcf534"><code>6fdadfc5c8638b27f59c180f10c574e38dfcf534</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/61c0d23ce64c64c66dd97856b95d47ab2f30c374"><code>61c0d23ce64c64c66dd97856b95d47ab2f30c374</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -8954,9 +9023,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48033741217">48033741217</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48034173783">48034173783</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>6fdadfc5c8638b27f59c180f10c574e38dfcf534</code> (in the history of the built commit) |
+| Event commit | <code>61c0d23ce64c64c66dd97856b95d47ab2f30c374</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8981,13 +9050,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.55/">0.0.55</a>, newer than the documented version (0.0.54).
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.56/">0.0.56</a>, newer than the documented version (0.0.55).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 6fdadfc5c8638b27f59c180f10c574e38dfcf534
+git checkout 61c0d23ce64c64c66dd97856b95d47ab2f30c374
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -56,6 +56,7 @@ changes.
 | [`commit_changes`](#mergeset.commit_changes)(repo, commits, \*[, base])           | Changes from an explicit list of commit-ishes, one change per commit.                                                      |
 | [`pr_changes`](#mergeset.pr_changes)(repo, pull_requests, \*[, base, ...])    | Turn `gh pr list` records into changes.                                                                                    |
 | [`fetch_pull_requests`](#mergeset.fetch_pull_requests)(repo_spec, \*[, author, ...])   | Raw `gh pr list` records for `repo_spec` (`owner/name`).                                                                   |
+| [`fetch_failed_steps`](#mergeset.fetch_failed_steps)(checks, \*[, timeout])           | Names of the failed steps behind a PR's failed checks, read with `gh`.                                                     |
 | [`local_branch_names`](#mergeset.local_branch_names)(repo, \*[, pattern, exclude])    | Local branch names, optionally filtered by a glob `pattern`.                                                               |
 | [`detect_stacks`](#mergeset.detect_stacks)(changes)                              | Map change id -> the change id it is stacked on, for PR stacks.                                                            |
 | [`pytest_validation`](#mergeset.pytest_validation)(\*[, args, timeout, env, ...])    | A validator that runs the project's pytest suite, fail-fast by default.                                                    |
@@ -2113,6 +2114,16 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### mergeset.fetch_failed_steps(checks, , timeout=30)
+
+Names of the failed steps behind a PR’s failed checks, read with `gh`.
+
+`None` when they cannot be told: a check that is not a GitHub Actions job,
+or a job `gh` cannot read. Steps found before that still count.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
 ### mergeset.fetch_pull_requests(repo_spec, , author=None, state='open', limit=100, extra_args=(), timeout=None)
 
 Raw `gh pr list` records for `repo_spec` (`owner/name`).
@@ -2541,7 +2552,7 @@ directory. Returns `path`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.pr_changes(repo, pull_requests, , base=None, ref_of=None)
+### mergeset.pr_changes(repo, pull_requests, , base=None, ref_of=None, failed_steps=None)
 
 Turn `gh pr list` records into changes.
 
@@ -2550,6 +2561,10 @@ Turn `gh pr list` records into changes.
   * **pull_requests** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]) – Records as produced by [`fetch_pull_requests()`](#mergeset.fetch_pull_requests).
   * **base** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Override base for every change. Default: each PR’s own base ref,
     which is what makes stacked PRs visible rather than silently wrong.
+  * **failed_steps** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]]) – `checks -> names of the failed steps` (or `None`),
+    asked only about a red PR: [`fetch_failed_steps()`](#mergeset.fetch_failed_steps). The result
+    decides `meta['ci_from_code']`; without it every red is taken to
+    be the code’s.
   * **ref_of** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – How to name a PR’s head ref locally. Default `origin/<headRef>`.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`Change`](mergeset.base.html.md#mergeset.base.Change)]
