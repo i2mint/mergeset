@@ -8,6 +8,7 @@ mergeset.analysis
 
    .. autosummary::
    
+      DFLT_RISK_THRESHOLD
       NARROWED_LOG_KEY
    
    .. rubric:: Functions

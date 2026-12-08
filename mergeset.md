@@ -1,4 +1,4 @@
-> built 2026-12-08 11:25 UTC from 2561dfb (main) · mergeset 0.0.58. Details: build_info.json
+> built 2026-12-08 11:36 UTC from 28b43a3 (main) · mergeset 0.0.59. Details: build_info.json
 
 # index.html.md
 
@@ -324,8 +324,9 @@ The order of operations is the whole point, because it is the order of *cost*:
 
 ### Module Attributes
 
-| [`NARROWED_LOG_KEY`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.NARROWED_LOG_KEY)   | The artifact-store key of the narrowed checks' log.   |
-|---------------------------------------------------------------------|-------------------------------------------------------|
+| [`DFLT_RISK_THRESHOLD`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.DFLT_RISK_THRESHOLD)   | Failure probability from which a change is worth running alone first (#70).   |
+|------------------------------------------------------------------------|-------------------------------------------------------------------------------|
+| [`NARROWED_LOG_KEY`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.NARROWED_LOG_KEY)      | The artifact-store key of the narrowed checks' log.                           |
 
 ### Functions
 
@@ -509,12 +510,16 @@ normal case. See [`merge_plan()`](_autosummary/mergeset.analysis.html.md#mergese
 
 Cost of dropping each change *including its descendant cone*.
 
+### mergeset.analysis.DFLT_RISK_THRESHOLD *= 0.3*
+
+Failure probability from which a change is worth running alone first (#70).
+
 ### mergeset.analysis.NARROWED_LOG_KEY *= 'narrowed-checks'*
 
 The artifact-store key of the narrowed checks’ log. Not a valid tier name
 (tiers are identifiers), so it cannot collide with one.
 
-### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, shrink=<function quickxplain>, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, shrink=<function quickxplain>, risk=None, risk_threshold=0.3, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -609,6 +614,14 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     [`quickxplain()`](_autosummary/mergeset.solve.html.md#mergeset.solve.quickxplain); pass another (such as
     [`shrink_linear()`](_autosummary/mergeset.solve.html.md#mergeset.solve.shrink_linear)) to compare what each costs
     (i2mint/mergeset#74). With tiers, it is the screen’s.
+  * **risk** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Change`](_autosummary/mergeset.base.html.md#mergeset.base.Change)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `change -> probability that it breaks the integration` (not
+    `weight`, which is the cost of dropping it). Changes at or above
+    `risk_threshold` are run alone before the search, riskiest first,
+    so a bad one is excluded at the price of one run instead of a
+    culprit search (i2mint/mergeset#75). Pays when risks differ a lot.
+    One that fails alone is excluded, even if it would pass beside a
+    change it needs: leave such changes out of `risk`, or stack them.
+    Default: no change is singled out.
   * **use_ci_status** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Treat a change whose own CI is red as a size-1 conflict.
   * **trust_green_ci** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Collection`](https://docs.python.org/3/library/typing.html#typing.Collection)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – Also take a change’s green CI as a PASS of that change
     alone, so the search never pays to run it
@@ -4431,7 +4444,7 @@ A validator that runs the repository’s GitHub Actions locally with `act`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, shrink=<function quickxplain>, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, shrink=<function quickxplain>, risk=None, risk_threshold=0.3, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -4526,6 +4539,14 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     [`quickxplain()`](_autosummary/mergeset.solve.html.md#mergeset.solve.quickxplain); pass another (such as
     [`shrink_linear()`](_autosummary/mergeset.solve.html.md#mergeset.solve.shrink_linear)) to compare what each costs
     (i2mint/mergeset#74). With tiers, it is the screen’s.
+  * **risk** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Change`](_autosummary/mergeset.base.html.md#mergeset.base.Change)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `change -> probability that it breaks the integration` (not
+    `weight`, which is the cost of dropping it). Changes at or above
+    `risk_threshold` are run alone before the search, riskiest first,
+    so a bad one is excluded at the price of one run instead of a
+    culprit search (i2mint/mergeset#75). Pays when risks differ a lot.
+    One that fails alone is excluded, even if it would pass beside a
+    change it needs: leave such changes out of `risk`, or stack them.
+    Default: no change is singled out.
   * **use_ci_status** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Treat a change whose own CI is red as a size-1 conflict.
   * **trust_green_ci** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Collection`](https://docs.python.org/3/library/typing.html#typing.Collection)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – Also take a change’s green CI as a PASS of that change
     alone, so the search never pays to run it
@@ -9021,7 +9042,7 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-08 11:25 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/2561dfb02173d0abe790af8b84ea955dec29c449"><code>2561dfb</code></a> on branch <code>main</code>, for **mergeset 0.0.58** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 11:36 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/28b43a344fd7c13e94f3651cfd5639924818be01"><code>28b43a3</code></a> on branch <code>main</code>, for **mergeset 0.0.59** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9030,7 +9051,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/2561dfb02173d0abe790af8b84ea955dec29c449"><code>2561dfb02173d0abe790af8b84ea955dec29c449</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/28b43a344fd7c13e94f3651cfd5639924818be01"><code>28b43a344fd7c13e94f3651cfd5639924818be01</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -9041,9 +9062,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48049212714">48049212714</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48051045971">48051045971</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>2561dfb02173d0abe790af8b84ea955dec29c449</code> (in the history of the built commit) |
+| Event commit | <code>28b43a344fd7c13e94f3651cfd5639924818be01</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -9068,13 +9089,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.58/">0.0.58</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.59/">0.0.59</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 2561dfb02173d0abe790af8b84ea955dec29c449
+git checkout 28b43a344fd7c13e94f3651cfd5639924818be01
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
