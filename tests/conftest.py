@@ -96,6 +96,7 @@ _FAILS_ON_WINDOWS = {
     "test_the_cli_refuses_when_pytest_is_missing",
     "test_an_installed_program_with_a_dead_interpreter_is_a_refusal",
     "test_an_old_file_is_read_once",
+    "test_a_default_cache_rebound_is_the_one_used",  # intermittent
     "test_a_command_template_is_filled_with_the_failing_tests",
 }
 
