@@ -1,4 +1,4 @@
-> built 2026-12-08 09:44 UTC from 20ed572 (main) · mergeset 0.0.53. Details: build_info.json
+> built 2026-12-08 09:53 UTC from 6fdadfc (main) · mergeset 0.0.54. Details: build_info.json
 
 # index.html.md
 
@@ -514,7 +514,7 @@ Cost of dropping each change *including its descendant cone*.
 The artifact-store key of the narrowed checks’ log. Not a valid tier name
 (tiers are identifiers), so it cannot collide with one.
 
-### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -593,6 +593,17 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     ([`Analysis.narrowed_log`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis.narrowed_log)). A narrowed run that fails with
     *other* tests is a failure, never a pass, and is noted
     (i2mint/mergeset#72).
+  * **batch_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Search at most this many changes together, then validate
+    the batches’ answers as a whole (i2mint/mergeset#73). `None`
+    (default) does not split. `'auto'` takes about
+    `1/sqrt(failure_rate)`, one at a time past the break-even
+    ([`mergeset.batching.batch_size_for()`](_autosummary/mergeset.batching.html.md#mergeset.batching.batch_size_for)). A stack is never cut.
+  * **failure_rate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – How often one change breaks the integration, for
+    `batch_size='auto'`. Default: what the log has measured
+    for this validator ([`mergeset.stats.log_statistics()`](_autosummary/mergeset.stats.html.md#mergeset.stats.log_statistics)); under
+    [`mergeset.batching.MIN_CHANGES_MEASURED`](_autosummary/mergeset.batching.html.md#mergeset.batching.MIN_CHANGES_MEASURED) changes, no split.
+    When split, `max_evaluations` and `max_seconds` are shared by
+    the batches and the final check.
   * **use_ci_status** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Treat a change whose own CI is red as a size-1 conflict.
   * **trust_green_ci** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Collection`](https://docs.python.org/3/library/typing.html#typing.Collection)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – Also take a change’s green CI as a PASS of that change
     alone, so the search never pays to run it
@@ -1356,6 +1367,93 @@ A stable, hashable, JSON-friendly key for a change set.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)
+
+
+# _autosummary/mergeset.batching.html.md
+
+# mergeset.batching
+
+How many changes to search together, given how often integration fails.
+
+Searching a large candidate set in one go is cheap while failures are rare. As
+the failure rate *p* grows, most runs of a large set fail and have to be split,
+so smaller batches cost less: about `1/sqrt(p)` changes each (Dorfman
+pooling), and one at a time past the break-even (i2mint/mergeset#73).
+
+### Module Attributes
+
+| [`AUTO`](_autosummary/mergeset.batching.html.md#mergeset.batching.AUTO)                 | `batch_size` value asking for the size to be derived from the failure rate.                                          |
+|-----------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
+| [`ONE_BY_ONE_RATE`](_autosummary/mergeset.batching.html.md#mergeset.batching.ONE_BY_ONE_RATE)      | From this failure rate on, a batch of one is the cheapest (simulation of mergeset's own search, i2mint/mergeset#70). |
+| [`MIN_CHANGES_MEASURED`](_autosummary/mergeset.batching.html.md#mergeset.batching.MIN_CHANGES_MEASURED) | a few rows give any rate at all, and a high one means the costliest batch size.                                      |
+
+### Functions
+
+| [`batch_size_for`](_autosummary/mergeset.batching.html.md#mergeset.batching.batch_size_for)(failure_rate)                       | The batch size for a failure rate; `None` means do not split.     |
+|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------|
+| [`check_batch_size`](_autosummary/mergeset.batching.html.md#mergeset.batching.check_batch_size)(batch_size, \*[, failure_rate])   | Refuse a bad `batch_size` or `failure_rate` before anything runs. |
+| [`split_into_batches`](_autosummary/mergeset.batching.html.md#mergeset.batching.split_into_batches)(groups, size, \*[, depends_on]) | Cut each group into batches of at most `size` changes.            |
+
+### mergeset.batching.AUTO *= 'auto'*
+
+`batch_size` value asking for the size to be derived from the failure rate.
+
+### mergeset.batching.MIN_CHANGES_MEASURED *= 20*
+
+a few
+rows give any rate at all, and a high one means the costliest batch size.
+
+* **Type:**
+  Changes the log must have searched before `'auto'` believes its rate
+
+### mergeset.batching.ONE_BY_ONE_RATE *= 0.3*
+
+From this failure rate on, a batch of one is the cheapest (simulation of
+mergeset’s own search, i2mint/mergeset#70).
+
+### mergeset.batching.batch_size_for(failure_rate)
+
+The batch size for a failure rate; `None` means do not split.
+
+```pycon
+>>> [batch_size_for(p) for p in (0, 0.01, 0.1, 0.2, 0.3, 0.9)]
+[None, 10, 3, 2, 1, 1]
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### mergeset.batching.check_batch_size(batch_size, , failure_rate=None)
+
+Refuse a bad `batch_size` or `failure_rate` before anything runs.
+
+```pycon
+>>> check_batch_size(0)
+Traceback (most recent call last):
+...
+ValueError: batch_size is None, 'auto' or a positive integer, not 0.
+```
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### mergeset.batching.split_into_batches(groups, size, , depends_on=None)
+
+Cut each group into batches of at most `size` changes.
+
+A stack (`depends_on` maps a change to the one it sits on) is never cut,
+so a stack longer than `size` makes one larger batch.
+
+```pycon
+>>> [set_key(b) for b in split_into_batches([frozenset('abcde')], 2)]
+[('a', 'b'), ('c', 'd'), ('e',)]
+>>> stack = {'c': 'b', 'b': 'a'}
+>>> [set_key(b) for b in split_into_batches([frozenset('abcd')], 2, depends_on=stack)]
+[('a', 'b', 'c'), ('d',)]
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
 
 # _autosummary/mergeset.cli.html.md
@@ -4317,7 +4415,7 @@ A validator that runs the repository’s GitHub Actions locally with `act`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -4396,6 +4494,17 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     ([`Analysis.narrowed_log`](_autosummary/mergeset.html.md#mergeset.Analysis.narrowed_log)). A narrowed run that fails with
     *other* tests is a failure, never a pass, and is noted
     (i2mint/mergeset#72).
+  * **batch_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Search at most this many changes together, then validate
+    the batches’ answers as a whole (i2mint/mergeset#73). `None`
+    (default) does not split. `'auto'` takes about
+    `1/sqrt(failure_rate)`, one at a time past the break-even
+    ([`mergeset.batching.batch_size_for()`](_autosummary/mergeset.batching.html.md#mergeset.batching.batch_size_for)). A stack is never cut.
+  * **failure_rate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – How often one change breaks the integration, for
+    `batch_size='auto'`. Default: what the log has measured
+    for this validator ([`mergeset.stats.log_statistics()`](_autosummary/mergeset.stats.html.md#mergeset.stats.log_statistics)); under
+    [`mergeset.batching.MIN_CHANGES_MEASURED`](_autosummary/mergeset.batching.html.md#mergeset.batching.MIN_CHANGES_MEASURED) changes, no split.
+    When split, `max_evaluations` and `max_seconds` are shared by
+    the batches and the final check.
   * **use_ci_status** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Treat a change whose own CI is red as a size-1 conflict.
   * **trust_green_ci** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Collection`](https://docs.python.org/3/library/typing.html#typing.Collection)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – Also take a change’s green CI as a PASS of that change
     alone, so the search never pays to run it
@@ -5688,6 +5797,7 @@ Merging these brings the rest along for free.
 |--------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
 | [`attribution`](_autosummary/mergeset.attribution.html.md#module-mergeset.attribution)   | From a failure to the changes that probably caused it.                                                        |
 | [`base`](_autosummary/mergeset.base.html.md#module-mergeset.base)                 | Core data structures and vocabulary of `mergeset`.                                                            |
+| [`batching`](_autosummary/mergeset.batching.html.md#module-mergeset.batching)         | How many changes to search together, given how often integration fails.                                       |
 | [`cli`](_autosummary/mergeset.cli.html.md#module-mergeset.cli)                   | Command line surface.                                                                                         |
 | [`collide`](_autosummary/mergeset.collide.html.md#module-mergeset.collide)           | Collisions: which other changes one change will run into, and on which files.                                 |
 | [`confirm`](_autosummary/mergeset.confirm.html.md#module-mergeset.confirm)           | The one rule for confirming a failure: rerun it for real, unless this run did not see it.                     |
@@ -8822,16 +8932,18 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-08 09:44 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/20ed5723847d4267a5ebaa5405a496a24a30a6e6"><code>20ed572</code></a> on branch <code>main</code>, for **mergeset 0.0.53** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 09:53 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/6fdadfc5c8638b27f59c180f10c574e38dfcf534"><code>6fdadfc</code></a> on branch <code>main</code>, for **mergeset 0.0.54** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.54) is behind the latest release on PyPI (0.0.55): `pip install mergeset` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/20ed5723847d4267a5ebaa5405a496a24a30a6e6"><code>20ed5723847d4267a5ebaa5405a496a24a30a6e6</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/6fdadfc5c8638b27f59c180f10c574e38dfcf534"><code>6fdadfc5c8638b27f59c180f10c574e38dfcf534</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -8842,9 +8954,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48032212234">48032212234</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48033741217">48033741217</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>20ed5723847d4267a5ebaa5405a496a24a30a6e6</code> (in the history of the built commit) |
+| Event commit | <code>6fdadfc5c8638b27f59c180f10c574e38dfcf534</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8869,13 +8981,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.53/">0.0.53</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.55/">0.0.55</a>, newer than the documented version (0.0.54).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 20ed5723847d4267a5ebaa5405a496a24a30a6e6
+git checkout 6fdadfc5c8638b27f59c180f10c574e38dfcf534
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -118,6 +118,7 @@
    analysis
    attribution
    base
+   batching
    cli
    collide
    confirm

@@ -1,0 +1,22 @@
+mergeset.batching
+=================
+
+.. automodule:: mergeset.batching
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      AUTO
+      ONE_BY_ONE_RATE
+      MIN_CHANGES_MEASURED
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      batch_size_for
+      check_batch_size
+      split_into_batches
+   
