@@ -34,7 +34,7 @@ and diffable.
 | [`MergeOutcome`](#mergeset.base.MergeOutcome)(ok[, reason, ...])                  | Result of merging a change set onto its base.                            |
 | [`OracleGuard`](#mergeset.base.OracleGuard)([restored, skipped, ok, ...])        | The base's version of rewritten tests, run on a merged tree that passed. |
 | [`Stage`](#mergeset.base.Stage)(\*values)                                  | Where an evaluation ended.                                               |
-| [`StageRun`](#mergeset.base.StageRun)(name[, duration, returncode, skipped])  | What one stage of a staged validation did, and what it cost.             |
+| [`StageRun`](#mergeset.base.StageRun)(name[, duration, returncode, ...])      | What one stage of a staged validation did, and what it cost.             |
 | [`ValidationOutcome`](#mergeset.base.ValidationOutcome)(ok[, failing_tests, ...])      | Result of validating a merged tree.                                      |
 | [`Verdict`](#mergeset.base.Verdict)(\*values)                                | Outcome of evaluating a change set.                                      |
 
@@ -332,7 +332,7 @@ Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Enum`](h
 
 Where an evaluation ended.
 
-### *class* mergeset.base.StageRun(name, duration=0.0, returncode=None, skipped=False)
+### *class* mergeset.base.StageRun(name, duration=0.0, returncode=None, skipped=False, failing_files=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -347,6 +347,10 @@ cannot show it cannot confirm it (i2mint/mergeset#17).
 >>> StageRun.from_jdict(StageRun('setup', 33.0, 0).to_jdict())
 StageRun(name='setup', duration=33.0, returncode=0, skipped=False)
 ```
+
+#### failing_files *: Tuple[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+The files *this* stage’s failure named, for narrowing it (#81).
 
 #### *classmethod* from_jdict(d)
 

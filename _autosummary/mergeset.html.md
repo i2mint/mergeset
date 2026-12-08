@@ -122,7 +122,7 @@ changes.
 | [`Verdict`](#mergeset.Verdict)(\*values)                                 | Outcome of evaluating a change set.                                                                   |
 | [`MergeOutcome`](#mergeset.MergeOutcome)(ok[, reason, ...])                   | Result of merging a change set onto its base.                                                         |
 | [`ValidationOutcome`](#mergeset.ValidationOutcome)(ok[, failing_tests, ...])       | Result of validating a merged tree.                                                                   |
-| [`StageRun`](#mergeset.StageRun)(name[, duration, returncode, skipped])   | What one stage of a staged validation did, and what it cost.                                          |
+| [`StageRun`](#mergeset.StageRun)(name[, duration, returncode, ...])       | What one stage of a staged validation did, and what it cost.                                          |
 | [`EvaluationLog`](#mergeset.EvaluationLog)([store, pins, trust_unpinned, ...]) | Append-only record of evaluations, plus the monotone closure over it.                                 |
 | [`JsonlLines`](#mergeset.JsonlLines)(path)                                  | Append-only sequence of JSON objects backed by one file.                                              |
 | [`MemoryLines`](#mergeset.MemoryLines)([iterable])                           | In-memory stand-in for [`JsonlLines`](#mergeset.JsonlLines) (tests, dry runs). |
@@ -1141,7 +1141,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 Base class for errors this package raises deliberately.
 
-### *class* mergeset.StageRun(name, duration=0.0, returncode=None, skipped=False)
+### *class* mergeset.StageRun(name, duration=0.0, returncode=None, skipped=False, failing_files=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1156,6 +1156,10 @@ cannot show it cannot confirm it (i2mint/mergeset#17).
 >>> StageRun.from_jdict(StageRun('setup', 33.0, 0).to_jdict())
 StageRun(name='setup', duration=33.0, returncode=0, skipped=False)
 ```
+
+#### failing_files *: Tuple[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+The files *this* stage’s failure named, for narrowing it (#81).
 
 #### *classmethod* from_jdict(d)
 
