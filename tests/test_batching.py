@@ -126,5 +126,12 @@ def test_the_command_line_takes_a_batch_size(four, tmp_path):
             **kwargs,
         )
 
-    assert "batches of 2" in branches(batch_size="auto", failure_rate=0.2)
-    assert "batch_size is" in branches(batch_size="many")
+    assert "batches of 2" in branches(max_batch="auto", failure_rate=0.2)
+    assert "batch_size is" in branches(max_batch="many")
+
+
+def test_the_new_flags_keep_the_short_base_flag(four, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(cli, "_run", lambda repo, changes, **k: seen.update(k))
+    cli.main(["branches", "a", "--repo", four, "-b", "main", "--max-batch", "2"])
+    assert (seen["base"], seen["max_batch"]) == ("main", "2")

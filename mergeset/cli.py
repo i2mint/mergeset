@@ -466,7 +466,7 @@ def branches(
     no_pairwise: bool = False,
     no_decompose: bool = False,
     quiet: bool = False,
-    batch_size: Optional[str] = None,
+    max_batch: Optional[str] = None,
     failure_rate: Optional[float] = None,
 ) -> str:
     """Find maximal mergeable sets among the given branches.
@@ -564,10 +564,10 @@ def branches(
             the resolver once, up front, instead of excluding it.
         no_decompose: Do not split into independent file-overlap components.
         quiet: Suppress progress output.
-        batch_size: Search at most this many changes together, then check the
+        max_batch: Search at most this many changes together, then check the
             batches' answers as one set; ``auto`` sizes them from the failure
             rate. Default: no split.
-        failure_rate: With --batch-size auto, how often one change breaks the
+        failure_rate: With --max-batch auto, how often one change breaks the
             integration (0 to 1). Default: what the evaluation log measured.
     """
     changes = list(branch_changes(repo, branch, base=base))
@@ -604,7 +604,7 @@ def branches(
         no_pairwise=no_pairwise,
         no_decompose=no_decompose,
         quiet=quiet,
-        batch_size=batch_size,
+        max_batch=max_batch,
         failure_rate=failure_rate,
         title=f"mergeset — branches on {base}",
     )
@@ -650,7 +650,7 @@ def prs(
     quiet: bool = False,
     trust_green_ci: bool = False,
     green_check: list = None,
-    batch_size: Optional[str] = None,
+    max_batch: Optional[str] = None,
     failure_rate: Optional[float] = None,
 ) -> str:
     """Find maximal mergeable sets among a repository's open pull requests.
@@ -707,10 +707,10 @@ def prs(
             the run before it.
         report_format: Repeatable — ``markdown``, ``html``, ``pdf``. Default:
             markdown and html. ``pdf`` needs ``pip install 'mergeset[pdf]'``.
-        batch_size: Search at most this many changes together, then check the
+        max_batch: Search at most this many changes together, then check the
             batches' answers as one set; ``auto`` sizes them from the failure
             rate. Default: no split.
-        failure_rate: With --batch-size auto, how often one change breaks the
+        failure_rate: With --max-batch auto, how often one change breaks the
             integration (0 to 1). Default: what the evaluation log measured.
     """
     from datetime import datetime, timedelta, timezone
@@ -764,7 +764,7 @@ def prs(
         no_pairwise=no_pairwise,
         no_decompose=no_decompose,
         quiet=quiet,
-        batch_size=batch_size,
+        max_batch=max_batch,
         failure_rate=failure_rate,
         trust_green_ci=tuple(green_check) if green_check else trust_green_ci,
         title=f"mergeset — {repo_spec} PRs",
@@ -772,7 +772,7 @@ def prs(
 
 
 def _batch_size(text: Optional[str]):
-    """``--batch-size`` as :func:`mergeset.analyze` takes it.
+    """``--max-batch`` as :func:`mergeset.analyze` takes it.
 
     >>> _batch_size('4'), _batch_size('auto'), _batch_size(None)
     (4, 'auto', None)
@@ -818,7 +818,7 @@ def _run(
     quiet,
     title,
     trust_green_ci=False,
-    batch_size=None,
+    max_batch=None,
     failure_rate=None,
 ) -> str:
     if resolver not in ("none", "claude"):
@@ -972,7 +972,7 @@ def _run(
             ),
             pairwise_preoracle=False if no_pairwise else None,
             decompose=not no_decompose,
-            batch_size=_batch_size(batch_size),
+            batch_size=_batch_size(max_batch),
             failure_rate=failure_rate,
             max_evaluations=max_evaluations,
             max_seconds=max_seconds,
