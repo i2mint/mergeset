@@ -797,7 +797,8 @@ def analyze(
             max_seconds = max(0.0, max_seconds - offered.seconds)
 
     if risk is not None:
-        scores = {c.id: risk(c) for c in changes}
+        # ``None``: no opinion on that change, as for one left out
+        scores = {c.id: s for c in changes if (s := risk(c)) is not None}
         tried = _try_risky_alone(
             evaluate,
             sorted(
