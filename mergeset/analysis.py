@@ -1006,7 +1006,14 @@ def analyze(
             )
     if forge_passed and not analysis.aborted:
         _run_vouched(analysis, log, recording_oracle, forge_passed)
-    _mark_unverified(analysis, log, trusted=component_local and not split)
+    _mark_unverified(
+        analysis,
+        log,
+        # an aborted run never got to check what the forge vouched for
+        trusted=component_local
+        and not split
+        and not (forge_passed and analysis.aborted),
+    )
     if analysis.narrowed_evaluations:
         analysis.notes.append(
             f"Narrowing: {analysis.narrowed_evaluations} runs this run checked only "
@@ -1524,22 +1531,24 @@ def _run_vouched(
     oracle: Callable[[ChangeSet], Evaluation],
     vouched: AbstractSet[ChangeId],
 ) -> None:
-    """Run each recommended set that rests on the forge's word alone.
+    """Run each recommended set that rests partly on the forge's word.
 
-    Never recommend what this validator has not seen: at most one run per such
-    set, and a failure says the CI was not a stand-in for the validator.
+    Never recommend what this validator has not seen: a recommended set holding
+    a vouched change and never run as a whole is run once, whatever its size
+    (``component_local`` can combine changes that were each only vouched for).
+    A failure says the CI was not a stand-in for the validator.
     """
     for subset in list(analysis.maximal_sets):
-        if len(subset) != 1 or not subset <= vouched or log.exact(subset):
+        if not subset & set(vouched) or log.exact(subset):
             continue
         fresh = log.record(oracle(subset))
         if fresh.verdict is not Verdict.PASS:
             analysis.maximal_sets.remove(subset)
             analysis.notes.append(
-                f"CI DISAGREES: {', '.join(subset)} is green on the forge and "
-                "does not pass here, so it is not recommended. The conflicts "
-                "found with it may be its own fault: run again without "
-                "trust_green_ci."
+                f"CI DISAGREES: {', '.join(sorted(subset))} holds a change that is "
+                "green on the forge and does not pass here, so it is not "
+                "recommended. The conflicts found with it may be that change's own "
+                "fault: run again without trust_green_ci."
             )
 
 
