@@ -23,6 +23,7 @@ from typing import (
     AbstractSet,
     Any,
     Callable,
+    Collection,
     Dict,
     FrozenSet,
     Iterable,
@@ -30,6 +31,7 @@ from typing import (
     Optional,
     Sequence,
     Tuple,
+    Union,
 )
 
 from mergeset.base import (
@@ -352,7 +354,7 @@ def analyze(
     decompose: bool = True,
     component_local: Optional[bool] = None,
     use_ci_status: bool = True,
-    trust_green_ci: bool = False,
+    trust_green_ci: Union[bool, Collection[str]] = False,
     check_base: bool = True,
     base_failure: str = "raise",
     narrow_to_failing: bool = False,
@@ -446,10 +448,13 @@ def analyze(
         trust_green_ci: Also take a change's green CI as a PASS of that change
             alone, so the search never pays to run it
             (i2mint/mergeset#78). Off by default: turn it on only when the
-            forge's CI checks everything ``validate`` checks. Even then the
-            verdict is taken only when it is about the very tree this run would
-            build (see :func:`green_ci_changes`), is never written to the log,
-            and yields to any row the log holds. Fetch the base first.
+            forge's CI checks everything ``validate`` checks. Pass the names of
+            the checks that must have succeeded, so that a green run of some
+            other check (a labeler, a preview) is not taken for the tests.
+            Even then the verdict is taken only when it is about the very tree
+            this run would build (see :func:`green_ci_changes`), is never
+            written to the log, yields to any row the log holds, and a set
+            recommended on it alone is run once for real.
         max_evaluations, max_seconds, max_sets: Budgets; partial results are
             always returned. Narrowed runs count against them.
         reuse_worktree: Reuse one worktree for every evaluation instead of a
@@ -670,7 +675,7 @@ def analyze(
     evaluate = log.caching(recording_oracle)
 
     forge_passed: FrozenSet[ChangeId] = frozenset()
-    if trust_green_ci:
+    if trust_green_ci is not False:
         forge_passed = green_ci_changes(
             repo,
             changes,
@@ -678,13 +683,14 @@ def analyze(
             base_sha=base_sha,
             head_shas=head_shas,
             skip=frozenset(stacks) | log.rewrites_oracle,
+            required=() if trust_green_ci is True else tuple(trust_green_ci),
         )
         evaluate = _answering_green(evaluate, log, forge_passed)
         if forge_passed:
             analysis.notes.append(
-                f"Taken from the forge's CI, not run here: "
-                f"{', '.join(sorted(forge_passed))} pass on their own "
-                "(trust_green_ci)."
+                f"trust_green_ci: the forge's CI answers for "
+                f"{', '.join(sorted(forge_passed))} on their own, so the search "
+                "does not run them alone."
             )
 
     # A real run, never answered from the log, whose row replaces the one it
@@ -865,7 +871,9 @@ def analyze(
                 f"ABORTED: {state.error}. The sets below are whatever had been "
                 "established before that point; they are not an answer."
             )
-    _mark_unverified(analysis, log, trusted=component_local, vouched=forge_passed)
+    if forge_passed and not analysis.aborted:
+        _run_vouched(analysis, log, recording_oracle, forge_passed)
+    _mark_unverified(analysis, log, trusted=component_local)
     if analysis.narrowed_evaluations:
         analysis.notes.append(
             f"Narrowing: {analysis.narrowed_evaluations} runs this run checked only "
@@ -1234,12 +1242,15 @@ def green_ci_changes(
     base_sha: str,
     head_shas: Mapping[ChangeId, str],
     skip: AbstractSet[ChangeId] = frozenset(),
+    required: Sequence[str] = (),
 ) -> FrozenSet[ChangeId]:
     """The changes whose green forge CI judged the tree this analysis would build.
 
-    All of these must hold: ``meta['ci_green']``; the CI ran on the head being
-    merged (``meta['head_sha']``); the change targets this base branch
-    (ADR 0016); and its head already contains ``base_sha``, so merging it alone
+    All of these must hold: ``meta['ci_green']``, with every check named in
+    ``required`` among ``meta['ci_succeeded']``; the CI ran on the head being
+    merged (``meta['head_sha']``) for this base branch (ADR 0016) and this base
+    commit (``meta['base_sha']``, which a local ref that was not fetched does
+    not match); and the head already contains ``base_sha``, so merging it alone
     gives exactly the head's tree. ``skip`` leaves out changes that need a run
     of their own anyway (stacked ones, and those that rewrite tests, ADR 0045).
     """
@@ -1249,7 +1260,9 @@ def green_ci_changes(
         return (
             c.id not in skip
             and bool(c.meta.get("ci_green"))
+            and set(required) <= set(c.meta.get("ci_succeeded") or ())
             and c.meta.get("head_sha") == head_shas[c.id]
+            and c.meta.get("base_sha") == base_sha
             and (own_base is None or base.endswith(own_base))
             and is_ancestor(repo, base_sha, head_shas[c.id])
         )
@@ -1281,12 +1294,33 @@ def _answering_green(
     return answer
 
 
-def _mark_unverified(
+def _run_vouched(
     analysis: "Analysis",
     log: EvaluationLog,
-    *,
-    trusted: bool,
-    vouched: AbstractSet[ChangeId] = frozenset(),
+    oracle: Callable[[ChangeSet], Evaluation],
+    vouched: AbstractSet[ChangeId],
+) -> None:
+    """Run each recommended set that rests on the forge's word alone.
+
+    Never recommend what this validator has not seen: at most one run per such
+    set, and a failure says the CI was not a stand-in for the validator.
+    """
+    for subset in list(analysis.maximal_sets):
+        if len(subset) != 1 or not subset <= vouched or log.exact(subset):
+            continue
+        fresh = log.record(oracle(subset))
+        if fresh.verdict is not Verdict.PASS:
+            analysis.maximal_sets.remove(subset)
+            analysis.notes.append(
+                f"CI DISAGREES: {', '.join(subset)} is green on the forge and "
+                "does not pass here, so it is not recommended. The conflicts "
+                "found with it may be its own fault: run again without "
+                "trust_green_ci."
+            )
+
+
+def _mark_unverified(
+    analysis: "Analysis", log: EvaluationLog, *, trusted: bool
 ) -> None:
     """Flag every reported set that was never evaluated as a whole.
 
@@ -1304,7 +1338,6 @@ def _mark_unverified(
         s
         for s in analysis.maximal_sets
         if not (log.exact(s) and log.exact(s).verdict is Verdict.PASS)
-        and not (len(s) == 1 and s <= vouched and not log.exact(s))
     ]
     if analysis.unverified_sets:
         analysis.notes.append(

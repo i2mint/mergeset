@@ -6,13 +6,14 @@ import pytest
 
 from mergeset import analyze
 from mergeset.base import Change, set_key
+from mergeset.sources import pr_changes
 from mergeset.validation import command_validation
 from conftest import run
 
 
 @pytest.fixture
 def pair(tmp_path):
-    """Two branches off main that pass alone and fail together."""
+    """Branches a, b, c off main; ``a`` and ``b`` pass alone and fail together."""
     path = str(tmp_path / "repo")
     run(str(tmp_path), "init", "-q", "-b", "main", path)
     run(path, "config", "user.email", "t@example.com")
@@ -25,7 +26,7 @@ def pair(tmp_path):
         run(path, "commit", "-qm", name)
 
     commit("base")
-    for branch in "ab":
+    for branch in "abc":
         run(path, "checkout", "-qb", branch, "main")
         commit(branch)
     run(path, "checkout", "-q", "main")
@@ -38,23 +39,26 @@ def _changes(repo, **meta):
             id=c,
             head=c,
             base="main",
-            meta={"ci_green": True, "head_sha": run(repo, "rev-parse", c), **meta},
+            meta={
+                "ci_green": True,
+                "head_sha": run(repo, "rev-parse", c),
+                "base_sha": run(repo, "rev-parse", "main"),
+                **meta,
+            },
         )
-        for c in "ab"
+        for c in "abc"
     ]
 
 
-def _analyze(repo, changes, **kwargs):
-    ran = []
+def _analyze(repo, changes, *, check="test ! -e a || test ! -e b", **kwargs):
     result = analyze(
         repo,
         changes,
         base="main",
-        validate=command_validation("test ! -e a || test ! -e b"),
+        validate=command_validation(check),
         decompose=False,
         confirm_conflicts=False,
         log_path=os.path.join(repo, "..", f"log-{len(os.listdir(repo + '/..'))}"),
-        on_event=lambda name, p: name == "evaluation" and ran.append(p),
         **kwargs,
     )
     singles = {set_key(e.subset) for e in result.log if len(e.subset) == 1}
@@ -70,12 +74,18 @@ def test_green_singletons_are_not_run_and_not_logged(pair):
         map(set_key, plain.maximal_sets)
     )
     assert trusted.unverified_sets == []
-    assert any("Taken from the forge's CI" in n for n in trusted.notes)
+    assert any(n.startswith("trust_green_ci") for n in trusted.notes)
 
 
 @pytest.mark.parametrize(
     "meta",
-    [{"ci_green": False}, {"head_sha": "0" * 40}, {"base_ref": "release"}],
+    [
+        {"ci_green": False},
+        {"head_sha": "0" * 40},
+        {"base_ref": "release"},
+        {"base_sha": "0" * 40},  # CI saw another base than the local ref
+        {"base_sha": None},
+    ],
 )
 def test_a_verdict_about_something_else_is_not_taken(pair, meta):
     _, singles = _analyze(pair, _changes(pair, **meta), trust_green_ci=True)
@@ -89,3 +99,73 @@ def test_a_head_behind_the_base_is_not_taken(pair):
     run(pair, "commit", "-qm", "main moved on")
     _, singles = _analyze(pair, _changes(pair), trust_green_ci=True)
     assert singles
+
+
+def test_a_required_check_must_have_succeeded(pair):
+    changes = _changes(pair, ci_succeeded=("labeler",))
+    _, singles = _analyze(pair, changes, trust_green_ci=["tests"])
+    assert singles
+    changes = _changes(pair, ci_succeeded=("labeler", "tests"))
+    _, singles = _analyze(pair, changes, trust_green_ci=["tests"])
+    assert not singles
+
+
+def test_a_false_green_is_never_recommended(pair):
+    """The forge says ``a`` passes; this validator says it does not."""
+    result, _ = _analyze(pair, _changes(pair), check="test ! -e a", trust_green_ci=True)
+    assert frozenset("a") not in result.maximal_sets
+    assert any(n.startswith("CI DISAGREES") for n in result.notes)
+
+
+def test_a_logged_failure_beats_a_green_ci(pair, tmp_path):
+    kwargs = dict(
+        base="main",
+        validate=command_validation("test ! -e a"),
+        decompose=False,
+        log_path=str(tmp_path / "shared.jsonl"),
+    )
+    analyze(pair, _changes(pair), **kwargs)
+    again = analyze(pair, _changes(pair), trust_green_ci=True, **kwargs)
+    assert frozenset("a") not in again.maximal_sets
+    assert not any(n.startswith("CI DISAGREES") for n in again.notes)
+
+
+def test_a_change_that_rewrites_tests_is_run(pair):
+    classify = lambda path: "test" if path == "a" else None
+    run(pair, "checkout", "-q", "main")
+    with open(os.path.join(pair, "a"), "w") as f:
+        f.write("old test")
+    run(pair, "add", "-A")
+    run(pair, "commit", "-qm", "a test on main")
+    for branch in "ab":
+        run(pair, "checkout", "-q", branch)
+        run(pair, "reset", "-q", "--hard", "main")
+        with open(os.path.join(pair, "a" if branch == "a" else "b"), "w") as f:
+            f.write("new")
+        run(pair, "add", "-A")
+        run(pair, "commit", "-qm", branch)
+    run(pair, "checkout", "-q", "main")
+    result, singles = _analyze(
+        pair,
+        _changes(pair),
+        check="true",
+        trust_green_ci=True,
+        oracle_classifier=classify,
+    )
+    note = next(n for n in result.notes if n.startswith("trust_green_ci"))
+    assert "for b on" in note
+
+
+def test_pr_records_carry_what_the_trust_needs(pair):
+    record = {
+        "number": 1,
+        "headRefName": "a",
+        "headRefOid": "H",
+        "baseRefName": "main",
+        "baseRefOid": "B",
+        "statusCheckRollup": [{"name": "tests", "conclusion": "SUCCESS"}],
+    }
+    (change,) = pr_changes(pair, [record])
+    meta = change.meta
+    assert (meta["head_sha"], meta["base_sha"]) == ("H", "B")
+    assert meta["ci_green"] and meta["ci_succeeded"] == ("tests",)

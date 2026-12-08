@@ -639,6 +639,7 @@ def prs(
     no_decompose: bool = False,
     quiet: bool = False,
     trust_green_ci: bool = False,
+    green_check: list = None,
 ) -> str:
     """Find maximal mergeable sets among a repository's open pull requests.
 
@@ -652,6 +653,9 @@ def prs(
         trust_green_ci: Take a PR's green CI as a pass of that PR alone, so it is
             not run again. Only when CI checks everything your validation does,
             and only for a PR whose head already contains the base.
+        green_check: Check name, repeatable — a check that must have succeeded
+            for the CI to count (implies --trust-green-ci). Name your test jobs,
+            so that another check passing is not taken for them.
         validate_stage: ``'name:command'``, repeatable and ordered — see
             ``mergeset branches --help``.
         validate_fingerprint: ``'stage:path'``, repeatable — skip a stage unless
@@ -741,7 +745,7 @@ def prs(
         no_pairwise=no_pairwise,
         no_decompose=no_decompose,
         quiet=quiet,
-        trust_green_ci=trust_green_ci,
+        trust_green_ci=tuple(green_check) if green_check else trust_green_ci,
         title=f"mergeset — {repo_spec} PRs",
     )
 

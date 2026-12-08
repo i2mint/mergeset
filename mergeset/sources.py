@@ -23,7 +23,7 @@ from mergeset.gitops import changed_files, git, resolve
 
 #: Fields worth asking `gh` for; anything else is noise in the report.
 PR_FIELDS = (
-    "number,title,author,headRefName,headRefOid,baseRefName,isCrossRepository,isDraft,updatedAt,createdAt,"
+    "number,title,author,headRefName,headRefOid,baseRefName,baseRefOid,isCrossRepository,isDraft,updatedAt,createdAt,"
     "state,mergeable,statusCheckRollup,url,additions,deletions,changedFiles"
 )
 
@@ -168,6 +168,13 @@ def pr_changes(
                 "ci": _rollup_state(checks),
                 "ci_green": _is_green(checks),
                 "head_sha": pr.get("headRefOid"),
+                "base_sha": pr.get("baseRefOid"),
+                "ci_succeeded": tuple(
+                    c.get("name") or c.get("context")
+                    for c in checks
+                    if (c.get("conclusion") or c.get("state") or "").upper()
+                    == "SUCCESS"
+                ),
                 "additions": pr.get("additions"),
                 "deletions": pr.get("deletions"),
                 "changed_files": pr.get("changedFiles"),
