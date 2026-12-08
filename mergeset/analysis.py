@@ -722,7 +722,12 @@ def analyze(
     )
     ran: set = set()  # the sets this run really evaluated
 
+    # the whole run's budget, before earlier steps take their share out of it
+    given_evaluations, given_seconds = max_evaluations, max_seconds
+    began, runs = time.time(), []
+
     def recording_oracle(subset):
+        runs.append(subset)  # repeats (a confirming run) count too
         ran.add(frozenset(subset))
         return oracle(subset)
 
@@ -1005,11 +1010,22 @@ def analyze(
                 f"ABORTED: {state.error}. The sets below are whatever had been "
                 "established before that point; they are not an answer."
             )
+    unchecked: List[ChangeSet] = []
     if forge_passed and not analysis.aborted:
-        _run_vouched(analysis, log, recording_oracle, forge_passed)
+        unchecked = _run_vouched(
+            analysis,
+            log,
+            recording_oracle,
+            forge_passed,
+            may_run=lambda: (
+                (given_evaluations is None or len(runs) < given_evaluations)
+                and (given_seconds is None or time.time() - began < given_seconds)
+            ),
+        )
     _mark_unverified(
         analysis,
         log,
+        unchecked=unchecked,
         # an aborted run never got to check what the forge vouched for
         trusted=component_local
         and not split
@@ -1531,30 +1547,90 @@ def _run_vouched(
     log: EvaluationLog,
     oracle: Callable[[ChangeSet], Evaluation],
     vouched: AbstractSet[ChangeId],
-) -> None:
+    *,
+    may_run: Callable[[], bool] = lambda: True,
+) -> List[ChangeSet]:
     """Run each recommended set that rests partly on the forge's word.
 
     Never recommend what this validator has not seen: a recommended set holding
     a vouched change and never run as a whole is run once, whatever its size
     (``component_local`` can combine changes that were each only vouched for).
-    A failure says the CI was not a stand-in for the validator.
+    A failure says the CI was not a stand-in for the validator: the vouched
+    changes are then run alone, and only the ones that fail are taken out.
+
+    ``may_run`` says whether the budget allows another run. The sets it did not
+    reach are returned, for the caller to report as unverified.
     """
-    for subset in list(analysis.maximal_sets):
-        if not subset & set(vouched) or log.exact(subset):
+
+    def verdict(subset: ChangeSet) -> Optional[Verdict]:
+        """The logged or freshly run PASS/FAIL, or None if there is no answer."""
+        known = log.exact(subset)
+        if known is None and may_run():
+            known = log.record(oracle(subset))
+        if known is None or known.verdict not in (Verdict.PASS, Verdict.FAIL):
+            return None
+        return known.verdict
+
+    def without(subset: ChangeSet, bad: set) -> ChangeSet:
+        """``subset`` less ``bad`` and whatever is stacked on them."""
+        gone = set(bad)
+        while True:
+            more = {c for c in subset - gone if analysis.stacks.get(c) in gone}
+            if not more:
+                return frozenset(subset - gone)
+            gone |= more
+
+    kept: List[ChangeSet] = []
+    unchecked: List[ChangeSet] = []
+    culprits: set = set()
+    for subset in analysis.maximal_sets:
+        if not subset & set(vouched):
+            kept.append(subset)
             continue
-        fresh = log.record(oracle(subset))
-        if fresh.verdict is not Verdict.PASS:
-            analysis.maximal_sets.remove(subset)
+        subset = without(subset, culprits)
+        answer = verdict(subset)
+        if answer is Verdict.FAIL:
+            bad = {
+                c
+                for c in sorted(subset & set(vouched))
+                if verdict(frozenset({c})) is Verdict.FAIL
+            }
+            culprits |= bad
             analysis.notes.append(
                 f"CI DISAGREES: {', '.join(sorted(subset))} holds a change that is "
-                "green on the forge and does not pass here, so it is not "
-                "recommended. The conflicts found with it may be that change's own "
-                "fault: run again without trust_green_ci."
+                "green on the forge and does not pass here"
+                + (f" ({', '.join(sorted(bad))} fails alone)" if bad else "")
+                + ". The conflicts found with it may be that change's own fault: "
+                "run again without trust_green_ci."
             )
+            if not bad:
+                continue
+            subset = without(subset, bad)
+            answer = verdict(subset) if subset else None
+            if answer is Verdict.FAIL:
+                continue
+        if not subset:
+            continue
+        kept.append(subset)
+        if answer is None:
+            unchecked.append(subset)
+
+    analysis.maximal_sets = [
+        s for s in dict.fromkeys(kept) if not any(s < other for other in kept)
+    ]
+    if culprits:
+        analysis.conflicts = _dedupe_conflicts(
+            analysis.conflicts + [frozenset({c}) for c in culprits]
+        )
+    return [s for s in unchecked if s in analysis.maximal_sets]
 
 
 def _mark_unverified(
-    analysis: "Analysis", log: EvaluationLog, *, trusted: bool
+    analysis: "Analysis",
+    log: EvaluationLog,
+    *,
+    trusted: bool,
+    unchecked: Sequence[ChangeSet] = (),
 ) -> None:
     """Flag every reported set that was never evaluated as a whole.
 
@@ -1564,14 +1640,14 @@ def _mark_unverified(
     superset existed it would be the answer instead.
 
     ``trusted`` (the validator declared itself component-local) means combining
-    is sound by contract, so nothing is flagged.
+    is sound by contract, so nothing is flagged but the ``unchecked`` sets, which
+    are flagged whatever ``trusted`` says.
     """
-    if trusted:
-        return
     analysis.unverified_sets = [
         s
         for s in analysis.maximal_sets
-        if not (log.exact(s) and log.exact(s).verdict is Verdict.PASS)
+        if s in unchecked
+        or not (trusted or (log.exact(s) and log.exact(s).verdict is Verdict.PASS))
     ]
     if analysis.unverified_sets:
         analysis.notes.append(

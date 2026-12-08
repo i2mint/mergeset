@@ -1,11 +1,14 @@
 """A green CI taken as a PASS of that change alone (i2mint/mergeset#78)."""
 
 import os
+from types import SimpleNamespace
 
 import pytest
 
 from mergeset import analyze
-from mergeset.base import Change, set_key
+from mergeset.analysis import _run_vouched
+from mergeset.base import Change, Evaluation, Verdict, set_key
+from mergeset.log import EvaluationLog, MemoryLines
 from mergeset.sources import pr_changes
 from mergeset.validation import command_validation
 from conftest import run
@@ -186,3 +189,48 @@ def test_a_combination_of_vouched_changes_is_run_before_it_is_recommended(
     )
     assert not any("a" in s for s in result.maximal_sets)
     assert any(n.startswith("CI DISAGREES") for n in result.notes)
+
+
+def _combined(repo, tmp_path, **kwargs):
+    return analyze(
+        repo,
+        _changes(repo),
+        base="main",
+        validate=command_validation("test ! -e a"),
+        trust_green_ci=True,
+        component_local=True,
+        log_path=str(tmp_path / "log.jsonl"),
+        **kwargs,
+    )
+
+
+def test_only_the_failing_vouched_change_is_taken_out(pair, tmp_path):
+    result = _combined(pair, tmp_path)
+    assert [set_key(s) for s in result.maximal_sets] == [("b", "c")]
+    assert frozenset("a") in result.conflicts
+    assert not result.unverified_sets
+
+
+def test_vouched_runs_stay_within_the_budget(pair, tmp_path):
+    result = _combined(pair, tmp_path, max_evaluations=1)
+    assert [set_key(s) for s in result.unverified_sets] == [("a", "b", "c")]
+    assert len((tmp_path / "log.jsonl").read_text().splitlines()) <= 1  # runs made
+
+
+def test_what_is_stacked_on_a_failing_change_leaves_with_it():
+    """Ids longer than one character: ``stacks`` is child -> parent, both strings."""
+    names = ("pr1", "pr2", "pr3")
+    analysis = SimpleNamespace(
+        maximal_sets=[frozenset(names)],
+        stacks={"pr2": "pr1"},
+        notes=[],
+        conflicts=[],
+    )
+    log = EvaluationLog(MemoryLines())
+
+    def oracle(subset):
+        bad = "pr1" in subset
+        return Evaluation(subset, Verdict.FAIL if bad else Verdict.PASS)
+
+    assert _run_vouched(analysis, log, oracle, {"pr1", "pr3"}) == []
+    assert analysis.maximal_sets == [frozenset({"pr3"})]
