@@ -5,7 +5,8 @@ import os
 import pytest
 
 from mergeset import analyze
-from mergeset.base import Change, set_key
+from mergeset.analysis import _try_risky_alone
+from mergeset.base import Change, Evaluation, Verdict, set_key
 from mergeset.validation import command_validation
 from conftest import run
 
@@ -74,3 +75,38 @@ def test_the_runs_alone_count_against_the_budget(four, tmp_path):
         four, tmp_path, risk=lambda c: 1, max_evaluations=2, check_base=False
     )
     assert len(_sets(result)) == 2
+
+
+def _answers(**verdicts):
+    return lambda s: Evaluation(s, verdicts.get(next(iter(s)), Verdict.PASS))
+
+
+def test_a_failure_that_does_not_repeat_is_a_flake():
+    found = _try_risky_alone(
+        _answers(a=Verdict.FAIL), ["a"], confirm=_answers(a=Verdict.PASS)
+    )
+    assert found.conflicts == [] and found.flakes == ["a"]
+    assert any("SUSPECTED FLAKE" in n for n in found.notes())
+
+
+def test_an_error_stops_and_says_what_was_not_run():
+    found = _try_risky_alone(_answers(a=Verdict.ERROR), ["a", "b"])
+    assert (found.asked, found.conflicts, found.unrun) == ([], [], ["a", "b"])
+
+
+def test_a_stacked_change_is_not_run_alone(four, tmp_path):
+    run(four, "checkout", "-qb", "top", "a")
+    run(four, "commit", "-qm", "top", "--allow-empty")
+    run(four, "checkout", "-q", "main")
+    result = analyze(
+        four,
+        [
+            Change(id="a", head="a", base="main", meta={"head_ref": "a"}),
+            Change(id="top", head="top", base="main", meta={"base_ref": "a"}),
+        ],
+        base="main",
+        validate=command_validation("true"),
+        log_path=str(tmp_path / "log.jsonl"),
+        risk=lambda c: 1,
+    )
+    assert any(n.startswith("risk: ran a alone") for n in result.notes)

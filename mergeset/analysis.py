@@ -484,6 +484,8 @@ def analyze(
             ``risk_threshold`` are run alone before the search, riskiest first,
             so a bad one is excluded at the price of one run instead of a
             culprit search (i2mint/mergeset#75). Pays when risks differ a lot.
+            One that fails alone is excluded, even if it would pass beside a
+            change it needs: leave such changes out of ``risk``, or stack them.
             Default: no change is singled out.
         use_ci_status: Treat a change whose own CI is red as a size-1 conflict.
         trust_green_ci: Also take a change's green CI as a PASS of that change
@@ -805,6 +807,7 @@ def analyze(
                     # A stacked change cannot be run without what it sits on.
                     if score >= risk_threshold
                     and cid not in analysis.stacks
+                    and cid not in forge_passed  # the forge already answers
                     and frozenset({cid}) not in known_conflicts
                 ),
                 key=lambda cid: (-scores[cid], cid),
@@ -814,11 +817,7 @@ def analyze(
             max_seconds=max_seconds,
         )
         known_conflicts.extend(tried.conflicts)
-        if tried.asked:
-            analysis.notes.append(
-                f"risk: ran {', '.join(tried.asked)} alone first; "
-                f"{len(tried.conflicts)} failed."
-            )
+        analysis.notes.extend(tried.notes())
         if max_evaluations is not None:
             max_evaluations = max(0, max_evaluations - tried.spent)
         if max_seconds is not None:
@@ -1048,8 +1047,37 @@ class _Alone:
 
     asked: List[ChangeId] = field(default_factory=list)
     conflicts: List[ChangeSet] = field(default_factory=list)
+    flakes: List[ChangeId] = field(default_factory=list)
+    unrun: List[ChangeId] = field(default_factory=list)
     spent: int = 0
     seconds: float = 0.0
+
+    def notes(self) -> List[str]:
+        """What the report should say about it."""
+        notes = []
+        if self.asked:
+            failed = sorted(change for subset in self.conflicts for change in subset)
+            notes.append(
+                f"risk: ran {', '.join(self.asked)} alone first; "
+                f"{len(failed)} failed."
+                + (
+                    f" Excluded for it: {', '.join(failed)}. One that needs "
+                    "another change to pass is excluded wrongly: run without risk."
+                    if failed
+                    else ""
+                )
+            )
+        for change in self.flakes:
+            notes.append(
+                f"SUSPECTED FLAKE: {change} failed alone, then passed when run "
+                "again, so it was not recorded as a conflict."
+            )
+        if self.unrun:
+            notes.append(
+                f"risk: {', '.join(self.unrun)} not run alone (the budget was "
+                "spent, or an evaluation could not be performed)."
+            )
+        return notes
 
 
 def _try_risky_alone(
@@ -1083,18 +1111,21 @@ def _try_risky_alone(
         out.spent += not result.cached
         return result
 
-    for change in risky:
+    for position, change in enumerate(risky):
         if spent_up():
+            out.unrun = list(risky[position:])
             break
         subset = frozenset({change})
         result = run(evaluate, subset)
         if result.verdict is Verdict.ERROR:
+            out.unrun = list(risky[position:])
             break
         out.asked.append(change)
         if result.verdict is not Verdict.FAIL:
             continue
         if confirm is not None and not spent_up():
             if run(confirm, subset).verdict is not Verdict.FAIL:
+                out.flakes.append(change)
                 continue
         out.conflicts.append(subset)
     out.seconds = time.time() - started
