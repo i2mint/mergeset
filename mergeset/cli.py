@@ -638,6 +638,7 @@ def prs(
     no_pairwise: bool = False,
     no_decompose: bool = False,
     quiet: bool = False,
+    trust_green_ci: bool = False,
 ) -> str:
     """Find maximal mergeable sets among a repository's open pull requests.
 
@@ -648,6 +649,9 @@ def prs(
         updated_within_hours: Only PRs updated this recently.
         base: Override the base commit; default is each PR's own base.
         include_drafts: Include draft PRs (excluded by default).
+        trust_green_ci: Take a PR's green CI as a pass of that PR alone, so it is
+            not run again. Only when CI checks everything your validation does,
+            and only for a PR whose head already contains the base.
         validate_stage: ``'name:command'``, repeatable and ordered — see
             ``mergeset branches --help``.
         validate_fingerprint: ``'stage:path'``, repeatable — skip a stage unless
@@ -737,6 +741,7 @@ def prs(
         no_pairwise=no_pairwise,
         no_decompose=no_decompose,
         quiet=quiet,
+        trust_green_ci=trust_green_ci,
         title=f"mergeset — {repo_spec} PRs",
     )
 
@@ -776,6 +781,7 @@ def _run(
     no_decompose,
     quiet,
     title,
+    trust_green_ci=False,
 ) -> str:
     if resolver not in ("none", "claude"):
         return f"Unknown resolver {resolver!r}; expected 'none' or 'claude'."
@@ -932,6 +938,7 @@ def _run(
             max_seconds=max_seconds,
             max_sets=max_sets,
             narrow_to_failing=narrow_to_failing,
+            trust_green_ci=trust_green_ci,
             on_event=None if quiet else _progress,
         )
         if tier:
