@@ -84,6 +84,7 @@ from mergeset.solve import (
     combine_components,
     find_maximal_good_sets,
     independent_components,
+    quickxplain,
 )
 from mergeset.stacks import close_down
 from mergeset.sources import detect_stacks, size_weight
@@ -369,6 +370,7 @@ def analyze(
     check_base: bool = True,
     base_failure: str = "raise",
     narrow_to_failing: bool = False,
+    shrink: Callable[..., ChangeSet] = quickxplain,
     confirm_conflicts: bool = True,
     max_evaluations: Optional[int] = None,
     max_seconds: Optional[float] = None,
@@ -466,6 +468,11 @@ def analyze(
             :data:`mergeset.batching.MIN_CHANGES_MEASURED` changes, no split.
             When split, ``max_evaluations`` and ``max_seconds`` are shared by
             the batches and the final check.
+        shrink: ``(evaluate, candidates) -> a minimal conflict``: how a
+            failing set is narrowed. Default
+            :func:`~mergeset.solve.quickxplain`; pass another (such as
+            :func:`~mergeset.solve.shrink_linear`) to compare what each costs
+            (i2mint/mergeset#74). With tiers, it is the screen's.
         use_ci_status: Treat a change whose own CI is red as a size-1 conflict.
         trust_green_ci: Also take a change's green CI as a PASS of that change
             alone, so the search never pays to run it
@@ -881,6 +888,7 @@ def analyze(
             suspects=suspects_from_failure,
             narrow=narrow_failure,
             confirm=confirm,
+            shrink=shrink,
             on_event=on_event,
         )
         analysis.searches.append(state)
@@ -934,6 +942,7 @@ def analyze(
                 suspects=suspects_from_failure,
                 narrow=narrow_failure,
                 confirm=confirm,
+                shrink=shrink,
                 on_event=on_event,
             )
             analysis.searches.append(global_state)
