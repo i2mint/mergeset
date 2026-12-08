@@ -1020,6 +1020,11 @@ def _run(
         # A refusal is a result, not a crash: it deserves the same shape of
         # message as any other, not a traceback with the reason at the bottom.
         return f"mergeset refused to run:\n\n{e}"
+    if no_oracle_delta:
+        analysis.notes.append(
+            "ORACLE DELTA OFF: nothing checked whether a change rewrote the tests "
+            "it passes under."
+        )
     lines = [markdown_report(analysis, title=title)]
     for path in _emit_reports(
         analysis, report_dir, title, formats=report_format or ("markdown", "html")
@@ -1029,21 +1034,26 @@ def _run(
         lines.append("\n## Integration branches\n\nNot created: the run aborted.")
     elif integration_branches:
         lines.append("\n## Integration branches\n")
-        for path in _integration_branches(analysis):
+        for path in _integration_branches(analysis, unguarded=no_oracle_delta):
             lines.append(f"- {path}")
     report = "\n".join(lines)
     return AbortedReport(report) if analysis.aborted else report
 
 
-def _integration_branches(analysis) -> list:
+def _integration_branches(analysis, *, unguarded: bool = False) -> list:
     from datetime import date
 
     by_id = analysis.by_id
     out = []
     for plan in analysis.merge_plan():
         name = f"integration/{date.today().isoformat()}-{plan['rank']}"
+        # whoever merges it should see from its name what was not established
         if plan.get("oracle_weakened"):
-            name += "-oracle-weakened"  # whoever merges it should see this
+            name += "-oracle-weakened"
+        if unguarded or plan.get("oracle_unguarded"):
+            name += "-unguarded"
+        if not plan.get("verified", True):
+            name += "-unverified"
         created, detail = create_integration_branch(
             analysis.repo,
             name,
