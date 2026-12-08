@@ -23,7 +23,7 @@ from mergeset.gitops import changed_files, git, resolve
 
 #: Fields worth asking `gh` for; anything else is noise in the report.
 PR_FIELDS = (
-    "number,title,author,headRefName,headRefOid,baseRefName,isCrossRepository,isDraft,updatedAt,createdAt,"
+    "number,title,author,headRefName,headRefOid,baseRefName,baseRefOid,isCrossRepository,isDraft,updatedAt,createdAt,"
     "state,mergeable,statusCheckRollup,url,additions,deletions,changedFiles"
 )
 
@@ -166,6 +166,15 @@ def pr_changes(
                 "state": pr.get("state"),
                 "mergeable": pr.get("mergeable"),
                 "ci": _rollup_state(checks),
+                "ci_green": _is_green(checks),
+                "head_sha": pr.get("headRefOid"),
+                "base_sha": pr.get("baseRefOid"),
+                "ci_succeeded": tuple(
+                    c.get("name") or c.get("context")
+                    for c in checks
+                    if (c.get("conclusion") or c.get("state") or "").upper()
+                    == "SUCCESS"
+                ),
                 "additions": pr.get("additions"),
                 "deletions": pr.get("deletions"),
                 "changed_files": pr.get("changedFiles"),
@@ -189,6 +198,23 @@ def _rollup_state(checks: Sequence[dict]) -> Optional[str]:
     if {"PENDING", "IN_PROGRESS", "QUEUED", ""} & states:
         return "pending"
     return "success"
+
+
+def _is_green(checks: Sequence[dict]) -> bool:
+    """True iff something succeeded and nothing did anything but succeed or skip.
+
+    Stricter than :func:`_rollup_state`'s ``'success'``, which only means "not
+    seen to fail": a PASS taken on trust needs a check that really ran.
+
+    >>> _is_green([{'conclusion': 'SUCCESS'}, {'conclusion': 'SKIPPED'}])
+    True
+    >>> _is_green([{'conclusion': 'SKIPPED'}]), _is_green([])
+    (False, False)
+    >>> _is_green([{'conclusion': 'SUCCESS'}, {'conclusion': 'ACTION_REQUIRED'}])
+    False
+    """
+    states = {(c.get("conclusion") or c.get("state") or "").upper() for c in checks}
+    return "SUCCESS" in states and states <= {"SUCCESS", "SKIPPED", "NEUTRAL"}
 
 
 def detect_stacks(changes: Sequence[Change]) -> Dict[str, str]:

@@ -20,20 +20,25 @@ import time
 from dataclasses import dataclass, field, replace
 from collections.abc import Mapping, MutableMapping
 from typing import (
+    AbstractSet,
     Any,
     Callable,
+    Collection,
     Dict,
+    FrozenSet,
     Iterable,
     List,
     Optional,
     Sequence,
     Tuple,
+    Union,
 )
 
 from mergeset.base import (
     Change,
     ChangeId,
     ChangeSet,
+    Evaluation,
     MergesetError,
     ValidationOutcome,
     Verdict,
@@ -349,6 +354,7 @@ def analyze(
     decompose: bool = True,
     component_local: Optional[bool] = None,
     use_ci_status: bool = True,
+    trust_green_ci: Union[bool, Collection[str]] = False,
     check_base: bool = True,
     base_failure: str = "raise",
     narrow_to_failing: bool = False,
@@ -439,6 +445,16 @@ def analyze(
             *other* tests is a failure, never a pass, and is noted
             (i2mint/mergeset#72).
         use_ci_status: Treat a change whose own CI is red as a size-1 conflict.
+        trust_green_ci: Also take a change's green CI as a PASS of that change
+            alone, so the search never pays to run it
+            (i2mint/mergeset#78). Off by default: turn it on only when the
+            forge's CI checks everything ``validate`` checks. Pass the names of
+            the checks that must have succeeded, so that a green run of some
+            other check (a labeler, a preview) is not taken for the tests.
+            Even then the verdict is taken only when it is about the very tree
+            this run would build (see :func:`green_ci_changes`), is never
+            written to the log, yields to any row the log holds, and a set
+            recommended on it alone is run once for real.
         max_evaluations, max_seconds, max_sets: Budgets; partial results are
             always returned. Narrowed runs count against them.
         reuse_worktree: Reuse one worktree for every evaluation instead of a
@@ -658,6 +674,25 @@ def analyze(
 
     evaluate = log.caching(recording_oracle)
 
+    forge_passed: FrozenSet[ChangeId] = frozenset()
+    if trust_green_ci is not False:
+        forge_passed = green_ci_changes(
+            repo,
+            changes,
+            base=base,
+            base_sha=base_sha,
+            head_shas=head_shas,
+            skip=frozenset(stacks) | log.rewrites_oracle,
+            required=() if trust_green_ci is True else tuple(trust_green_ci),
+        )
+        evaluate = _answering_green(evaluate, log, forge_passed)
+        if forge_passed:
+            analysis.notes.append(
+                f"trust_green_ci: the forge's CI answers for "
+                f"{', '.join(sorted(forge_passed))} on their own, so the search "
+                "does not run them alone."
+            )
+
     # A real run, never answered from the log, whose row replaces the one it
     # contradicts (the log reads the most recent exact row): the one confirm rule.
     confirm = (
@@ -836,6 +871,8 @@ def analyze(
                 f"ABORTED: {state.error}. The sets below are whatever had been "
                 "established before that point; they are not an answer."
             )
+    if forge_passed and not analysis.aborted:
+        _run_vouched(analysis, log, recording_oracle, forge_passed)
     _mark_unverified(analysis, log, trusted=component_local)
     if analysis.narrowed_evaluations:
         analysis.notes.append(
@@ -1195,6 +1232,91 @@ def _fallback_sets(
             "the budget, not the maximal answer — re-run with a larger budget."
         )
     return established
+
+
+def green_ci_changes(
+    repo: str,
+    changes: Sequence[Change],
+    *,
+    base: str,
+    base_sha: str,
+    head_shas: Mapping[ChangeId, str],
+    skip: AbstractSet[ChangeId] = frozenset(),
+    required: Sequence[str] = (),
+) -> FrozenSet[ChangeId]:
+    """The changes whose green forge CI judged the tree this analysis would build.
+
+    All of these must hold: ``meta['ci_green']``, with every check named in
+    ``required`` among ``meta['ci_succeeded']``; the CI ran on the head being
+    merged (``meta['head_sha']``) for this base branch (ADR 0016) and this base
+    commit (``meta['base_sha']``, which a local ref that was not fetched does
+    not match); and the head already contains ``base_sha``, so merging it alone
+    gives exactly the head's tree. ``skip`` leaves out changes that need a run
+    of their own anyway (stacked ones, and those that rewrite tests, ADR 0045).
+    """
+
+    def judged_this_tree(c: Change) -> bool:
+        own_base = c.meta.get("base_ref")
+        return (
+            c.id not in skip
+            and bool(c.meta.get("ci_green"))
+            and set(required) <= set(c.meta.get("ci_succeeded") or ())
+            and c.meta.get("head_sha") == head_shas[c.id]
+            and c.meta.get("base_sha") == base_sha
+            and (own_base is None or base.endswith(own_base))
+            and is_ancestor(repo, base_sha, head_shas[c.id])
+        )
+
+    return frozenset(c.id for c in changes if judged_this_tree(c))
+
+
+def _answering_green(
+    evaluate: Callable[[ChangeSet], Evaluation],
+    log: EvaluationLog,
+    green: AbstractSet[ChangeId],
+) -> Callable[[ChangeSet], Evaluation]:
+    """``evaluate``, except that a green change alone needs no run.
+
+    The answer is not recorded: the log holds what *this* validator judged.
+    Anything the log already knows about the set wins.
+    """
+
+    def answer(subset: ChangeSet) -> Evaluation:
+        if len(subset) == 1 and subset <= green and not log.known(subset):
+            return Evaluation(
+                subset=frozenset(subset),
+                verdict=Verdict.PASS,
+                note="the forge's CI is green on this tree",
+                cached=True,
+            )
+        return evaluate(subset)
+
+    return answer
+
+
+def _run_vouched(
+    analysis: "Analysis",
+    log: EvaluationLog,
+    oracle: Callable[[ChangeSet], Evaluation],
+    vouched: AbstractSet[ChangeId],
+) -> None:
+    """Run each recommended set that rests on the forge's word alone.
+
+    Never recommend what this validator has not seen: at most one run per such
+    set, and a failure says the CI was not a stand-in for the validator.
+    """
+    for subset in list(analysis.maximal_sets):
+        if len(subset) != 1 or not subset <= vouched or log.exact(subset):
+            continue
+        fresh = log.record(oracle(subset))
+        if fresh.verdict is not Verdict.PASS:
+            analysis.maximal_sets.remove(subset)
+            analysis.notes.append(
+                f"CI DISAGREES: {', '.join(subset)} is green on the forge and "
+                "does not pass here, so it is not recommended. The conflicts "
+                "found with it may be its own fault: run again without "
+                "trust_green_ci."
+            )
 
 
 def _mark_unverified(
