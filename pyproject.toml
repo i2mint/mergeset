@@ -188,6 +188,9 @@ pytest_args = [
     # check the examples it publishes.
     "--doctest-modules",
     "mergeset",
+    # Naming a path overrides `testpaths`: without this line CI ran only the
+    # doctests, and never the test suite.
+    "tests",
 ]
 coverage_enabled = true
 coverage_threshold = 0
