@@ -153,6 +153,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.log.StoreLines.append"><code class="docutils literal notranslate"><span class="pre">StoreLines.append()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#mergeset.log.rewriters_recorded"><code class="docutils literal notranslate"><span class="pre">rewriters_recorded()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.log.sets_evaluated"><code class="docutils literal notranslate"><span class="pre">sets_evaluated()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
@@ -220,7 +221,10 @@ not matched (i2mint/mergeset#32).</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.log.sets_evaluated" title="mergeset.log.sets_evaluated"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sets_evaluated</span></code></a>(log)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.log.rewriters_recorded" title="mergeset.log.rewriters_recorded"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rewriters_recorded</span></code></a>(rows)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{change:</span> <span class="pre">test</span> <span class="pre">paths</span> <span class="pre">it</span> <span class="pre">rewrote}</span></code>, as the rows' oracle guards say.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.log.sets_evaluated" title="mergeset.log.sets_evaluated"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sets_evaluated</span></code></a>(log)</p></td>
 <td><p>Yield <code class="docutils literal notranslate"><span class="pre">(sorted</span> <span class="pre">ids,</span> <span class="pre">verdict)</span></code> for every row — handy for reports.</p></td>
 </tr>
 </tbody>
@@ -779,6 +783,21 @@ same seam as everything else.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="mergeset.log.rewriters_recorded">
+<span class="sig-prename descclassname"><span class="pre">mergeset.log.</span></span><span class="sig-name descname"><span class="pre">rewriters_recorded</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/log.html#rewriters_recorded"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.log.rewriters_recorded" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{change:</span> <span class="pre">test</span> <span class="pre">paths</span> <span class="pre">it</span> <span class="pre">rewrote}</span></code>, as the rows’ oracle guards say.</p>
+<p>A log read without the changes in hand (<code class="docutils literal notranslate"><span class="pre">show-log</span></code>) learns from this
+which changes rewrote tests, so a pair explained by a rewrite is not shown
+as a monotonicity violation (ADR 0044, i2mint/mergeset#88). A set that
+passed with a rewriter in it carries a guard, which is the side that counts.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="mergeset.log.sets_evaluated">
 <span class="sig-prename descclassname"><span class="pre">mergeset.log.</span></span><span class="sig-name descname"><span class="pre">sets_evaluated</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">log</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/log.html#sets_evaluated"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.log.sets_evaluated" title="Link to this definition">#</a></dt>
 <dd><p>Yield <code class="docutils literal notranslate"><span class="pre">(sorted</span> <span class="pre">ids,</span> <span class="pre">verdict)</span></code> for every row — handy for reports.</p>
@@ -831,7 +850,7 @@ same seam as everything else.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=152b4b09"></script>
+      <script src="../_static/documentation_options.js?v=22d3c163"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

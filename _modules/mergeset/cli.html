@@ -158,7 +158,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="21"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">NO_RESOLVER</span><span class="p">,</span> <span class="n">CapabilityError</span><span class="p">,</span> <span class="n">MergesetError</span><span class="p">,</span> <span class="n">Verdict</span>
 </span><span data-line="22"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.gitops</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_integration_branch</span><span class="p">,</span> <span class="n">git</span>
 </span><span data-line="23"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.oracle</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_code_resolver</span>
-</span><span data-line="24"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.log</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluationLog</span>
+</span><span data-line="24"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.log</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluationLog</span><span class="p">,</span> <span class="n">rewriters_recorded</span>
 </span><span data-line="25"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.report</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
 </span><span data-line="26">    <span class="n">REPORT_FORMATS</span><span class="p">,</span>
 </span><span data-line="27">    <span class="n">markdown_report</span><span class="p">,</span>
@@ -1237,285 +1237,287 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="1092"><span class="sd">    """</span>
 </span><span data-line="1093">    <span class="n">log_path</span> <span class="o">=</span> <span class="n">log_path</span> <span class="ow">or</span> <span class="n">evaluation_log_path</span><span class="p">(</span><span class="n">repo</span><span class="p">)</span>
 </span><span data-line="1094">    <span class="n">log</span> <span class="o">=</span> <span class="n">EvaluationLog</span><span class="p">(</span><span class="n">log_path</span><span class="p">)</span>
-</span><span data-line="1095">    <span class="k">if</span> <span class="n">stats</span><span class="p">:</span>
-</span><span data-line="1096">        <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.stats</span><span class="w"> </span><span class="kn">import</span> <span class="n">format_statistics</span><span class="p">,</span> <span class="n">log_statistics</span>
-</span><span data-line="1097">
-</span><span data-line="1098">        <span class="k">return</span> <span class="n">format_statistics</span><span class="p">(</span><span class="n">log_statistics</span><span class="p">(</span><span class="n">log</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">until</span><span class="o">=</span><span class="n">until</span><span class="p">))</span>
-</span><span data-line="1099">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">log</span><span class="p">)</span><span class="si">}</span><span class="s2"> evaluations in </span><span class="si">{</span><span class="n">log_path</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">""</span><span class="p">]</span>
-</span><span data-line="1100">    <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span><span class="p">:</span>
-</span><span data-line="1101">        <span class="n">on</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"@</span><span class="si">{</span><span class="n">e</span><span class="o">.</span><span class="n">base_sha</span><span class="p">[:</span><span class="mi">8</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">base_sha</span> <span class="k">else</span> <span class="s2">"@unpinned"</span>
-</span><span data-line="1102">        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="1103">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">e</span><span class="o">.</span><span class="n">verdict</span><span class="o">.</span><span class="n">value</span><span class="si">:</span><span class="s2">6</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">e</span><span class="o">.</span><span class="n">duration</span><span class="si">:</span><span class="s2">7.1f</span><span class="si">}</span><span class="s2">s </span><span class="si">{</span><span class="n">on</span><span class="si">:</span><span class="s2">9</span><span class="si">}</span><span class="s2">  "</span>
-</span><span data-line="1104">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">subset</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="1105">        <span class="p">)</span>
-</span><span data-line="1106">        <span class="k">if</span> <span class="n">stage_breakdown</span><span class="p">(</span><span class="n">e</span><span class="p">):</span>
-</span><span data-line="1107">            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">''</span><span class="si">:</span><span class="s2">26</span><span class="si">}{</span><span class="n">stage_breakdown</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="1108">    <span class="n">moved</span> <span class="o">=</span> <span class="n">_moved_commits</span><span class="p">(</span><span class="n">log</span><span class="p">)</span>
-</span><span data-line="1109">    <span class="k">if</span> <span class="n">moved</span><span class="p">:</span>
-</span><span data-line="1110">        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span>
-</span><span data-line="1111">            <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="1112">            <span class="s2">"! The rows below are about different commits, validators or "</span>
-</span><span data-line="1113">            <span class="s2">"conflict resolvers ("</span>
-</span><span data-line="1114">            <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">moved</span><span class="p">)</span>
-</span><span data-line="1115">            <span class="o">+</span> <span class="s2">"), so the sets mix answers to different questions. A run of "</span>
-</span><span data-line="1116">            <span class="s2">"`branches`/`prs` pins the log to the current heads and uses only "</span>
-</span><span data-line="1117">            <span class="s2">"the rows that match them, its validator and its resolver."</span><span class="p">,</span>
-</span><span data-line="1118">        <span class="p">]</span>
-</span><span data-line="1119">    <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"Maximal passing sets:"</span><span class="p">]</span>
-</span><span data-line="1120">    <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">s</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">log</span><span class="o">.</span><span class="n">maximal_passing_sets</span><span class="p">()]</span>
-</span><span data-line="1121">    <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"Minimal failing sets (conflicts):"</span><span class="p">]</span>
-</span><span data-line="1122">    <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">s</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">log</span><span class="o">.</span><span class="n">minimal_failing_sets</span><span class="p">()]</span>
-</span><span data-line="1123">    <span class="c1"># One line per pair: the log lists a pair once per row on each side.</span>
-</span><span data-line="1124">    <span class="k">for</span> <span class="n">good</span><span class="p">,</span> <span class="n">bad</span> <span class="ow">in</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">log</span><span class="o">.</span><span class="n">monotonicity_violations</span><span class="p">()):</span>
-</span><span data-line="1125">        <span class="n">apart</span> <span class="o">=</span> <span class="n">_resolved_apart</span><span class="p">(</span><span class="n">log</span><span class="p">,</span> <span class="n">good</span><span class="p">,</span> <span class="n">bad</span><span class="p">)</span>
-</span><span data-line="1126">        <span class="k">if</span> <span class="n">apart</span><span class="p">:</span>
-</span><span data-line="1127">            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="1128">                <span class="sa">f</span><span class="s2">"  ~ </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">bad</span><span class="p">)</span><span class="si">}</span><span class="s2"> bad but </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">good</span><span class="p">)</span><span class="si">}</span><span class="s2"> good: </span><span class="si">{</span><span class="n">apart</span><span class="si">}</span><span class="s2">, so the "</span>
-</span><span data-line="1129">                <span class="s2">"rows answer different questions"</span>
-</span><span data-line="1130">            <span class="p">)</span>
-</span><span data-line="1131">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="1132">            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="1133">                <span class="sa">f</span><span class="s2">"  ! monotonicity violation: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">bad</span><span class="p">)</span><span class="si">}</span><span class="s2"> bad but </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">good</span><span class="p">)</span><span class="si">}</span><span class="s2"> good"</span>
-</span><span data-line="1134">            <span class="p">)</span>
-</span><span data-line="1135">    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span></div>
+</span><span data-line="1095">    <span class="c1"># The same rows, knowing which changes rewrote tests: for what is a violation.</span>
+</span><span data-line="1096">    <span class="n">judged</span> <span class="o">=</span> <span class="n">EvaluationLog</span><span class="p">(</span><span class="n">log_path</span><span class="p">,</span> <span class="n">rewrites_oracle</span><span class="o">=</span><span class="n">rewriters_recorded</span><span class="p">(</span><span class="n">log</span><span class="p">))</span>
+</span><span data-line="1097">    <span class="k">if</span> <span class="n">stats</span><span class="p">:</span>
+</span><span data-line="1098">        <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.stats</span><span class="w"> </span><span class="kn">import</span> <span class="n">format_statistics</span><span class="p">,</span> <span class="n">log_statistics</span>
+</span><span data-line="1099">
+</span><span data-line="1100">        <span class="k">return</span> <span class="n">format_statistics</span><span class="p">(</span><span class="n">log_statistics</span><span class="p">(</span><span class="n">judged</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">until</span><span class="o">=</span><span class="n">until</span><span class="p">))</span>
+</span><span data-line="1101">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">log</span><span class="p">)</span><span class="si">}</span><span class="s2"> evaluations in </span><span class="si">{</span><span class="n">log_path</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">""</span><span class="p">]</span>
+</span><span data-line="1102">    <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span><span class="p">:</span>
+</span><span data-line="1103">        <span class="n">on</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"@</span><span class="si">{</span><span class="n">e</span><span class="o">.</span><span class="n">base_sha</span><span class="p">[:</span><span class="mi">8</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">base_sha</span> <span class="k">else</span> <span class="s2">"@unpinned"</span>
+</span><span data-line="1104">        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="1105">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">e</span><span class="o">.</span><span class="n">verdict</span><span class="o">.</span><span class="n">value</span><span class="si">:</span><span class="s2">6</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">e</span><span class="o">.</span><span class="n">duration</span><span class="si">:</span><span class="s2">7.1f</span><span class="si">}</span><span class="s2">s </span><span class="si">{</span><span class="n">on</span><span class="si">:</span><span class="s2">9</span><span class="si">}</span><span class="s2">  "</span>
+</span><span data-line="1106">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">subset</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="1107">        <span class="p">)</span>
+</span><span data-line="1108">        <span class="k">if</span> <span class="n">stage_breakdown</span><span class="p">(</span><span class="n">e</span><span class="p">):</span>
+</span><span data-line="1109">            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">''</span><span class="si">:</span><span class="s2">26</span><span class="si">}{</span><span class="n">stage_breakdown</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="1110">    <span class="n">moved</span> <span class="o">=</span> <span class="n">_moved_commits</span><span class="p">(</span><span class="n">log</span><span class="p">)</span>
+</span><span data-line="1111">    <span class="k">if</span> <span class="n">moved</span><span class="p">:</span>
+</span><span data-line="1112">        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span>
+</span><span data-line="1113">            <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="1114">            <span class="s2">"! The rows below are about different commits, validators or "</span>
+</span><span data-line="1115">            <span class="s2">"conflict resolvers ("</span>
+</span><span data-line="1116">            <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">moved</span><span class="p">)</span>
+</span><span data-line="1117">            <span class="o">+</span> <span class="s2">"), so the sets mix answers to different questions. A run of "</span>
+</span><span data-line="1118">            <span class="s2">"`branches`/`prs` pins the log to the current heads and uses only "</span>
+</span><span data-line="1119">            <span class="s2">"the rows that match them, its validator and its resolver."</span><span class="p">,</span>
+</span><span data-line="1120">        <span class="p">]</span>
+</span><span data-line="1121">    <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"Maximal passing sets:"</span><span class="p">]</span>
+</span><span data-line="1122">    <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">s</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">log</span><span class="o">.</span><span class="n">maximal_passing_sets</span><span class="p">()]</span>
+</span><span data-line="1123">    <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"Minimal failing sets (conflicts):"</span><span class="p">]</span>
+</span><span data-line="1124">    <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">s</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">log</span><span class="o">.</span><span class="n">minimal_failing_sets</span><span class="p">()]</span>
+</span><span data-line="1125">    <span class="c1"># One line per pair: the log lists a pair once per row on each side.</span>
+</span><span data-line="1126">    <span class="k">for</span> <span class="n">good</span><span class="p">,</span> <span class="n">bad</span> <span class="ow">in</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">judged</span><span class="o">.</span><span class="n">monotonicity_violations</span><span class="p">()):</span>
+</span><span data-line="1127">        <span class="n">apart</span> <span class="o">=</span> <span class="n">_resolved_apart</span><span class="p">(</span><span class="n">log</span><span class="p">,</span> <span class="n">good</span><span class="p">,</span> <span class="n">bad</span><span class="p">)</span>
+</span><span data-line="1128">        <span class="k">if</span> <span class="n">apart</span><span class="p">:</span>
+</span><span data-line="1129">            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="1130">                <span class="sa">f</span><span class="s2">"  ~ </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">bad</span><span class="p">)</span><span class="si">}</span><span class="s2"> bad but </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">good</span><span class="p">)</span><span class="si">}</span><span class="s2"> good: </span><span class="si">{</span><span class="n">apart</span><span class="si">}</span><span class="s2">, so the "</span>
+</span><span data-line="1131">                <span class="s2">"rows answer different questions"</span>
+</span><span data-line="1132">            <span class="p">)</span>
+</span><span data-line="1133">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="1134">            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="1135">                <span class="sa">f</span><span class="s2">"  ! monotonicity violation: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">bad</span><span class="p">)</span><span class="si">}</span><span class="s2"> bad but </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">good</span><span class="p">)</span><span class="si">}</span><span class="s2"> good"</span>
+</span><span data-line="1136">            <span class="p">)</span>
+</span><span data-line="1137">    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span></div>
 
-</span><span data-line="1136">
-</span><span data-line="1137">
-</span><span data-line="1138"><span class="k">def</span><span class="w"> </span><span class="nf">_resolved_apart</span><span class="p">(</span><span class="n">log</span><span class="p">,</span> <span class="n">good</span><span class="p">,</span> <span class="n">bad</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="1139"><span class="w">    </span><span class="sd">"""How ``bad`` failed and ``good`` passed under different conflict</span>
-</span><span data-line="1140"><span class="sd">    resolvers, or ``''`` for a violation the rows do not explain.</span>
-</span><span data-line="1141">
-</span><span data-line="1142"><span class="sd">    Every row on both sides must be one whose outcome a resolver decided</span>
-</span><span data-line="1143"><span class="sd">    (ADR 0033: a conflict left standing, an assisted merge), each recording its</span>
-</span><span data-line="1144"><span class="sd">    resolver, with none in common: a set one resolver merged and another did</span>
-</span><span data-line="1145"><span class="sd">    not says nothing about monotonicity. A row recording no resolver (written</span>
-</span><span data-line="1146"><span class="sd">    before #34) may be either side's, so it explains nothing.</span>
-</span><span data-line="1147"><span class="sd">    """</span>
-</span><span data-line="1148">    <span class="n">fails</span> <span class="o">=</span> <span class="p">[</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">subset</span> <span class="o">==</span> <span class="n">bad</span> <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">]</span>
-</span><span data-line="1149">    <span class="n">passes</span> <span class="o">=</span> <span class="p">[</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">subset</span> <span class="o">==</span> <span class="n">good</span> <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">]</span>
-</span><span data-line="1150">    <span class="n">rows</span> <span class="o">=</span> <span class="n">fails</span> <span class="o">+</span> <span class="n">passes</span>
-</span><span data-line="1151">    <span class="k">if</span> <span class="ow">not</span> <span class="n">fails</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">passes</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">merge_dependent</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">):</span>
-</span><span data-line="1152">        <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="1153">    <span class="n">failed_with</span> <span class="o">=</span> <span class="p">{</span><span class="n">e</span><span class="o">.</span><span class="n">resolver</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">fails</span><span class="p">}</span>
-</span><span data-line="1154">    <span class="n">passed_with</span> <span class="o">=</span> <span class="p">{</span><span class="n">e</span><span class="o">.</span><span class="n">resolver</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">passes</span><span class="p">}</span>
-</span><span data-line="1155">    <span class="k">if</span> <span class="kc">None</span> <span class="ow">in</span> <span class="n">failed_with</span> <span class="o">|</span> <span class="n">passed_with</span> <span class="ow">or</span> <span class="n">failed_with</span> <span class="o">&amp;</span> <span class="n">passed_with</span><span class="p">:</span>
-</span><span data-line="1156">        <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="1157">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"failed with </span><span class="si">{</span><span class="n">_names</span><span class="p">(</span><span class="n">failed_with</span><span class="p">)</span><span class="si">}</span><span class="s2">, passed with </span><span class="si">{</span><span class="n">_names</span><span class="p">(</span><span class="n">passed_with</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="1158">
-</span><span data-line="1159">
-</span><span data-line="1160"><span class="k">def</span><span class="w"> </span><span class="nf">_names</span><span class="p">(</span><span class="n">resolvers</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="1161"><span class="w">    </span><span class="sd">"""``'none'`` reads as "no resolvers"; say what it means."""</span>
-</span><span data-line="1162">    <span class="k">return</span> <span class="s2">" or "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-</span><span data-line="1163">        <span class="s2">"no conflict resolver"</span> <span class="k">if</span> <span class="n">r</span> <span class="o">==</span> <span class="n">NO_RESOLVER</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"resolver </span><span class="si">{</span><span class="n">r</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="1164">        <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">resolvers</span><span class="p">)</span>
-</span><span data-line="1165">    <span class="p">)</span>
-</span><span data-line="1166">
-</span><span data-line="1167">
-</span><span data-line="1168"><span class="k">def</span><span class="w"> </span><span class="nf">_moved_commits</span><span class="p">(</span><span class="n">log</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
-</span><span data-line="1169"><span class="w">    </span><span class="sd">"""What makes the log's rows disagree about commits, one phrase each."""</span>
-</span><span data-line="1170">    <span class="n">bases</span> <span class="o">=</span> <span class="p">{</span><span class="n">e</span><span class="o">.</span><span class="n">base_sha</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">base_sha</span><span class="p">}</span>
-</span><span data-line="1171">    <span class="n">heads</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="1172">    <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span><span class="p">:</span>
-</span><span data-line="1173">        <span class="k">for</span> <span class="n">cid</span><span class="p">,</span> <span class="n">sha</span> <span class="ow">in</span> <span class="n">e</span><span class="o">.</span><span class="n">heads</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span data-line="1174">            <span class="n">heads</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">cid</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">sha</span><span class="p">)</span>
-</span><span data-line="1175">    <span class="n">out</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">bases</span><span class="p">)</span><span class="si">}</span><span class="s2"> bases"</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">bases</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="p">[]</span>
-</span><span data-line="1176">    <span class="n">out</span> <span class="o">+=</span> <span class="p">[</span>
-</span><span data-line="1177">        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2"> at </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">shas</span><span class="p">)</span><span class="si">}</span><span class="s2"> heads"</span>
-</span><span data-line="1178">        <span class="k">for</span> <span class="n">cid</span><span class="p">,</span> <span class="n">shas</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">heads</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
-</span><span data-line="1179">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">shas</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span>
-</span><span data-line="1180">    <span class="p">]</span>
-</span><span data-line="1181">    <span class="c1"># Rows recording no validator count as one more: a mix of old rows and</span>
-</span><span data-line="1182">    <span class="c1"># fingerprinted ones is a mix too.</span>
-</span><span data-line="1183">    <span class="n">validators</span> <span class="o">=</span> <span class="p">{</span><span class="n">e</span><span class="o">.</span><span class="n">validator</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span><span class="p">}</span>
-</span><span data-line="1184">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">validators</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-</span><span data-line="1185">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">validators</span><span class="p">)</span><span class="si">}</span><span class="s2"> validators"</span><span class="p">)</span>
-</span><span data-line="1186">    <span class="c1"># Only rows whose outcome a resolver decided are about one (ADR 0033): a</span>
-</span><span data-line="1187">    <span class="c1"># clean merge is the same tree whatever resolves conflicts. A row recording</span>
-</span><span data-line="1188">    <span class="c1"># none (written before #34) counts as one more, as for validators -- except</span>
-</span><span data-line="1189">    <span class="c1"># an old conflict left standing, which answers a run without a resolver</span>
-</span><span data-line="1190">    <span class="c1"># exactly like a `none` row. Unless old rows hold an assisted merge too:</span>
-</span><span data-line="1191">    <span class="c1"># then a resolver was about, and its declines are old conflicts as well.</span>
-</span><span data-line="1192">    <span class="n">old_assisted</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
-</span><span data-line="1193">        <span class="n">e</span><span class="o">.</span><span class="n">resolver</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">merge_dependent</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">e</span><span class="o">.</span><span class="n">unresolved_conflict</span>
-</span><span data-line="1194">        <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span>
-</span><span data-line="1195">    <span class="p">)</span>
-</span><span data-line="1196">    <span class="n">resolvers</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="1197">        <span class="p">(</span>
-</span><span data-line="1198">            <span class="n">NO_RESOLVER</span>
-</span><span data-line="1199">            <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">resolver</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">unresolved_conflict</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">old_assisted</span>
-</span><span data-line="1200">            <span class="k">else</span> <span class="n">e</span><span class="o">.</span><span class="n">resolver</span>
-</span><span data-line="1201">        <span class="p">)</span>
-</span><span data-line="1202">        <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span>
-</span><span data-line="1203">        <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">merge_dependent</span>
-</span><span data-line="1204">    <span class="p">}</span>
-</span><span data-line="1205">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">resolvers</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-</span><span data-line="1206">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">resolvers</span><span class="p">)</span><span class="si">}</span><span class="s2"> conflict resolvers"</span><span class="p">)</span>
-</span><span data-line="1207">    <span class="n">unpinned</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">e</span><span class="o">.</span><span class="n">pinned</span><span class="p">)</span>
-</span><span data-line="1208">    <span class="k">if</span> <span class="n">unpinned</span> <span class="ow">and</span> <span class="p">(</span><span class="n">bases</span> <span class="ow">or</span> <span class="n">heads</span><span class="p">):</span>
-</span><span data-line="1209">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">unpinned</span><span class="si">}</span><span class="s2"> rows record no commits"</span><span class="p">)</span>
-</span><span data-line="1210">    <span class="k">return</span> <span class="n">out</span>
-</span><span data-line="1211">
-</span><span data-line="1212">
+</span><span data-line="1138">
+</span><span data-line="1139">
+</span><span data-line="1140"><span class="k">def</span><span class="w"> </span><span class="nf">_resolved_apart</span><span class="p">(</span><span class="n">log</span><span class="p">,</span> <span class="n">good</span><span class="p">,</span> <span class="n">bad</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="1141"><span class="w">    </span><span class="sd">"""How ``bad`` failed and ``good`` passed under different conflict</span>
+</span><span data-line="1142"><span class="sd">    resolvers, or ``''`` for a violation the rows do not explain.</span>
+</span><span data-line="1143">
+</span><span data-line="1144"><span class="sd">    Every row on both sides must be one whose outcome a resolver decided</span>
+</span><span data-line="1145"><span class="sd">    (ADR 0033: a conflict left standing, an assisted merge), each recording its</span>
+</span><span data-line="1146"><span class="sd">    resolver, with none in common: a set one resolver merged and another did</span>
+</span><span data-line="1147"><span class="sd">    not says nothing about monotonicity. A row recording no resolver (written</span>
+</span><span data-line="1148"><span class="sd">    before #34) may be either side's, so it explains nothing.</span>
+</span><span data-line="1149"><span class="sd">    """</span>
+</span><span data-line="1150">    <span class="n">fails</span> <span class="o">=</span> <span class="p">[</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">subset</span> <span class="o">==</span> <span class="n">bad</span> <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">]</span>
+</span><span data-line="1151">    <span class="n">passes</span> <span class="o">=</span> <span class="p">[</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">subset</span> <span class="o">==</span> <span class="n">good</span> <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">]</span>
+</span><span data-line="1152">    <span class="n">rows</span> <span class="o">=</span> <span class="n">fails</span> <span class="o">+</span> <span class="n">passes</span>
+</span><span data-line="1153">    <span class="k">if</span> <span class="ow">not</span> <span class="n">fails</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">passes</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">merge_dependent</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">):</span>
+</span><span data-line="1154">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="1155">    <span class="n">failed_with</span> <span class="o">=</span> <span class="p">{</span><span class="n">e</span><span class="o">.</span><span class="n">resolver</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">fails</span><span class="p">}</span>
+</span><span data-line="1156">    <span class="n">passed_with</span> <span class="o">=</span> <span class="p">{</span><span class="n">e</span><span class="o">.</span><span class="n">resolver</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">passes</span><span class="p">}</span>
+</span><span data-line="1157">    <span class="k">if</span> <span class="kc">None</span> <span class="ow">in</span> <span class="n">failed_with</span> <span class="o">|</span> <span class="n">passed_with</span> <span class="ow">or</span> <span class="n">failed_with</span> <span class="o">&amp;</span> <span class="n">passed_with</span><span class="p">:</span>
+</span><span data-line="1158">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="1159">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"failed with </span><span class="si">{</span><span class="n">_names</span><span class="p">(</span><span class="n">failed_with</span><span class="p">)</span><span class="si">}</span><span class="s2">, passed with </span><span class="si">{</span><span class="n">_names</span><span class="p">(</span><span class="n">passed_with</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="1160">
+</span><span data-line="1161">
+</span><span data-line="1162"><span class="k">def</span><span class="w"> </span><span class="nf">_names</span><span class="p">(</span><span class="n">resolvers</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="1163"><span class="w">    </span><span class="sd">"""``'none'`` reads as "no resolvers"; say what it means."""</span>
+</span><span data-line="1164">    <span class="k">return</span> <span class="s2">" or "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+</span><span data-line="1165">        <span class="s2">"no conflict resolver"</span> <span class="k">if</span> <span class="n">r</span> <span class="o">==</span> <span class="n">NO_RESOLVER</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"resolver </span><span class="si">{</span><span class="n">r</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="1166">        <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">resolvers</span><span class="p">)</span>
+</span><span data-line="1167">    <span class="p">)</span>
+</span><span data-line="1168">
+</span><span data-line="1169">
+</span><span data-line="1170"><span class="k">def</span><span class="w"> </span><span class="nf">_moved_commits</span><span class="p">(</span><span class="n">log</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+</span><span data-line="1171"><span class="w">    </span><span class="sd">"""What makes the log's rows disagree about commits, one phrase each."""</span>
+</span><span data-line="1172">    <span class="n">bases</span> <span class="o">=</span> <span class="p">{</span><span class="n">e</span><span class="o">.</span><span class="n">base_sha</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">base_sha</span><span class="p">}</span>
+</span><span data-line="1173">    <span class="n">heads</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="1174">    <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span><span class="p">:</span>
+</span><span data-line="1175">        <span class="k">for</span> <span class="n">cid</span><span class="p">,</span> <span class="n">sha</span> <span class="ow">in</span> <span class="n">e</span><span class="o">.</span><span class="n">heads</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span data-line="1176">            <span class="n">heads</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">cid</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">sha</span><span class="p">)</span>
+</span><span data-line="1177">    <span class="n">out</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">bases</span><span class="p">)</span><span class="si">}</span><span class="s2"> bases"</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">bases</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="p">[]</span>
+</span><span data-line="1178">    <span class="n">out</span> <span class="o">+=</span> <span class="p">[</span>
+</span><span data-line="1179">        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2"> at </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">shas</span><span class="p">)</span><span class="si">}</span><span class="s2"> heads"</span>
+</span><span data-line="1180">        <span class="k">for</span> <span class="n">cid</span><span class="p">,</span> <span class="n">shas</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">heads</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
+</span><span data-line="1181">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">shas</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span>
+</span><span data-line="1182">    <span class="p">]</span>
+</span><span data-line="1183">    <span class="c1"># Rows recording no validator count as one more: a mix of old rows and</span>
+</span><span data-line="1184">    <span class="c1"># fingerprinted ones is a mix too.</span>
+</span><span data-line="1185">    <span class="n">validators</span> <span class="o">=</span> <span class="p">{</span><span class="n">e</span><span class="o">.</span><span class="n">validator</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span><span class="p">}</span>
+</span><span data-line="1186">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">validators</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+</span><span data-line="1187">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">validators</span><span class="p">)</span><span class="si">}</span><span class="s2"> validators"</span><span class="p">)</span>
+</span><span data-line="1188">    <span class="c1"># Only rows whose outcome a resolver decided are about one (ADR 0033): a</span>
+</span><span data-line="1189">    <span class="c1"># clean merge is the same tree whatever resolves conflicts. A row recording</span>
+</span><span data-line="1190">    <span class="c1"># none (written before #34) counts as one more, as for validators -- except</span>
+</span><span data-line="1191">    <span class="c1"># an old conflict left standing, which answers a run without a resolver</span>
+</span><span data-line="1192">    <span class="c1"># exactly like a `none` row. Unless old rows hold an assisted merge too:</span>
+</span><span data-line="1193">    <span class="c1"># then a resolver was about, and its declines are old conflicts as well.</span>
+</span><span data-line="1194">    <span class="n">old_assisted</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
+</span><span data-line="1195">        <span class="n">e</span><span class="o">.</span><span class="n">resolver</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">merge_dependent</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">e</span><span class="o">.</span><span class="n">unresolved_conflict</span>
+</span><span data-line="1196">        <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span>
+</span><span data-line="1197">    <span class="p">)</span>
+</span><span data-line="1198">    <span class="n">resolvers</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="1199">        <span class="p">(</span>
+</span><span data-line="1200">            <span class="n">NO_RESOLVER</span>
+</span><span data-line="1201">            <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">resolver</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">unresolved_conflict</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">old_assisted</span>
+</span><span data-line="1202">            <span class="k">else</span> <span class="n">e</span><span class="o">.</span><span class="n">resolver</span>
+</span><span data-line="1203">        <span class="p">)</span>
+</span><span data-line="1204">        <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span>
+</span><span data-line="1205">        <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">merge_dependent</span>
+</span><span data-line="1206">    <span class="p">}</span>
+</span><span data-line="1207">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">resolvers</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+</span><span data-line="1208">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">resolvers</span><span class="p">)</span><span class="si">}</span><span class="s2"> conflict resolvers"</span><span class="p">)</span>
+</span><span data-line="1209">    <span class="n">unpinned</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">e</span><span class="o">.</span><span class="n">pinned</span><span class="p">)</span>
+</span><span data-line="1210">    <span class="k">if</span> <span class="n">unpinned</span> <span class="ow">and</span> <span class="p">(</span><span class="n">bases</span> <span class="ow">or</span> <span class="n">heads</span><span class="p">):</span>
+</span><span data-line="1211">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">unpinned</span><span class="si">}</span><span class="s2"> rows record no commits"</span><span class="p">)</span>
+</span><span data-line="1212">    <span class="k">return</span> <span class="n">out</span>
+</span><span data-line="1213">
+</span><span data-line="1214">
 <div class="viewcode-block" id="collisions">
 <a class="viewcode-back" href="../../_autosummary/mergeset.cli.html#mergeset.cli.collisions">[docs]</a>
-</span><span data-line="1213"><span class="k">def</span><span class="w"> </span><span class="nf">collisions</span><span class="p">(</span>
-</span><span data-line="1214">    <span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="1215">    <span class="n">pr</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="1216">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="1217">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"."</span><span class="p">,</span>
-</span><span data-line="1218">    <span class="n">remote</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"origin"</span><span class="p">,</span>
-</span><span data-line="1219">    <span class="n">no_fetch</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="1220">    <span class="n">json</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="1221"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="1222"><span class="w">    </span><span class="sd">"""Which open pull requests one pull request collides with, and on which files.</span>
-</span><span data-line="1223">
-</span><span data-line="1224"><span class="sd">    A ``conflict`` is certain: merging both onto the base conflicts textually. An</span>
-</span><span data-line="1225"><span class="sd">    ``overlap`` shares files and merges cleanly, so the two may still interact.</span>
-</span><span data-line="1226"><span class="sd">    Every merge is chained through the base, in the object database: no checkout.</span>
-</span><span data-line="1227">
-</span><span data-line="1228"><span class="sd">    Args:</span>
-</span><span data-line="1229"><span class="sd">        repo_spec: GitHub ``owner/name``.</span>
-</span><span data-line="1230"><span class="sd">        pr: The pull request asking: its number, ``#N`` or url.</span>
-</span><span data-line="1231"><span class="sd">        repo: Local clone of ``repo_spec``.</span>
-</span><span data-line="1232"><span class="sd">        remote: The remote of ``repo`` that is ``repo_spec``, not a fork of it.</span>
-</span><span data-line="1233"><span class="sd">        no_fetch: Do not fetch the base and the missing PR heads first.</span>
-</span><span data-line="1234"><span class="sd">        json: Print the report as JSON.</span>
-</span><span data-line="1235"><span class="sd">    """</span>
-</span><span data-line="1236">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.collide</span><span class="w"> </span><span class="kn">import</span> <span class="n">describe</span><span class="p">,</span> <span class="n">pr_collisions</span><span class="p">,</span> <span class="n">report_json</span>
-</span><span data-line="1237">
-</span><span data-line="1238">    <span class="n">report</span> <span class="o">=</span> <span class="n">pr_collisions</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">pr</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">remote</span><span class="o">=</span><span class="n">remote</span><span class="p">,</span> <span class="n">fetch</span><span class="o">=</span><span class="ow">not</span> <span class="n">no_fetch</span><span class="p">)</span>
-</span><span data-line="1239">    <span class="k">return</span> <span class="n">report_json</span><span class="p">(</span><span class="n">report</span><span class="p">)</span> <span class="k">if</span> <span class="n">json</span> <span class="k">else</span> <span class="n">describe</span><span class="p">(</span><span class="n">report</span><span class="p">)</span></div>
+</span><span data-line="1215"><span class="k">def</span><span class="w"> </span><span class="nf">collisions</span><span class="p">(</span>
+</span><span data-line="1216">    <span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="1217">    <span class="n">pr</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="1218">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="1219">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"."</span><span class="p">,</span>
+</span><span data-line="1220">    <span class="n">remote</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"origin"</span><span class="p">,</span>
+</span><span data-line="1221">    <span class="n">no_fetch</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="1222">    <span class="n">json</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="1223"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="1224"><span class="w">    </span><span class="sd">"""Which open pull requests one pull request collides with, and on which files.</span>
+</span><span data-line="1225">
+</span><span data-line="1226"><span class="sd">    A ``conflict`` is certain: merging both onto the base conflicts textually. An</span>
+</span><span data-line="1227"><span class="sd">    ``overlap`` shares files and merges cleanly, so the two may still interact.</span>
+</span><span data-line="1228"><span class="sd">    Every merge is chained through the base, in the object database: no checkout.</span>
+</span><span data-line="1229">
+</span><span data-line="1230"><span class="sd">    Args:</span>
+</span><span data-line="1231"><span class="sd">        repo_spec: GitHub ``owner/name``.</span>
+</span><span data-line="1232"><span class="sd">        pr: The pull request asking: its number, ``#N`` or url.</span>
+</span><span data-line="1233"><span class="sd">        repo: Local clone of ``repo_spec``.</span>
+</span><span data-line="1234"><span class="sd">        remote: The remote of ``repo`` that is ``repo_spec``, not a fork of it.</span>
+</span><span data-line="1235"><span class="sd">        no_fetch: Do not fetch the base and the missing PR heads first.</span>
+</span><span data-line="1236"><span class="sd">        json: Print the report as JSON.</span>
+</span><span data-line="1237"><span class="sd">    """</span>
+</span><span data-line="1238">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.collide</span><span class="w"> </span><span class="kn">import</span> <span class="n">describe</span><span class="p">,</span> <span class="n">pr_collisions</span><span class="p">,</span> <span class="n">report_json</span>
+</span><span data-line="1239">
+</span><span data-line="1240">    <span class="n">report</span> <span class="o">=</span> <span class="n">pr_collisions</span><span class="p">(</span><span class="n">repo_spec</span><span class="p">,</span> <span class="n">pr</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo</span><span class="p">,</span> <span class="n">remote</span><span class="o">=</span><span class="n">remote</span><span class="p">,</span> <span class="n">fetch</span><span class="o">=</span><span class="ow">not</span> <span class="n">no_fetch</span><span class="p">)</span>
+</span><span data-line="1241">    <span class="k">return</span> <span class="n">report_json</span><span class="p">(</span><span class="n">report</span><span class="p">)</span> <span class="k">if</span> <span class="n">json</span> <span class="k">else</span> <span class="n">describe</span><span class="p">(</span><span class="n">report</span><span class="p">)</span></div>
 
-</span><span data-line="1240">
-</span><span data-line="1241">
+</span><span data-line="1242">
+</span><span data-line="1243">
 <div class="viewcode-block" id="depends">
 <a class="viewcode-back" href="../../_autosummary/mergeset.cli.html#mergeset.cli.depends">[docs]</a>
-</span><span data-line="1242"><span class="k">def</span><span class="w"> </span><span class="nf">depends</span><span class="p">(</span>
-</span><span data-line="1243">    <span class="n">pr</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="1244">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="1245">    <span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="1246">    <span class="n">wait</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
-</span><span data-line="1247">    <span class="n">interval</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">30.0</span><span class="p">,</span>
-</span><span data-line="1248">    <span class="n">json</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="1249"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="1250"><span class="w">    </span><span class="sd">"""Whether a pull request may land: are the changes its description declares ready?</span>
-</span><span data-line="1251">
-</span><span data-line="1252"><span class="sd">    A line ``Depends-On: owner/name#N`` (or a pull request url, or ``#N``) in the</span>
-</span><span data-line="1253"><span class="sd">    description declares a change in another repository that must land first, and</span>
-</span><span data-line="1254"><span class="sd">    be in a release when that repository makes releases; ``(landed)`` after the</span>
-</span><span data-line="1255"><span class="sd">    reference says merged is enough. Exits 4 when the change must not land yet, so</span>
-</span><span data-line="1256"><span class="sd">    a script can refuse on it.</span>
-</span><span data-line="1257">
-</span><span data-line="1258"><span class="sd">    Args:</span>
-</span><span data-line="1259"><span class="sd">        pr: The pull request asking: ``owner/name#N``, its url, or ``N`` with ``--repo-spec``.</span>
-</span><span data-line="1260"><span class="sd">        repo_spec: GitHub ``owner/name``, when ``pr`` is a bare number.</span>
-</span><span data-line="1261"><span class="sd">        wait: Seconds to keep asking until every dependency is ready (0: ask once).</span>
-</span><span data-line="1262"><span class="sd">            A dependency closed without landing ends the wait at once.</span>
-</span><span data-line="1263"><span class="sd">        interval: Seconds between two looks while waiting.</span>
-</span><span data-line="1264"><span class="sd">        json: Print the report as JSON.</span>
-</span><span data-line="1265"><span class="sd">    """</span>
-</span><span data-line="1266">    <span class="kn">import</span><span class="w"> </span><span class="nn">json</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_json</span>
-</span><span data-line="1267">
-</span><span data-line="1268">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.depends</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_change</span><span class="p">,</span> <span class="n">describe</span><span class="p">,</span> <span class="n">parse_ref</span><span class="p">,</span> <span class="n">wait_until_ready</span>
+</span><span data-line="1244"><span class="k">def</span><span class="w"> </span><span class="nf">depends</span><span class="p">(</span>
+</span><span data-line="1245">    <span class="n">pr</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="1246">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="1247">    <span class="n">repo_spec</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="1248">    <span class="n">wait</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
+</span><span data-line="1249">    <span class="n">interval</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">30.0</span><span class="p">,</span>
+</span><span data-line="1250">    <span class="n">json</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="1251"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="1252"><span class="w">    </span><span class="sd">"""Whether a pull request may land: are the changes its description declares ready?</span>
+</span><span data-line="1253">
+</span><span data-line="1254"><span class="sd">    A line ``Depends-On: owner/name#N`` (or a pull request url, or ``#N``) in the</span>
+</span><span data-line="1255"><span class="sd">    description declares a change in another repository that must land first, and</span>
+</span><span data-line="1256"><span class="sd">    be in a release when that repository makes releases; ``(landed)`` after the</span>
+</span><span data-line="1257"><span class="sd">    reference says merged is enough. Exits 4 when the change must not land yet, so</span>
+</span><span data-line="1258"><span class="sd">    a script can refuse on it.</span>
+</span><span data-line="1259">
+</span><span data-line="1260"><span class="sd">    Args:</span>
+</span><span data-line="1261"><span class="sd">        pr: The pull request asking: ``owner/name#N``, its url, or ``N`` with ``--repo-spec``.</span>
+</span><span data-line="1262"><span class="sd">        repo_spec: GitHub ``owner/name``, when ``pr`` is a bare number.</span>
+</span><span data-line="1263"><span class="sd">        wait: Seconds to keep asking until every dependency is ready (0: ask once).</span>
+</span><span data-line="1264"><span class="sd">            A dependency closed without landing ends the wait at once.</span>
+</span><span data-line="1265"><span class="sd">        interval: Seconds between two looks while waiting.</span>
+</span><span data-line="1266"><span class="sd">        json: Print the report as JSON.</span>
+</span><span data-line="1267"><span class="sd">    """</span>
+</span><span data-line="1268">    <span class="kn">import</span><span class="w"> </span><span class="nn">json</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_json</span>
 </span><span data-line="1269">
-</span><span data-line="1270">    <span class="n">text</span> <span class="o">=</span> <span class="n">pr</span> <span class="k">if</span> <span class="p">(</span><span class="s2">"#"</span> <span class="ow">in</span> <span class="n">pr</span> <span class="ow">or</span> <span class="s2">"/"</span> <span class="ow">in</span> <span class="n">pr</span><span class="p">)</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">pr</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="1271">    <span class="n">ref</span> <span class="o">=</span> <span class="n">parse_ref</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo_spec</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">)</span>
-</span><span data-line="1272">
-</span><span data-line="1273">    <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">():</span>
-</span><span data-line="1274">        <span class="k">return</span> <span class="n">check_change</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
-</span><span data-line="1275">
-</span><span data-line="1276">    <span class="n">report</span> <span class="o">=</span> <span class="n">wait_until_ready</span><span class="p">(</span><span class="n">ask</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">wait</span><span class="p">,</span> <span class="n">interval</span><span class="o">=</span><span class="n">interval</span><span class="p">)</span> <span class="k">if</span> <span class="n">wait</span> <span class="k">else</span> <span class="n">ask</span><span class="p">()</span>
-</span><span data-line="1277">    <span class="n">out</span> <span class="o">=</span> <span class="n">_json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">(),</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="k">if</span> <span class="n">json</span> <span class="k">else</span> <span class="n">describe</span><span class="p">(</span><span class="n">report</span><span class="p">)</span>
-</span><span data-line="1278">    <span class="k">return</span> <span class="n">out</span> <span class="k">if</span> <span class="n">report</span><span class="o">.</span><span class="n">ready</span> <span class="k">else</span> <span class="n">NotReadyReport</span><span class="p">(</span><span class="n">out</span><span class="p">)</span></div>
+</span><span data-line="1270">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.depends</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_change</span><span class="p">,</span> <span class="n">describe</span><span class="p">,</span> <span class="n">parse_ref</span><span class="p">,</span> <span class="n">wait_until_ready</span>
+</span><span data-line="1271">
+</span><span data-line="1272">    <span class="n">text</span> <span class="o">=</span> <span class="n">pr</span> <span class="k">if</span> <span class="p">(</span><span class="s2">"#"</span> <span class="ow">in</span> <span class="n">pr</span> <span class="ow">or</span> <span class="s2">"/"</span> <span class="ow">in</span> <span class="n">pr</span><span class="p">)</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">pr</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="1273">    <span class="n">ref</span> <span class="o">=</span> <span class="n">parse_ref</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="n">repo_spec</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="1274">
+</span><span data-line="1275">    <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">():</span>
+</span><span data-line="1276">        <span class="k">return</span> <span class="n">check_change</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+</span><span data-line="1277">
+</span><span data-line="1278">    <span class="n">report</span> <span class="o">=</span> <span class="n">wait_until_ready</span><span class="p">(</span><span class="n">ask</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">wait</span><span class="p">,</span> <span class="n">interval</span><span class="o">=</span><span class="n">interval</span><span class="p">)</span> <span class="k">if</span> <span class="n">wait</span> <span class="k">else</span> <span class="n">ask</span><span class="p">()</span>
+</span><span data-line="1279">    <span class="n">out</span> <span class="o">=</span> <span class="n">_json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">(),</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="k">if</span> <span class="n">json</span> <span class="k">else</span> <span class="n">describe</span><span class="p">(</span><span class="n">report</span><span class="p">)</span>
+</span><span data-line="1280">    <span class="k">return</span> <span class="n">out</span> <span class="k">if</span> <span class="n">report</span><span class="o">.</span><span class="n">ready</span> <span class="k">else</span> <span class="n">NotReadyReport</span><span class="p">(</span><span class="n">out</span><span class="p">)</span></div>
 
-</span><span data-line="1279">
-</span><span data-line="1280">
+</span><span data-line="1281">
+</span><span data-line="1282">
 <div class="viewcode-block" id="install_skills">
 <a class="viewcode-back" href="../../_autosummary/mergeset.cli.html#mergeset.cli.install_skills">[docs]</a>
-</span><span data-line="1281"><span class="k">def</span><span class="w"> </span><span class="nf">install_skills</span><span class="p">(</span>
-</span><span data-line="1282">    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"~/.claude/skills"</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">copy</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">overwrite</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span data-line="1283"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="1284"><span class="w">    </span><span class="sd">"""Install the agent skill bundled in this package into an agent host.</span>
-</span><span data-line="1285">
-</span><span data-line="1286"><span class="sd">    ``pip install mergeset`` already ships the skill inside the package; agent</span>
-</span><span data-line="1287"><span class="sd">    hosts read their own directory, so this links one to the other. A symlink by</span>
-</span><span data-line="1288"><span class="sd">    default, so upgrading the package upgrades the skill; ``--copy`` for hosts</span>
-</span><span data-line="1289"><span class="sd">    or filesystems that cannot follow one. An existing skill is left alone;</span>
-</span><span data-line="1290"><span class="sd">    ``--overwrite`` replaces whatever is at the destination.</span>
-</span><span data-line="1291"><span class="sd">    """</span>
-</span><span data-line="1292">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="1293">        <span class="n">installed</span> <span class="o">=</span> <span class="n">_install_skills</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">link</span><span class="o">=</span><span class="ow">not</span> <span class="n">copy</span><span class="p">,</span> <span class="n">overwrite</span><span class="o">=</span><span class="n">overwrite</span><span class="p">)</span>
-</span><span data-line="1294">    <span class="k">except</span> <span class="n">MergesetError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-</span><span data-line="1295">        <span class="c1"># Same shape as every other refusal here: a message, not a traceback.</span>
-</span><span data-line="1296">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"mergeset refused to install:</span><span class="se">\n\n</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="1297">    <span class="k">if</span> <span class="ow">not</span> <span class="n">installed</span><span class="p">:</span>
-</span><span data-line="1298">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"Already installed in </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2"> (nothing to do)."</span>
-</span><span data-line="1299">    <span class="k">return</span> <span class="s2">"Installed:</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">installed</span><span class="p">)</span></div>
+</span><span data-line="1283"><span class="k">def</span><span class="w"> </span><span class="nf">install_skills</span><span class="p">(</span>
+</span><span data-line="1284">    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"~/.claude/skills"</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">copy</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">overwrite</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="1285"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="1286"><span class="w">    </span><span class="sd">"""Install the agent skill bundled in this package into an agent host.</span>
+</span><span data-line="1287">
+</span><span data-line="1288"><span class="sd">    ``pip install mergeset`` already ships the skill inside the package; agent</span>
+</span><span data-line="1289"><span class="sd">    hosts read their own directory, so this links one to the other. A symlink by</span>
+</span><span data-line="1290"><span class="sd">    default, so upgrading the package upgrades the skill; ``--copy`` for hosts</span>
+</span><span data-line="1291"><span class="sd">    or filesystems that cannot follow one. An existing skill is left alone;</span>
+</span><span data-line="1292"><span class="sd">    ``--overwrite`` replaces whatever is at the destination.</span>
+</span><span data-line="1293"><span class="sd">    """</span>
+</span><span data-line="1294">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="1295">        <span class="n">installed</span> <span class="o">=</span> <span class="n">_install_skills</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">link</span><span class="o">=</span><span class="ow">not</span> <span class="n">copy</span><span class="p">,</span> <span class="n">overwrite</span><span class="o">=</span><span class="n">overwrite</span><span class="p">)</span>
+</span><span data-line="1296">    <span class="k">except</span> <span class="n">MergesetError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span data-line="1297">        <span class="c1"># Same shape as every other refusal here: a message, not a traceback.</span>
+</span><span data-line="1298">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"mergeset refused to install:</span><span class="se">\n\n</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="1299">    <span class="k">if</span> <span class="ow">not</span> <span class="n">installed</span><span class="p">:</span>
+</span><span data-line="1300">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"Already installed in </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2"> (nothing to do)."</span>
+</span><span data-line="1301">    <span class="k">return</span> <span class="s2">"Installed:</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">installed</span><span class="p">)</span></div>
 
-</span><span data-line="1300">
-</span><span data-line="1301">
-</span><span data-line="1302"><span class="c1">#: Exit status of a run that aborted (a search met an ERROR, ADR 0036): the</span>
-</span><span data-line="1303"><span class="c1">#: report is printed and is not an answer. 1 and 2 stay with Python and argparse.</span>
-</span><span data-line="1304"><span class="n">EXIT_ABORTED</span> <span class="o">=</span> <span class="mi">3</span>
-</span><span data-line="1305">
-</span><span data-line="1306">
+</span><span data-line="1302">
+</span><span data-line="1303">
+</span><span data-line="1304"><span class="c1">#: Exit status of a run that aborted (a search met an ERROR, ADR 0036): the</span>
+</span><span data-line="1305"><span class="c1">#: report is printed and is not an answer. 1 and 2 stay with Python and argparse.</span>
+</span><span data-line="1306"><span class="n">EXIT_ABORTED</span> <span class="o">=</span> <span class="mi">3</span>
+</span><span data-line="1307">
+</span><span data-line="1308">
 <div class="viewcode-block" id="AbortedReport">
 <a class="viewcode-back" href="../../_autosummary/mergeset.cli.html#mergeset.cli.AbortedReport">[docs]</a>
-</span><span data-line="1307"><span class="k">class</span><span class="w"> </span><span class="nc">AbortedReport</span><span class="p">(</span><span class="nb">str</span><span class="p">):</span>
-</span><span data-line="1308"><span class="w">    </span><span class="sd">"""The report of a run that aborted. A ``str`` everywhere, but the CLI exits</span>
-</span><span data-line="1309"><span class="sd">    :data:`EXIT_ABORTED` on it, so a script or CI step cannot read it as a</span>
-</span><span data-line="1310"><span class="sd">    finished run (#53)."""</span></div>
+</span><span data-line="1309"><span class="k">class</span><span class="w"> </span><span class="nc">AbortedReport</span><span class="p">(</span><span class="nb">str</span><span class="p">):</span>
+</span><span data-line="1310"><span class="w">    </span><span class="sd">"""The report of a run that aborted. A ``str`` everywhere, but the CLI exits</span>
+</span><span data-line="1311"><span class="sd">    :data:`EXIT_ABORTED` on it, so a script or CI step cannot read it as a</span>
+</span><span data-line="1312"><span class="sd">    finished run (#53)."""</span></div>
 
-</span><span data-line="1311">
-</span><span data-line="1312">
-</span><span data-line="1313"><span class="c1">#: Exit status of ``depends`` when a declared dependency is not ready: the change</span>
-</span><span data-line="1314"><span class="c1">#: must not land yet.</span>
-</span><span data-line="1315"><span class="n">EXIT_NOT_READY</span> <span class="o">=</span> <span class="mi">4</span>
-</span><span data-line="1316">
-</span><span data-line="1317">
+</span><span data-line="1313">
+</span><span data-line="1314">
+</span><span data-line="1315"><span class="c1">#: Exit status of ``depends`` when a declared dependency is not ready: the change</span>
+</span><span data-line="1316"><span class="c1">#: must not land yet.</span>
+</span><span data-line="1317"><span class="n">EXIT_NOT_READY</span> <span class="o">=</span> <span class="mi">4</span>
+</span><span data-line="1318">
+</span><span data-line="1319">
 <div class="viewcode-block" id="NotReadyReport">
 <a class="viewcode-back" href="../../_autosummary/mergeset.cli.html#mergeset.cli.NotReadyReport">[docs]</a>
-</span><span data-line="1318"><span class="k">class</span><span class="w"> </span><span class="nc">NotReadyReport</span><span class="p">(</span><span class="nb">str</span><span class="p">):</span>
-</span><span data-line="1319"><span class="w">    </span><span class="sd">"""A ``depends`` report saying the change must not land yet; the CLI exits</span>
-</span><span data-line="1320"><span class="sd">    :data:`EXIT_NOT_READY` on it."""</span></div>
+</span><span data-line="1320"><span class="k">class</span><span class="w"> </span><span class="nc">NotReadyReport</span><span class="p">(</span><span class="nb">str</span><span class="p">):</span>
+</span><span data-line="1321"><span class="w">    </span><span class="sd">"""A ``depends`` report saying the change must not land yet; the CLI exits</span>
+</span><span data-line="1322"><span class="sd">    :data:`EXIT_NOT_READY` on it."""</span></div>
 
-</span><span data-line="1321">
-</span><span data-line="1322">
-</span><span data-line="1323"><span class="k">def</span><span class="w"> </span><span class="nf">_egress</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">err</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span data-line="1324"><span class="w">    </span><span class="sd">"""cw's default egress, with the exit status an aborted or not-ready report carries."""</span>
-</span><span data-line="1325">    <span class="kn">import</span><span class="w"> </span><span class="nn">cw</span>
-</span><span data-line="1326">
-</span><span data-line="1327">    <span class="n">status</span> <span class="o">=</span> <span class="n">cw</span><span class="o">.</span><span class="n">ARGH</span><span class="o">.</span><span class="n">egress</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">out</span><span class="p">,</span> <span class="n">err</span><span class="o">=</span><span class="n">err</span><span class="p">)</span>
-</span><span data-line="1328">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">AbortedReport</span><span class="p">):</span>
-</span><span data-line="1329">        <span class="k">return</span> <span class="n">EXIT_ABORTED</span>
-</span><span data-line="1330">    <span class="k">return</span> <span class="n">EXIT_NOT_READY</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">NotReadyReport</span><span class="p">)</span> <span class="k">else</span> <span class="n">status</span>
-</span><span data-line="1331">
-</span><span data-line="1332">
-</span><span data-line="1333"><span class="c1">#: SSOT of the CLI surface. Any adapter (cw, HTTP, MCP) consumes this list.</span>
-</span><span data-line="1334"><span class="n">_dispatch_funcs</span> <span class="o">=</span> <span class="p">[</span><span class="n">branches</span><span class="p">,</span> <span class="n">prs</span><span class="p">,</span> <span class="n">collisions</span><span class="p">,</span> <span class="n">depends</span><span class="p">,</span> <span class="n">show_log</span><span class="p">,</span> <span class="n">install_skills</span><span class="p">]</span>
-</span><span data-line="1335">
-</span><span data-line="1336">
+</span><span data-line="1323">
+</span><span data-line="1324">
+</span><span data-line="1325"><span class="k">def</span><span class="w"> </span><span class="nf">_egress</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">err</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span data-line="1326"><span class="w">    </span><span class="sd">"""cw's default egress, with the exit status an aborted or not-ready report carries."""</span>
+</span><span data-line="1327">    <span class="kn">import</span><span class="w"> </span><span class="nn">cw</span>
+</span><span data-line="1328">
+</span><span data-line="1329">    <span class="n">status</span> <span class="o">=</span> <span class="n">cw</span><span class="o">.</span><span class="n">ARGH</span><span class="o">.</span><span class="n">egress</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">out</span><span class="p">,</span> <span class="n">err</span><span class="o">=</span><span class="n">err</span><span class="p">)</span>
+</span><span data-line="1330">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">AbortedReport</span><span class="p">):</span>
+</span><span data-line="1331">        <span class="k">return</span> <span class="n">EXIT_ABORTED</span>
+</span><span data-line="1332">    <span class="k">return</span> <span class="n">EXIT_NOT_READY</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">NotReadyReport</span><span class="p">)</span> <span class="k">else</span> <span class="n">status</span>
+</span><span data-line="1333">
+</span><span data-line="1334">
+</span><span data-line="1335"><span class="c1">#: SSOT of the CLI surface. Any adapter (cw, HTTP, MCP) consumes this list.</span>
+</span><span data-line="1336"><span class="n">_dispatch_funcs</span> <span class="o">=</span> <span class="p">[</span><span class="n">branches</span><span class="p">,</span> <span class="n">prs</span><span class="p">,</span> <span class="n">collisions</span><span class="p">,</span> <span class="n">depends</span><span class="p">,</span> <span class="n">show_log</span><span class="p">,</span> <span class="n">install_skills</span><span class="p">]</span>
+</span><span data-line="1337">
+</span><span data-line="1338">
 <div class="viewcode-block" id="main">
 <a class="viewcode-back" href="../../_autosummary/mergeset.cli.html#mergeset.cli.main">[docs]</a>
-</span><span data-line="1337"><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">argv</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span data-line="1338"><span class="w">    </span><span class="sd">"""Entry point: project ``_dispatch_funcs`` onto a command line parser.</span>
-</span><span data-line="1339">
-</span><span data-line="1340"><span class="sd">    cw's default convention stops reading a function's annotations as soon as</span>
-</span><span data-line="1341"><span class="sd">    it declares any parameter (argh's rule), which would turn ``--max-seconds</span>
-</span><span data-line="1342"><span class="sd">    60`` into the string ``"60"``. ``hints_when_declared`` keeps the hints and</span>
-</span><span data-line="1343"><span class="sd">    merges the declarations on top.</span>
-</span><span data-line="1344"><span class="sd">    """</span>
-</span><span data-line="1345">    <span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
-</span><span data-line="1346">
-</span><span data-line="1347">    <span class="kn">import</span><span class="w"> </span><span class="nn">cw</span>
+</span><span data-line="1339"><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">argv</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span data-line="1340"><span class="w">    </span><span class="sd">"""Entry point: project ``_dispatch_funcs`` onto a command line parser.</span>
+</span><span data-line="1341">
+</span><span data-line="1342"><span class="sd">    cw's default convention stops reading a function's annotations as soon as</span>
+</span><span data-line="1343"><span class="sd">    it declares any parameter (argh's rule), which would turn ``--max-seconds</span>
+</span><span data-line="1344"><span class="sd">    60`` into the string ``"60"``. ``hints_when_declared`` keeps the hints and</span>
+</span><span data-line="1345"><span class="sd">    merges the declarations on top.</span>
+</span><span data-line="1346"><span class="sd">    """</span>
+</span><span data-line="1347">    <span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
 </span><span data-line="1348">
-</span><span data-line="1349">    <span class="n">convention</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">cw</span><span class="o">.</span><span class="n">ARGH</span><span class="p">,</span> <span class="n">hints_when_declared</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">egress</span><span class="o">=</span><span class="n">_egress</span><span class="p">)</span>
-</span><span data-line="1350">    <span class="k">return</span> <span class="n">cw</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">_dispatch_funcs</span><span class="p">,</span> <span class="n">argv</span><span class="o">=</span><span class="n">argv</span><span class="p">,</span> <span class="n">convention</span><span class="o">=</span><span class="n">convention</span><span class="p">)</span></div>
+</span><span data-line="1349">    <span class="kn">import</span><span class="w"> </span><span class="nn">cw</span>
+</span><span data-line="1350">
+</span><span data-line="1351">    <span class="n">convention</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">cw</span><span class="o">.</span><span class="n">ARGH</span><span class="p">,</span> <span class="n">hints_when_declared</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">egress</span><span class="o">=</span><span class="n">_egress</span><span class="p">)</span>
+</span><span data-line="1352">    <span class="k">return</span> <span class="n">cw</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">_dispatch_funcs</span><span class="p">,</span> <span class="n">argv</span><span class="o">=</span><span class="n">argv</span><span class="p">,</span> <span class="n">convention</span><span class="o">=</span><span class="n">convention</span><span class="p">)</span></div>
 
-</span><span data-line="1351">
-</span><span data-line="1352">
-</span><span data-line="1353"><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
-</span><span data-line="1354">    <span class="k">raise</span> <span class="ne">SystemExit</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
+</span><span data-line="1353">
+</span><span data-line="1354">
+</span><span data-line="1355"><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+</span><span data-line="1356">    <span class="k">raise</span> <span class="ne">SystemExit</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -1543,7 +1545,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=152b4b09"></script>
+      <script src="../../_static/documentation_options.js?v=22d3c163"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

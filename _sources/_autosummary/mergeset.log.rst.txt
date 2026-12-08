@@ -8,6 +8,7 @@ mergeset.log
 
    .. autosummary::
    
+      rewriters_recorded
       sets_evaluated
    
    .. rubric:: Classes

@@ -980,12 +980,34 @@ data-aria-dark="Switch to auto color mode">
 
 </span><span data-line="772">
 </span><span data-line="773">
+<div class="viewcode-block" id="rewriters_recorded">
+<a class="viewcode-back" href="../../_autosummary/mergeset.log.html#mergeset.rewriters_recorded">[docs]</a>
+</span><span data-line="774"><span class="k">def</span><span class="w"> </span><span class="nf">rewriters_recorded</span><span class="p">(</span><span class="n">rows</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Evaluation</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">]:</span>
+</span><span data-line="775"><span class="w">    </span><span class="sd">"""``{change: test paths it rewrote}``, as the rows' oracle guards say.</span>
+</span><span data-line="776">
+</span><span data-line="777"><span class="sd">    A log read without the changes in hand (``show-log``) learns from this</span>
+</span><span data-line="778"><span class="sd">    which changes rewrote tests, so a pair explained by a rewrite is not shown</span>
+</span><span data-line="779"><span class="sd">    as a monotonicity violation (ADR 0044, i2mint/mergeset#88). A set that</span>
+</span><span data-line="780"><span class="sd">    passed with a rewriter in it carries a guard, which is the side that counts.</span>
+</span><span data-line="781"><span class="sd">    """</span>
+</span><span data-line="782">    <span class="n">paths</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="783">    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+</span><span data-line="784">        <span class="n">guard</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">oracle_guard</span>
+</span><span data-line="785">        <span class="k">if</span> <span class="n">guard</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="786">            <span class="k">continue</span>
+</span><span data-line="787">        <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="p">(</span><span class="n">guard</span><span class="o">.</span><span class="n">restored</span><span class="p">,</span> <span class="n">guard</span><span class="o">.</span><span class="n">skipped</span><span class="p">):</span>
+</span><span data-line="788">            <span class="k">for</span> <span class="n">change</span><span class="p">,</span> <span class="n">rewritten</span> <span class="ow">in</span> <span class="n">record</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span data-line="789">                <span class="n">paths</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">rewritten</span><span class="p">))</span>
+</span><span data-line="790">    <span class="k">return</span> <span class="p">{</span><span class="n">change</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="k">for</span> <span class="n">change</span><span class="p">,</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">paths</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span></div>
+
+</span><span data-line="791">
+</span><span data-line="792">
 <div class="viewcode-block" id="sets_evaluated">
 <a class="viewcode-back" href="../../_autosummary/mergeset.log.html#mergeset.sets_evaluated">[docs]</a>
-</span><span data-line="774"><span class="k">def</span><span class="w"> </span><span class="nf">sets_evaluated</span><span class="p">(</span><span class="n">log</span><span class="p">:</span> <span class="n">EvaluationLog</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]:</span>
-</span><span data-line="775"><span class="w">    </span><span class="sd">"""Yield ``(sorted ids, verdict)`` for every row — handy for reports."""</span>
-</span><span data-line="776">    <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span><span class="p">:</span>
-</span><span data-line="777">        <span class="k">yield</span> <span class="n">set_key</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">subset</span><span class="p">),</span> <span class="n">e</span><span class="o">.</span><span class="n">verdict</span><span class="o">.</span><span class="n">value</span></div>
+</span><span data-line="793"><span class="k">def</span><span class="w"> </span><span class="nf">sets_evaluated</span><span class="p">(</span><span class="n">log</span><span class="p">:</span> <span class="n">EvaluationLog</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]:</span>
+</span><span data-line="794"><span class="w">    </span><span class="sd">"""Yield ``(sorted ids, verdict)`` for every row — handy for reports."""</span>
+</span><span data-line="795">    <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span><span class="p">:</span>
+</span><span data-line="796">        <span class="k">yield</span> <span class="n">set_key</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">subset</span><span class="p">),</span> <span class="n">e</span><span class="o">.</span><span class="n">verdict</span><span class="o">.</span><span class="n">value</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -1014,7 +1036,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=152b4b09"></script>
+      <script src="../../_static/documentation_options.js?v=22d3c163"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -29,8 +29,9 @@ not matched (i2mint/mergeset#32).
 
 ### Functions
 
-| [`sets_evaluated`](#mergeset.log.sets_evaluated)(log)   | Yield `(sorted ids, verdict)` for every row — handy for reports.   |
-|------------------------------------------------------------------------|--------------------------------------------------------------------|
+| [`rewriters_recorded`](#mergeset.log.rewriters_recorded)(rows)   | `{change: test paths it rewrote}`, as the rows' oracle guards say.   |
+|-----------------------------------------------------------------------------|----------------------------------------------------------------------|
+| [`sets_evaluated`](#mergeset.log.sets_evaluated)(log)        | Yield `(sorted ids, verdict)` for every row — handy for reports.     |
 
 ### Classes
 
@@ -486,6 +487,18 @@ Append one record by rewriting the value (no append primitive here).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### mergeset.log.rewriters_recorded(rows)
+
+`{change: test paths it rewrote}`, as the rows’ oracle guards say.
+
+A log read without the changes in hand (`show-log`) learns from this
+which changes rewrote tests, so a pair explained by a rewrite is not shown
+as a monotonicity violation (ADR 0044, i2mint/mergeset#88). A set that
+passed with a rewriter in it carries a guard, which is the side that counts.
+
+* **Return type:**
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)]
 
 ### mergeset.log.sets_evaluated(log)
 

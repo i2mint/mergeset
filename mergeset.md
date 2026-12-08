@@ -1,4 +1,4 @@
-> built 2026-12-08 12:35 UTC from 5e6ae63 (main) · mergeset 0.0.65. Details: build_info.json
+> built 2026-12-08 12:52 UTC from 1976ab4 (main) · mergeset 0.0.66. Details: build_info.json
 
 # index.html.md
 
@@ -5934,8 +5934,9 @@ not matched (i2mint/mergeset#32).
 
 ### Functions
 
-| [`sets_evaluated`](_autosummary/mergeset.log.html.md#mergeset.log.sets_evaluated)(log)   | Yield `(sorted ids, verdict)` for every row — handy for reports.   |
-|------------------------------------------------------------------------|--------------------------------------------------------------------|
+| [`rewriters_recorded`](_autosummary/mergeset.log.html.md#mergeset.log.rewriters_recorded)(rows)   | `{change: test paths it rewrote}`, as the rows' oracle guards say.   |
+|-----------------------------------------------------------------------------|----------------------------------------------------------------------|
+| [`sets_evaluated`](_autosummary/mergeset.log.html.md#mergeset.log.sets_evaluated)(log)        | Yield `(sorted ids, verdict)` for every row — handy for reports.     |
 
 ### Classes
 
@@ -6391,6 +6392,18 @@ Append one record by rewriting the value (no append primitive here).
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### mergeset.log.rewriters_recorded(rows)
+
+`{change: test paths it rewrote}`, as the rows’ oracle guards say.
+
+A log read without the changes in hand (`show-log`) learns from this
+which changes rewrote tests, so a pair explained by a rewrite is not shown
+as a monotonicity violation (ADR 0044, i2mint/mergeset#88). A set that
+passed with a rewriter in it carries a guard, which is the side that counts.
+
+* **Return type:**
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)]
 
 ### mergeset.log.sets_evaluated(log)
 
@@ -9072,18 +9085,16 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-08 12:35 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/5e6ae638fcdcf985dde39a23b994b4267f983892"><code>5e6ae63</code></a> on branch <code>main</code>, for **mergeset 0.0.65** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 12:52 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/1976ab466c277b3bcc0d5726e35696ce11c32598"><code>1976ab4</code></a> on branch <code>main</code>, for **mergeset 0.0.66** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.65) is behind the latest release on PyPI (0.0.66): `pip install mergeset` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/5e6ae638fcdcf985dde39a23b994b4267f983892"><code>5e6ae638fcdcf985dde39a23b994b4267f983892</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/1976ab466c277b3bcc0d5726e35696ce11c32598"><code>1976ab466c277b3bcc0d5726e35696ce11c32598</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -9094,9 +9105,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48060812231">48060812231</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48063654380">48063654380</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>5e6ae638fcdcf985dde39a23b994b4267f983892</code> (in the history of the built commit) |
+| Event commit | <code>1976ab466c277b3bcc0d5726e35696ce11c32598</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -9121,13 +9132,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.66/">0.0.66</a>, newer than the documented version (0.0.65).
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.66/">0.0.66</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 5e6ae638fcdcf985dde39a23b994b4267f983892
+git checkout 1976ab466c277b3bcc0d5726e35696ce11c32598
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
