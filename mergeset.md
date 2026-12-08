@@ -1,4 +1,4 @@
-> built 2026-12-08 11:36 UTC from 28b43a3 (main) · mergeset 0.0.59. Details: build_info.json
+> built 2026-12-08 11:49 UTC from c3d7ec7 (main) · mergeset 0.0.60. Details: build_info.json
 
 # index.html.md
 
@@ -1542,7 +1542,7 @@ Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 A `depends` report saying the change must not land yet; the CLI exits
 [`EXIT_NOT_READY`](_autosummary/mergeset.cli.html.md#mergeset.cli.EXIT_NOT_READY) on it.
 
-### mergeset.cli.branches(branch, , repo='.', base='HEAD', validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False, max_batch=None, failure_rate=None)
+### mergeset.cli.branches(branch, , repo='.', base='HEAD', validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False, max_batch=None, failure_rate=None, no_oracle_delta=False)
 
 Find maximal mergeable sets among the given branches.
 
@@ -1644,6 +1644,9 @@ Find maximal mergeable sets among the given branches.
     rate. Default: no split.
   * **failure_rate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – With –max-batch auto, how often one change breaks the
     integration (0 to 1). Default: what the evaluation log measured.
+  * **no_oracle_delta** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Judge every set with one test suite: do not treat the
+    tests a change adds, edits or removes as part of it, so no base
+    version of rewritten tests is run beside it.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
@@ -1710,7 +1713,7 @@ merges the declarations on top.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### mergeset.cli.prs(repo_spec, , repo='.', author=None, updated_within_hours=None, base=None, include_drafts=False, validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False, trust_green_ci=False, green_check=None, max_batch=None, failure_rate=None)
+### mergeset.cli.prs(repo_spec, , repo='.', author=None, updated_within_hours=None, base=None, include_drafts=False, validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False, trust_green_ci=False, green_check=None, max_batch=None, failure_rate=None, no_oracle_delta=False)
 
 Find maximal mergeable sets among a repository’s open pull requests.
 
@@ -1771,6 +1774,9 @@ Find maximal mergeable sets among a repository’s open pull requests.
     rate. Default: no split.
   * **failure_rate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – With –max-batch auto, how often one change breaks the
     integration (0 to 1). Default: what the evaluation log measured.
+  * **no_oracle_delta** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Judge every set with one test suite: do not treat the
+    tests a change adds, edits or removes as part of it, so no base
+    version of rewritten tests is run beside it.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
@@ -9042,7 +9048,7 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-08 11:36 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/28b43a344fd7c13e94f3651cfd5639924818be01"><code>28b43a3</code></a> on branch <code>main</code>, for **mergeset 0.0.59** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 11:49 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/c3d7ec74e0992c662c878f1a0bd889afd0ee50b7"><code>c3d7ec7</code></a> on branch <code>main</code>, for **mergeset 0.0.60** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9051,7 +9057,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/28b43a344fd7c13e94f3651cfd5639924818be01"><code>28b43a344fd7c13e94f3651cfd5639924818be01</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/c3d7ec74e0992c662c878f1a0bd889afd0ee50b7"><code>c3d7ec74e0992c662c878f1a0bd889afd0ee50b7</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -9062,9 +9068,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48051045971">48051045971</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48053153670">48053153670</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>28b43a344fd7c13e94f3651cfd5639924818be01</code> (in the history of the built commit) |
+| Event commit | <code>c3d7ec74e0992c662c878f1a0bd889afd0ee50b7</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -9089,13 +9095,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.59/">0.0.59</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.60/">0.0.60</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 28b43a344fd7c13e94f3651cfd5639924818be01
+git checkout c3d7ec74e0992c662c878f1a0bd889afd0ee50b7
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
