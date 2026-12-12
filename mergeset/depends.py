@@ -9,7 +9,7 @@ in its description per change it needs::
 
     Depends-On: https://github.com/owner/lib/pull/12
     Depends-On: owner/lib#12
-    Depends-On: #12                       (this repository)
+    Depends-On: #12                       (this repository: landing is enough)
     Depends-On: owner/lib#12 (landed)     (merged is enough: no release needed)
 
 A dependency is **ready** when it has landed and, where consumers install releases
@@ -17,7 +17,9 @@ rather than the default branch, when a release contains it. That second half is 
 makes a cross-repo order more than "merge A before C": a package consumer installs
 ``lib`` from its registry, so C's CI sees A only once A is *published*. Unless a line
 says ``(landed)`` or ``(released)``, :func:`check` asks the ``released`` strategy, and
-a repository that makes no releases needs only the merge.
+a repository that makes no releases needs only the merge. A dependency in the declaring
+change's own repository needs only the merge too (:func:`declared`, given ``repo``): the change is
+built on that repository's default branch, never on a release of itself.
 
 Four facts are told apart, because each wants a different action:
 
@@ -208,10 +210,13 @@ def declared(
     check must not pass as no declaration. Lines in HTML comments, code blocks and
     quotes are examples, not declarations. Declared twice, a change keeps its
     strongest ask.
+    A change in ``repo`` itself that asks nothing needs only to land
+    (:func:`_in_place`): the declaring change is built on that repository's default
+    branch. Without ``repo``, every dependency follows the release rule.
 
     >>> declared('''Body.
     ... Depends-On: a/b#1, https://github.com/c/d/pull/2
-    ... depends-on: #3 (landed) and e/f#4.
+    ... depends-on: #3 and e/f#4.
     ... > Depends-On: q/q#9
     ... <!-- Depends-On: q/q#8 -->
     ... ````
@@ -239,7 +244,7 @@ def declared(
             kept = refs.get(ref)
             if kept is None or _STRENGTH[ref.needs] > _STRENGTH[kept.needs]:
                 refs[ref] = ref
-    return tuple(refs.values())
+    return tuple(_in_place(ref, repo) if repo else ref for ref in refs.values())
 
 
 # --- the state of a dependency --------------------------------------------------------
@@ -570,6 +575,27 @@ def check_change(
     except ValueError as exc:
         return DependsReport(str(ref), (), (str(exc),))
     return check(refs, change=str(ref), state_of=state_of, released=released)
+
+
+def _in_place(dep: ChangeRef, repo: str) -> ChangeRef:
+    """``dep`` as a change in ``repo`` needs it: a dependency in the same repository needs
+    only to land, unless its line asks for a release. The declaring change is built on
+    that repository's default branch, which holds the dependency once it lands; waiting
+    for a release of itself would hold it until the next tag, or forever in a repository
+    that tags without releasing.
+
+    >>> _in_place(ChangeRef('Me/App', 3), 'me/app').needs
+    'landed'
+    >>> _in_place(ChangeRef('me/app', 3, RELEASED), 'me/app').needs
+    'released'
+    >>> _in_place(ChangeRef('a/lib', 3), 'me/app').needs is None
+    True
+    """
+    from dataclasses import replace
+
+    if dep.needs is None and dep.repo.casefold() == repo.casefold():
+        return replace(dep, needs=LANDED)
+    return dep
 
 
 def wait_until_ready(

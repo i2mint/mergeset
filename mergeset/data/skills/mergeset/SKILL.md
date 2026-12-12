@@ -111,7 +111,7 @@ print(markdown_report(analysis))
 
 ## Changes that need another repository's change
 
-Git cannot see that an app's change needs a library's change: they are in different repositories. The change says it in its description, one line per change it needs, as in Zuul: `Depends-On: owner/lib#12` (or the pull request url, or `#12` for the same repository). Add `(landed)` when merged is enough, because the consumer installs from the default branch; by default a dependency must also be in a release when its repository makes releases, since a consumer that installs from a registry sees nothing before that.
+Git cannot see that an app's change needs a library's change: they are in different repositories. The change says it in its description, one line per change it needs, as in Zuul: `Depends-On: owner/lib#12` (or the pull request url, or `#12` for the same repository). Add `(landed)` when merged is enough, because the consumer installs from the default branch; by default a dependency must also be in a release when its repository makes releases, since a consumer that installs from a registry sees nothing before that. A dependency in the change's own repository (`#12`) needs only to land, since that change is built on the same default branch; in a repository of several packages where one installs a sibling from the registry, write `(released)`.
 
 ```bash
 python -m mergeset depends OWNER/REPO#N               # exits 4 if it must not land yet
