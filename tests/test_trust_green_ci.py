@@ -234,3 +234,55 @@ def test_what_is_stacked_on_a_failing_change_leaves_with_it():
 
     assert _run_vouched(analysis, log, oracle, {"pr1", "pr3"}) == []
     assert analysis.maximal_sets == [frozenset({"pr3"})]
+
+
+def _vouched(sets, vouched, fails, *, stacks=None, errors=(), may_run=lambda: True):
+    """Run ``_run_vouched`` against an oracle: a set FAILs when it holds any of ``fails``
+    (a tuple of changes that fail together) and ERRORs when it equals one of ``errors``."""
+    analysis = SimpleNamespace(
+        maximal_sets=[frozenset(s) for s in sets],
+        stacks=stacks or {},
+        notes=[],
+        conflicts=[],
+    )
+    log = EvaluationLog(MemoryLines())
+
+    def oracle(subset):
+        if subset in [frozenset(e) for e in errors]:
+            return Evaluation(subset, Verdict.ERROR)
+        bad = any(set(group) <= subset for group in fails)
+        return Evaluation(subset, Verdict.FAIL if bad else Verdict.PASS)
+
+    unchecked = _run_vouched(analysis, log, oracle, set(vouched), may_run=may_run)
+    return analysis, unchecked
+
+
+def test_an_unreached_set_does_not_hide_a_set_that_was_run_and_passed():
+    """The budget runs out on the larger set: the smaller one, which passed, stays."""
+    runs = iter([True, False, False])
+    analysis, unchecked = _vouched(
+        [{"a", "b"}, {"a", "b", "c"}],
+        {"a", "b", "c"},
+        fails=[],
+        may_run=lambda: next(runs),
+    )
+    keys = {set_key(s) for s in analysis.maximal_sets}
+    assert ("a", "b") in keys and ("a", "b", "c") in keys
+    assert [set_key(s) for s in unchecked] == [("a", "b", "c")]
+
+
+def test_a_culprit_found_later_is_taken_out_of_an_earlier_unchecked_set():
+    analysis, unchecked = _vouched(
+        [{"a", "c"}, {"b", "c"}],
+        {"a", "b", "c"},
+        fails=[("c",)],
+        errors=[{"a", "c"}],
+    )
+    assert all("c" not in s for s in analysis.maximal_sets + unchecked)
+    assert frozenset({"c"}) in analysis.conflicts
+
+
+def test_two_vouched_changes_that_fail_only_together_are_a_recorded_conflict():
+    analysis, _ = _vouched([{"a", "b", "c"}], {"a", "b"}, fails=[("a", "b")])
+    assert frozenset({"a", "b"}) in analysis.conflicts
+    assert {set_key(s) for s in analysis.maximal_sets} == {("a", "c"), ("b", "c")}

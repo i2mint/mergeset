@@ -1580,6 +1580,25 @@ def _run_vouched(
                 return frozenset(subset - gone)
             gone |= more
 
+    def _fails_only_together(subset: ChangeSet) -> List[ChangeSet]:
+        """Sets to keep when ``subset`` fails and no vouched change fails alone.
+
+        Each vouched change whose removal makes the rest pass is in every failing core;
+        the rest then pass as verified sets. When those changes also fail together (one
+        more run) that is a conflict, recorded: two vouched changes that fail only
+        together used to drop the whole set and say nothing.
+        """
+        passing = {}
+        for c in sorted(subset & set(vouched)):
+            rest = without(subset, {c})
+            if rest and verdict(rest) is Verdict.PASS:
+                passing[c] = rest
+        if len(passing) >= 2 and verdict(frozenset(passing)) is Verdict.FAIL:
+            analysis.conflicts = _dedupe_conflicts(
+                analysis.conflicts + [frozenset(passing)]
+            )
+        return list(passing.values())
+
     kept: List[ChangeSet] = []
     unchecked: List[ChangeSet] = []
     culprits: set = set()
@@ -1604,6 +1623,7 @@ def _run_vouched(
                 "run again without trust_green_ci."
             )
             if not bad:
+                kept.extend(_fails_only_together(subset))
                 continue
             subset = without(subset, bad)
             answer = verdict(subset) if subset else None
@@ -1615,8 +1635,19 @@ def _run_vouched(
         if answer is None:
             unchecked.append(subset)
 
+    # A culprit found after a set was handled can still sit in a set whose run gave
+    # no answer (an ERROR, or the budget): take it out of those too.
+    stripped = {s: without(s, culprits) for s in unchecked}
+    kept = [stripped.get(s, s) for s in kept]
+    unchecked = [s for s in dict.fromkeys(stripped.values()) if s]
+    kept = [s for s in kept if s]
+
+    # Only a set that passed here (or never held a vouched change) takes its subsets
+    # with it: one the budget never reached must not hide a set that was run and passed.
     analysis.maximal_sets = [
-        s for s in dict.fromkeys(kept) if not any(s < other for other in kept)
+        s
+        for s in dict.fromkeys(kept)
+        if not any(s < other and other not in unchecked for other in kept)
     ]
     if culprits:
         analysis.conflicts = _dedupe_conflicts(
