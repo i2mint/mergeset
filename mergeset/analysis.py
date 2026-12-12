@@ -1580,6 +1580,8 @@ def _run_vouched(
                 return frozenset(subset - gone)
             gone |= more
 
+    unanswered: List[ChangeSet] = []
+
     def _fails_only_together(subset: ChangeSet) -> List[ChangeSet]:
         """Sets to keep when ``subset`` fails and no vouched change fails alone.
 
@@ -1591,8 +1593,11 @@ def _run_vouched(
         passing = {}
         for c in sorted(subset & set(vouched)):
             rest = without(subset, {c})
-            if rest and verdict(rest) is Verdict.PASS:
+            answer = verdict(rest) if rest else Verdict.FAIL
+            if answer is Verdict.PASS:
                 passing[c] = rest
+            elif answer is None:  # no answer (budget, ERROR): report it as unchecked
+                unanswered.append(rest)
         if len(passing) >= 2 and verdict(frozenset(passing)) is Verdict.FAIL:
             analysis.conflicts = _dedupe_conflicts(
                 analysis.conflicts + [frozenset(passing)]
@@ -1635,11 +1640,24 @@ def _run_vouched(
         if answer is None:
             unchecked.append(subset)
 
-    # A culprit found after a set was handled can still sit in a set whose run gave
-    # no answer (an ERROR, or the budget): take it out of those too.
-    stripped = {s: without(s, culprits) for s in unchecked}
+    # A conflict found after a set was handled can still sit in a set whose run gave no
+    # answer (an ERROR, or the budget): take a failing change out of those, and drop one
+    # that holds a recorded conflict of several changes.
+    kept.extend(unanswered)
+    unchecked.extend(unanswered)
+    together = [c for c in analysis.conflicts if len(c) > 1]
+
+    def settle(s):
+        s = without(s, culprits)
+        return frozenset() if any(c <= s for c in together) else s
+
+    stripped = {s: settle(s) for s in unchecked}
     kept = [stripped.get(s, s) for s in kept]
-    unchecked = [s for s in dict.fromkeys(stripped.values()) if s]
+    unchecked = [
+        s
+        for s in dict.fromkeys(stripped.values())
+        if s and not (log.exact(s) and log.exact(s).verdict is Verdict.PASS)
+    ]
     kept = [s for s in kept if s]
 
     # Only a set that passed here (or never held a vouched change) takes its subsets

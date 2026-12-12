@@ -259,7 +259,9 @@ def _vouched(sets, vouched, fails, *, stacks=None, errors=(), may_run=lambda: Tr
 
 def test_an_unreached_set_does_not_hide_a_set_that_was_run_and_passed():
     """The budget runs out on the larger set: the smaller one, which passed, stays."""
-    runs = iter([True, False, False])
+    import itertools
+
+    runs = itertools.chain([True], itertools.repeat(False))
     analysis, unchecked = _vouched(
         [{"a", "b"}, {"a", "b", "c"}],
         {"a", "b", "c"},
@@ -286,3 +288,14 @@ def test_two_vouched_changes_that_fail_only_together_are_a_recorded_conflict():
     analysis, _ = _vouched([{"a", "b", "c"}], {"a", "b"}, fails=[("a", "b")])
     assert frozenset({"a", "b"}) in analysis.conflicts
     assert {set_key(s) for s in analysis.maximal_sets} == {("a", "c"), ("b", "c")}
+
+
+def test_a_pair_conflict_found_later_leaves_an_unchecked_set_that_holds_it():
+    analysis, unchecked = _vouched(
+        [{"a", "b", "x"}, {"a", "b", "c"}],
+        {"a", "b", "c", "x"},
+        fails=[("a", "b")],
+        errors=[{"a", "b", "x"}],
+    )
+    assert frozenset({"a", "b"}) in analysis.conflicts
+    assert not any({"a", "b"} <= s for s in analysis.maximal_sets + unchecked)
