@@ -12,7 +12,7 @@ in its description per change it needs:
 ```default
 Depends-On: https://github.com/owner/lib/pull/12
 Depends-On: owner/lib#12
-Depends-On: #12                       (this repository)
+Depends-On: #12                       (this repository: landing is enough)
 Depends-On: owner/lib#12 (landed)     (merged is enough: no release needed)
 ```
 
@@ -21,7 +21,9 @@ rather than the default branch, when a release contains it. That second half is 
 makes a cross-repo order more than “merge A before C”: a package consumer installs
 `lib` from its registry, so C’s CI sees A only once A is *published*. Unless a line
 says `(landed)` or `(released)`, [`check()`](#mergeset.depends.check) asks the `released` strategy, and
-a repository that makes no releases needs only the merge.
+a repository that makes no releases needs only the merge. A dependency in the declaring
+change’s own repository needs only the merge too ([`declared()`](#mergeset.depends.declared), given `repo`): the change is
+built on that repository’s default branch, never on a release of itself.
 
 Four facts are told apart, because each wants a different action:
 
@@ -220,11 +222,14 @@ A reference that cannot be read raises `ValueError`: a declaration nobody can
 check must not pass as no declaration. Lines in HTML comments, code blocks and
 quotes are examples, not declarations. Declared twice, a change keeps its
 strongest ask.
+A change in `repo` itself that asks nothing needs only to land
+(`_in_place()`): the declaring change is built on that repository’s default
+branch. Without `repo`, every dependency follows the release rule.
 
 ```pycon
 >>> declared('''Body.
 ... Depends-On: a/b#1, https://github.com/c/d/pull/2
-... depends-on: #3 (landed) and e/f#4.
+... depends-on: #3 and e/f#4.
 ... > Depends-On: q/q#9
 ... <!-- Depends-On: q/q#8 -->
 ... ````

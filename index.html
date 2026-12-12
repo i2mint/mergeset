@@ -228,7 +228,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="4"><span class="n">Depends</span><span class="o">-</span><span class="n">On</span><span class="p">:</span> <span class="n">owner</span><span class="o">/</span><span class="n">lib</span><span class="c1">#12 (landed)</span>
 </span></pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">#12</span></code> is in the same repository. A dependency is ready when it has landed and, if its repository makes releases, when one contains it; <code class="docutils literal notranslate"><span class="pre">(landed)</span></code> says merged is enough (the consumer installs from the default branch), <code class="docutils literal notranslate"><span class="pre">(released)</span></code> insists on a release. Lines in code blocks or quotes are examples, not declarations.</p>
+<p><code class="docutils literal notranslate"><span class="pre">#12</span></code> is in the same repository. A dependency is ready when it has landed and, if its repository makes releases, when one contains it; a dependency in the declaring change’s own repository needs only to land, since that change is built on the same default branch (in a repository of several packages where one installs a sibling from its registry, write <code class="docutils literal notranslate"><span class="pre">(released)</span></code>); <code class="docutils literal notranslate"><span class="pre">(landed)</span></code> says merged is enough (the consumer installs from the default branch), <code class="docutils literal notranslate"><span class="pre">(released)</span></code> insists on a release. Lines in code blocks or quotes are examples, not declarations.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">mergeset</span> <span class="n">depends</span> <span class="n">owner</span><span class="o">/</span><span class="n">app</span><span class="c1">#5            # may it land? exits 4 if not</span>
 </span><span data-line="2"><span class="n">mergeset</span> <span class="n">depends</span> <span class="n">owner</span><span class="o">/</span><span class="n">app</span><span class="c1">#5 --wait 1800  # ask every 30 s for up to 30 minutes</span>
 </span></pre></div>
@@ -492,7 +492,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-08 13:29 UTC from <a href="https://github.com/i2mint/mergeset/commit/f54f25c9fd45a95022da1393232af9e10a491b8f">f54f25c</a> (main) · mergeset 0.0.67 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-12 01:46 UTC from <a href="https://github.com/i2mint/mergeset/commit/25e0428ad06f294500424a2e2382c3e58743b47e">25e0428</a> (main) · mergeset 0.0.68 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -527,7 +527,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=86ab457a"></script>
+      <script src="_static/documentation_options.js?v=6eb1e6b8"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

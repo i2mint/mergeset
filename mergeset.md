@@ -1,4 +1,4 @@
-> built 2026-12-08 13:29 UTC from f54f25c (main) · mergeset 0.0.67. Details: build_info.json
+> built 2026-12-12 01:46 UTC from 25e0428 (main) · mergeset 0.0.68. Details: build_info.json
 
 # index.html.md
 
@@ -76,7 +76,7 @@ Depends-On: #12
 Depends-On: owner/lib#12 (landed)
 ```
 
-`#12` is in the same repository. A dependency is ready when it has landed and, if its repository makes releases, when one contains it; `(landed)` says merged is enough (the consumer installs from the default branch), `(released)` insists on a release. Lines in code blocks or quotes are examples, not declarations.
+`#12` is in the same repository. A dependency is ready when it has landed and, if its repository makes releases, when one contains it; a dependency in the declaring change’s own repository needs only to land, since that change is built on the same default branch (in a repository of several packages where one installs a sibling from its registry, write `(released)`); `(landed)` says merged is enough (the consumer installs from the default branch), `(released)` insists on a release. Lines in code blocks or quotes are examples, not declarations.
 
 ```default
 mergeset depends owner/app#5            # may it land? exits 4 if not
@@ -2435,7 +2435,7 @@ in its description per change it needs:
 ```default
 Depends-On: https://github.com/owner/lib/pull/12
 Depends-On: owner/lib#12
-Depends-On: #12                       (this repository)
+Depends-On: #12                       (this repository: landing is enough)
 Depends-On: owner/lib#12 (landed)     (merged is enough: no release needed)
 ```
 
@@ -2444,7 +2444,9 @@ rather than the default branch, when a release contains it. That second half is 
 makes a cross-repo order more than “merge A before C”: a package consumer installs
 `lib` from its registry, so C’s CI sees A only once A is *published*. Unless a line
 says `(landed)` or `(released)`, [`check()`](_autosummary/mergeset.depends.html.md#mergeset.depends.check) asks the `released` strategy, and
-a repository that makes no releases needs only the merge.
+a repository that makes no releases needs only the merge. A dependency in the declaring
+change’s own repository needs only the merge too ([`declared()`](_autosummary/mergeset.depends.html.md#mergeset.depends.declared), given `repo`): the change is
+built on that repository’s default branch, never on a release of itself.
 
 Four facts are told apart, because each wants a different action:
 
@@ -2643,11 +2645,14 @@ A reference that cannot be read raises `ValueError`: a declaration nobody can
 check must not pass as no declaration. Lines in HTML comments, code blocks and
 quotes are examples, not declarations. Declared twice, a change keeps its
 strongest ask.
+A change in `repo` itself that asks nothing needs only to land
+(`_in_place()`): the declaring change is built on that repository’s default
+branch. Without `repo`, every dependency follows the release rule.
 
 ```pycon
 >>> declared('''Body.
 ... Depends-On: a/b#1, https://github.com/c/d/pull/2
-... depends-on: #3 (landed) and e/f#4.
+... depends-on: #3 and e/f#4.
 ... > Depends-On: q/q#9
 ... <!-- Depends-On: q/q#8 -->
 ... ````
@@ -9085,7 +9090,7 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-08 13:29 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/f54f25c9fd45a95022da1393232af9e10a491b8f"><code>f54f25c</code></a> on branch <code>main</code>, for **mergeset 0.0.67** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-12 01:46 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/25e0428ad06f294500424a2e2382c3e58743b47e"><code>25e0428</code></a> on branch <code>main</code>, for **mergeset 0.0.68** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9094,7 +9099,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/f54f25c9fd45a95022da1393232af9e10a491b8f"><code>f54f25c9fd45a95022da1393232af9e10a491b8f</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/25e0428ad06f294500424a2e2382c3e58743b47e"><code>25e0428ad06f294500424a2e2382c3e58743b47e</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -9105,9 +9110,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48070186825">48070186825</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48914726210">48914726210</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>f54f25c9fd45a95022da1393232af9e10a491b8f</code> (in the history of the built commit) |
+| Event commit | <code>25e0428ad06f294500424a2e2382c3e58743b47e</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -9132,13 +9137,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.67/">0.0.67</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.68/">0.0.68</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout f54f25c9fd45a95022da1393232af9e10a491b8f
+git checkout 25e0428ad06f294500424a2e2382c3e58743b47e
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

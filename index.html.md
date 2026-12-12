@@ -72,7 +72,7 @@ Depends-On: #12
 Depends-On: owner/lib#12 (landed)
 ```
 
-`#12` is in the same repository. A dependency is ready when it has landed and, if its repository makes releases, when one contains it; `(landed)` says merged is enough (the consumer installs from the default branch), `(released)` insists on a release. Lines in code blocks or quotes are examples, not declarations.
+`#12` is in the same repository. A dependency is ready when it has landed and, if its repository makes releases, when one contains it; a dependency in the declaring change’s own repository needs only to land, since that change is built on the same default branch (in a repository of several packages where one installs a sibling from its registry, write `(released)`); `(landed)` says merged is enough (the consumer installs from the default branch), `(released)` insists on a release. Lines in code blocks or quotes are examples, not declarations.
 
 ```default
 mergeset depends owner/app#5            # may it land? exits 4 if not

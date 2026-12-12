@@ -178,7 +178,7 @@ databases. So the change says it, the way Zuul’s <code class="docutils literal
 in its description per change it needs:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">Depends</span><span class="o">-</span><span class="n">On</span><span class="p">:</span> <span class="n">https</span><span class="p">:</span><span class="o">//</span><span class="n">github</span><span class="o">.</span><span class="n">com</span><span class="o">/</span><span class="n">owner</span><span class="o">/</span><span class="n">lib</span><span class="o">/</span><span class="n">pull</span><span class="o">/</span><span class="mi">12</span>
 </span><span data-line="2"><span class="n">Depends</span><span class="o">-</span><span class="n">On</span><span class="p">:</span> <span class="n">owner</span><span class="o">/</span><span class="n">lib</span><span class="c1">#12</span>
-</span><span data-line="3"><span class="n">Depends</span><span class="o">-</span><span class="n">On</span><span class="p">:</span> <span class="c1">#12                       (this repository)</span>
+</span><span data-line="3"><span class="n">Depends</span><span class="o">-</span><span class="n">On</span><span class="p">:</span> <span class="c1">#12                       (this repository: landing is enough)</span>
 </span><span data-line="4"><span class="n">Depends</span><span class="o">-</span><span class="n">On</span><span class="p">:</span> <span class="n">owner</span><span class="o">/</span><span class="n">lib</span><span class="c1">#12 (landed)     (merged is enough: no release needed)</span>
 </span></pre></div>
 </div>
@@ -187,7 +187,9 @@ rather than the default branch, when a release contains it. That second half is 
 makes a cross-repo order more than “merge A before C”: a package consumer installs
 <code class="docutils literal notranslate"><span class="pre">lib</span></code> from its registry, so C’s CI sees A only once A is <em>published</em>. Unless a line
 says <code class="docutils literal notranslate"><span class="pre">(landed)</span></code> or <code class="docutils literal notranslate"><span class="pre">(released)</span></code>, <a class="reference internal" href="#mergeset.depends.check" title="mergeset.depends.check"><code class="xref py py-func docutils literal notranslate"><span class="pre">check()</span></code></a> asks the <code class="docutils literal notranslate"><span class="pre">released</span></code> strategy, and
-a repository that makes no releases needs only the merge.</p>
+a repository that makes no releases needs only the merge. A dependency in the declaring
+change’s own repository needs only the merge too (<a class="reference internal" href="#mergeset.depends.declared" title="mergeset.depends.declared"><code class="xref py py-func docutils literal notranslate"><span class="pre">declared()</span></code></a>, given <code class="docutils literal notranslate"><span class="pre">repo</span></code>): the change is
+built on that repository’s default branch, never on a release of itself.</p>
 <p>Four facts are told apart, because each wants a different action:</p>
 <ul class="simple">
 <li><p><strong>waiting</strong>: open, or landed and not yet released. Time fixes it; land later
@@ -465,10 +467,13 @@ unreadable change means. A declaration that cannot be read is in the report’s
 A reference that cannot be read raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>: a declaration nobody can
 check must not pass as no declaration. Lines in HTML comments, code blocks and
 quotes are examples, not declarations. Declared twice, a change keeps its
-strongest ask.</p>
+strongest ask.
+A change in <code class="docutils literal notranslate"><span class="pre">repo</span></code> itself that asks nothing needs only to land
+(<code class="xref py py-func docutils literal notranslate"><span class="pre">_in_place()</span></code>): the declaring change is built on that repository’s default
+branch. Without <code class="docutils literal notranslate"><span class="pre">repo</span></code>, every dependency follows the release rule.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">declared</span><span class="p">(</span><span class="s1">'''Body.</span>
 </span><span data-line="2"><span class="gp">... </span><span class="s1">Depends-On: a/b#1, https://github.com/c/d/pull/2</span>
-</span><span data-line="3"><span class="gp">... </span><span class="s1">depends-on: #3 (landed) and e/f#4.</span>
+</span><span data-line="3"><span class="gp">... </span><span class="s1">depends-on: #3 and e/f#4.</span>
 </span><span data-line="4"><span class="gp">... </span><span class="s1">&gt; Depends-On: q/q#9</span>
 </span><span data-line="5"><span class="gp">... </span><span class="s1">&lt;!-- Depends-On: q/q#8 --&gt;</span>
 </span><span data-line="6"><span class="gp">... </span><span class="s1">````</span>
@@ -669,7 +674,7 @@ was closed. The last report is returned either way; read its <code class="docuti
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=86ab457a"></script>
+      <script src="../_static/documentation_options.js?v=6eb1e6b8"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
