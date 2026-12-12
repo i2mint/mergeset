@@ -9,7 +9,7 @@ in its description per change it needs::
 
     Depends-On: https://github.com/owner/lib/pull/12
     Depends-On: owner/lib#12
-    Depends-On: #12                       (this repository)
+    Depends-On: #12                       (this repository: landing is enough)
     Depends-On: owner/lib#12 (landed)     (merged is enough: no release needed)
 
 A dependency is **ready** when it has landed and, where consumers install releases
@@ -210,6 +210,9 @@ def declared(
     check must not pass as no declaration. Lines in HTML comments, code blocks and
     quotes are examples, not declarations. Declared twice, a change keeps its
     strongest ask.
+    A change in ``repo`` itself that asks nothing needs only to land
+    (:func:`_in_place`): the declaring change is built on that repository's default
+    branch.
 
     >>> declared('''Body.
     ... Depends-On: a/b#1, https://github.com/c/d/pull/2
@@ -241,7 +244,7 @@ def declared(
             kept = refs.get(ref)
             if kept is None or _STRENGTH[ref.needs] > _STRENGTH[kept.needs]:
                 refs[ref] = ref
-    return tuple(refs.values())
+    return tuple(_in_place(ref, repo) if repo else ref for ref in refs.values())
 
 
 # --- the state of a dependency --------------------------------------------------------
@@ -571,7 +574,6 @@ def check_change(
         refs = declared(body, repo=ref.repo)
     except ValueError as exc:
         return DependsReport(str(ref), (), (str(exc),))
-    refs = [_in_place(dep, ref.repo) for dep in refs]
     return check(refs, change=str(ref), state_of=state_of, released=released)
 
 

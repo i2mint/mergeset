@@ -177,6 +177,11 @@ def test_a_dependency_in_the_same_repository_needs_only_to_land():
         released=releases(False),
     )
     assert [d.status for d in asked.dependencies] == ["waiting"]
+    # Every path that reads a declaration agrees: the rule is in `declared` itself.
+    assert [r.needs for r in declared("Depends-On: #12, o/lib#13", repo="o/app")] == [
+        "landed",
+        None,
+    ]
 
 
 # --- waiting ----------------------------------------------------------------------------
