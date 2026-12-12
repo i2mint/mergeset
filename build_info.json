@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-12T01:46:33Z",
+  "built_at": "2026-12-12T11:50:23Z",
   "package": {
     "name": "mergeset",
-    "version": "0.0.68",
+    "version": "0.0.69",
     "display_name": "mergeset",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "25e0428ad06f294500424a2e2382c3e58743b47e",
-    "short_commit": "25e0428",
+    "commit": "069ec94d7379244854f21aed0a2907dbe21648ab",
+    "short_commit": "069ec94",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/mergeset",
-    "commit_url": "https://github.com/i2mint/mergeset/commit/25e0428ad06f294500424a2e2382c3e58743b47e",
+    "commit_url": "https://github.com/i2mint/mergeset/commit/069ec94d7379244854f21aed0a2907dbe21648ab",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/mergeset",
-    "sha": "25e0428ad06f294500424a2e2382c3e58743b47e",
+    "sha": "069ec94d7379244854f21aed0a2907dbe21648ab",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "48914726210",
-    "run_url": "https://github.com/i2mint/mergeset/actions/runs/48914726210",
+    "run_id": "48970512267",
+    "run_url": "https://github.com/i2mint/mergeset/actions/runs/48970512267",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.68",
+    "latest": "0.0.69",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/mergeset && cd mergeset\ngit checkout 25e0428ad06f294500424a2e2382c3e58743b47e\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/mergeset && cd mergeset\ngit checkout 069ec94d7379244854f21aed0a2907dbe21648ab\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,
