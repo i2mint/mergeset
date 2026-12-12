@@ -154,6 +154,31 @@ def test_check_change_reads_the_description():
     assert report.to_jdict()["ready"] is False
 
 
+def test_a_dependency_in_the_same_repository_needs_only_to_land():
+    """crowsnest#603: a same-repository `Depends-On: #N` waited for a release forever in a
+    repository that tags without releasing; the change is built on the default branch,
+    which holds #N once it lands."""
+    state_of = forge(
+        {5: "OPEN", 12: "MERGED", 13: "MERGED"},
+        bodies={5: "Depends-On: #12\nDepends-On: o/lib#13"},
+    )
+    report = check_change(
+        ChangeRef("o/app", 5), state_of=state_of, released=releases(False)
+    )
+    assert [(str(d.ref), d.status) for d in report.dependencies] == [
+        ("o/app#12", "ready"),
+        ("o/lib#13", "waiting"),  # another repository still waits for its release
+    ]
+    # A line that asks for a release still gets one asked.
+    asked = check_change(
+        ChangeRef("o/app", 5),
+        body="Depends-On: #12 (released)",
+        state_of=state_of,
+        released=releases(False),
+    )
+    assert [d.status for d in asked.dependencies] == ["waiting"]
+
+
 # --- waiting ----------------------------------------------------------------------------
 
 

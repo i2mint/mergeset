@@ -17,7 +17,9 @@ rather than the default branch, when a release contains it. That second half is 
 makes a cross-repo order more than "merge A before C": a package consumer installs
 ``lib`` from its registry, so C's CI sees A only once A is *published*. Unless a line
 says ``(landed)`` or ``(released)``, :func:`check` asks the ``released`` strategy, and
-a repository that makes no releases needs only the merge.
+a repository that makes no releases needs only the merge. A dependency in the declaring
+change's own repository needs only the merge too (:func:`check_change`): the change is
+built on that repository's default branch, never on a release of itself.
 
 Four facts are told apart, because each wants a different action:
 
@@ -569,7 +571,29 @@ def check_change(
         refs = declared(body, repo=ref.repo)
     except ValueError as exc:
         return DependsReport(str(ref), (), (str(exc),))
+    refs = [_in_place(dep, ref.repo) for dep in refs]
     return check(refs, change=str(ref), state_of=state_of, released=released)
+
+
+def _in_place(dep: ChangeRef, repo: str) -> ChangeRef:
+    """``dep`` as a change in ``repo`` needs it: a dependency in the same repository needs
+    only to land, unless its line asks for a release. The declaring change is built on
+    that repository's default branch, which holds the dependency once it lands; waiting
+    for a release of itself would hold it until the next tag, or forever in a repository
+    that tags without releasing.
+
+    >>> _in_place(ChangeRef('Me/App', 3), 'me/app').needs
+    'landed'
+    >>> _in_place(ChangeRef('me/app', 3, RELEASED), 'me/app').needs
+    'released'
+    >>> _in_place(ChangeRef('a/lib', 3), 'me/app').needs is None
+    True
+    """
+    from dataclasses import replace
+
+    if dep.needs is None and dep.repo.casefold() == repo.casefold():
+        return replace(dep, needs=LANDED)
+    return dep
 
 
 def wait_until_ready(
