@@ -18,7 +18,7 @@ makes a cross-repo order more than "merge A before C": a package consumer instal
 ``lib`` from its registry, so C's CI sees A only once A is *published*. Unless a line
 says ``(landed)`` or ``(released)``, :func:`check` asks the ``released`` strategy, and
 a repository that makes no releases needs only the merge. A dependency in the declaring
-change's own repository needs only the merge too (:func:`check_change`): the change is
+change's own repository needs only the merge too (:func:`declared`, given ``repo``): the change is
 built on that repository's default branch, never on a release of itself.
 
 Four facts are told apart, because each wants a different action:
@@ -212,11 +212,11 @@ def declared(
     strongest ask.
     A change in ``repo`` itself that asks nothing needs only to land
     (:func:`_in_place`): the declaring change is built on that repository's default
-    branch.
+    branch. Without ``repo``, every dependency follows the release rule.
 
     >>> declared('''Body.
     ... Depends-On: a/b#1, https://github.com/c/d/pull/2
-    ... depends-on: #3 (landed) and e/f#4.
+    ... depends-on: #3 and e/f#4.
     ... > Depends-On: q/q#9
     ... <!-- Depends-On: q/q#8 -->
     ... ````
