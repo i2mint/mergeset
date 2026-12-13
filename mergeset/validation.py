@@ -551,6 +551,136 @@ def _files_of(test_ids: Iterable[str]) -> list:
     return list(dict.fromkeys(t.split("::", 1)[0] for t in test_ids))
 
 
+#: Seconds a timed-out command's process group gets between SIGTERM and SIGKILL,
+#: and again for its output pipes to close after the SIGKILL.
+KILL_GRACE_S = 10.0
+
+
+def run_tree(
+    cmd,
+    *,
+    cwd: str,
+    timeout: Optional[float],
+    env: Optional[dict] = None,
+    shell: bool = False,
+    grace: float = KILL_GRACE_S,
+) -> "tuple[str, int, bool]":
+    """Run ``cmd`` and return ``(output, returncode, timed_out)``, stdout then stderr.
+
+    The command runs in a process group of its own (a session on POSIX), and a
+    timeout ends **the whole group**: SIGTERM, ``grace`` seconds, then SIGKILL.
+    ``subprocess.run(timeout=)`` kills only the process it started: the shell of a
+    ``sh -c 'npm ci && npm run gate'``, while its grandchildren (a test runner, a
+    preview server) ran on as orphans, loading the machine and holding the port the
+    next run's ``--strictPort`` smoke needs (on Windows it then also waited on the
+    pipes they held). If a descendant left the group and still holds a
+    pipe after the SIGKILL, the call stops waiting after ``grace`` and returns the
+    output read so far: on POSIX it ends within ``timeout + 2 * grace``. On Windows
+    ``taskkill /T`` ends the tree it can still find (not a grandchild whose parent
+    already exited).
+    A timed-out run's ``returncode`` is -1.
+
+    >>> run_tree("echo hi", cwd=".", timeout=30, shell=True)
+    ('hi\\n', 0, False)
+    """
+    posix = os.name == "posix"
+    group = (
+        {"start_new_session": True}
+        if posix
+        else {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
+    )
+    proc = subprocess.Popen(
+        cmd,
+        cwd=cwd,
+        env=env,
+        shell=shell,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="replace",
+        **group,
+    )
+    try:
+        out, err = proc.communicate(timeout=timeout)
+        return (out or "") + (err or ""), proc.returncode, False
+    except subprocess.TimeoutExpired:
+        pass
+    _end_group(proc, grace=grace, posix=posix)
+    try:
+        out, err = proc.communicate(timeout=grace)
+    except subprocess.TimeoutExpired as late:
+        # A descendant that left the group still holds a pipe: keep what was read and
+        # stop waiting on it. On POSIX the pipes are closed; on Windows the reader
+        # threads are left to end with the pipe (closing would wait on their lock).
+        out, err = _text(late.stdout), _text(late.stderr)
+        if posix:
+            for pipe in (proc.stdout, proc.stderr):
+                try:
+                    pipe.close()
+                except OSError:
+                    pass
+    return (out or "") + (err or ""), -1, True
+
+
+def _text(data) -> str:
+    if data is None:
+        return ""
+    return data if isinstance(data, str) else data.decode(errors="replace")
+
+
+def _end_group(proc: subprocess.Popen, *, grace: float, posix: bool) -> None:
+    """SIGTERM ``proc``'s process group, then SIGKILL it if the leader outlives ``grace``.
+
+    On Windows, ``taskkill /T /F`` ends the process and its descendants."""
+    if not posix:
+        subprocess.run(
+            ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        return
+    import signal
+
+    def signal_group(sig):
+        try:
+            os.killpg(proc.pid, sig)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+    signal_group(signal.SIGTERM)
+    # The leader is not reaped until after the SIGKILL (``communicate`` reaps it): its
+    # pid, and so the group's id, cannot be reused by an unrelated process meanwhile.
+    deadline = time.monotonic() + grace
+    while time.monotonic() < deadline:
+        try:
+            os.killpg(proc.pid, 0)
+        except (ProcessLookupError, PermissionError):
+            return
+        if _only_zombies(proc.pid):
+            break
+        time.sleep(0.1)
+    signal_group(signal.SIGKILL)
+
+
+def _only_zombies(pgid: int) -> bool:
+    """Whether every process left in group ``pgid`` has exited (a zombie): then waiting
+    out the grace is pointless. ``False`` when ``ps`` cannot tell."""
+    try:
+        states = subprocess.run(
+            ["ps", "-A", "-o", "pgid=,stat="],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        ).stdout.split("\n")
+    except (OSError, subprocess.SubprocessError):
+        return False
+    mine = [line.split()[1] for line in states if line.split()[:1] == [str(pgid)]]
+    return bool(mine) and all(state.startswith("Z") for state in mine)
+
+
 def _run(
     cmd: Sequence[str],
     cwd: str,
@@ -563,21 +693,15 @@ def _run(
     started = time.time()
     full_env = {**os.environ, **(env or {})}
     try:
-        proc = subprocess.run(
+        output, returncode, timed_out = run_tree(
             cmd if not shell else " ".join(cmd),
             cwd=cwd,
-            capture_output=True,
-            text=True,
             timeout=timeout,
             env=full_env,
             shell=shell,
         )
-        output = (proc.stdout or "") + (proc.stderr or "")
-        returncode = proc.returncode
-    except subprocess.TimeoutExpired as e:
-        output = (e.stdout or "") if isinstance(e.stdout, str) else ""
-        returncode = -1
-        output += f"\n[mergeset] timed out after {timeout}s"
+        if timed_out:
+            output += f"\n[mergeset] timed out after {timeout}s"
     except FileNotFoundError as e:
         # A program that cannot be started is a refusal with a fix, not a
         # traceback (ADR 0023) -- and not a FAIL: it says nothing about the
