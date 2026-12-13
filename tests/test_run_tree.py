@@ -31,8 +31,11 @@ def _alive(pid: int) -> bool:
 
 
 def test_a_command_that_finishes_gives_its_output_and_code(tmp_path):
+    import sys
+
+    script = "import sys; print('out'); print('err', file=sys.stderr); sys.exit(3)"
     out, code, timed_out = run_tree(
-        "echo out; echo err >&2; exit 3", cwd=str(tmp_path), timeout=30, shell=True
+        [sys.executable, "-c", script], cwd=str(tmp_path), timeout=30
     )
     assert (code, timed_out) == (3, False)
     assert "out" in out and "err" in out
