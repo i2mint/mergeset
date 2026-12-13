@@ -1,0 +1,107 @@
+"""A command validator's timeout ends the whole process tree, and the call returns.
+
+``subprocess.run(shell=True, capture_output=True, timeout=)`` killed only the shell:
+the gate's grandchildren ran on as orphans after the timeout.
+"""
+
+import os
+import time
+
+import pytest
+
+from mergeset.validation import command_validation, run_tree
+
+posix_only = pytest.mark.skipif(os.name != "posix", reason="process groups, POSIX")
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    # A zombie still answers signal 0; ps says whether it is one.
+    import subprocess
+
+    state = subprocess.run(
+        ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True
+    ).stdout.strip()
+    return bool(state) and not state.startswith("Z")
+
+
+def test_a_command_that_finishes_gives_its_output_and_code(tmp_path):
+    out, code, timed_out = run_tree(
+        "echo out; echo err >&2; exit 3", cwd=str(tmp_path), timeout=30, shell=True
+    )
+    assert (code, timed_out) == (3, False)
+    assert "out" in out and "err" in out
+
+
+@posix_only
+def test_a_timeout_returns_though_a_grandchild_holds_the_pipe(tmp_path):
+    pid_file = tmp_path / "child.pid"
+    # The shell waits on a background child that inherited stdout: the shape of
+    # `npm run gate` starting a preview server.
+    command = f"sleep 300 & echo $! > {pid_file}; wait"
+    started = time.monotonic()
+    out, code, timed_out = run_tree(
+        command, cwd=str(tmp_path), timeout=1, shell=True, grace=2
+    )
+    elapsed = time.monotonic() - started
+    assert timed_out and code == -1
+    assert elapsed < 1 + 2 * 2 + 3
+    child = int(pid_file.read_text())
+    deadline = time.monotonic() + 5
+    while _alive(child) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert not _alive(child), "the grandchild outlived the timeout"
+
+
+@posix_only
+def test_a_grandchild_that_ignores_sigterm_is_killed(tmp_path):
+    pid_file = tmp_path / "child.pid"
+    command = f"sh -c 'trap \"\" TERM; echo $$ > {pid_file}; while :; do sleep 1; done' & wait"
+    out, code, timed_out = run_tree(
+        command, cwd=str(tmp_path), timeout=1, shell=True, grace=1
+    )
+    assert timed_out
+    child = int(pid_file.read_text())
+    deadline = time.monotonic() + 5
+    while _alive(child) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert not _alive(child)
+
+
+@posix_only
+def test_a_descendant_that_left_the_group_does_not_hold_the_call(tmp_path):
+    pid_file = tmp_path / "escaped.pid"
+    # A new session of its own escapes the group's signals, and keeps stdout open.
+    escape = (
+        "import os, time, sys; os.setsid(); "
+        f"open({str(pid_file)!r}, 'w').write(str(os.getpid())); time.sleep(60)"
+    )
+    command = f'python3 -c "{escape}" & wait'
+    started = time.monotonic()
+    try:
+        out, code, timed_out = run_tree(
+            command, cwd=str(tmp_path), timeout=1, shell=True, grace=1
+        )
+        assert timed_out
+        assert time.monotonic() - started < 1 + 2 * 1 + 3
+    finally:
+        if pid_file.exists():
+            try:
+                os.kill(int(pid_file.read_text()), 9)
+            except ProcessLookupError:
+                pass
+
+
+@posix_only
+def test_command_validation_times_out_as_a_failed_run(tmp_path):
+    validate = command_validation("sleep 300 & wait", timeout=1)
+    started = time.monotonic()
+    outcome = validate(str(tmp_path))
+    assert time.monotonic() - started < 30
+    assert not outcome.ok and outcome.returncode == -1
+    assert "timed out after 1s" in outcome.stdout_tail
