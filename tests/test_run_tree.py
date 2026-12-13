@@ -78,7 +78,7 @@ def test_a_descendant_that_left_the_group_does_not_hold_the_call(tmp_path):
     pid_file = tmp_path / "escaped.pid"
     # A new session of its own escapes the group's signals, and keeps stdout open.
     escape = (
-        "import os, time, sys; os.setsid(); "
+        "import os, time, sys; os.setsid(); print('partial', flush=True); "
         f"open({str(pid_file)!r}, 'w').write(str(os.getpid())); time.sleep(60)"
     )
     command = f'python3 -c "{escape}" & wait'
@@ -89,6 +89,7 @@ def test_a_descendant_that_left_the_group_does_not_hold_the_call(tmp_path):
         )
         assert timed_out
         assert time.monotonic() - started < 1 + 2 * 1 + 3
+        assert "partial" in out  # what was read before the call gave up is kept
     finally:
         if pid_file.exists():
             try:

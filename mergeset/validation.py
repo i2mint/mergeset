@@ -574,8 +574,10 @@ def run_tree(
     preview server) ran on as orphans, loading the machine and holding the port the
     next run's ``--strictPort`` smoke needs (on Windows it then also waited on the
     pipes they held). If a descendant left the group and still holds a
-    pipe after the SIGKILL, the pipes are closed after ``grace`` and the output
-    read so far is returned: the call always ends within ``timeout + 2 * grace``.
+    pipe after the SIGKILL, the call stops waiting after ``grace`` and returns the
+    output read so far: on POSIX it ends within ``timeout + 2 * grace``. On Windows
+    ``taskkill /T`` ends the tree it can still find (not a grandchild whose parent
+    already exited).
     A timed-out run's ``returncode`` is -1.
 
     >>> run_tree("echo hi", cwd=".", timeout=30, shell=True)
@@ -607,15 +609,24 @@ def run_tree(
     _end_group(proc, grace=grace, posix=posix)
     try:
         out, err = proc.communicate(timeout=grace)
-    except subprocess.TimeoutExpired:
-        # A descendant that left the group still holds a pipe: stop waiting on it.
-        for pipe in (proc.stdout, proc.stderr):
-            try:
-                pipe.close()
-            except OSError:
-                pass
-        out, err = "", ""
+    except subprocess.TimeoutExpired as late:
+        # A descendant that left the group still holds a pipe: keep what was read and
+        # stop waiting on it. On POSIX the pipes are closed; on Windows the reader
+        # threads are left to end with the pipe (closing would wait on their lock).
+        out, err = _text(late.stdout), _text(late.stderr)
+        if posix:
+            for pipe in (proc.stdout, proc.stderr):
+                try:
+                    pipe.close()
+                except OSError:
+                    pass
     return (out or "") + (err or ""), -1, True
+
+
+def _text(data) -> str:
+    if data is None:
+        return ""
+    return data if isinstance(data, str) else data.decode(errors="replace")
 
 
 def _end_group(proc: subprocess.Popen, *, grace: float, posix: bool) -> None:
@@ -639,13 +650,35 @@ def _end_group(proc: subprocess.Popen, *, grace: float, posix: bool) -> None:
             pass
 
     signal_group(signal.SIGTERM)
-    try:
-        proc.wait(timeout=grace)
-    except subprocess.TimeoutExpired:
-        pass
-    # The leader may be gone while its group lives on: the group gets the SIGKILL
-    # whatever the leader did.
+    # The leader is not reaped until after the SIGKILL (``communicate`` reaps it): its
+    # pid, and so the group's id, cannot be reused by an unrelated process meanwhile.
+    deadline = time.monotonic() + grace
+    while time.monotonic() < deadline:
+        try:
+            os.killpg(proc.pid, 0)
+        except (ProcessLookupError, PermissionError):
+            return
+        if _only_zombies(proc.pid):
+            break
+        time.sleep(0.1)
     signal_group(signal.SIGKILL)
+
+
+def _only_zombies(pgid: int) -> bool:
+    """Whether every process left in group ``pgid`` has exited (a zombie): then waiting
+    out the grace is pointless. ``False`` when ``ps`` cannot tell."""
+    try:
+        states = subprocess.run(
+            ["ps", "-A", "-o", "pgid=,stat="],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        ).stdout.split("\n")
+    except (OSError, subprocess.SubprocessError):
+        return False
+    mine = [line.split()[1] for line in states if line.split()[:1] == [str(pgid)]]
+    return bool(mine) and all(state.startswith("Z") for state in mine)
 
 
 def _run(
