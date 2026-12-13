@@ -1,4 +1,4 @@
-> built 2026-12-12 11:50 UTC from 069ec94 (main) · mergeset 0.0.69. Details: build_info.json
+> built 2026-12-13 23:06 UTC from 0ae58c0 (main) · mergeset 0.0.70. Details: build_info.json
 
 # index.html.md
 
@@ -8726,26 +8726,28 @@ gave (i2mint/mergeset#39).
 | [`RACY_SECONDS`](_autosummary/mergeset.validation.html.md#mergeset.validation.RACY_SECONDS)          | How old a file's last change must be before its stat may vouch for its contents.                                                                                      |
 | [`MAX_CACHED_DIGESTS`](_autosummary/mergeset.validation.html.md#mergeset.validation.MAX_CACHED_DIGESTS)    | How many file digests [`FILE_DIGESTS`](_autosummary/mergeset.validation.html.md#mergeset.validation.FILE_DIGESTS) holds before it starts over: about 110 MiB, room for a large virtual environment. |
 | [`FILE_DIGESTS`](_autosummary/mergeset.validation.html.md#mergeset.validation.FILE_DIGESTS)          | Content digests of input files, keyed by the file's path and stat (#42).                                                                                              |
+| [`KILL_GRACE_S`](_autosummary/mergeset.validation.html.md#mergeset.validation.KILL_GRACE_S)          | Seconds a timed-out command's process group gets between SIGTERM and SIGKILL, and again for its output pipes to close after the SIGKILL.                              |
 
 ### Functions
 
-| [`act_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.act_validation)(\*[, job, timeout, env, inputs])   | A validator that runs the repository's GitHub Actions locally with `act`.                                                  |
-|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
-| [`callable_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.callable_validation)(func)                         | Adapt a plain user callable into a validator.                                                                              |
-| [`check_narrow_template`](_autosummary/mergeset.validation.html.md#mergeset.validation.check_narrow_template)(template)                   | `template` if it names only `{tests}` and `{files}`; else `ValueError`.                                                    |
-| [`check_validation_capability`](_autosummary/mergeset.validation.html.md#mergeset.validation.check_validation_capability)(path[, runner])       | Raise a *fixable* error if `runner` cannot work on `path`.                                                                 |
-| [`command_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.command_validation)(command, \*[, timeout, ...])   | A validator that runs an arbitrary shell command in the merged worktree.                                                   |
-| [`detect_runner`](_autosummary/mergeset.validation.html.md#mergeset.validation.detect_runner)(path)                               | Guess how this project is tested; `None` if nothing is recognizable.                                                       |
-| [`file_fingerprint`](_autosummary/mergeset.validation.html.md#mergeset.validation.file_fingerprint)(\*paths)                         | A fingerprint function over the contents of the given repo-relative files.                                                 |
-| [`fingerprint_of`](_autosummary/mergeset.validation.html.md#mergeset.validation.fingerprint_of)(validate)                          | What `validate` runs, as a short string -- or `None` when it cannot say.                                                   |
-| [`flake_tolerant`](_autosummary/mergeset.validation.html.md#mergeset.validation.flake_tolerant)(validate, \*[, retries])           | Re-run a failing validation `retries` times before believing it.                                                           |
-| [`inputs_digest`](_autosummary/mergeset.validation.html.md#mergeset.validation.inputs_digest)(paths, \*[, cache])                 | A digest of each path's current contents, keyed by its real path.                                                          |
-| [`js_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.js_validation)(\*[, install, build, test, ...])    | A staged validator shaped like a JavaScript project.                                                                       |
-| [`merge_only_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.merge_only_validation)()                           | A validator that accepts anything that merged cleanly.                                                                     |
-| [`narrowed_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.narrowed_validation)(validate, outcome)            | The cheapest check that reproduces the failure in `outcome`, or `None`.                                                    |
-| [`pytest_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.pytest_validation)(\*[, args, timeout, env, ...])  | A validator that runs the project's pytest suite, fail-fast by default.                                                    |
-| [`recorded_fingerprint`](_autosummary/mergeset.validation.html.md#mergeset.validation.recorded_fingerprint)(validate)                    | The fingerprint a log row records for `validate`: never `None`.                                                            |
-| [`staged_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.staged_validation)(stages, \*[, env, inputs])      | Run an ordered list of [`ValidationStage`](_autosummary/mergeset.validation.html.md#mergeset.validation.ValidationStage) steps, reporting which one failed. |
+| [`act_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.act_validation)(\*[, job, timeout, env, inputs])    | A validator that runs the repository's GitHub Actions locally with `act`.                                                  |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| [`callable_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.callable_validation)(func)                          | Adapt a plain user callable into a validator.                                                                              |
+| [`check_narrow_template`](_autosummary/mergeset.validation.html.md#mergeset.validation.check_narrow_template)(template)                    | `template` if it names only `{tests}` and `{files}`; else `ValueError`.                                                    |
+| [`check_validation_capability`](_autosummary/mergeset.validation.html.md#mergeset.validation.check_validation_capability)(path[, runner])        | Raise a *fixable* error if `runner` cannot work on `path`.                                                                 |
+| [`command_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.command_validation)(command, \*[, timeout, ...])    | A validator that runs an arbitrary shell command in the merged worktree.                                                   |
+| [`detect_runner`](_autosummary/mergeset.validation.html.md#mergeset.validation.detect_runner)(path)                                | Guess how this project is tested; `None` if nothing is recognizable.                                                       |
+| [`file_fingerprint`](_autosummary/mergeset.validation.html.md#mergeset.validation.file_fingerprint)(\*paths)                          | A fingerprint function over the contents of the given repo-relative files.                                                 |
+| [`fingerprint_of`](_autosummary/mergeset.validation.html.md#mergeset.validation.fingerprint_of)(validate)                           | What `validate` runs, as a short string -- or `None` when it cannot say.                                                   |
+| [`flake_tolerant`](_autosummary/mergeset.validation.html.md#mergeset.validation.flake_tolerant)(validate, \*[, retries])            | Re-run a failing validation `retries` times before believing it.                                                           |
+| [`inputs_digest`](_autosummary/mergeset.validation.html.md#mergeset.validation.inputs_digest)(paths, \*[, cache])                  | A digest of each path's current contents, keyed by its real path.                                                          |
+| [`js_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.js_validation)(\*[, install, build, test, ...])     | A staged validator shaped like a JavaScript project.                                                                       |
+| [`merge_only_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.merge_only_validation)()                            | A validator that accepts anything that merged cleanly.                                                                     |
+| [`narrowed_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.narrowed_validation)(validate, outcome)             | The cheapest check that reproduces the failure in `outcome`, or `None`.                                                    |
+| [`pytest_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.pytest_validation)(\*[, args, timeout, env, ...])   | A validator that runs the project's pytest suite, fail-fast by default.                                                    |
+| [`recorded_fingerprint`](_autosummary/mergeset.validation.html.md#mergeset.validation.recorded_fingerprint)(validate)                     | The fingerprint a log row records for `validate`: never `None`.                                                            |
+| [`run_tree`](_autosummary/mergeset.validation.html.md#mergeset.validation.run_tree)(cmd, \*, cwd, timeout[, env, shell, ...]) | Run `cmd` and return `(output, returncode, timed_out)`, stdout then stderr.                                                |
+| [`staged_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.staged_validation)(stages, \*[, env, inputs])       | Run an ordered list of [`ValidationStage`](_autosummary/mergeset.validation.html.md#mergeset.validation.ValidationStage) steps, reporting which one failed. |
 
 ### Classes
 
@@ -8769,6 +8771,11 @@ evaluation, so all but the first read come from here.
 ### mergeset.validation.FINGERPRINT_ATTR *= 'validator_fingerprint'*
 
 The attribute a validator carries to say what it runs (i2mint/mergeset#32).
+
+### mergeset.validation.KILL_GRACE_S *= 10.0*
+
+Seconds a timed-out command’s process group gets between SIGTERM and SIGKILL,
+and again for its output pipes to close after the SIGKILL.
 
 ### mergeset.validation.MAX_CACHED_DIGESTS *= 250000*
 
@@ -9063,6 +9070,31 @@ The fingerprint a log row records for `validate`: never `None`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### mergeset.validation.run_tree(cmd, , cwd, timeout, env=None, shell=False, grace=10.0)
+
+Run `cmd` and return `(output, returncode, timed_out)`, stdout then stderr.
+
+The command runs in a process group of its own (a session on POSIX), and a
+timeout ends **the whole group**: SIGTERM, `grace` seconds, then SIGKILL.
+`subprocess.run(timeout=)` kills only the process it started: the shell of a
+`sh -c 'npm ci && npm run gate'`, while its grandchildren (a test runner, a
+preview server) ran on as orphans, loading the machine and holding the port the
+next run’s `--strictPort` smoke needs (on Windows it then also waited on the
+pipes they held). If a descendant left the group and still holds a
+pipe after the SIGKILL, the call stops waiting after `grace` and returns the
+output read so far: on POSIX it ends within `timeout + 2 * grace`. On Windows
+`taskkill /T` ends the tree it can still find (not a grandchild whose parent
+already exited).
+A timed-out run’s `returncode` is -1.
+
+```pycon
+>>> run_tree("echo hi", cwd=".", timeout=30, shell=True)
+('hi\n', 0, False)
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int), [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
+
 ### mergeset.validation.staged_validation(stages, , env=None, inputs=())
 
 Run an ordered list of [`ValidationStage`](_autosummary/mergeset.validation.html.md#mergeset.validation.ValidationStage) steps, reporting which one failed.
@@ -9090,16 +9122,18 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-12 11:50 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/069ec94d7379244854f21aed0a2907dbe21648ab"><code>069ec94</code></a> on branch <code>main</code>, for **mergeset 0.0.69** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-13 23:06 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/0ae58c013e9941890cbe9d50664728f985d6efe8"><code>0ae58c0</code></a> on branch <code>main</code>, for **mergeset 0.0.70** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.70) is behind the latest release on PyPI (0.0.71): `pip install mergeset` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/069ec94d7379244854f21aed0a2907dbe21648ab"><code>069ec94d7379244854f21aed0a2907dbe21648ab</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/0ae58c013e9941890cbe9d50664728f985d6efe8"><code>0ae58c013e9941890cbe9d50664728f985d6efe8</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -9110,9 +9144,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/48970512267">48970512267</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/49176322156">49176322156</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>069ec94d7379244854f21aed0a2907dbe21648ab</code> (in the history of the built commit) |
+| Event commit | <code>0ae58c013e9941890cbe9d50664728f985d6efe8</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -9137,13 +9171,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.69/">0.0.69</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.71/">0.0.71</a>, newer than the documented version (0.0.70).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 069ec94d7379244854f21aed0a2907dbe21648ab
+git checkout 0ae58c013e9941890cbe9d50664728f985d6efe8
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
