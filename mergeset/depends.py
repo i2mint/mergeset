@@ -534,7 +534,7 @@ def _project_name(pyproject: str) -> Optional[str]:
             return None
         return name if isinstance(name, str) and name else None
     match = re.search(
-        r"^\[project\]\s*(?:#.*)?$(?P<body>(?:(?!^\[[A-Za-z]).*\n?)*)",
+        r"^\[project\]\s*(?:#.*)?$(?P<body>(?:(?!^\[).*\n?)*)",
         pyproject.lstrip("\ufeff"),
         re.MULTILINE,
     )
@@ -564,25 +564,36 @@ def gh_release_contains(
     ref: ChangeRef, merge_commit: str, version: str
 ) -> Optional[bool]:
     """Whether release ``version`` contains the merge, from the repository's own marks of
-    that release: its bump commit (a commit whose message names the version as a word,
-    like wads' ``Updated version to X``, among the latest ones touching ``pyproject.toml``)
-    or a tag named ``X`` / ``vX``. ``None`` when neither exists."""
-    wanted = re.compile(rf"(?<![\w.]){re.escape(version)}(?![\w]|\.\d)")
+    that release, strongest first.
+
+    1. A tag named ``X`` or ``vX``: it names the commit that was built (a bump commit that
+       was replayed onto a branch that moved during the run sits above the merge without
+       containing it, so the commit alone cannot be trusted).
+    2. Failing a tag, the oldest of the latest commits touching ``pyproject.toml`` whose
+       subject is a bump to ``X`` (``Updated version to X``, ``Bump version to X``).
+
+    ``None`` when neither exists: the repository cannot say.
+    """
+    for tag in (version, f"v{version}"):
+        verdict = _is_ahead(ref.repo, merge_commit, tag)
+        if verdict is not None:
+            return verdict
+    bump = re.compile(
+        rf"\b(?:updated|bumped?)\s+(?:the\s+)?version\s+(?:to\s+)?v?{re.escape(version)}(?![\w]|\.\d)",
+        re.IGNORECASE,
+    )
     out = _gh(
         "api",
         f"repos/{ref.repo}/commits?path=pyproject.toml&per_page=100",
         "--jq",
         '.[] | [.sha, (.commit.message | split("\\n")[0])] | @tsv',
     )
-    for line in out.splitlines():
-        sha, _, subject = line.partition("\t")
-        if wanted.search(subject):
-            return _is_ahead(ref.repo, merge_commit, sha)
-    for tag in (version, f"v{version}"):
-        verdict = _is_ahead(ref.repo, merge_commit, tag)
-        if verdict is not None:
-            return verdict
-    return None
+    found = [
+        line.partition("\t")[0]
+        for line in out.splitlines()
+        if bump.search(line.partition("\t")[2])
+    ]
+    return _is_ahead(ref.repo, merge_commit, found[-1]) if found else None  # oldest
 
 
 def registry_release(
@@ -623,10 +634,12 @@ def registry_release(
     registry = registry_of(name) if name else None
     if registry is None or not _is_this_repository(registry, ref.repo):
         return fallback(ref, merge_commit)
+    if not registry.uploads:  # only pre-releases or yanked files: no release to read
+        return fallback(ref, merge_commit)
     merged_at = commit_time(ref.repo, merge_commit)
-    if registry.uploads and max(
-        at for _v, at in registry.uploads
-    ) < merged_at - timedelta(days=STALE_TAG_DAYS):
+    if max(at for _v, at in registry.uploads) < merged_at - timedelta(
+        days=STALE_TAG_DAYS
+    ):
         return fallback(ref, merge_commit)  # it stopped publishing: tags may still tell
     for at, version in sorted((at, v) for v, at in registry.uploads if at >= merged_at):
         if contains(ref, merge_commit, version) is not False:
@@ -639,8 +652,10 @@ def _is_this_repository(registry: Registry, repo: str) -> bool:
     is not this repository's release). A package that names no home at all is taken."""
     if not registry.homes:
         return True
-    needle = f"github.com/{repo}".lower()
-    return any(needle in home.lower() for home in registry.homes)
+    link = re.compile(
+        rf"github\.com/{re.escape(repo)}(?:\.git)?(?:[/#?]|$)", re.IGNORECASE
+    )
+    return any(link.search(home) for home in registry.homes)
 
 
 @dataclass(frozen=True)

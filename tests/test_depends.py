@@ -506,3 +506,134 @@ def test_the_default_released_strategy_is_the_registry_one():
 )
 def test_the_project_name_is_read_from_real_toml(text, name):
     assert _project_name(text) == name
+
+
+# --- gh_release_contains and the registry parsing, over a fake `gh` ------------------
+
+
+def _fake_gh(monkeypatch, *, tags=(), commits=(), ahead=()):
+    """``tags``: names that exist; ``commits``: ``(sha, subject)`` newest first; ``ahead``:
+    the refs (tag names or shas) that contain the merge. Records the compare calls."""
+    from mergeset import depends
+
+    calls = []
+
+    def gh(*args, **kwargs):
+        path = args[1]
+        if "/compare/" in path:
+            head = path.split("...")[1].split("?")[0]
+            calls.append(head)
+            if head not in tags and not any(head == sha for sha, _s in commits):
+                raise CapabilityError(
+                    "`gh api repos/x/compare` failed: gh: Not Found (HTTP 404)"
+                )
+            return "ahead\n" if head in ahead else "diverged\n"
+        assert "/commits?path=pyproject.toml" in path
+        return "".join(f"{sha}\t{subject}\n" for sha, subject in commits)
+
+    monkeypatch.setattr(depends, "_gh", gh)
+    return calls
+
+
+def test_a_tag_decides_before_a_bump_commit_which_a_replay_may_have_moved(monkeypatch):
+    from mergeset.depends import gh_release_contains
+
+    calls = _fake_gh(
+        monkeypatch,
+        tags=("v1.0.1",),
+        commits=(
+            ("replayed", "**CI** Formatted code + Updated version to 1.0.1 [skip ci]"),
+        ),
+        ahead=("replayed",),  # the replayed commit sits above the merge ...
+    )  # ... but the tag, the commit that was built, does not contain it
+    assert gh_release_contains(LIB, "sha12", "1.0.1") is False
+    assert calls == [
+        "1.0.1",
+        "v1.0.1",
+    ]  # the bare name is a miss, then the v-tag decides
+
+
+def test_without_a_tag_the_oldest_bump_commit_decides_not_a_later_mention(monkeypatch):
+    from mergeset.depends import gh_release_contains
+
+    _fake_gh(
+        monkeypatch,
+        commits=(
+            ("later", "fix the regression from 1.0.1"),
+            ("bump", "**CI** Formatted code + Updated version to 1.0.1 [skip ci]"),
+            ("earlier", "Updated version to 1.0.0"),
+        ),
+        ahead=("later", "bump"),
+    )
+    assert gh_release_contains(LIB, "sha12", "1.0.1") is True
+    assert gh_release_contains(LIB, "sha12", "1.0.10") is None  # not a prefix match
+
+
+def test_a_release_the_repository_cannot_place_is_none(monkeypatch):
+    from mergeset.depends import gh_release_contains
+
+    _fake_gh(monkeypatch, commits=(("a", "unrelated"),))
+    assert gh_release_contains(LIB, "sha12", "9.9.9") is None
+
+
+def test_a_package_with_only_pre_releases_falls_back_to_tags():
+    seams, calls = _registry((), tags="v3")
+    assert registry_release(LIB, "sha12", **seams) == "v3"
+    assert len(calls) == 1
+
+
+def test_a_link_to_a_longer_repository_name_is_not_this_repository():
+    seams, calls = _registry(
+        _uploads(("1.0.1", 1)), homes=("https://github.com/o/libx",), tags="v9"
+    )
+    assert registry_release(LIB, "sha12", **seams) == "v9"
+    ok, _ = _registry(_uploads(("1.0.1", 1)), homes=("https://github.com/o/lib.git",))
+    assert registry_release(LIB, "sha12", **ok) == "1.0.1"
+
+
+def test_pypi_registry_reads_files_homes_and_skips_yanked_and_pre_releases(monkeypatch):
+    import io
+    import json as json_
+
+    from mergeset import depends
+
+    body = {
+        "info": {
+            "home_page": "",
+            "project_urls": {"Source": "https://github.com/o/lib"},
+        },
+        "releases": {
+            "1.0.0": [{"upload_time_iso_8601": "2026-05-01T10:00:00.000000Z"}],
+            "1.0.1": [
+                {"upload_time_iso_8601": "2026-06-02T10:00:00Z", "yanked": True},
+                {"upload_time_iso_8601": "2026-06-03T10:00:00Z"},
+                {"upload_time_iso_8601": "2026-06-02T11:00:00Z"},
+            ],
+            "2.0.0rc1": [{"upload_time_iso_8601": "2026-06-04T10:00:00Z"}],
+            "0.0.1": [],
+        },
+    }
+    monkeypatch.setattr(
+        "urllib.request.urlopen",
+        lambda url, timeout=None: io.StringIO(json_.dumps(body)),
+    )
+    registry = depends.pypi_registry("lib-pkg")
+    assert dict(registry.uploads) == {
+        "1.0.0": datetime(2026, 5, 1, 10, 0, tzinfo=timezone.utc),
+        "1.0.1": datetime(
+            2026, 6, 2, 11, 0, tzinfo=timezone.utc
+        ),  # earliest unyanked file
+    }
+    assert registry.homes == ("https://github.com/o/lib",)
+
+
+@pytest.mark.parametrize("failure", [OSError("down"), ValueError("bad json")])
+def test_pypi_failures_are_capability_errors(monkeypatch, failure):
+    from mergeset import depends
+
+    def boom(url, timeout=None):
+        raise failure
+
+    monkeypatch.setattr("urllib.request.urlopen", boom)
+    with pytest.raises(CapabilityError):
+        depends.pypi_registry("lib-pkg")
