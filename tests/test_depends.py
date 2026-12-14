@@ -18,6 +18,7 @@ from mergeset.depends import (
     dependency_state,
     describe,
     landing_order,
+    registry_release,
     wait_until_ready,
 )
 
@@ -321,3 +322,103 @@ def test_many_dependencies_are_reported_in_the_order_given():
     states = {n: "OPEN" for n in range(1, 21)}
     report = check(refs, state_of=forge(states))
     assert [d.ref.number for d in report.dependencies] == list(range(20, 0, -1))
+
+
+# --- the registry's release (issue #116) ---------------------------------------------
+
+from datetime import datetime, timedelta, timezone  # noqa: E402
+
+MERGED_AT = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
+PYPROJECT = '[project]\nname = "lib-pkg"\nversion = "1.0.0"\n'
+
+
+def _registry(uploads, *, pyproject=PYPROJECT, tags=None):
+    """The three readers ``registry_release`` takes, over fake data; ``tags`` is the
+    answer the tag fallback gives (and ``calls`` records that it was asked)."""
+    calls = []
+
+    def fallback(ref, sha):
+        calls.append((ref, sha))
+        return tags
+
+    return dict(
+        read_file=lambda repo, path: pyproject,
+        commit_time=lambda repo, sha: MERGED_AT,
+        upload_times=lambda name: uploads if name == "lib-pkg" else None,
+        fallback=fallback,
+    ), calls
+
+
+def test_a_repository_with_no_recent_tag_is_released_when_its_package_was_published_after_the_merge():
+    later = MERGED_AT + timedelta(hours=2)
+    seams, calls = _registry(
+        [("0.9.0", MERGED_AT - timedelta(days=60)), ("1.0.1", later)]
+    )
+    assert registry_release(LIB, "sha12", **seams) == "1.0.1"
+    assert calls == []  # the tags were not asked
+
+
+def test_the_first_version_after_the_merge_is_named_and_earlier_ones_do_not_count():
+    seams, _ = _registry(
+        [
+            ("1.0.2", MERGED_AT + timedelta(days=3)),
+            ("1.0.1", MERGED_AT + timedelta(hours=1)),
+            ("1.0.0", MERGED_AT - timedelta(minutes=1)),
+        ]
+    )
+    assert registry_release(LIB, "sha12", **seams) == "1.0.1"
+
+
+def test_nothing_published_since_the_merge_is_waiting():
+    seams, _ = _registry([("1.0.0", MERGED_AT - timedelta(days=1))])
+    assert registry_release(LIB, "sha12", **seams) is False
+
+
+@pytest.mark.parametrize(
+    "pyproject", [None, "[tool.x]\nname = 'no'\n", "[project]\nversion = '1'\n"]
+)
+def test_a_repository_that_is_not_a_python_package_falls_back_to_its_tags(pyproject):
+    seams, calls = _registry([], pyproject=pyproject, tags="v2")
+    assert registry_release(LIB, "sha12", **seams) == "v2"
+    assert calls == [(LIB, "sha12")]
+
+
+def test_a_package_the_registry_does_not_know_falls_back_to_its_tags():
+    seams, calls = _registry(None, tags=None)
+    assert registry_release(LIB, "sha12", **seams) is None
+    assert len(calls) == 1
+
+
+def test_a_dependency_on_a_stale_tag_repository_reads_ready_through_the_default_strategy():
+    seams, _ = _registry([("1.0.1", MERGED_AT + timedelta(hours=2))])
+    state = dependency_state(
+        LIB,
+        state_of=forge({12: "MERGED"}),
+        released=lambda ref, sha: registry_release(ref, sha, **seams),
+    )
+    assert state.status == READY and state.release == "1.0.1"
+
+
+def test_an_unreadable_registry_makes_the_dependency_unknown():
+    seams, _ = _registry([])
+
+    def broken(name):
+        raise CapabilityError("PyPI could not be read")
+
+    state = dependency_state(
+        LIB,
+        state_of=forge({12: "MERGED"}),
+        released=lambda ref, sha: registry_release(
+            ref, sha, **{**seams, "upload_times": broken}
+        ),
+    )
+    assert state.status == UNKNOWN
+
+
+def test_the_default_released_strategy_is_the_registry_one():
+    import inspect
+
+    assert (
+        inspect.signature(dependency_state).parameters["released"].default
+        is registry_release
+    )

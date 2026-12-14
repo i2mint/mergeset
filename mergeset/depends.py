@@ -53,9 +53,22 @@ import subprocess
 import time
 from dataclasses import dataclass, field
 from graphlib import CycleError, TopologicalSorter
-from typing import Callable, Dict, Iterable, Mapping, Optional, Sequence, Tuple, Union
+from typing import (
+    TYPE_CHECKING,
+    Callable,
+    Dict,
+    Iterable,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+)
 
 from mergeset.base import CapabilityError, MergesetError
+
+if TYPE_CHECKING:  # pragma: no cover
+    from datetime import datetime
 
 #: The trailer a description declares a dependency with (Zuul's word).
 TRAILER = "Depends-On"
@@ -390,6 +403,137 @@ def tag_release(ref: ChangeRef, merge_commit: str) -> Union[str, bool, None]:
     return False
 
 
+# --- the registry's release ---------------------------------------------------------
+
+#: The text of a file at a repository's default branch, or ``None`` when it has none:
+#: ``(repo, path) -> str | None``.
+ReadFile = Callable[[str, str], Optional[str]]
+
+#: When a commit was made: ``(repo, sha) -> datetime``.
+CommitTime = Callable[[str, str], "datetime"]
+
+#: ``package name -> [(version, uploaded_at)]`` for the files PyPI holds and has not
+#: yanked, or ``None`` when the registry has no such package.
+UploadTimes = Callable[[str], Optional[Sequence[Tuple[str, "datetime"]]]]
+
+PYPI_URL = "https://pypi.org/pypi/{name}/json"
+
+
+def _parse_time(text: str) -> "datetime":
+    from datetime import datetime, timezone
+
+    moment = datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def gh_commit_time(repo: str, sha: str) -> "datetime":
+    """When the commit was committed, from the GitHub API."""
+    return _parse_time(
+        _gh("api", f"repos/{repo}/commits/{sha}", "--jq", ".commit.committer.date")
+    )
+
+
+def gh_read_file(repo: str, path: str) -> Optional[str]:
+    """``path`` at the default branch of ``repo``, or ``None`` when there is none."""
+    import base64
+
+    try:
+        out = _gh("api", f"repos/{repo}/contents/{path}", "--jq", ".content")
+    except CapabilityError as exc:
+        if "404" in str(exc) or "Not Found" in str(exc):
+            return None
+        raise
+    try:
+        return base64.b64decode(out).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return None
+
+
+def pypi_upload_times(
+    name: str, *, timeout: float = CALL_TIMEOUT
+) -> Optional[Sequence[Tuple[str, "datetime"]]]:
+    """``[(version, upload time)]`` for ``name``'s files on PyPI, yanked ones left out;
+    ``None`` when PyPI has no such package. A version's time is its earliest file's."""
+    import urllib.error
+    import urllib.request
+
+    url = PYPI_URL.format(name=name)
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as response:  # noqa: S310
+            data = json.load(response)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return None
+        raise CapabilityError(f"PyPI answered {exc.code} for {name}") from None
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise CapabilityError(f"PyPI could not be read for {name}: {exc}") from None
+    versions = []
+    for version, files in (data.get("releases") or {}).items():
+        times = [
+            _parse_time(f["upload_time_iso_8601"])
+            for f in files
+            if not f.get("yanked") and f.get("upload_time_iso_8601")
+        ]
+        if times:
+            versions.append((version, min(times)))
+    return versions
+
+
+def _project_name(pyproject: str) -> Optional[str]:
+    """``[project].name`` of a ``pyproject.toml`` text, or ``None``.
+
+    >>> _project_name('[build-system]\\nrequires = []\\n[project]\\nname = "my-pkg"\\n')
+    'my-pkg'
+    >>> _project_name('[tool.x]\\nname = "no"\\n') is None
+    True
+    """
+    match = re.search(
+        r"^\[project\]\s*$(?P<body>(?:(?!^\[).*\n?)*)", pyproject, re.MULTILINE
+    )
+    if not match:
+        return None
+    name = re.search(
+        r'^\s*name\s*=\s*["\']([^"\']+)["\']', match.group("body"), re.MULTILINE
+    )
+    return name.group(1) if name else None
+
+
+def registry_release(
+    ref: ChangeRef,
+    merge_commit: str,
+    *,
+    read_file: ReadFile = gh_read_file,
+    commit_time: CommitTime = gh_commit_time,
+    upload_times: UploadTimes = pypi_upload_times,
+    fallback: Released = None,
+) -> Union[str, bool, None]:
+    """The default ``released``: the registry's first version published after the merge.
+
+    For a repository that publishes a Python package (a ``[project].name`` in its default
+    branch's ``pyproject.toml``, found on PyPI), a release contains the merge when it was
+    uploaded at or after the merge commit's time: the first such version's name is
+    returned, ``False`` when none was published since. That clears a dependency on a
+    repository whose tags lag its releases (a CI that tags only some of them, a package
+    published from a laptop), which :func:`tag_release` reads as waiting or unknown.
+
+    A repository with no ``pyproject.toml``, no ``[project]`` name, or a name PyPI does
+    not know is not a published Python package: ``fallback`` (default
+    :func:`tag_release`) decides. A registry that cannot be read raises
+    ``CapabilityError`` (the dependency is then unknown, never ready).
+    """
+    fallback = fallback or tag_release
+    pyproject = read_file(ref.repo, "pyproject.toml")
+    name = _project_name(pyproject) if pyproject else None
+    if not name:
+        return fallback(ref, merge_commit)
+    uploads = upload_times(name)
+    if uploads is None:
+        return fallback(ref, merge_commit)
+    merged_at = commit_time(ref.repo, merge_commit)
+    after = sorted((at, version) for version, at in uploads if at >= merged_at)
+    return after[0][1] if after else False
+
+
 @dataclass(frozen=True)
 class DependencyState:
     """One declared dependency, and whether the change that declares it may land."""
@@ -422,7 +566,7 @@ def dependency_state(
     ref: ChangeRef,
     *,
     state_of: StateOf = gh_state,
-    released: Released = tag_release,
+    released: Released = registry_release,
 ) -> DependencyState:
     """Where one dependency stands. Never raises for a dependency it cannot read:
     that is :data:`UNKNOWN`, which is not ready.
@@ -525,7 +669,7 @@ def check(
     *,
     change: str = "",
     state_of: StateOf = gh_state,
-    released: Released = tag_release,
+    released: Released = registry_release,
     workers: int = 8,
 ) -> DependsReport:
     """Whether a change that declares ``refs`` may land now. The dependencies are read
@@ -556,7 +700,7 @@ def check_change(
     *,
     body: Optional[str] = None,
     state_of: StateOf = gh_state,
-    released: Released = tag_release,
+    released: Released = registry_release,
 ) -> DependsReport:
     """Read change ``ref``'s description (or take ``body``) and check what it declares:
     the one entry point a lander asks.
