@@ -18,6 +18,7 @@ from mergeset.depends import (
     dependency_state,
     describe,
     landing_order,
+    Registry,
     registry_release,
     wait_until_ready,
 )
@@ -328,50 +329,96 @@ def test_many_dependencies_are_reported_in_the_order_given():
 
 from datetime import datetime, timedelta, timezone  # noqa: E402
 
+from mergeset.depends import _PRE_RELEASE, _project_name  # noqa: E402
+
 MERGED_AT = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
 PYPROJECT = '[project]\nname = "lib-pkg"\nversion = "1.0.0"\n'
+HOME = "https://github.com/o/lib"
+try:
+    import tomllib as _TOML
+except ImportError:
+    try:
+        import tomli as _TOML
+    except ImportError:
+        _TOML = None
 
 
-def _registry(uploads, *, pyproject=PYPROJECT, tags=None):
-    """The three readers ``registry_release`` takes, over fake data; ``tags`` is the
-    answer the tag fallback gives (and ``calls`` records that it was asked)."""
+def _uploads(*pairs):
+    return tuple((v, MERGED_AT + timedelta(hours=h)) for v, h in pairs)
+
+
+def _registry(
+    uploads,
+    *,
+    pyproject=PYPROJECT,
+    homes=(HOME,),
+    contains=lambda ref, sha, version: None,
+    tags=None,
+):
+    """The readers ``registry_release`` takes, over fake data; ``calls`` records the
+    tag-fallback questions."""
     calls = []
 
     def fallback(ref, sha):
         calls.append((ref, sha))
         return tags
 
+    registry = None if uploads is None else Registry(uploads, homes)
     return dict(
         read_file=lambda repo, path: pyproject,
         commit_time=lambda repo, sha: MERGED_AT,
-        upload_times=lambda name: uploads if name == "lib-pkg" else None,
+        registry_of=lambda name: registry if name == "lib-pkg" else None,
+        contains=contains,
         fallback=fallback,
     ), calls
 
 
 def test_a_repository_with_no_recent_tag_is_released_when_its_package_was_published_after_the_merge():
-    later = MERGED_AT + timedelta(hours=2)
-    seams, calls = _registry(
-        [("0.9.0", MERGED_AT - timedelta(days=60)), ("1.0.1", later)]
-    )
+    seams, calls = _registry(_uploads(("0.9.0", -24 * 5), ("1.0.1", 2)))
     assert registry_release(LIB, "sha12", **seams) == "1.0.1"
     assert calls == []  # the tags were not asked
 
 
 def test_the_first_version_after_the_merge_is_named_and_earlier_ones_do_not_count():
-    seams, _ = _registry(
-        [
-            ("1.0.2", MERGED_AT + timedelta(days=3)),
-            ("1.0.1", MERGED_AT + timedelta(hours=1)),
-            ("1.0.0", MERGED_AT - timedelta(minutes=1)),
-        ]
-    )
+    seams, _ = _registry(_uploads(("1.0.2", 72), ("1.0.1", 1), ("1.0.0", -0.01)))
     assert registry_release(LIB, "sha12", **seams) == "1.0.1"
 
 
 def test_nothing_published_since_the_merge_is_waiting():
-    seams, _ = _registry([("1.0.0", MERGED_AT - timedelta(days=1))])
+    seams, _ = _registry(_uploads(("1.0.0", -24)))
     assert registry_release(LIB, "sha12", **seams) is False
+
+
+def test_a_release_built_before_the_merge_but_uploaded_after_it_does_not_count():
+    """Queued publish runs: 1.0.1 was built from the commit before the merge."""
+    verdicts = {"1.0.1": False, "1.0.2": True}
+    seams, _ = _registry(
+        _uploads(("1.0.1", 1), ("1.0.2", 5)),
+        contains=lambda ref, sha, version: verdicts[version],
+    )
+    assert registry_release(LIB, "sha12", **seams) == "1.0.2"
+    only_old, _ = _registry(
+        _uploads(("1.0.1", 1)), contains=lambda ref, sha, version: False
+    )
+    assert registry_release(LIB, "sha12", **only_old) is False
+
+
+def test_a_version_the_repository_cannot_place_is_taken_on_its_upload_time():
+    seams, _ = _registry(_uploads(("1.0.1", 1)), contains=lambda *a: None)
+    assert registry_release(LIB, "sha12", **seams) == "1.0.1"
+
+
+@pytest.mark.parametrize(
+    "version",
+    ["2.0.0rc1", "2.0.0a3", "2.0.0b1", "2.0.0.dev4", "2.0.0-beta.2", "2.0.0pre1"],
+)
+def test_pre_releases_are_recognised(version):
+    assert _PRE_RELEASE.search(version)
+
+
+@pytest.mark.parametrize("version", ["1.0.0", "0.2.15", "2024.1", "1.2.3.post1"])
+def test_released_versions_are_not_taken_for_pre_releases(version):
+    assert not _PRE_RELEASE.search(version)
 
 
 @pytest.mark.parametrize(
@@ -389,8 +436,24 @@ def test_a_package_the_registry_does_not_know_falls_back_to_its_tags():
     assert len(calls) == 1
 
 
+def test_a_package_whose_links_point_elsewhere_is_a_stranger_and_falls_back():
+    seams, calls = _registry(
+        _uploads(("1.0.1", 1)), homes=("https://github.com/someone/else",), tags="v9"
+    )
+    assert registry_release(LIB, "sha12", **seams) == "v9"
+    assert len(calls) == 1
+    named, _ = _registry(_uploads(("1.0.1", 1)), homes=("https://GitHub.com/O/Lib/",))
+    assert registry_release(LIB, "sha12", **named) == "1.0.1"
+
+
+def test_a_package_that_stopped_publishing_long_before_the_merge_falls_back_to_tags():
+    seams, calls = _registry(_uploads(("0.1.0", -24 * 900)), tags=None)
+    assert registry_release(LIB, "sha12", **seams) is None
+    assert len(calls) == 1
+
+
 def test_a_dependency_on_a_stale_tag_repository_reads_ready_through_the_default_strategy():
-    seams, _ = _registry([("1.0.1", MERGED_AT + timedelta(hours=2))])
+    seams, _ = _registry(_uploads(("1.0.1", 2)))
     state = dependency_state(
         LIB,
         state_of=forge({12: "MERGED"}),
@@ -409,7 +472,7 @@ def test_an_unreadable_registry_makes_the_dependency_unknown():
         LIB,
         state_of=forge({12: "MERGED"}),
         released=lambda ref, sha: registry_release(
-            ref, sha, **{**seams, "upload_times": broken}
+            ref, sha, **{**seams, "registry_of": broken}
         ),
     )
     assert state.status == UNKNOWN
@@ -422,3 +485,24 @@ def test_the_default_released_strategy_is_the_registry_one():
         inspect.signature(dependency_state).parameters["released"].default
         is registry_release
     )
+
+
+@pytest.mark.parametrize(
+    "text, name",
+    [
+        ('[project]  # the package\nname = "a-b"\n', "a-b"),
+        ('\ufeff[project]\nname = "a-b"\n', "a-b"),
+        pytest.param(
+            '[project]\ndescription = """\nname = "fake"\n"""\nname = "real"\n',
+            "real",
+            marks=pytest.mark.skipif(
+                _TOML is None, reason="needs a TOML parser (tomllib or tomli)"
+            ),
+        ),
+        ("[project]\nname = 'single'\n", "single"),
+        ('[project]\ndependencies = [\n  "x",\n]\nname = "after-list"\n', "after-list"),
+        ("not toml [[[", None),
+    ],
+)
+def test_the_project_name_is_read_from_real_toml(text, name):
+    assert _project_name(text) == name

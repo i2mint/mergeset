@@ -51,6 +51,7 @@ import json
 import re
 import subprocess
 import time
+from datetime import timedelta
 from dataclasses import dataclass, field
 from graphlib import CycleError, TopologicalSorter
 from typing import (
@@ -269,7 +270,7 @@ def declared(
 StateOf = Callable[[ChangeRef], Mapping]
 
 #: Whether a landed change is released: ``(ref, merge_commit) -> str | bool | None``.
-#: A release name (a tag) or ``True``: released. ``False`` or ``''``: the repository
+#: A release name (a tag or a version) or ``True``: released. ``False`` or ``''``: the repository
 #: makes releases and none contains it yet. ``None``: the repository makes no
 #: releases, so landing is all a consumer can wait for.
 Released = Callable[[ChangeRef, str], Union[str, bool, None]]
@@ -356,7 +357,7 @@ STALE_TAG_DAYS = 30
 
 
 def tag_release(ref: ChangeRef, merge_commit: str) -> Union[str, bool, None]:
-    """The default ``released``: the newest tag (by commit date) contains the merge.
+    """The newest tag (by commit date) contains the merge: the fallback of :func:`registry_release`.
 
     A repository with no tags makes no releases (``None``). Otherwise its newest tag
     either contains the merge commit (its name is returned) or does not (``False``):
@@ -412,11 +413,31 @@ ReadFile = Callable[[str, str], Optional[str]]
 #: When a commit was made: ``(repo, sha) -> datetime``.
 CommitTime = Callable[[str, str], "datetime"]
 
-#: ``package name -> [(version, uploaded_at)]`` for the files PyPI holds and has not
-#: yanked, or ``None`` when the registry has no such package.
-UploadTimes = Callable[[str], Optional[Sequence[Tuple[str, "datetime"]]]]
+#: What PyPI says of a package, or ``None`` when it has no such package:
+#: ``name -> Registry``.
+RegistryOf = Callable[[str], Optional["Registry"]]
+
+#: Whether the release ``version`` contains the merge: ``(ref, merge_commit, version) ->
+#: True | False | None``; ``None`` when nothing in the repository can say.
+Contains = Callable[[ChangeRef, str, str], Optional[bool]]
 
 PYPI_URL = "https://pypi.org/pypi/{name}/json"
+
+
+@dataclass(frozen=True)
+class Registry:
+    """What a package index says of one package."""
+
+    #: ``[(version, uploaded_at)]`` for released (not yanked, not pre-release) versions.
+    uploads: Tuple[Tuple[str, "datetime"], ...] = ()
+    #: The repository addresses the package names as its home (lower case): its own,
+    #: from the project URLs, or empty when it names none.
+    homes: Tuple[str, ...] = ()
+
+
+_PRE_RELEASE = re.compile(
+    r"(a|b|rc|alpha|beta|c|pre|preview|dev)[.\-_]?\d*$|\.dev|\.post0?\.dev"
+)
 
 
 def _parse_time(text: str) -> "datetime":
@@ -449,11 +470,11 @@ def gh_read_file(repo: str, path: str) -> Optional[str]:
         return None
 
 
-def pypi_upload_times(
-    name: str, *, timeout: float = CALL_TIMEOUT
-) -> Optional[Sequence[Tuple[str, "datetime"]]]:
-    """``[(version, upload time)]`` for ``name``'s files on PyPI, yanked ones left out;
-    ``None`` when PyPI has no such package. A version's time is its earliest file's."""
+def pypi_registry(name: str, *, timeout: float = CALL_TIMEOUT) -> Optional[Registry]:
+    """PyPI's record of ``name``: released versions with upload times (yanked files and
+    pre-releases left out, which a plain ``pip install`` would not take) and the project's
+    home links. ``None`` when PyPI has no such package; ``CapabilityError`` when it
+    cannot be read or answers in a shape this does not know."""
     import urllib.error
     import urllib.request
 
@@ -465,18 +486,28 @@ def pypi_upload_times(
         if exc.code == 404:
             return None
         raise CapabilityError(f"PyPI answered {exc.code} for {name}") from None
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+    except Exception as exc:  # URLError, timeouts, IncompleteRead, bad JSON...
         raise CapabilityError(f"PyPI could not be read for {name}: {exc}") from None
-    versions = []
-    for version, files in (data.get("releases") or {}).items():
-        times = [
-            _parse_time(f["upload_time_iso_8601"])
-            for f in files
-            if not f.get("yanked") and f.get("upload_time_iso_8601")
-        ]
-        if times:
-            versions.append((version, min(times)))
-    return versions
+    try:
+        versions = []
+        for version, files in (data.get("releases") or {}).items():
+            if _PRE_RELEASE.search(version.lower()):
+                continue
+            times = [
+                _parse_time(f["upload_time_iso_8601"])
+                for f in files
+                if not f.get("yanked") and f.get("upload_time_iso_8601")
+            ]
+            if times:
+                versions.append((version, min(times)))
+        info = data.get("info") or {}
+        links = [info.get("home_page"), *(info.get("project_urls") or {}).values()]
+        homes = tuple(str(link).lower() for link in links if link)
+    except (AttributeError, TypeError, ValueError, KeyError) as exc:
+        raise CapabilityError(
+            f"PyPI's answer for {name} is not readable: {exc}"
+        ) from None
+    return Registry(tuple(versions), homes)
 
 
 def _project_name(pyproject: str) -> Optional[str]:
@@ -487,15 +518,71 @@ def _project_name(pyproject: str) -> Optional[str]:
     >>> _project_name('[tool.x]\\nname = "no"\\n') is None
     True
     """
+    try:
+        import tomllib
+    except ImportError:  # Python 3.10
+        try:
+            import tomli as tomllib
+        except ImportError:  # no parser: read the one key by hand
+            tomllib = None
+    if tomllib is not None:
+        try:
+            name = (tomllib.loads(pyproject.lstrip("\ufeff")).get("project") or {}).get(
+                "name"
+            )
+        except (ValueError, AttributeError):
+            return None
+        return name if isinstance(name, str) and name else None
     match = re.search(
-        r"^\[project\]\s*$(?P<body>(?:(?!^\[).*\n?)*)", pyproject, re.MULTILINE
+        r"^\[project\]\s*(?:#.*)?$(?P<body>(?:(?!^\[[A-Za-z]).*\n?)*)",
+        pyproject.lstrip("\ufeff"),
+        re.MULTILINE,
     )
     if not match:
         return None
     name = re.search(
-        r'^\s*name\s*=\s*["\']([^"\']+)["\']', match.group("body"), re.MULTILINE
+        r"^\s*name\s*=\s*[\"']([^\"']+)[\"']", match.group("body"), re.MULTILINE
     )
     return name.group(1) if name else None
+
+
+def _is_ahead(repo: str, base: str, head: str) -> Optional[bool]:
+    """Whether ``head`` contains ``base`` (GitHub's compare), ``None`` when ``head`` is
+    not a ref of the repository."""
+    try:
+        status = _gh(
+            "api", f"repos/{repo}/compare/{base}...{head}?per_page=1", "--jq", ".status"
+        ).strip()
+    except CapabilityError as exc:
+        if "404" in str(exc) or "Not Found" in str(exc):
+            return None
+        raise
+    return status in ("ahead", "identical")
+
+
+def gh_release_contains(
+    ref: ChangeRef, merge_commit: str, version: str
+) -> Optional[bool]:
+    """Whether release ``version`` contains the merge, from the repository's own marks of
+    that release: its bump commit (a commit whose message names the version as a word,
+    like wads' ``Updated version to X``, among the latest ones touching ``pyproject.toml``)
+    or a tag named ``X`` / ``vX``. ``None`` when neither exists."""
+    wanted = re.compile(rf"(?<![\w.]){re.escape(version)}(?![\w]|\.\d)")
+    out = _gh(
+        "api",
+        f"repos/{ref.repo}/commits?path=pyproject.toml&per_page=100",
+        "--jq",
+        '.[] | [.sha, (.commit.message | split("\\n")[0])] | @tsv',
+    )
+    for line in out.splitlines():
+        sha, _, subject = line.partition("\t")
+        if wanted.search(subject):
+            return _is_ahead(ref.repo, merge_commit, sha)
+    for tag in (version, f"v{version}"):
+        verdict = _is_ahead(ref.repo, merge_commit, tag)
+        if verdict is not None:
+            return verdict
+    return None
 
 
 def registry_release(
@@ -504,34 +591,56 @@ def registry_release(
     *,
     read_file: ReadFile = gh_read_file,
     commit_time: CommitTime = gh_commit_time,
-    upload_times: UploadTimes = pypi_upload_times,
-    fallback: Released = None,
+    registry_of: RegistryOf = pypi_registry,
+    contains: Contains = gh_release_contains,
+    fallback: Optional[Released] = None,
 ) -> Union[str, bool, None]:
-    """The default ``released``: the registry's first version published after the merge.
+    """The default ``released``: the registry's first release that holds the merge.
 
     For a repository that publishes a Python package (a ``[project].name`` in its default
-    branch's ``pyproject.toml``, found on PyPI), a release contains the merge when it was
-    uploaded at or after the merge commit's time: the first such version's name is
-    returned, ``False`` when none was published since. That clears a dependency on a
-    repository whose tags lag its releases (a CI that tags only some of them, a package
-    published from a laptop), which :func:`tag_release` reads as waiting or unknown.
+    branch's ``pyproject.toml``, that PyPI knows and whose project links point back to the
+    repository), the candidates are the released versions (no pre-releases, no yanked
+    files) uploaded at or after the merge commit's time. Time only picks candidates: a
+    release built before the merge can be uploaded after it (queued publish runs, a hotfix
+    from another branch), so each one is confirmed by ``contains`` where the repository
+    says which commit made it (its bump commit, or a tag). Where it cannot say, the upload
+    time decides. The first confirmed version's name is returned; ``False`` when none was
+    published since.
 
-    A repository with no ``pyproject.toml``, no ``[project]`` name, or a name PyPI does
-    not know is not a published Python package: ``fallback`` (default
-    :func:`tag_release`) decides. A registry that cannot be read raises
-    ``CapabilityError`` (the dependency is then unknown, never ready).
+    ``fallback`` (default :func:`tag_release`) decides for a repository that is not a
+    published Python package: no ``pyproject.toml`` or ``[project]`` name, a name PyPI does
+    not know or one that belongs to another project, or a package whose last upload is
+    more than :data:`STALE_TAG_DAYS` older than the merge (it no longer publishes there).
+    A registry that cannot be read raises ``CapabilityError`` (the dependency is then
+    unknown, never ready).
+
+    Only the root package is asked: a change to a subpackage or an npm component of the same
+    repository is not told apart; write ``(landed)`` or ``(released)`` where that matters.
     """
     fallback = fallback or tag_release
     pyproject = read_file(ref.repo, "pyproject.toml")
     name = _project_name(pyproject) if pyproject else None
-    if not name:
-        return fallback(ref, merge_commit)
-    uploads = upload_times(name)
-    if uploads is None:
+    registry = registry_of(name) if name else None
+    if registry is None or not _is_this_repository(registry, ref.repo):
         return fallback(ref, merge_commit)
     merged_at = commit_time(ref.repo, merge_commit)
-    after = sorted((at, version) for version, at in uploads if at >= merged_at)
-    return after[0][1] if after else False
+    if registry.uploads and max(
+        at for _v, at in registry.uploads
+    ) < merged_at - timedelta(days=STALE_TAG_DAYS):
+        return fallback(ref, merge_commit)  # it stopped publishing: tags may still tell
+    for at, version in sorted((at, v) for v, at in registry.uploads if at >= merged_at):
+        if contains(ref, merge_commit, version) is not False:
+            return version
+    return False
+
+
+def _is_this_repository(registry: Registry, repo: str) -> bool:
+    """Whether the package's own links point at ``repo`` (a name PyPI gives to a stranger
+    is not this repository's release). A package that names no home at all is taken."""
+    if not registry.homes:
+        return True
+    needle = f"github.com/{repo}".lower()
+    return any(needle in home.lower() for home in registry.homes)
 
 
 @dataclass(frozen=True)
