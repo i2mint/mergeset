@@ -440,11 +440,31 @@ _PRE_RELEASE = re.compile(
 )
 
 
+def _is_pre_release(version: str) -> bool:
+    """Whether pip skips ``version`` by default: ``packaging``'s verdict when it is
+    installed (it knows ``1.0rc1.post1``), else a pattern for the common spellings."""
+    try:
+        from packaging.version import InvalidVersion, Version
+    except ImportError:
+        return bool(_PRE_RELEASE.search(version.lower()))
+    try:
+        return Version(version).is_prerelease
+    except InvalidVersion:
+        return bool(_PRE_RELEASE.search(version.lower()))
+
+
 def _parse_time(text: str) -> "datetime":
     from datetime import datetime, timezone
 
     moment = datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def _not_found(exc: CapabilityError) -> bool:
+    """Whether a failed ``gh`` call was a 404, judged by gh's own message only: the call's
+    path (a commit hash may hold "404") is not part of it."""
+    text = str(exc).split(" failed: ", 1)[-1]
+    return "HTTP 404" in text or "Not Found" in text
 
 
 def gh_commit_time(repo: str, sha: str) -> "datetime":
@@ -461,7 +481,7 @@ def gh_read_file(repo: str, path: str) -> Optional[str]:
     try:
         out = _gh("api", f"repos/{repo}/contents/{path}", "--jq", ".content")
     except CapabilityError as exc:
-        if "404" in str(exc) or "Not Found" in str(exc):
+        if _not_found(exc):
             return None
         raise
     try:
@@ -491,7 +511,7 @@ def pypi_registry(name: str, *, timeout: float = CALL_TIMEOUT) -> Optional[Regis
     try:
         versions = []
         for version, files in (data.get("releases") or {}).items():
-            if _PRE_RELEASE.search(version.lower()):
+            if _is_pre_release(version):
                 continue
             times = [
                 _parse_time(f["upload_time_iso_8601"])
@@ -554,7 +574,7 @@ def _is_ahead(repo: str, base: str, head: str) -> Optional[bool]:
             "api", f"repos/{repo}/compare/{base}...{head}?per_page=1", "--jq", ".status"
         ).strip()
     except CapabilityError as exc:
-        if "404" in str(exc) or "Not Found" in str(exc):
+        if _not_found(exc):
             return None
         raise
     return status in ("ahead", "identical")
@@ -579,7 +599,7 @@ def gh_release_contains(
         if verdict is not None:
             return verdict
     bump = re.compile(
-        rf"\b(?:updated|bumped?)\s+(?:the\s+)?version\s+(?:to\s+)?v?{re.escape(version)}(?![\w]|\.\d)",
+        rf"\b(?:updated|bump(?:ed)?)\s+(?:the\s+)?version\s+(?:to\s+)?v?{re.escape(version)}(?!\w)(?![.+-]\S)",
         re.IGNORECASE,
     )
     out = _gh(

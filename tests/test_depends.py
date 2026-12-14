@@ -637,3 +637,42 @@ def test_pypi_failures_are_capability_errors(monkeypatch, failure):
     monkeypatch.setattr("urllib.request.urlopen", boom)
     with pytest.raises(CapabilityError):
         depends.pypi_registry("lib-pkg")
+
+
+@pytest.mark.parametrize(
+    "subject, version, matches",
+    [
+        (
+            "**CI** Formatted code + Updated version to 0.2.125 [skip ci]",
+            "0.2.125",
+            True,
+        ),
+        ("Bump version to v1.2", "1.2", True),
+        ("Bumped version to 1.2", "1.2", True),
+        ("Updated version to 0.2.10 [skip ci]", "0.2.1", False),
+        ("Updated version to 0.2.1.post1", "0.2.1", False),
+        ("Updated version to 0.2.1-rc1", "0.2.1", False),
+        ("Updated version to 1.0.0", "1.0", False),
+        ("fix the regression from 1.0.1", "1.0.1", False),
+    ],
+)
+def test_the_bump_subject_names_exactly_one_version(
+    monkeypatch, subject, version, matches
+):
+    from mergeset.depends import gh_release_contains
+
+    _fake_gh(monkeypatch, commits=(("bump", subject),), ahead=("bump",))
+    assert gh_release_contains(LIB, "sha12", version) is (True if matches else None)
+
+
+def test_a_404_is_read_from_gh_s_message_not_from_the_commit_hash(monkeypatch):
+    from mergeset import depends
+
+    def gh(*args, **kwargs):
+        raise CapabilityError(
+            f"`gh {args[0]} {args[1]}` failed: gh: Bad Gateway (HTTP 502)"
+        )
+
+    monkeypatch.setattr(depends, "_gh", gh)
+    with pytest.raises(CapabilityError):  # not mistaken for "no such tag"
+        depends._is_ahead("o/lib", "ab404cd", "v1.0.1")
