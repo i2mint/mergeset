@@ -1,4 +1,4 @@
-> built 2026-12-13 23:06 UTC from 0ae58c0 (main) · mergeset 0.0.70. Details: build_info.json
+> built 2026-12-14 04:06 UTC from 89ff95e (main) · mergeset 0.0.71. Details: build_info.json
 
 # index.html.md
 
@@ -93,7 +93,7 @@ order = landing_order(
 )  # each change after what it needs
 ```
 
-Each dependency is **ready**, **waiting** (open, or landed and not yet released: time fixes it), **blocked** (closed without landing: a person re-points or removes the line) or **unknown** (its state could not be read, never taken as ready). Where the state and the release come from are two keyword arguments: `state_of=` (default: `gh pr view`) and `released=` (default: the repository’s newest tag, by commit date, contains the merge commit; no tags means the repository makes no releases). Two cases a tag cannot tell, and `tag_release` says so rather than guess: a repository whose newest tag is much older than the merge (it publishes to a registry without tagging) makes the dependency unknown, and a repository of several packages tagged per package (`name@1.2.3`) reads any package’s later release as this one’s. Both want a `released=` that asks the registry for the package’s version. A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a `Depends-On` line that cannot be read is never taken as no line.
+Each dependency is **ready**, **waiting** (open, or landed and not yet released: time fixes it), **blocked** (closed without landing: a person re-points or removes the line) or **unknown** (its state could not be read, never taken as ready). Where the state and the release come from are two keyword arguments: `state_of=` (default: `gh pr view`) and `released=` (default: `registry_release`: for a repository that publishes a Python package that PyPI knows and whose project links point back to it, the first release (no pre-releases, no yanked files) uploaded after the merge and, where the repository marks which commit made it (a tag named after the version, else its `Updated version to X` bump commit), containing it, so a release built before the merge but uploaded after it is skipped; where nothing marks it, the upload time decides. Any other repository, or one whose package stopped publishing long before the merge, falls back to `tag_release`: its newest tag, by commit date, contains the merge commit, and no tags means the repository makes no releases). Only the root package is asked, so a change to a subpackage or an npm component of the same repository reads as released with the root package: write `(landed)` or `(released)` there. Two cases a tag cannot tell, which `tag_release` says rather than guesses: a repository whose newest tag is much older than the merge makes the dependency unknown, and a repository of several packages tagged per package (`name@1.2.3`) reads any package’s later release as this one’s. An unreadable registry makes the dependency unknown, never ready. A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a `Depends-On` line that cannot be read is never taken as no line.
 
 Nothing here merges anything: a lander (a hook before a merge, a merge queue, a sweep of open changes) asks and refuses or waits. Validating the set together, each consumer installed against the others’ heads before any of them lands, is the next step ([crowsnest#314](https://github.com/thorwhalen/crowsnest/issues/314)).
 
@@ -2485,20 +2485,29 @@ that *explains* `Depends-On` does not depend on its example.
 | [`StateOf`](_autosummary/mergeset.depends.html.md#mergeset.depends.StateOf)        | 'OPEN'|'MERGED'|'CLOSED', 'merge_commit': sha | None, 'title': str, 'body': str, 'base': branch, 'default_branch': branch}\`\` (`base` and `default_branch` optional); raises `CapabilityError` when it cannot be read. |
 | [`Released`](_autosummary/mergeset.depends.html.md#mergeset.depends.Released)       | `(ref, merge_commit) -> str | bool | None`.                                                                                                                                                                             |
 | [`STALE_TAG_DAYS`](_autosummary/mergeset.depends.html.md#mergeset.depends.STALE_TAG_DAYS) | A newest tag older than the merge by more than this many days says the repository no longer tags its releases (it publishes without a tag), so a tag cannot tell.                                                       |
+| [`ReadFile`](_autosummary/mergeset.depends.html.md#mergeset.depends.ReadFile)       | The text of a file at a repository's default branch, or `None` when it has none: `(repo, path) -> str | None`.                                                                                                          |
+| [`CommitTime`](_autosummary/mergeset.depends.html.md#mergeset.depends.CommitTime)     | `(repo, sha) -> datetime`.                                                                                                                                                                                              |
+| [`RegistryOf`](_autosummary/mergeset.depends.html.md#mergeset.depends.RegistryOf)     | What PyPI says of a package, or `None` when it has no such package: `name -> Registry`.                                                                                                                                 |
+| [`Contains`](_autosummary/mergeset.depends.html.md#mergeset.depends.Contains)       | `(ref, merge_commit, version) -> True | False | None`; `None` when nothing in the repository can say.                                                                                                                   |
 
 ### Functions
 
-| [`check`](_autosummary/mergeset.depends.html.md#mergeset.depends.check)(refs, \*[, change, state_of, released, ...])   | Whether a change that declares `refs` may land now.                                                             |
-|-------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
-| [`check_change`](_autosummary/mergeset.depends.html.md#mergeset.depends.check_change)(ref, \*[, body, state_of, released])    | Read change `ref`'s description (or take `body`) and check what it declares: the one entry point a lander asks. |
-| [`declared`](_autosummary/mergeset.depends.html.md#mergeset.depends.declared)(text, \*[, repo])                           | The changes a description declares it depends on, in order, without repeats.                                    |
-| [`dependency_state`](_autosummary/mergeset.depends.html.md#mergeset.depends.dependency_state)(ref, \*[, state_of, released])      | Where one dependency stands.                                                                                    |
-| [`describe`](_autosummary/mergeset.depends.html.md#mergeset.depends.describe)(report)                                     | The report in a few lines, for a person or a model.                                                             |
-| [`gh_state`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_state)(ref)                                        | The default `state_of`: the pull request and its repository's default branch, in one GraphQL call.              |
-| [`landing_order`](_autosummary/mergeset.depends.html.md#mergeset.depends.landing_order)(needs)                                 | Every change in `needs` (and every change they need), each after what it needs.                                 |
-| [`parse_ref`](_autosummary/mergeset.depends.html.md#mergeset.depends.parse_ref)(text, \*[, repo])                          | One reference: a PR url, `owner/name#N`, or `#N` in `repo`.                                                     |
-| [`tag_release`](_autosummary/mergeset.depends.html.md#mergeset.depends.tag_release)(ref, merge_commit)                       | The default `released`: the newest tag (by commit date) contains the merge.                                     |
-| [`wait_until_ready`](_autosummary/mergeset.depends.html.md#mergeset.depends.wait_until_ready)(ask, \*, timeout[, ...])            | Ask again every `interval` seconds until ready, blocked, or `timeout`.                                          |
+| [`check`](_autosummary/mergeset.depends.html.md#mergeset.depends.check)(refs, \*[, change, state_of, released, ...])   | Whether a change that declares `refs` may land now.                                                                                                                             |
+|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`check_change`](_autosummary/mergeset.depends.html.md#mergeset.depends.check_change)(ref, \*[, body, state_of, released])    | Read change `ref`'s description (or take `body`) and check what it declares: the one entry point a lander asks.                                                                 |
+| [`declared`](_autosummary/mergeset.depends.html.md#mergeset.depends.declared)(text, \*[, repo])                           | The changes a description declares it depends on, in order, without repeats.                                                                                                    |
+| [`dependency_state`](_autosummary/mergeset.depends.html.md#mergeset.depends.dependency_state)(ref, \*[, state_of, released])      | Where one dependency stands.                                                                                                                                                    |
+| [`describe`](_autosummary/mergeset.depends.html.md#mergeset.depends.describe)(report)                                     | The report in a few lines, for a person or a model.                                                                                                                             |
+| [`gh_commit_time`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_commit_time)(repo, sha)                            | When the commit was committed, from the GitHub API.                                                                                                                             |
+| [`gh_read_file`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_read_file)(repo, path)                             | `path` at the default branch of `repo`, or `None` when there is none.                                                                                                           |
+| [`gh_release_contains`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_release_contains)(ref, merge_commit, version)      | Whether release `version` contains the merge, from the repository's own marks of that release, strongest first.                                                                 |
+| [`gh_state`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_state)(ref)                                        | The default `state_of`: the pull request and its repository's default branch, in one GraphQL call.                                                                              |
+| [`landing_order`](_autosummary/mergeset.depends.html.md#mergeset.depends.landing_order)(needs)                                 | Every change in `needs` (and every change they need), each after what it needs.                                                                                                 |
+| [`parse_ref`](_autosummary/mergeset.depends.html.md#mergeset.depends.parse_ref)(text, \*[, repo])                          | One reference: a PR url, `owner/name#N`, or `#N` in `repo`.                                                                                                                     |
+| [`pypi_registry`](_autosummary/mergeset.depends.html.md#mergeset.depends.pypi_registry)(name, \*[, timeout])                   | PyPI's record of `name`: released versions with upload times (yanked files and pre-releases left out, which a plain `pip install` would not take) and the project's home links. |
+| [`registry_release`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_release)(ref, merge_commit, \*[, ...])       | The default `released`: the registry's first release that holds the merge.                                                                                                      |
+| [`tag_release`](_autosummary/mergeset.depends.html.md#mergeset.depends.tag_release)(ref, merge_commit)                       | The newest tag (by commit date) contains the merge: the fallback of [`registry_release()`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_release).                                        |
+| [`wait_until_ready`](_autosummary/mergeset.depends.html.md#mergeset.depends.wait_until_ready)(ask, \*, timeout[, ...])            | Ask again every `interval` seconds until ready, blocked, or `timeout`.                                                                                                          |
 
 ### Classes
 
@@ -2506,6 +2515,7 @@ that *explains* `Depends-On` does not depend on its example.
 |------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
 | [`DependencyState`](_autosummary/mergeset.depends.html.md#mergeset.depends.DependencyState)(ref, status, reason[, ...])   | One declared dependency, and whether the change that declares it may land. |
 | [`DependsReport`](_autosummary/mergeset.depends.html.md#mergeset.depends.DependsReport)(change[, dependencies, errors]) | Every declared dependency of one change, and whether it may land now.      |
+| [`Registry`](_autosummary/mergeset.depends.html.md#mergeset.depends.Registry)([uploads, homes])                    | What a package index says of one package.                                  |
 
 ### mergeset.depends.CALL_TIMEOUT *= 30.0*
 
@@ -2527,6 +2537,25 @@ case, as the forge does.
 >>> ChangeRef('owner/lib', 12).url
 'https://github.com/owner/lib/pull/12'
 ```
+
+### mergeset.depends.CommitTime
+
+`(repo, sha) -> datetime`.
+
+* **Type:**
+  When a commit was made
+
+alias of `Callable`[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], `datetime`]
+
+### mergeset.depends.Contains
+
+`(ref, merge_commit, version) ->
+True | False | None`; `None` when nothing in the repository can say.
+
+* **Type:**
+  Whether the release `version` contains the merge
+
+alias of `Callable`[[[`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
 ### *class* mergeset.depends.DependencyState(ref, status, reason, title='', merge_commit=None, release=None)
 
@@ -2563,10 +2592,42 @@ Default seconds between two looks in [`wait_until_ready()`](_autosummary/mergese
 
 The four states a dependency is reported in.
 
+### mergeset.depends.ReadFile
+
+The text of a file at a repository’s default branch, or `None` when it has none:
+`(repo, path) -> str | None`.
+
+alias of `Callable`[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### *class* mergeset.depends.Registry(uploads=(), homes=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What a package index says of one package.
+
+#### homes *: [Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+its own,
+from the project URLs, or empty when it names none.
+
+* **Type:**
+  The repository addresses the package names as its home (lower case)
+
+#### uploads *: [Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [datetime](https://docs.python.org/3/library/datetime.html#datetime.datetime)], ...]* *= ()*
+
+`[(version, uploaded_at)]` for released (not yanked, not pre-release) versions.
+
+### mergeset.depends.RegistryOf
+
+What PyPI says of a package, or `None` when it has no such package:
+`name -> Registry`.
+
+alias of `Callable`[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`Registry`](_autosummary/mergeset.depends.html.md#mergeset.depends.Registry) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
 ### mergeset.depends.Released
 
 `(ref, merge_commit) -> str | bool | None`.
-A release name (a tag) or `True`: released. `False` or `''`: the repository
+A release name (a tag or a version) or `True`: released. `False` or `''`: the repository
 makes releases and none contains it yet. `None`: the repository makes no
 releases, so landing is all a consumer can wait for.
 
@@ -2602,7 +2663,7 @@ alias of `Callable`[[[`ChangeRef`](_autosummary/mergeset.depends.html.md#mergese
 
 The trailer a description declares a dependency with (Zuul’s word).
 
-### mergeset.depends.check(refs, \*, change='', state_of=<function gh_state>, released=<function tag_release>, workers=8)
+### mergeset.depends.check(refs, \*, change='', state_of=<function gh_state>, released=<function registry_release>, workers=8)
 
 Whether a change that declares `refs` may land now. The dependencies are read
 in parallel (`workers` at a time), and reported in the order given.
@@ -2619,7 +2680,7 @@ in parallel (`workers` at a time), and reported in the order given.
 * **Return type:**
   [`DependsReport`](_autosummary/mergeset.depends.html.md#mergeset.depends.DependsReport)
 
-### mergeset.depends.check_change(ref, \*, body=None, state_of=<function gh_state>, released=<function tag_release>)
+### mergeset.depends.check_change(ref, \*, body=None, state_of=<function gh_state>, released=<function registry_release>)
 
 Read change `ref`’s description (or take `body`) and check what it declares:
 the one entry point a lander asks.
@@ -2675,7 +2736,7 @@ ValueError: cannot read '(follows a/b#0)' in a Depends-On line: write a pull req
 * **Return type:**
   [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### mergeset.depends.dependency_state(ref, \*, state_of=<function gh_state>, released=<function tag_release>)
+### mergeset.depends.dependency_state(ref, \*, state_of=<function gh_state>, released=<function registry_release>)
 
 Where one dependency stands. Never raises for a dependency it cannot read:
 that is `UNKNOWN`, which is not ready.
@@ -2704,6 +2765,36 @@ me/app#5 declares no dependency (no Depends-On line): nothing to wait for.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### mergeset.depends.gh_commit_time(repo, sha)
+
+When the commit was committed, from the GitHub API.
+
+* **Return type:**
+  [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
+
+### mergeset.depends.gh_read_file(repo, path)
+
+`path` at the default branch of `repo`, or `None` when there is none.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.depends.gh_release_contains(ref, merge_commit, version)
+
+Whether release `version` contains the merge, from the repository’s own marks of
+that release, strongest first.
+
+1. A tag named `X` or `vX`: it names the commit that was built (a bump commit that
+   was replayed onto a branch that moved during the run sits above the merge without
+   containing it, so the commit alone cannot be trusted).
+2. Failing a tag, the oldest of the latest commits touching `pyproject.toml` whose
+   subject is a bump to `X` (`Updated version to X`, `Bump version to X`).
+
+`None` when neither exists: the repository cannot say.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
 ### mergeset.depends.gh_state(ref)
 
@@ -2751,9 +2842,46 @@ ValueError: '#7' names no repository; write owner/name#7
 * **Return type:**
   [`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef)
 
+### mergeset.depends.pypi_registry(name, , timeout=30.0)
+
+PyPI’s record of `name`: released versions with upload times (yanked files and
+pre-releases left out, which a plain `pip install` would not take) and the project’s
+home links. `None` when PyPI has no such package; `CapabilityError` when it
+cannot be read or answers in a shape this does not know.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Registry`](_autosummary/mergeset.depends.html.md#mergeset.depends.Registry)]
+
+### mergeset.depends.registry_release(ref, merge_commit, \*, read_file=<function gh_read_file>, commit_time=<function gh_commit_time>, registry_of=<function pypi_registry>, contains=<function gh_release_contains>, fallback=None)
+
+The default `released`: the registry’s first release that holds the merge.
+
+For a repository that publishes a Python package (a `[project].name` in its default
+branch’s `pyproject.toml`, that PyPI knows and whose project links point back to the
+repository), the candidates are the released versions (no pre-releases, no yanked
+files) uploaded at or after the merge commit’s time. Time only picks candidates: a
+release built before the merge can be uploaded after it (queued publish runs, a hotfix
+from another branch), so each one is confirmed by `contains` where the repository
+says which commit made it (its bump commit, or a tag). Where it cannot say, the upload
+time decides. The first confirmed version’s name is returned; `False` when none was
+published since.
+
+`fallback` (default [`tag_release()`](_autosummary/mergeset.depends.html.md#mergeset.depends.tag_release)) decides for a repository that is not a
+published Python package: no `pyproject.toml` or `[project]` name, a name PyPI does
+not know or one that belongs to another project, or a package whose last upload is
+more than [`STALE_TAG_DAYS`](_autosummary/mergeset.depends.html.md#mergeset.depends.STALE_TAG_DAYS) older than the merge (it no longer publishes there).
+A registry that cannot be read raises `CapabilityError` (the dependency is then
+unknown, never ready).
+
+Only the root package is asked: a change to a subpackage or an npm component of the same
+repository is not told apart; write `(landed)` or `(released)` where that matters.
+
+* **Return type:**
+  [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
 ### mergeset.depends.tag_release(ref, merge_commit)
 
-The default `released`: the newest tag (by commit date) contains the merge.
+The newest tag (by commit date) contains the merge: the fallback of [`registry_release()`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_release).
 
 A repository with no tags makes no releases (`None`). Otherwise its newest tag
 either contains the merge commit (its name is returned) or does not (`False`):
@@ -9122,18 +9250,16 @@ contents join the fingerprint (see [`inputs_digest()`](_autosummary/mergeset.val
 
 # About this build
 
-This documentation was built on **2026-12-13 23:06 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/0ae58c013e9941890cbe9d50664728f985d6efe8"><code>0ae58c0</code></a> on branch <code>main</code>, for **mergeset 0.0.70** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-14 04:06 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/89ff95e6279b936372a18dbd37978a84ff9bfc14"><code>89ff95e</code></a> on branch <code>main</code>, for **mergeset 0.0.71** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.70) is behind the latest release on PyPI (0.0.71): `pip install mergeset` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/mergeset/commit/0ae58c013e9941890cbe9d50664728f985d6efe8"><code>0ae58c013e9941890cbe9d50664728f985d6efe8</code></a> |
+| Commit              | <a href="https://github.com/i2mint/mergeset/commit/89ff95e6279b936372a18dbd37978a84ff9bfc14"><code>89ff95e6279b936372a18dbd37978a84ff9bfc14</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -9144,9 +9270,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/mergeset</code>                                                               |
-| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/49176322156">49176322156</a>      |
+| Run          | <a href="https://github.com/i2mint/mergeset/actions/runs/49209628613">49209628613</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>0ae58c013e9941890cbe9d50664728f985d6efe8</code> (in the history of the built commit) |
+| Event commit | <code>89ff95e6279b936372a18dbd37978a84ff9bfc14</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -9171,13 +9297,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.71/">0.0.71</a>, newer than the documented version (0.0.70).
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.71/">0.0.71</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 0ae58c013e9941890cbe9d50664728f985d6efe8
+git checkout 89ff95e6279b936372a18dbd37978a84ff9bfc14
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

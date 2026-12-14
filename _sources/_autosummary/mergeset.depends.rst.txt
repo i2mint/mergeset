@@ -16,6 +16,10 @@ mergeset.depends
       StateOf
       Released
       STALE_TAG_DAYS
+      ReadFile
+      CommitTime
+      RegistryOf
+      Contains
    
    .. rubric:: Functions
 
@@ -26,9 +30,14 @@ mergeset.depends
       declared
       dependency_state
       describe
+      gh_commit_time
+      gh_read_file
+      gh_release_contains
       gh_state
       landing_order
       parse_ref
+      pypi_registry
+      registry_release
       tag_release
       wait_until_ready
    
@@ -39,4 +48,5 @@ mergeset.depends
       ChangeRef
       DependencyState
       DependsReport
+      Registry
    

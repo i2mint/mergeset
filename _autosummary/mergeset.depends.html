@@ -107,6 +107,8 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#mergeset.depends.CALL_TIMEOUT"><code class="docutils literal notranslate"><span class="pre">CALL_TIMEOUT</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.ChangeRef"><code class="docutils literal notranslate"><span class="pre">ChangeRef</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.depends.CommitTime"><code class="docutils literal notranslate"><span class="pre">CommitTime</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.depends.Contains"><code class="docutils literal notranslate"><span class="pre">Contains</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.DependencyState"><code class="docutils literal notranslate"><span class="pre">DependencyState</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.DependsReport"><code class="docutils literal notranslate"><span class="pre">DependsReport</span></code></a><ul>
 <li><a class="reference internal" href="#mergeset.depends.DependsReport.errors"><code class="docutils literal notranslate"><span class="pre">DependsReport.errors</span></code></a></li>
@@ -115,6 +117,13 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.depends.LANDED"><code class="docutils literal notranslate"><span class="pre">LANDED</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.POLL_SECONDS"><code class="docutils literal notranslate"><span class="pre">POLL_SECONDS</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.READY"><code class="docutils literal notranslate"><span class="pre">READY</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.depends.ReadFile"><code class="docutils literal notranslate"><span class="pre">ReadFile</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.depends.Registry"><code class="docutils literal notranslate"><span class="pre">Registry</span></code></a><ul>
+<li><a class="reference internal" href="#mergeset.depends.Registry.homes"><code class="docutils literal notranslate"><span class="pre">Registry.homes</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.depends.Registry.uploads"><code class="docutils literal notranslate"><span class="pre">Registry.uploads</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#mergeset.depends.RegistryOf"><code class="docutils literal notranslate"><span class="pre">RegistryOf</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.Released"><code class="docutils literal notranslate"><span class="pre">Released</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.STALE_TAG_DAYS"><code class="docutils literal notranslate"><span class="pre">STALE_TAG_DAYS</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.StateOf"><code class="docutils literal notranslate"><span class="pre">StateOf</span></code></a></li>
@@ -124,9 +133,14 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.depends.declared"><code class="docutils literal notranslate"><span class="pre">declared()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.dependency_state"><code class="docutils literal notranslate"><span class="pre">dependency_state()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.describe"><code class="docutils literal notranslate"><span class="pre">describe()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.depends.gh_commit_time"><code class="docutils literal notranslate"><span class="pre">gh_commit_time()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.depends.gh_read_file"><code class="docutils literal notranslate"><span class="pre">gh_read_file()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.depends.gh_release_contains"><code class="docutils literal notranslate"><span class="pre">gh_release_contains()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.gh_state"><code class="docutils literal notranslate"><span class="pre">gh_state()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.landing_order"><code class="docutils literal notranslate"><span class="pre">landing_order()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.parse_ref"><code class="docutils literal notranslate"><span class="pre">parse_ref()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.depends.pypi_registry"><code class="docutils literal notranslate"><span class="pre">pypi_registry()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.depends.registry_release"><code class="docutils literal notranslate"><span class="pre">registry_release()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.tag_release"><code class="docutils literal notranslate"><span class="pre">tag_release()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.wait_until_ready"><code class="docutils literal notranslate"><span class="pre">wait_until_ready()</span></code></a></li>
 </ul>
@@ -241,6 +255,18 @@ that <em>explains</em> <code class="docutils literal notranslate"><span class="p
 <tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.STALE_TAG_DAYS" title="mergeset.depends.STALE_TAG_DAYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STALE_TAG_DAYS</span></code></a></p></td>
 <td><p>A newest tag older than the merge by more than this many days says the repository no longer tags its releases (it publishes without a tag), so a tag cannot tell.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.ReadFile" title="mergeset.depends.ReadFile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ReadFile</span></code></a></p></td>
+<td><p>The text of a file at a repository's default branch, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it has none: <code class="docutils literal notranslate"><span class="pre">(repo,</span> <span class="pre">path)</span> <span class="pre">-&gt;</span> <span class="pre">str</span> <span class="pre">|</span> <span class="pre">None</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.CommitTime" title="mergeset.depends.CommitTime"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CommitTime</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(repo,</span> <span class="pre">sha)</span> <span class="pre">-&gt;</span> <span class="pre">datetime</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.RegistryOf" title="mergeset.depends.RegistryOf"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RegistryOf</span></code></a></p></td>
+<td><p>What PyPI says of a package, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it has no such package: <code class="docutils literal notranslate"><span class="pre">name</span> <span class="pre">-&gt;</span> <span class="pre">Registry</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.Contains" title="mergeset.depends.Contains"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Contains</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(ref,</span> <span class="pre">merge_commit,</span> <span class="pre">version)</span> <span class="pre">-&gt;</span> <span class="pre">True</span> <span class="pre">|</span> <span class="pre">False</span> <span class="pre">|</span> <span class="pre">None</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> when nothing in the repository can say.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -263,19 +289,34 @@ that <em>explains</em> <code class="docutils literal notranslate"><span class="p
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.describe" title="mergeset.depends.describe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">describe</span></code></a>(report)</p></td>
 <td><p>The report in a few lines, for a person or a model.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.gh_state" title="mergeset.depends.gh_state"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_state</span></code></a>(ref)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.gh_commit_time" title="mergeset.depends.gh_commit_time"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_commit_time</span></code></a>(repo, sha)</p></td>
+<td><p>When the commit was committed, from the GitHub API.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.gh_read_file" title="mergeset.depends.gh_read_file"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_read_file</span></code></a>(repo, path)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">path</span></code> at the default branch of <code class="docutils literal notranslate"><span class="pre">repo</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when there is none.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.gh_release_contains" title="mergeset.depends.gh_release_contains"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_release_contains</span></code></a>(ref, merge_commit, version)</p></td>
+<td><p>Whether release <code class="docutils literal notranslate"><span class="pre">version</span></code> contains the merge, from the repository's own marks of that release, strongest first.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.gh_state" title="mergeset.depends.gh_state"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_state</span></code></a>(ref)</p></td>
 <td><p>The default <code class="docutils literal notranslate"><span class="pre">state_of</span></code>: the pull request and its repository's default branch, in one GraphQL call.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.landing_order" title="mergeset.depends.landing_order"><code class="xref py py-obj docutils literal notranslate"><span class="pre">landing_order</span></code></a>(needs)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.landing_order" title="mergeset.depends.landing_order"><code class="xref py py-obj docutils literal notranslate"><span class="pre">landing_order</span></code></a>(needs)</p></td>
 <td><p>Every change in <code class="docutils literal notranslate"><span class="pre">needs</span></code> (and every change they need), each after what it needs.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.parse_ref" title="mergeset.depends.parse_ref"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_ref</span></code></a>(text, *[, repo])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.parse_ref" title="mergeset.depends.parse_ref"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_ref</span></code></a>(text, *[, repo])</p></td>
 <td><p>One reference: a PR url, <code class="docutils literal notranslate"><span class="pre">owner/name#N</span></code>, or <code class="docutils literal notranslate"><span class="pre">#N</span></code> in <code class="docutils literal notranslate"><span class="pre">repo</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.tag_release" title="mergeset.depends.tag_release"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tag_release</span></code></a>(ref, merge_commit)</p></td>
-<td><p>The default <code class="docutils literal notranslate"><span class="pre">released</span></code>: the newest tag (by commit date) contains the merge.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.pypi_registry" title="mergeset.depends.pypi_registry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pypi_registry</span></code></a>(name, *[, timeout])</p></td>
+<td><p>PyPI's record of <code class="docutils literal notranslate"><span class="pre">name</span></code>: released versions with upload times (yanked files and pre-releases left out, which a plain <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span></code> would not take) and the project's home links.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.wait_until_ready" title="mergeset.depends.wait_until_ready"><code class="xref py py-obj docutils literal notranslate"><span class="pre">wait_until_ready</span></code></a>(ask, *, timeout[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.registry_release" title="mergeset.depends.registry_release"><code class="xref py py-obj docutils literal notranslate"><span class="pre">registry_release</span></code></a>(ref, merge_commit, *[, ...])</p></td>
+<td><p>The default <code class="docutils literal notranslate"><span class="pre">released</span></code>: the registry's first release that holds the merge.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.tag_release" title="mergeset.depends.tag_release"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tag_release</span></code></a>(ref, merge_commit)</p></td>
+<td><p>The newest tag (by commit date) contains the merge: the fallback of <a class="reference internal" href="#mergeset.depends.registry_release" title="mergeset.depends.registry_release"><code class="xref py py-func docutils literal notranslate"><span class="pre">registry_release()</span></code></a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.wait_until_ready" title="mergeset.depends.wait_until_ready"><code class="xref py py-obj docutils literal notranslate"><span class="pre">wait_until_ready</span></code></a>(ask, *, timeout[, ...])</p></td>
 <td><p>Ask again every <code class="docutils literal notranslate"><span class="pre">interval</span></code> seconds until ready, blocked, or <code class="docutils literal notranslate"><span class="pre">timeout</span></code>.</p></td>
 </tr>
 </tbody>
@@ -293,6 +334,9 @@ that <em>explains</em> <code class="docutils literal notranslate"><span class="p
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.DependsReport" title="mergeset.depends.DependsReport"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DependsReport</span></code></a>(change[, dependencies, errors])</p></td>
 <td><p>Every declared dependency of one change, and whether it may land now.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.Registry" title="mergeset.depends.Registry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Registry</span></code></a>([uploads, homes])</p></td>
+<td><p>What a package index says of one package.</p></td>
 </tr>
 </tbody>
 </table>
@@ -319,6 +363,31 @@ case, as the forge does.</p>
 </div>
 <dl class="field-list simple">
 </dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.depends.CommitTime">
+<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">CommitTime</span></span><a class="headerlink" href="#mergeset.depends.CommitTime" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(repo,</span> <span class="pre">sha)</span> <span class="pre">-&gt;</span> <span class="pre">datetime</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>When a commit was made</p>
+</dd>
+</dl>
+<p>alias of <code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <code class="xref py py-class docutils literal notranslate"><span class="pre">datetime</span></code>]</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.depends.Contains">
+<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">Contains</span></span><a class="headerlink" href="#mergeset.depends.Contains" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(ref,</span> <span class="pre">merge_commit,</span> <span class="pre">version)</span> <span class="pre">-&gt;</span>
+<span class="pre">True</span> <span class="pre">|</span> <span class="pre">False</span> <span class="pre">|</span> <span class="pre">None</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> when nothing in the repository can say.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Whether the release <code class="docutils literal notranslate"><span class="pre">version</span></code> contains the merge</p>
+</dd>
+</dl>
+<p>alias of <code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code>[[<a class="reference internal" href="#mergeset.depends.ChangeRef" title="mergeset.depends.ChangeRef"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChangeRef</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a> | <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></a>]</p>
 </dd></dl>
 
 <dl class="py class">
@@ -375,10 +444,53 @@ release must contain it. Absent, the <code class="docutils literal notranslate">
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="mergeset.depends.ReadFile">
+<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">ReadFile</span></span><a class="headerlink" href="#mergeset.depends.ReadFile" title="Link to this definition">#</a></dt>
+<dd><p>The text of a file at a repository’s default branch, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it has none:
+<code class="docutils literal notranslate"><span class="pre">(repo,</span> <span class="pre">path)</span> <span class="pre">-&gt;</span> <span class="pre">str</span> <span class="pre">|</span> <span class="pre">None</span></code>.</p>
+<p>alias of <code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></a>]</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="mergeset.depends.Registry">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">Registry</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">uploads</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">homes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/depends.html#Registry"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.depends.Registry" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>What a package index says of one package.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.depends.Registry.homes">
+<span class="sig-name descname"><span class="pre">homes</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><span class="pre">Tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">()</span></span><a class="headerlink" href="#mergeset.depends.Registry.homes" title="Link to this definition">#</a></dt>
+<dd><p>its own,
+from the project URLs, or empty when it names none.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The repository addresses the package names as its home (lower case)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.depends.Registry.uploads">
+<span class="sig-name descname"><span class="pre">uploads</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><span class="pre">Tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><span class="pre">Tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" title="(in Python v3.15)"><span class="pre">datetime</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">()</span></span><a class="headerlink" href="#mergeset.depends.Registry.uploads" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">[(version,</span> <span class="pre">uploaded_at)]</span></code> for released (not yanked, not pre-release) versions.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.depends.RegistryOf">
+<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">RegistryOf</span></span><a class="headerlink" href="#mergeset.depends.RegistryOf" title="Link to this definition">#</a></dt>
+<dd><p>What PyPI says of a package, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it has no such package:
+<code class="docutils literal notranslate"><span class="pre">name</span> <span class="pre">-&gt;</span> <span class="pre">Registry</span></code>.</p>
+<p>alias of <code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <a class="reference internal" href="#mergeset.depends.Registry" title="mergeset.depends.Registry"><code class="xref py py-class docutils literal notranslate"><span class="pre">Registry</span></code></a> | <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></a>]</p>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="mergeset.depends.Released">
 <span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">Released</span></span><a class="headerlink" href="#mergeset.depends.Released" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">(ref,</span> <span class="pre">merge_commit)</span> <span class="pre">-&gt;</span> <span class="pre">str</span> <span class="pre">|</span> <span class="pre">bool</span> <span class="pre">|</span> <span class="pre">None</span></code>.
-A release name (a tag) or <code class="docutils literal notranslate"><span class="pre">True</span></code>: released. <code class="docutils literal notranslate"><span class="pre">False</span></code> or <code class="docutils literal notranslate"><span class="pre">''</span></code>: the repository
+A release name (a tag or a version) or <code class="docutils literal notranslate"><span class="pre">True</span></code>: released. <code class="docutils literal notranslate"><span class="pre">False</span></code> or <code class="docutils literal notranslate"><span class="pre">''</span></code>: the repository
 makes releases and none contains it yet. <code class="docutils literal notranslate"><span class="pre">None</span></code>: the repository makes no
 releases, so landing is all a consumer can wait for.</p>
 <dl class="field-list simple">
@@ -422,7 +534,7 @@ no longer tags its releases (it publishes without a tag), so a tag cannot tell.<
 
 <dl class="py function">
 <dt class="sig sig-object py" id="mergeset.depends.check">
-<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">refs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">change</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_state&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">released</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">tag_release&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">8</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/depends.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.depends.check" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">refs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">change</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_state&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">released</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">registry_release&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">8</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/depends.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.depends.check" title="Link to this definition">#</a></dt>
 <dd><p>Whether a change that declares <code class="docutils literal notranslate"><span class="pre">refs</span></code> may land now. The dependencies are read
 in parallel (<code class="docutils literal notranslate"><span class="pre">workers</span></code> at a time), and reported in the order given.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">states</span> <span class="o">=</span> <span class="p">{</span><span class="mi">1</span><span class="p">:</span> <span class="s1">'MERGED'</span><span class="p">,</span> <span class="mi">2</span><span class="p">:</span> <span class="s1">'OPEN'</span><span class="p">}</span>
@@ -442,7 +554,7 @@ in parallel (<code class="docutils literal notranslate"><span class="pre">worker
 
 <dl class="py function">
 <dt class="sig sig-object py" id="mergeset.depends.check_change">
-<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">check_change</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">body</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_state&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">released</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">tag_release&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/depends.html#check_change"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.depends.check_change" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">check_change</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">body</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_state&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">released</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">registry_release&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/depends.html#check_change"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.depends.check_change" title="Link to this definition">#</a></dt>
 <dd><p>Read change <code class="docutils literal notranslate"><span class="pre">ref</span></code>’s description (or take <code class="docutils literal notranslate"><span class="pre">body</span></code>) and check what it declares:
 the one entry point a lander asks.</p>
 <p>Reading the change itself raises (<code class="docutils literal notranslate"><span class="pre">CapabilityError</span></code>): its caller decides what an
@@ -502,7 +614,7 @@ branch. Without <code class="docutils literal notranslate"><span class="pre">rep
 
 <dl class="py function">
 <dt class="sig sig-object py" id="mergeset.depends.dependency_state">
-<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">dependency_state</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_state&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">released</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">tag_release&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/depends.html#dependency_state"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.depends.dependency_state" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">dependency_state</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_state&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">released</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">registry_release&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/depends.html#dependency_state"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.depends.dependency_state" title="Link to this definition">#</a></dt>
 <dd><p>Where one dependency stands. Never raises for a dependency it cannot read:
 that is <code class="xref py py-data docutils literal notranslate"><span class="pre">UNKNOWN</span></code>, which is not ready.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">merged</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">ref</span><span class="p">:</span> <span class="p">{</span><span class="s1">'state'</span><span class="p">:</span> <span class="s1">'MERGED'</span><span class="p">,</span> <span class="s1">'merge_commit'</span><span class="p">:</span> <span class="s1">'abc'</span><span class="p">,</span> <span class="s1">'title'</span><span class="p">:</span> <span class="s1">'t'</span><span class="p">}</span>
@@ -532,6 +644,48 @@ that is <code class="xref py py-data docutils literal notranslate"><span class="
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.depends.gh_commit_time">
+<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">gh_commit_time</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sha</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/depends.html#gh_commit_time"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.depends.gh_commit_time" title="Link to this definition">#</a></dt>
+<dd><p>When the commit was committed, from the GitHub API.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">datetime</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.depends.gh_read_file">
+<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">gh_read_file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/depends.html#gh_read_file"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.depends.gh_read_file" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">path</span></code> at the default branch of <code class="docutils literal notranslate"><span class="pre">repo</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when there is none.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.depends.gh_release_contains">
+<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">gh_release_contains</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">merge_commit</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/depends.html#gh_release_contains"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.depends.gh_release_contains" title="Link to this definition">#</a></dt>
+<dd><p>Whether release <code class="docutils literal notranslate"><span class="pre">version</span></code> contains the merge, from the repository’s own marks of
+that release, strongest first.</p>
+<ol class="arabic simple">
+<li><p>A tag named <code class="docutils literal notranslate"><span class="pre">X</span></code> or <code class="docutils literal notranslate"><span class="pre">vX</span></code>: it names the commit that was built (a bump commit that
+was replayed onto a branch that moved during the run sits above the merge without
+containing it, so the commit alone cannot be trusted).</p></li>
+<li><p>Failing a tag, the oldest of the latest commits touching <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> whose
+subject is a bump to <code class="docutils literal notranslate"><span class="pre">X</span></code> (<code class="docutils literal notranslate"><span class="pre">Updated</span> <span class="pre">version</span> <span class="pre">to</span> <span class="pre">X</span></code>, <code class="docutils literal notranslate"><span class="pre">Bump</span> <span class="pre">version</span> <span class="pre">to</span> <span class="pre">X</span></code>).</p></li>
+</ol>
+<p><code class="docutils literal notranslate"><span class="pre">None</span></code> when neither exists: the repository cannot say.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -592,9 +746,51 @@ any order; it raises a <code class="docutils literal notranslate"><span class="p
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="mergeset.depends.pypi_registry">
+<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">pypi_registry</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/depends.html#pypi_registry"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.depends.pypi_registry" title="Link to this definition">#</a></dt>
+<dd><p>PyPI’s record of <code class="docutils literal notranslate"><span class="pre">name</span></code>: released versions with upload times (yanked files and
+pre-releases left out, which a plain <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span></code> would not take) and the project’s
+home links. <code class="docutils literal notranslate"><span class="pre">None</span></code> when PyPI has no such package; <code class="docutils literal notranslate"><span class="pre">CapabilityError</span></code> when it
+cannot be read or answers in a shape this does not know.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference internal" href="#mergeset.depends.Registry" title="mergeset.depends.Registry"><code class="xref py py-class docutils literal notranslate"><span class="pre">Registry</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.depends.registry_release">
+<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">registry_release</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">merge_commit</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">read_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_read_file&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">commit_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_commit_time&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">registry_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">pypi_registry&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">contains</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_release_contains&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fallback</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/depends.html#registry_release"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.depends.registry_release" title="Link to this definition">#</a></dt>
+<dd><p>The default <code class="docutils literal notranslate"><span class="pre">released</span></code>: the registry’s first release that holds the merge.</p>
+<p>For a repository that publishes a Python package (a <code class="docutils literal notranslate"><span class="pre">[project].name</span></code> in its default
+branch’s <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, that PyPI knows and whose project links point back to the
+repository), the candidates are the released versions (no pre-releases, no yanked
+files) uploaded at or after the merge commit’s time. Time only picks candidates: a
+release built before the merge can be uploaded after it (queued publish runs, a hotfix
+from another branch), so each one is confirmed by <code class="docutils literal notranslate"><span class="pre">contains</span></code> where the repository
+says which commit made it (its bump commit, or a tag). Where it cannot say, the upload
+time decides. The first confirmed version’s name is returned; <code class="docutils literal notranslate"><span class="pre">False</span></code> when none was
+published since.</p>
+<p><code class="docutils literal notranslate"><span class="pre">fallback</span></code> (default <a class="reference internal" href="#mergeset.depends.tag_release" title="mergeset.depends.tag_release"><code class="xref py py-func docutils literal notranslate"><span class="pre">tag_release()</span></code></a>) decides for a repository that is not a
+published Python package: no <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> or <code class="docutils literal notranslate"><span class="pre">[project]</span></code> name, a name PyPI does
+not know or one that belongs to another project, or a package whose last upload is
+more than <a class="reference internal" href="#mergeset.depends.STALE_TAG_DAYS" title="mergeset.depends.STALE_TAG_DAYS"><code class="xref py py-data docutils literal notranslate"><span class="pre">STALE_TAG_DAYS</span></code></a> older than the merge (it no longer publishes there).
+A registry that cannot be read raises <code class="docutils literal notranslate"><span class="pre">CapabilityError</span></code> (the dependency is then
+unknown, never ready).</p>
+<p>Only the root package is asked: a change to a subpackage or an npm component of the same
+repository is not told apart; write <code class="docutils literal notranslate"><span class="pre">(landed)</span></code> or <code class="docutils literal notranslate"><span class="pre">(released)</span></code> where that matters.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Union" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Union</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a>, <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="mergeset.depends.tag_release">
 <span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">tag_release</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">merge_commit</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/depends.html#tag_release"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.depends.tag_release" title="Link to this definition">#</a></dt>
-<dd><p>The default <code class="docutils literal notranslate"><span class="pre">released</span></code>: the newest tag (by commit date) contains the merge.</p>
+<dd><p>The newest tag (by commit date) contains the merge: the fallback of <a class="reference internal" href="#mergeset.depends.registry_release" title="mergeset.depends.registry_release"><code class="xref py py-func docutils literal notranslate"><span class="pre">registry_release()</span></code></a>.</p>
 <p>A repository with no tags makes no releases (<code class="docutils literal notranslate"><span class="pre">None</span></code>). Otherwise its newest tag
 either contains the merge commit (its name is returned) or does not (<code class="docutils literal notranslate"><span class="pre">False</span></code>):
 a release made after the merge contains it, one made before does not.</p>
@@ -674,7 +870,7 @@ was closed. The last report is returned either way; read its <code class="docuti
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=29ed05f3"></script>
+      <script src="../_static/documentation_options.js?v=8d9581ea"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
