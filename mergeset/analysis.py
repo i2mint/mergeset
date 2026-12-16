@@ -79,11 +79,15 @@ from mergeset.oracle_delta import (
     rewritten_paths,
     run_overlaid,
 )
+from mergeset.history import FailFirst, FailureHistory
+from mergeset.probe import Probing
 from mergeset.solve import (
+    SHRINKS,
     SearchState,
     combine_components,
     find_maximal_good_sets,
     independent_components,
+    ordered,
     quickxplain,
 )
 from mergeset.stacks import close_down
@@ -95,7 +99,11 @@ from mergeset.validation import (
     narrowed_validation,
     pytest_validation,
     recorded_fingerprint,
+    rerun_validation,
 )
+
+#: ``analyze(risk=HISTORY)``: each change's failure prior from the log's history.
+HISTORY = "history"
 from mergeset.stacks import (
     close_up,
     cone_weights,
@@ -168,6 +176,8 @@ class Analysis:
     #: failing tests (``analyze(narrow_to_failing=True)``, i2mint/mergeset#72).
     #: Kept apart from ``log``: a narrowed PASS is no answer to the full check.
     narrowed_log: Optional[EvaluationLog] = None
+    #: What the fail-first probe did (``analyze(fail_first=...)``), when it was on.
+    probing: Optional[Probing] = None
     searches: List[SearchState] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
     #: Why the base itself failed validation, when it did and the run was asked
@@ -374,9 +384,11 @@ def analyze(
     check_base: bool = True,
     base_failure: str = "raise",
     narrow_to_failing: bool = False,
-    shrink: Callable[..., ChangeSet] = quickxplain,
-    risk: Optional[Callable[[Change], float]] = None,
+    shrink: Union[str, Callable[..., ChangeSet]] = quickxplain,
+    risk: Union[None, str, Callable[[Change], float]] = None,
     risk_threshold: float = DFLT_RISK_THRESHOLD,
+    fail_first: Union[None, bool, FailFirst] = None,
+    history: Optional[FailureHistory] = None,
     confirm_conflicts: bool = True,
     max_evaluations: Optional[int] = None,
     max_seconds: Optional[float] = None,
@@ -475,10 +487,14 @@ def analyze(
             When split, ``max_evaluations`` and ``max_seconds`` are shared by
             the batches and the final check.
         shrink: ``(evaluate, candidates) -> a minimal conflict``: how a
-            failing set is narrowed. Default
-            :func:`~mergeset.solve.quickxplain`; pass another (such as
-            :func:`~mergeset.solve.shrink_linear`) to compare what each costs
-            (i2mint/mergeset#74). With tiers, it is the screen's.
+            failing set is narrowed, or the name of one in
+            :data:`mergeset.solve.SHRINKS`. Default
+            :func:`~mergeset.solve.quickxplain`; ``'halve'``
+            (:func:`~mergeset.solve.halve_first`) bisects the failing set as a
+            merge queue does, and leaves QuickXplain only the failures that need
+            both halves (i2mint/mergeset#74). With a ``risk``, any shrink splits
+            the riskiest changes into the first half
+            (:func:`~mergeset.solve.ordered`). With tiers, it is the screen's.
         risk: ``change -> probability that it breaks the integration`` (not
             ``weight``, which is the cost of dropping it). Changes at or above
             ``risk_threshold`` are run alone before the search, riskiest first,
@@ -486,7 +502,21 @@ def analyze(
             culprit search (i2mint/mergeset#75). Pays when risks differ a lot.
             One that fails alone is excluded, even if it would pass beside a
             change it needs: leave such changes out of ``risk``, or stack them.
+            ``'history'``: the failure prior the log's history gives each
+            change (:meth:`mergeset.history.FailureHistory.change_risk`).
             Default: no change is singled out.
+        fail_first: Before each set's full validation, run the tests and files
+            the failure history predicts for it, through the validator's
+            ``rerun`` (:mod:`mergeset.probe`): a set that fails them fails in
+            the time of those tests, not of the whole validation; a set that
+            passes them is validated in full. ``True`` for the defaults, or a
+            :class:`~mergeset.history.FailFirst` to tune them. Needs a
+            validator that can rerun some of its checks (pytest, a command with
+            a ``narrow`` template, a staged validator with a ``narrow`` stage);
+            otherwise a note says so and nothing changes.
+        history: The :class:`~mergeset.history.FailureHistory` that
+            ``fail_first`` and ``risk='history'`` read. Default: every row of
+            the log, whatever base, heads or validator it was about.
         use_ci_status: Treat a change whose own CI is red as a size-1 conflict.
         trust_green_ci: Also take a change's green CI as a PASS of that change
             alone, so the search never pays to run it
@@ -522,6 +552,16 @@ def analyze(
         An :class:`Analysis`.
     """
     check_batch_size(batch_size, failure_rate=failure_rate)
+    if isinstance(shrink, str):
+        if shrink not in SHRINKS:
+            raise ValueError(
+                f"shrink is one of {', '.join(SHRINKS)} or a callable, not {shrink!r}."
+            )
+        shrink = SHRINKS[shrink]
+    if isinstance(risk, str) and risk != HISTORY:
+        raise ValueError(f"risk is a callable or {HISTORY!r}, not {risk!r}.")
+    if fail_first is True:
+        fail_first = FailFirst()
     check_git_capability()
     changes = list(changes)
     emit = on_event or (lambda name, payload: None)
@@ -731,7 +771,55 @@ def analyze(
         ran.add(frozenset(subset))
         return oracle(subset)
 
-    evaluate = log.caching(recording_oracle)
+    if history is None and (fail_first or risk == HISTORY):
+        history = FailureHistory.from_rows(
+            log.rows, settings=fail_first or FailFirst()
+        )
+    if risk == HISTORY:
+        risk = history.risk(heads=head_shas)
+    if risk is not None:
+        # The order a failing set is split in: riskiest first, so the likely
+        # culprits share a half (the order seam of #81, the priors of #75).
+        risk_of = {c.id: risk(c) for c in changes}
+        shrink = ordered(shrink, key=lambda cid: (-(risk_of.get(cid) or 0.0), cid))
+
+    full_run = recording_oracle
+    if fail_first:
+        probing = Probing(
+            recording_oracle,
+            validate=validate,
+            history=history,
+            oracle_for=lambda check: git_oracle(
+                repo,
+                base_sha,
+                analysis.pinned_changes,
+                validate=check,
+                resolver=resolver,
+                depends_on=analysis.merged_through,
+                reuse_worktree=reuse_worktree,
+                worktree_root=worktree_root,
+                on_event=on_event,
+            ),
+            files_of=lambda subset: {
+                f for cid in subset for f in analysis.files_by_change.get(cid, ())
+            },
+            heads=head_shas,
+            on_event=emit,
+        )
+        analysis.probing = probing
+        if rerun_validation(validate, files=["probe"], tests=["probe"]) is None:
+            analysis.notes.append(
+                "fail_first: the validator cannot run some of its checks alone (no "
+                "`rerun`: give a command a narrow template, or a stage one), so "
+                "every set was validated in full."
+            )
+
+        def full_run(subset):
+            # A set the probe failed was run for real: a confirmation reruns it.
+            ran.add(frozenset(subset))
+            return probing(subset)
+
+    evaluate = log.caching(full_run)
 
     forge_passed: FrozenSet[ChangeId] = frozenset()
     if trust_green_ci is not False:
@@ -754,8 +842,10 @@ def analyze(
 
     # A real run, never answered from the log, whose row replaces the one it
     # contradicts (the log reads the most recent exact row): the one confirm rule.
+    # With fail-first, a confirmation is a real run of the probe: a failure that
+    # reproduces is no flake, and costs the probe's time, not the full check's.
     confirm = (
-        confirming_run([(log, recording_oracle)], {"screen": ran})
+        confirming_run([(log, full_run)], {"screen": ran})
         if confirm_conflicts
         else None
     )
@@ -1031,6 +1121,8 @@ def analyze(
         and not split
         and not (forge_passed and analysis.aborted),
     )
+    if analysis.probing is not None:
+        analysis.notes.extend(analysis.probing.notes())
     if analysis.narrowed_evaluations:
         analysis.notes.append(
             f"Narrowing: {analysis.narrowed_evaluations} runs this run checked only "

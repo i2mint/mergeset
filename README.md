@@ -250,6 +250,29 @@ python -m mergeset prs OWNER/REPO --repo . \
 
 With `--validate-command`, give one template. In the library: `analyze(..., narrow_to_failing=True)`, with the template on `ValidationStage(..., narrow=...)` or `command_validation(..., narrow=...)`; `narrowed_validation` builds the narrowed check from a failed outcome. Not yet combined with `--tier` or `--merge-only`, and `--validate-narrow` without `--narrow-to-failing` is refused; with `--resolver` narrowing is off. Follow-ups: [#81](https://github.com/i2mint/mergeset/issues/81).
 
+## Fail first: run the likeliest failures before the full check
+
+A full validation can spend most of an hour on builds before it reaches the test that fails. `--fail-first` reads the evaluation log as a failure history and, before each set's full validation, runs only the tests most likely to fail for that set (a *probe*, through the same `{tests}`/`{files}` template narrowing uses). The prediction weighs:
+
+- **per test and file**: what failed before, recent failures more (a half-life of 14 days);
+- **per change**: failures that held one of the changes being judged, less when they were about an older head of it;
+- **per changed file**: the test files the changes add or edit, and failing tests named like a changed source file;
+- **per stage**: a cheap stage (median under 5 minutes) that failed before runs whole.
+
+A set that fails the probe fails there, in the time of those tests, once the probe has been run on the base and passed (a probe the base fails too, say a test that needs a build the probe skipped, is set aside). A set that passes the probe gets the full check, as before. Conflicts are still confirmed by a second real run before they are recorded.
+
+```bash
+python -m mergeset prs OWNER/REPO --repo . \
+    --validate-stage 'setup:npm ci' 'gate:npm run gate' \
+    --validate-fingerprint 'setup:package-lock.json' \
+    --validate-narrow 'gate:npx vitest run {files}' \
+    --fail-first --risk-from-history --no-decompose
+```
+
+`--risk-from-history` gives each change the failure prior its history says (blame shared over the members of each failing set, against the base rate): risky changes run alone first, and every failing set is split with the riskiest changes in its first half. On random worlds that cuts runs by about a third when the priors are informative. `--shrink halve` names merge-queue bisection; inside mergeset's search it costs the same runs as the default QuickXplain (which is recursive halving too), so it is there to compare, not to switch to. `--no-decompose` validates the whole set first instead of each file-overlap component: with a slow whole-repository check and fail-first on, a failing whole set costs minutes, so the whole set first is the cheap bet.
+
+In the library: `analyze(..., fail_first=True, risk="history")`; `FailureHistory.from_rows(log.rows)` is the history, `FailFirst(...)` tunes it, and a validator's `rerun(tests=, files=, stages=)` (`rerun_validation`) runs only some of its checks.
+
 ## Measuring the log: `show-log --stats`
 
 Whether to batch changes, and how many at a time, depends on how often integration fails, whether failures are single changes or interactions, how much sooner failing runs end, and how flaky the tests are. The log already holds all four:

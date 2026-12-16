@@ -21,6 +21,7 @@ from mergeset.analysis import analyze as _analyze
 from mergeset.base import NO_RESOLVER, CapabilityError, MergesetError, Verdict
 from mergeset.gitops import create_integration_branch, git
 from mergeset.oracle import claude_code_resolver
+from mergeset.solve import SHRINKS
 from mergeset.log import EvaluationLog, rewriters_recorded
 from mergeset.report import (
     REPORT_FORMATS,
@@ -468,6 +469,9 @@ def branches(
     quiet: bool = False,
     max_batch: Optional[str] = None,
     failure_rate: Optional[float] = None,
+    fail_first: bool = False,
+    shrink: str = "quickxplain",
+    risk_from_history: bool = False,
     no_oracle_delta: bool = False,
 ) -> str:
     """Find maximal mergeable sets among the given branches.
@@ -570,6 +574,16 @@ def branches(
             rate. Default: no split.
         failure_rate: With --max-batch auto, how often one change breaks the
             integration (0 to 1). Default: what the evaluation log measured.
+        fail_first: Before each set's full validation, run the tests the
+            failure history predicts for it (per change, file and test), and fail
+            the set there when they fail. Needs a rerun-able validator: pytest,
+            --validate-command with --validate-narrow, or a stage with a narrow
+            template.
+        shrink: How a failing set is searched for its culprit: quickxplain
+            (default), halve (bisect it, as a merge queue does), or linear.
+        risk_from_history: Give each change the failure prior its history in
+            the evaluation log says: risky ones run alone first, and a failing set
+            is split with them in its first half.
         no_oracle_delta: Judge every set with one test suite: do not treat the
             tests a change adds, edits or removes as part of it, so no base
             version of rewritten tests is run beside it.
@@ -610,6 +624,9 @@ def branches(
         quiet=quiet,
         max_batch=max_batch,
         failure_rate=failure_rate,
+        fail_first=fail_first,
+        shrink=shrink,
+        risk_from_history=risk_from_history,
         no_oracle_delta=no_oracle_delta,
         title=f"mergeset — branches on {base}",
     )
@@ -657,6 +674,9 @@ def prs(
     green_check: list = None,
     max_batch: Optional[str] = None,
     failure_rate: Optional[float] = None,
+    fail_first: bool = False,
+    shrink: str = "quickxplain",
+    risk_from_history: bool = False,
     no_oracle_delta: bool = False,
 ) -> str:
     """Find maximal mergeable sets among a repository's open pull requests.
@@ -718,6 +738,16 @@ def prs(
             rate. Default: no split.
         failure_rate: With --max-batch auto, how often one change breaks the
             integration (0 to 1). Default: what the evaluation log measured.
+        fail_first: Before each set's full validation, run the tests the
+            failure history predicts for it (per change, file and test), and fail
+            the set there when they fail. Needs a rerun-able validator: pytest,
+            --validate-command with --validate-narrow, or a stage with a narrow
+            template.
+        shrink: How a failing set is searched for its culprit: quickxplain
+            (default), halve (bisect it, as a merge queue does), or linear.
+        risk_from_history: Give each change the failure prior its history in
+            the evaluation log says: risky ones run alone first, and a failing set
+            is split with them in its first half.
         no_oracle_delta: Judge every set with one test suite: do not treat the
             tests a change adds, edits or removes as part of it, so no base
             version of rewritten tests is run beside it.
@@ -775,6 +805,9 @@ def prs(
         quiet=quiet,
         max_batch=max_batch,
         failure_rate=failure_rate,
+        fail_first=fail_first,
+        shrink=shrink,
+        risk_from_history=risk_from_history,
         no_oracle_delta=no_oracle_delta,
         trust_green_ci=tuple(green_check) if green_check else trust_green_ci,
         title=f"mergeset — {repo_spec} PRs",
@@ -830,22 +863,34 @@ def _run(
     trust_green_ci=False,
     max_batch=None,
     failure_rate=None,
+    fail_first=False,
+    shrink="quickxplain",
+    risk_from_history=False,
     no_oracle_delta=False,
 ) -> str:
     if resolver not in ("none", "claude"):
         return f"Unknown resolver {resolver!r}; expected 'none' or 'claude'."
     given = locals()
     try:
-        if validate_narrow and not narrow_to_failing:
+        if validate_narrow and not (narrow_to_failing or fail_first):
             raise ValueError(
-                "--validate-narrow says how to rerun only the failing tests, but "
-                "nothing narrows without --narrow-to-failing. Add it, or drop "
-                "--validate-narrow."
+                "--validate-narrow says how to rerun only some tests, but nothing "
+                "uses it without --narrow-to-failing or --fail-first. Add one, or "
+                "drop --validate-narrow."
             )
         if narrow_to_failing and tier:
             raise ValueError(
                 "--narrow-to-failing is not supported with --tier yet: the deeper "
                 "tiers, where narrowing pays most, would not narrow. Drop one."
+            )
+        if (fail_first or risk_from_history) and tier:
+            raise ValueError(
+                "--fail-first and --risk-from-history are not supported with --tier "
+                "yet. Drop one."
+            )
+        if shrink not in SHRINKS:
+            raise ValueError(
+                f"--shrink is one of {', '.join(SHRINKS)}, not {shrink!r}."
             )
         if narrow_to_failing and merge_only:
             raise ValueError(
@@ -985,6 +1030,7 @@ def _run(
             decompose=not no_decompose,
             batch_size=_batch_size(max_batch),
             failure_rate=failure_rate,
+            shrink=shrink,
             **({"oracle_classifier": None} if no_oracle_delta else {}),
             max_evaluations=max_evaluations,
             max_seconds=max_seconds,
@@ -1010,7 +1056,13 @@ def _run(
             analysis.notes.extend(tiered.cost_lines())
         else:
             analysis = _analyze(
-                repo, changes, validate=validate, log_path=log_path, **common
+                repo,
+                changes,
+                validate=validate,
+                log_path=log_path,
+                fail_first=fail_first or None,
+                risk="history" if risk_from_history else None,
+                **common,
             )
     except ValueError as e:
         return f"mergeset could not read that option:\n\n{e}"

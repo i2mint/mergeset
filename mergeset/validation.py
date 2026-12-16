@@ -75,6 +75,13 @@ _JS_FAIL_LINE = re.compile(
 #: The attribute a validator carries when it can narrow itself (#72).
 NARROW_ATTR = "narrow"
 
+#: The attribute a validator carries when it can run only some of its checks:
+#: ``rerun(tests=..., files=..., stages=...) -> validator or None`` (i2mint/mergeset#81).
+#: ``tests`` and ``files`` are sequences, or ``{stage name: sequence}`` (``""``: any
+#: stage); ``stages`` names whole stages of a staged validator to run. The fail-first
+#: probe (``analyze(fail_first=True)``) is built with it.
+RERUN_ATTR = "rerun"
+
 
 #: Files that *identify* an ecosystem, in decreasing order of how much they
 #: prove. A bare ``tests/`` directory proves nothing -- every language has one --
@@ -483,17 +490,81 @@ def check_narrow_template(template: str) -> str:
 
 
 def _bind_narrow(validate: Callable) -> Callable:
-    """Tie ``validate``'s ``narrow`` to ``validate``'s own fingerprint; return ``validate``.
+    """Tie ``validate``'s ``narrow`` and ``rerun`` to its own fingerprint; return ``validate``.
 
     A wrapper that copies ``__dict__`` (``functools.wraps`` does) inherits
     ``narrow``; if it then sets a fingerprint of its own, it checks something
     else, and narrowing to the inner validator's tests would be wrong.
-    :func:`narrowed_validation` refuses in that case.
+    :func:`narrowed_validation` and :func:`rerun_validation` refuse in that case.
     """
-    narrow = getattr(validate, NARROW_ATTR, None)
-    if narrow is not None:
-        narrow.made_for = fingerprint_of(validate)
+    for attr in (NARROW_ATTR, RERUN_ATTR):
+        method = getattr(validate, attr, None)
+        if method is not None:
+            method.made_for = fingerprint_of(validate)
     return validate
+
+
+def _flat(items) -> list:
+    """A ``rerun`` argument as one list, whatever stage it was keyed by.
+
+    >>> _flat({'test': ['a'], '': ['b', 'a']}), _flat(('x',))
+    (['a', 'b'], ['x'])
+    """
+    if isinstance(items, dict) or hasattr(items, "values") and not isinstance(
+        items, (list, tuple)
+    ):
+        return list(dict.fromkeys(i for group in items.values() for i in group))
+    return list(dict.fromkeys(items or ()))
+
+
+def _for_stage(items, stage: str) -> list:
+    """What of a ``rerun`` argument applies to ``stage``.
+
+    A mapping gives its ``stage`` entry plus its ``""`` one; a sequence applies to
+    every stage, but an id prefixed ``"other: "`` only to that other stage.
+
+    >>> _for_stage({'test': ['a'], '': ['b'], 'lint': ['c']}, 'test')
+    ['a', 'b']
+    >>> _for_stage(['build: x', 'y', 'test: z'], 'test')
+    ['y', 'z']
+    """
+    if hasattr(items, "get") and not isinstance(items, (list, tuple)):
+        return list(dict.fromkeys([*items.get(stage, ()), *items.get("", ())]))
+    out = []
+    for item in items or ():
+        head, sep, rest = item.partition(": ")
+        if sep and " " not in head and "/" not in head:
+            if head == stage:
+                out.append(rest)
+            continue
+        out.append(item)
+    return list(dict.fromkeys(out))
+
+
+def rerun_validation(
+    validate: Optional[Callable],
+    *,
+    tests=(),
+    files=(),
+    stages: Sequence[str] = (),
+) -> Optional[Callable[[str], ValidationOutcome]]:
+    """``validate`` running only ``tests``, ``files`` and whole ``stages``; ``None`` if it cannot.
+
+    ``None`` when the validator has no ``rerun``, when its ``rerun`` was inherited by
+    a wrapper that checks something else, or when nothing asked for is something it
+    can run alone. The result is a *screen*: its FAIL means the set fails those
+    checks, its PASS says nothing about the rest.
+
+    >>> rerun_validation(lambda worktree: None, files=['a.test.ts']) is None
+    True
+    """
+    rerun = getattr(validate, RERUN_ATTR, None)
+    if rerun is None:
+        return None
+    made_for = getattr(rerun, "made_for", None)
+    if made_for is not None and made_for != fingerprint_of(validate):
+        return None
+    return rerun(tests=tests, files=files, stages=tuple(stages))
 
 
 def _fill(
@@ -784,7 +855,27 @@ def pytest_validation(
             inputs=inputs,
         )
 
+    def rerun(*, tests=(), files=(), stages=()) -> Optional[Callable]:
+        """Only ``tests`` and the tests in ``files`` (the fail-first probe)."""
+        targets = list(dict.fromkeys([*_flat(tests), *_flat(files)]))
+        if not targets:
+            return None
+
+        def validate_some(worktree: str) -> ValidationOutcome:
+            return _run(["pytest", *args, *targets], worktree, timeout=timeout, env=env)
+
+        return _fingerprinted(
+            validate_some,
+            "pytest-rerun",
+            args=list(args),
+            tests=targets,
+            timeout=timeout,
+            env=env,
+            inputs=inputs,
+        )
+
     setattr(validate, NARROW_ATTR, narrow)
+    setattr(validate, RERUN_ATTR, rerun)
     if select_paths is not None:
         # Which tests run is now decided by a callable, and a callable's name
         # says nothing about what it selects: leave the fingerprint unknown.
@@ -833,7 +924,24 @@ def command_validation(
             validate,
             NARROW_ATTR,
             lambda outcome: _narrowed_command(
-                narrow, outcome, timeout=timeout, env=env, inputs=inputs
+                narrow,
+                tests=list(outcome.failing_tests),
+                files=list(outcome.failing_files),
+                timeout=timeout,
+                env=env,
+                inputs=inputs,
+            ),
+        )
+        setattr(
+            validate,
+            RERUN_ATTR,
+            lambda *, tests=(), files=(), stages=(): _narrowed_command(
+                narrow,
+                tests=_flat(tests),
+                files=_flat(files),
+                timeout=timeout,
+                env=env,
+                inputs=inputs,
             ),
         )
     return _bind_narrow(
@@ -850,15 +958,14 @@ def command_validation(
 
 def _narrowed_command(
     template: str,
-    outcome: ValidationOutcome,
     *,
+    tests: Sequence[str],
+    files: Sequence[str],
     timeout: Optional[float],
     env: Optional[dict],
     inputs: Sequence[str],
 ) -> Optional[Callable[[str], ValidationOutcome]]:
-    command = _fill(
-        template, tests=list(outcome.failing_tests), files=list(outcome.failing_files)
-    )
+    command = _fill(template, tests=list(tests), files=list(files))
     if command is None:
         return None
 
@@ -972,6 +1079,15 @@ def flake_tolerant(
             )
 
         setattr(validate_with_retries, NARROW_ATTR, narrow_with_retries)
+
+    rerun = getattr(validate, RERUN_ATTR, None)
+    if rerun is not None:
+        # A probe that flakes would start a culprit search on a good set.
+        def rerun_with_retries(**which):
+            some = rerun(**which)
+            return None if some is None else flake_tolerant(some, retries=retries)
+
+        setattr(validate_with_retries, RERUN_ATTR, rerun_with_retries)
 
     inner = fingerprint_of(validate)
     if inner is None:
@@ -1187,7 +1303,53 @@ def staged_validation(
             inputs=inputs,
         )
 
+    def rerun(*, tests=(), files=(), stages=()) -> Optional[Callable]:
+        """The setup stages, each narrowable stage narrowed, and the ``stages`` named, in order.
+
+        A stage with a ``fingerprint`` (an install) is kept as it is, so a reused
+        worktree does not reinstall; a stage with a ``narrow`` template runs only the
+        tests and files meant for it; a stage named in ``stages`` runs whole; every
+        other stage is left out. ``None`` when no check would run.
+        """
+        wanted = set(stages)
+        picked: List[ValidationStage] = []
+        checks = 0
+        for stage in stages_:
+            if stage.name in wanted:
+                picked.append(stage)
+                checks += 1
+                continue
+            if stage.narrow:
+                command = _fill(
+                    stage.narrow,
+                    tests=_for_stage(tests, stage.name),
+                    files=_for_stage(files, stage.name),
+                )
+                if command:
+                    picked.append(
+                        dataclasses.replace(stage, command=command, fingerprint=None)
+                    )
+                    checks += 1
+                    continue
+            if stage.fingerprint is not None:
+                picked.append(stage)
+        if not checks:
+            return None
+
+        def validate_some(worktree: str) -> ValidationOutcome:
+            return run_stages(picked, worktree)
+
+        return _fingerprinted(
+            validate_some,
+            "staged-rerun",
+            stages=spec_of(picked),
+            env=env,
+            inputs=inputs,
+        )
+
+    stages_ = list(stages)
     setattr(validate, NARROW_ATTR, narrow)
+    setattr(validate, RERUN_ATTR, rerun)
     return _bind_narrow(
         _fingerprinted(
             validate, "staged", stages=spec_of(stages), env=env, inputs=inputs
