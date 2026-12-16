@@ -10,10 +10,10 @@ test selection) and stop a failing set in minutes:
 - **per test and per file**: every failing row votes for the tests and files it named,
   weighted by recency (a half-life in days), and more strongly when it held one of the
   changes now being judged;
-- **per changed file**: a test file the judged changes add or edit is a candidate even
-  with no history (the tests a change brings are the ones likeliest to disagree with
-  the others), and a failing test whose name matches a changed source file is
-  promoted;
+- **per changed file**: a test file the judged changes edit is a candidate even with
+  no history (the tests a change brings are the ones likeliest to disagree with the
+  others; one it adds is not on the base, so the probe leaves it out), and a failing
+  test whose name matches a changed source file is promoted;
 - **per stage**: how often each stage of a staged validator failed, and its median
   duration, so a cheap check that has failed before can run in the probe whole;
 - **per change**: a failure prior for each change (:meth:`FailureHistory.change_risk`),

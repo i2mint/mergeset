@@ -1304,48 +1304,71 @@ def staged_validation(
         )
 
     def rerun(*, tests=(), files=(), stages=()) -> Optional[Callable]:
-        """The setup stages, each narrowable stage narrowed, and the ``stages`` named, in order.
+        """The stages a full run would reach, narrowed where it can, up to the last one asked for.
 
-        A stage with a ``fingerprint`` (an install) is kept as it is, so a reused
-        worktree does not reinstall; a stage with a ``narrow`` template runs only the
-        tests and files meant for it; a stage named in ``stages`` runs whole; every
-        other stage is left out. ``None`` when no check would run.
+        A stage with a ``narrow`` template runs only the tests and files meant for it
+        (``{stage: ...}``; ``""`` entries go to it only when it is the one narrowable
+        stage, since a file means nothing to another runner), and is left out when
+        nothing is meant for it. A stage named in ``stages`` runs whole. Every other
+        stage before the last one picked runs as it does in the full check (a build
+        the tests need, an install), so the probe judges the tree the full check
+        would; stages after it are left out. ``None`` when no check would run. The
+        result's ``narrowed_stages`` names the stages it narrowed.
         """
         wanted = set(stages)
-        picked: List[ValidationStage] = []
-        checks = 0
+        narrowable = [s.name for s in stages_ if s.narrow]
+        shared = len(narrowable) == 1
+
+        def meant_for(items, stage):
+            if hasattr(items, "get") and not isinstance(items, (list, tuple)):
+                return list(
+                    dict.fromkeys(
+                        [*items.get(stage, ()), *(items.get("", ()) if shared else ())]
+                    )
+                )
+            if shared:
+                return _for_stage(items, stage)
+            prefix = f"{stage}: "
+            return [i[len(prefix) :] for i in items or () if i.startswith(prefix)]
+
+        plan: List[ValidationStage] = []
+        narrowed: List[str] = []
+        last = -1
         for stage in stages_:
             if stage.name in wanted:
-                picked.append(stage)
-                checks += 1
+                plan.append(stage)
+                last = len(plan) - 1
                 continue
             if stage.narrow:
                 command = _fill(
                     stage.narrow,
-                    tests=_for_stage(tests, stage.name),
-                    files=_for_stage(files, stage.name),
+                    tests=meant_for(tests, stage.name),
+                    files=meant_for(files, stage.name),
                 )
                 if command:
-                    picked.append(
+                    plan.append(
                         dataclasses.replace(stage, command=command, fingerprint=None)
                     )
-                    checks += 1
-                    continue
-            if stage.fingerprint is not None:
-                picked.append(stage)
-        if not checks:
+                    narrowed.append(stage.name)
+                    last = len(plan) - 1
+                continue
+            plan.append(stage)
+        if last < 0:
             return None
+        picked = plan[: last + 1]
 
         def validate_some(worktree: str) -> ValidationOutcome:
             return run_stages(picked, worktree)
 
-        return _fingerprinted(
+        some = _fingerprinted(
             validate_some,
             "staged-rerun",
             stages=spec_of(picked),
             env=env,
             inputs=inputs,
         )
+        some.narrowed_stages = tuple(narrowed)
+        return some
 
     stages_ = list(stages)
     setattr(validate, NARROW_ATTR, narrow)

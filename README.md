@@ -256,10 +256,10 @@ A full validation can spend most of an hour on builds before it reaches the test
 
 - **per test and file**: what failed before, recent failures more (a half-life of 14 days);
 - **per change**: failures that held one of the changes being judged, less when they were about an older head of it;
-- **per changed file**: the test files the changes add or edit, and failing tests named like a changed source file;
+- **per changed file**: the test files the changes edit, and failing tests named like a changed source file;
 - **per stage**: a cheap stage (median under 5 minutes) that failed before runs whole.
 
-A set that fails the probe fails there, in the time of those tests, once the probe has been run on the base and passed (a probe the base fails too, say a test that needs a build the probe skipped, is set aside). A set that passes the probe gets the full check, as before. Conflicts are still confirmed by a second real run before they are recorded.
+The probe only steers the search. A set that fails it fails there, in the time of those tests, when the run names one of the predicted tests as failing and the same probe passes on the base; anything else (a runner that found no such test, a failure the base shares) is inconclusive and the full check answers. Only files that exist on the base and that the set does not delete are probed, a staged probe runs every stage the full check runs before the tests (an install, a build), and a test the base fails too is set aside. A set that passes the probe gets the full check. The probes' verdicts go to their own log, never the full check's, and every conflict is confirmed by a real run of the full check before it is recorded: a wrong probe costs runs, never a wrong plan.
 
 ```bash
 python -m mergeset prs OWNER/REPO --repo . \

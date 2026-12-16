@@ -125,17 +125,17 @@ def halve_first(
 
     Bisection as a merge queue does it (generalized binary splitting, Hwang 1972): run
     one half; if it fails, keep halving inside it; if it passes, run the other half
-    and keep halving there. One bad change among ``n`` is found in about
-    ``log2(n)`` to ``2·log2(n)`` runs, where QuickXplain spends about
-    ``2·log2(n) + 1``. When both halves pass, the failure needs members of both (an
-    interaction), and :func:`quickxplain` finds it, as it would have (i2mint/mergeset#74).
+    and keep halving there. When both halves pass, the failure needs members of both
+    (an interaction), and :func:`quickxplain` finds it (i2mint/mergeset#74).
 
     ``key`` orders the candidates before they are split (see :func:`ordered`).
 
-    Measured against :func:`quickxplain` inside the search, with the log answering
-    repeated sets, the two cost the same runs for single culprits (QuickXplain is
-    recursive halving too) and halving costs a little more for interactions; it is
-    kept as the strategy a merge queue names, so the two can be compared on one log.
+    Measured against :func:`quickxplain`: for one culprit the two cost the same runs
+    (a mean of 4.5, 6 and 7.5 at n = 8, 16, 32; QuickXplain is recursive halving
+    too), and inside the search, with the log answering repeated sets, halving costs
+    a few percent more with several culprits or interactions. It is kept as the
+    strategy a merge queue names, so the two can be compared on one log; what pays
+    is the order of the split (:func:`ordered`).
 
     >>> bad = {'c'}
     >>> runs = []

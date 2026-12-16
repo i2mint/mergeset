@@ -9,6 +9,7 @@ Three mechanisms, each tested here:
 - :func:`mergeset.solve.halve_first` bisects a failing set, as a merge queue does.
 """
 
+import os
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -201,7 +202,7 @@ def test_pytest_reruns_tests_and_files():
     assert rerun_validation(pytest_validation()) is None
 
 
-def test_a_staged_rerun_keeps_setup_narrows_tests_and_drops_the_build(tmp_path):
+def test_a_staged_rerun_runs_what_the_full_check_runs_before_the_tests(tmp_path):
     log = tmp_path / "ran.txt"
 
     def step(name):
@@ -217,10 +218,15 @@ def test_a_staged_rerun_keeps_setup_narrows_tests_and_drops_the_build(tmp_path):
             ValidationStage("lint", step("lint"), required=False),
         ]
     )
-    some = rerun_validation(full, files={"test": ["a.test.ts"]}, stages=["lint"])
+    some = rerun_validation(full, files={"test": ["a.test.ts"]})
     assert some(str(tmp_path)).ok
-    assert log.read_text().splitlines() == ["setup ", "test a.test.ts", "lint "]
+    # The build the tests need runs, as in the full check; the lint after them does not.
+    assert log.read_text().splitlines() == ["setup ", "build ", "test a.test.ts"]
+    assert some.narrowed_stages == ("test",)
     assert rerun_validation(full, files={"other": ["a.test.ts"]}) is None
+    log.write_text("")
+    rerun_validation(full, files={"test": ["a.test.ts"]}, stages=["lint"])(str(tmp_path))
+    assert log.read_text().splitlines()[-1] == "lint "
 
 
 def test_retries_carry_over_to_the_rerun():
@@ -278,7 +284,7 @@ def test_the_search_with_halving_finds_every_culprit_and_the_good_rest():
 # --------------------------------------------------------------------------
 
 
-def _probing(full_bad, probe_bad, *, base_fails_probe=False, history=None):
+def _probing(full_bad, probe_bad, *, base_fails_probe=False, history=None, names=True):
     calls = {"full": [], "probe": []}
 
     def full(subset):
@@ -290,7 +296,15 @@ def _probing(full_bad, probe_bad, *, base_fails_probe=False, history=None):
         def evaluate(subset):
             calls["probe"].append(frozenset(subset))
             failed = any(b <= subset for b in probe_bad) or (base_fails_probe and not subset)
-            return Evaluation(frozenset(subset), Verdict.FAIL if failed else Verdict.PASS, stage=Stage.VALIDATE)
+            outcome = ValidationOutcome(
+                not failed, failing_files=["t/c.test.ts"] if failed and names else []
+            )
+            return Evaluation(
+                frozenset(subset),
+                Verdict.FAIL if failed else Verdict.PASS,
+                stage=Stage.VALIDATE,
+                validation=outcome,
+            )
 
         return evaluate
 
@@ -299,6 +313,7 @@ def _probing(full_bad, probe_bad, *, base_fails_probe=False, history=None):
     )
     probing = Probing(
         full,
+        probe_log=EvaluationLog(MemoryLines()),
         validate=command_validation("false", narrow="run {files}"),
         history=history,
         oracle_for=probe_oracle,
@@ -312,10 +327,19 @@ def test_a_set_that_fails_the_probe_fails_without_a_full_run():
     result = probing(frozenset("abc"))
     assert result.verdict is Verdict.FAIL and "fail-first probe" in result.note
     assert calls["full"] == [] and calls["probe"] == [frozenset("abc"), frozenset()]
-    assert probing.caught == 1
+    assert probing.caught == {frozenset("abc")}
     # The base's answer to that probe is kept: the next failing set costs one run.
     probing(frozenset("cd"))
     assert calls["probe"][-1] == frozenset("cd") and len(calls["probe"]) == 3
+    # A superset of a set the probe failed is answered from the probes' log.
+    assert probing(frozenset("abcd")).cached and len(calls["probe"]) == 3
+
+
+def test_a_probe_fail_naming_no_predicted_check_is_inconclusive():
+    """A runner that fails for want of the file ("no test files found") names nothing."""
+    probing, calls = _probing([], [{"c"}], names=False)
+    assert probing(frozenset("abc")).verdict is Verdict.PASS
+    assert calls["full"] == [frozenset("abc")] and probing.inconclusive == 1
 
 
 def test_a_set_that_passes_the_probe_gets_the_full_check():
@@ -324,12 +348,12 @@ def test_a_set_that_passes_the_probe_gets_the_full_check():
     assert calls["full"] == [frozenset("ad")] and probing.missed == 1
 
 
-def test_a_probe_the_base_fails_too_is_set_aside():
+def test_a_test_the_base_fails_too_is_set_aside():
     probing, calls = _probing([{"c"}], [{"c"}], base_fails_probe=True)
     assert probing(frozenset("abc")).verdict is Verdict.FAIL
-    assert calls["full"] == [frozenset("abc")] and probing.unusable
+    assert calls["full"] == [frozenset("abc")] and probing.set_aside == {"t/c.test.ts"}
     probing(frozenset("bc"))
-    assert calls["full"][-1] == frozenset("bc")  # no probe again for the same check
+    assert calls["full"][-1] == frozenset("bc") and len(calls["probe"]) == 2
 
 
 def test_the_base_is_always_judged_in_full():
@@ -340,6 +364,13 @@ def test_the_base_is_always_judged_in_full():
 
 def test_no_prediction_means_no_probe():
     probing, calls = _probing([{"c"}], [{"c"}], history=FailureHistory())
+    probing(frozenset("abc"))
+    assert calls["probe"] == [] and calls["full"] == [frozenset("abc")]
+
+
+def test_a_path_missing_from_the_merged_tree_is_not_probed():
+    probing, calls = _probing([], [{"c"}])
+    probing.present = lambda subset: (lambda path: path != "t/c.test.ts")
     probing(frozenset("abc"))
     assert calls["probe"] == [] and calls["full"] == [frozenset("abc")]
 
@@ -365,8 +396,20 @@ sys.exit(1 if failed else 0)
 """
 
 
+def _with_test_file(repo):
+    """Put ``t.py`` on main: the probe runs only paths the merged tree has."""
+    from conftest import run
+
+    if not os.path.exists(os.path.join(repo, "t.py")):
+        with open(os.path.join(repo, "t.py"), "w") as f:
+            f.write("# the tests _CHECK pretends to run\n")
+        run(repo, "add", "t.py")
+        run(repo, "commit", "-qm", "tests")
+
+
 def _e2e(repo, tmp_path, monkeypatch, **options):
-    runs = tmp_path / f"runs-{len(options)}-{sorted(options)}.txt"
+    _with_test_file(repo)
+    runs = tmp_path / f"runs-{'-'.join(sorted(options)) or 'plain'}.txt"
     monkeypatch.setenv("RUNS_LOG", str(runs))
     check = py_command(tmp_path, "check", _CHECK)
     validate = command_validation(check, narrow=check + " {tests}")
@@ -397,12 +440,19 @@ def test_fail_first_finds_the_conflict_with_fewer_full_runs(repo, tmp_path, monk
     assert {tuple(sorted(s)) for s in probed.maximal_sets} == {
         tuple(sorted(s)) for s in plain.maximal_sets
     }
-    assert probed_runs.count("FULL") < plain_runs.count("FULL")
+    # Failing sets cost a full run only to confirm the conflict; the rest failed in
+    # the probe (here every run costs the same, so only the failing full runs drop).
+    def full_fails(analysis):
+        return sum(e.verdict is Verdict.FAIL for e in analysis.log.rows)
+
+    assert full_fails(probed) < full_fails(plain)
+    assert probed_runs.count("FULL") <= plain_runs.count("FULL")
+    # The probes' FAILs live in their own log, never in the full check's.
+    assert all("fail-first probe" not in e.note for e in probed.log.rows)
+    assert any("fail-first probe" in e.note for e in probed.probe_log.rows)
     assert "t.py::test_bd" in probed_runs
-    assert probed.probing.caught >= 1
+    assert probed.probing.caught
     assert any(n.startswith("Fail-first:") for n in probed.notes)
-    # One log, one validator: the probe's FAILs stand for the full check's.
-    assert len({e.validator for e in probed.log}) == 1
 
 
 def test_fail_first_with_a_validator_that_cannot_rerun_says_so(repo, tmp_path, monkeypatch):
@@ -438,3 +488,51 @@ def test_bad_option_names_are_refused(repo):
         analyze(repo, changes, base="main", shrink="bisect")
     with pytest.raises(ValueError, match="risk is a callable"):
         analyze(repo, changes, base="main", risk="ci")
+
+
+def test_a_change_that_deletes_a_predicted_test_is_not_excluded(repo, tmp_path, monkeypatch):
+    """The review's repro: probing a deleted test fails for want of the file."""
+    from conftest import run
+
+    _with_test_file(repo)
+    run(repo, "checkout", "-q", "-b", "del-t", "main")
+    run(repo, "rm", "-q", "t.py")
+    run(repo, "commit", "-qm", "drop the old tests")
+    run(repo, "checkout", "-q", "main")
+    history = FailureHistory.from_rows([_fail({"x"}, tests=["t.py::test_bd"], days_ago=1)])
+    monkeypatch.setenv("RUNS_LOG", str(tmp_path / "runs.txt"))
+    # A runner given a file that is not there fails and names no failing test.
+    check = py_command(
+        tmp_path,
+        "check",
+        "import os, sys\n"
+        "sys.exit(any(not os.path.exists(a.split('::')[0]) for a in sys.argv[1:]))\n",
+    )
+    analysis = analyze(
+        repo,
+        list(branch_changes(repo, ["feat-a", "del-t"], base="main")),
+        base="main",
+        validate=command_validation(check, narrow=check + " {tests}"),
+        log=EvaluationLog(MemoryLines()),
+        fail_first=True,
+        history=history,
+    )
+    assert analysis.conflicts == []
+    assert {tuple(sorted(s)) for s in analysis.maximal_sets} == {("del-t", "feat-a")}
+
+
+def test_fail_first_is_off_with_a_resolver(repo, tmp_path, monkeypatch):
+    monkeypatch.setenv("RUNS_LOG", str(tmp_path / "r.txt"))
+    _with_test_file(repo)
+    check = py_command(tmp_path, "check", _CHECK)
+    analysis = analyze(
+        repo,
+        list(branch_changes(repo, ["feat-a", "feat-b"], base="main")),
+        base="main",
+        validate=command_validation(check, narrow=check + " {tests}"),
+        log=EvaluationLog(MemoryLines()),
+        fail_first=True,
+        resolver=lambda *a, **k: None,
+    )
+    assert analysis.probing is None
+    assert any("fail_first is off when a resolver" in n for n in analysis.notes)
