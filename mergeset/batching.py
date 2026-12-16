@@ -4,6 +4,12 @@ Searching a large candidate set in one go is cheap while failures are rare. As
 the failure rate *p* grows, most runs of a large set fail and have to be split,
 so smaller batches cost less: about ``1/sqrt(p)`` changes each (Dorfman
 pooling), and one at a time past the break-even (i2mint/mergeset#73).
+
+That arithmetic counts runs, as if a failing run cost what a passing one does. With
+``analyze(fail_first=True)`` a failing set usually stops in its first predicted tests,
+so a failed attempt at the whole set is cheap, and the whole pending set first
+(``batch_size=None``, no cap from the caller) is the better bet; split only where
+failing runs still cost about as much as passing ones.
 """
 
 import math
