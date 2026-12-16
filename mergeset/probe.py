@@ -116,6 +116,8 @@ class Probing:
     #: Tests and files set aside: the base failed them in a probe.
     set_aside: Set[str] = field(default_factory=set)
     caught_seconds: List[float] = field(default_factory=list)
+    #: Full-check failures learned during the search (see :meth:`_full`).
+    _learned: int = 0
     _oracles: Dict[str, Evaluate] = field(default_factory=dict)
     _base: Dict[str, Evaluation] = field(default_factory=dict)
 
@@ -144,6 +146,15 @@ class Probing:
             by_stage=by_stage,
         )
 
+    def _full(self, subset: ChangeSet) -> Evaluation:
+        """The full check; what it finds, the probes after it run first."""
+        answer = self.full(subset)
+        if not answer.cached:
+            self.history.add(answer)
+            if answer.verdict is Verdict.FAIL:
+                self._learned += 1
+        return answer
+
     def _run(self, oracle: Evaluate, subset: ChangeSet) -> Evaluation:
         began = time.time()
         result = oracle(subset)
@@ -153,7 +164,7 @@ class Probing:
 
     def __call__(self, subset: ChangeSet) -> Evaluation:
         if not subset:
-            return self.full(subset)  # the base is always judged in full
+            return self._full(subset)  # the base is always judged in full
         known = self.probe_log.known(subset)
         if known.verdict is Verdict.FAIL:
             return known.answer(subset)  # a superset of a set a probe failed
@@ -168,7 +179,7 @@ class Probing:
             )
         key = fingerprint_of(check) if check is not None else None
         if key is None:
-            return self.full(subset)
+            return self._full(subset)
         oracle = self._oracles.get(key)
         if oracle is None:
             oracle = self._oracles[key] = self.oracle_for(check)
@@ -197,7 +208,7 @@ class Probing:
             "probe_passed" if result.verdict is Verdict.PASS else "probe_inconclusive",
             {"subset": set_key(subset)},
         )
-        answer = self.full(subset)
+        answer = self._full(subset)
         if result.verdict is Verdict.PASS and answer.verdict is Verdict.FAIL:
             self.missed += 1
         return answer
@@ -242,6 +253,11 @@ class Probing:
             text += f"; {self.missed} sets passed the probe and failed the full check"
         if self.inconclusive:
             text += f"; {self.inconclusive} probes failed without naming a predicted check, and the full check answered"
+        if self._learned:
+            text += (
+                f"; {self._learned} full-check failures found during the search were "
+                "probed first from then on"
+            )
         if self.set_aside:
             text += (
                 f"; {len(self.set_aside)} tests failed on the base too and were set "
