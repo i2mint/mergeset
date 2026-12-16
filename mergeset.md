@@ -1,4 +1,4 @@
-> built 2026-12-16 10:07 UTC from a74307e (main) · mergeset 0.0.72. Details: build_info.json
+> built 2026-12-16 10:57 UTC from e93b789 (main) · mergeset 0.0.73. Details: build_info.json
 
 # index.html.md
 
@@ -6289,6 +6289,25 @@ Build it with [`from_rows()`](_autosummary/mergeset.history.html.md#mergeset.his
 rows; pass `log.rows` to read rows about other bases and heads too, which is the
 point: history outlives the commits it was measured on).
 
+#### add(row)
+
+Learn one row: a run judged during a search teaches the probes after it.
+
+A test that fails for the first time in a full check is then predicted for every
+later set, so the search that isolates its culprit runs it, not the full check.
+
+```pycon
+>>> from mergeset.base import Evaluation, Verdict, ValidationOutcome
+>>> h = FailureHistory()
+>>> _ = h.add(Evaluation(frozenset('ab'), Verdict.FAIL,
+...           validation=ValidationOutcome(False, failing_files=['t/x.test.ts'])))
+>>> h.predict(changes='a').files
+('t/x.test.ts',)
+```
+
+* **Return type:**
+  [`FailureHistory`](_autosummary/mergeset.history.html.md#mergeset.history.FailureHistory)
+
 #### base_rate()
 
 The share of judged non-empty sets that failed, per change, smoothed.
@@ -7378,7 +7397,7 @@ probe is set aside for the rest of the run.
 | [`Probing`](_autosummary/mergeset.probe.html.md#mergeset.probe.Probing)(full, probe_log, validate, history, ...)   | An oracle that probes before it runs the full check; it counts what it did.   |
 |-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
 
-### *class* mergeset.probe.Probing(full, probe_log, validate, history, oracle_for, files_of, present=<function Probing.<lambda>>, heads=dict(), on_event=<function Probing.<lambda>>, runs=0, caught=set(), missed=0, inconclusive=0, seconds=0.0, set_aside=set(), caught_seconds=list(), \_oracles=dict(), \_base=dict())
+### *class* mergeset.probe.Probing(full, probe_log, validate, history, oracle_for, files_of, present=<function Probing.<lambda>>, heads=dict(), on_event=<function Probing.<lambda>>, runs=0, caught=set(), missed=0, inconclusive=0, seconds=0.0, set_aside=set(), caught_seconds=list(), \_learned=0, \_oracles=dict(), \_base=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -9863,18 +9882,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-16 10:07 UTC** from commit a74307e on branch main, for **mergeset 0.0.72** (from pyproject.toml).
+This documentation was built on **2026-12-16 10:57 UTC** from commit e93b789 on branch main, for **mergeset 0.0.73** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.72) is behind the latest release on PyPI (0.0.73): `pip install mergeset` gives newer code than these docs describe.
+- The documented version (0.0.73) is behind the latest release on PyPI (0.0.74): `pip install mergeset` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | a74307e6c5bfa635ff55fca44569965ce1aec7f1 |
+| Commit              | e93b789828141ab1f8b1f992a9214e9bfd264509 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -9885,9 +9904,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 49770783598                                                                   |
+| Run          | 49779923950                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | a74307e6c5bfa635ff55fca44569965ce1aec7f1 (in the history of the built commit) |
+| Event commit | e93b789828141ab1f8b1f992a9214e9bfd264509 (in the history of the built commit) |
 
 ## Tools
 
@@ -9912,13 +9931,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.73, newer than the documented version (0.0.72).
+Latest release: 0.0.74, newer than the documented version (0.0.73).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout a74307e6c5bfa635ff55fca44569965ce1aec7f1
+git checkout e93b789828141ab1f8b1f992a9214e9bfd264509
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

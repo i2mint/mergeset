@@ -115,6 +115,7 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li><a class="reference internal" href="#mergeset.history.FailureHistory"><code class="docutils literal notranslate"><span class="pre">FailureHistory</span></code></a><ul>
+<li><a class="reference internal" href="#mergeset.history.FailureHistory.add"><code class="docutils literal notranslate"><span class="pre">FailureHistory.add()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.history.FailureHistory.base_rate"><code class="docutils literal notranslate"><span class="pre">FailureHistory.base_rate()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.history.FailureHistory.change_risk"><code class="docutils literal notranslate"><span class="pre">FailureHistory.change_risk()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.history.FailureHistory.cheap_failing_stages"><code class="docutils literal notranslate"><span class="pre">FailureHistory.cheap_failing_stages()</span></code></a></li>
@@ -308,6 +309,27 @@ rows; pass <code class="docutils literal notranslate"><span class="pre">log.rows
 point: history outlives the commits it was measured on).</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.history.FailureHistory.add">
+<span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">row</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/history.html#FailureHistory.add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.history.FailureHistory.add" title="Link to this definition">#</a></dt>
+<dd><p>Learn one row: a run judged during a search teaches the probes after it.</p>
+<p>A test that fails for the first time in a full check is then predicted for every
+later set, so the search that isolates its culprit runs it, not the full check.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Evaluation</span><span class="p">,</span> <span class="n">Verdict</span><span class="p">,</span> <span class="n">ValidationOutcome</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">h</span> <span class="o">=</span> <span class="n">FailureHistory</span><span class="p">()</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">h</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Evaluation</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="s1">'ab'</span><span class="p">),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">,</span>
+</span><span data-line="4"><span class="gp">... </span>          <span class="n">validation</span><span class="o">=</span><span class="n">ValidationOutcome</span><span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="n">failing_files</span><span class="o">=</span><span class="p">[</span><span class="s1">'t/x.test.ts'</span><span class="p">])))</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="n">h</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">changes</span><span class="o">=</span><span class="s1">'a'</span><span class="p">)</span><span class="o">.</span><span class="n">files</span>
+</span><span data-line="6"><span class="go">('t/x.test.ts',)</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#mergeset.history.FailureHistory" title="mergeset.history.FailureHistory"><code class="xref py py-class docutils literal notranslate"><span class="pre">FailureHistory</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="mergeset.history.FailureHistory.base_rate">
 <span class="sig-name descname"><span class="pre">base_rate</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/history.html#FailureHistory.base_rate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.history.FailureHistory.base_rate" title="Link to this definition">#</a></dt>
@@ -509,7 +531,7 @@ the same per stage (<code class="docutils literal notranslate"><span class="pre"
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=ba6d0b80"></script>
+      <script src="../_static/documentation_options.js?v=1e158f99"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

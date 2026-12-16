@@ -30,7 +30,7 @@ probe is set aside for the rest of the run.
 | [`Probing`](#mergeset.probe.Probing)(full, probe_log, validate, history, ...)   | An oracle that probes before it runs the full check; it counts what it did.   |
 |-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
 
-### *class* mergeset.probe.Probing(full, probe_log, validate, history, oracle_for, files_of, present=<function Probing.<lambda>>, heads=dict(), on_event=<function Probing.<lambda>>, runs=0, caught=set(), missed=0, inconclusive=0, seconds=0.0, set_aside=set(), caught_seconds=list(), \_oracles=dict(), \_base=dict())
+### *class* mergeset.probe.Probing(full, probe_log, validate, history, oracle_for, files_of, present=<function Probing.<lambda>>, heads=dict(), on_event=<function Probing.<lambda>>, runs=0, caught=set(), missed=0, inconclusive=0, seconds=0.0, set_aside=set(), caught_seconds=list(), \_learned=0, \_oracles=dict(), \_base=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 

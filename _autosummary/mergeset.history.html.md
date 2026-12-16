@@ -111,6 +111,25 @@ Build it with [`from_rows()`](#mergeset.history.FailureHistory.from_rows) (an [`
 rows; pass `log.rows` to read rows about other bases and heads too, which is the
 point: history outlives the commits it was measured on).
 
+#### add(row)
+
+Learn one row: a run judged during a search teaches the probes after it.
+
+A test that fails for the first time in a full check is then predicted for every
+later set, so the search that isolates its culprit runs it, not the full check.
+
+```pycon
+>>> from mergeset.base import Evaluation, Verdict, ValidationOutcome
+>>> h = FailureHistory()
+>>> _ = h.add(Evaluation(frozenset('ab'), Verdict.FAIL,
+...           validation=ValidationOutcome(False, failing_files=['t/x.test.ts'])))
+>>> h.predict(changes='a').files
+('t/x.test.ts',)
+```
+
+* **Return type:**
+  [`FailureHistory`](#mergeset.history.FailureHistory)
+
 #### base_rate()
 
 The share of judged non-empty sets that failed, per change, smoothed.
