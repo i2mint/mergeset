@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="lime" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>mergeset.probe - mergeset</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="mergeset.report" href="mergeset.report.html" /><link rel="prev" title="mergeset.oracle_delta" href="mergeset.oracle_delta.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="mergeset.probe"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="mergeset.probe.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>mergeset</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/i2mint/mergeset" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="mergeset.html">mergeset</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="mergeset.analysis.html">mergeset.analysis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.attribution.html">mergeset.attribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.base.html">mergeset.base</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.batching.html">mergeset.batching</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.cli.html">mergeset.cli</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.collide.html">mergeset.collide</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.confirm.html">mergeset.confirm</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.cost.html">mergeset.cost</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.depends.html">mergeset.depends</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.gitops.html">mergeset.gitops</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.history.html">mergeset.history</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.log.html">mergeset.log</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.oracle.html">mergeset.oracle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.oracle_delta.html">mergeset.oracle_delta</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">mergeset.probe</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.report.html">mergeset.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.skills.html">mergeset.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.solve.html">mergeset.solve</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.sources.html">mergeset.sources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.stacks.html">mergeset.stacks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.stats.html">mergeset.stats</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.storage.html">mergeset.storage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.tiers.html">mergeset.tiers</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.validation.html">mergeset.validation</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#mergeset.probe.Probing"><code class="docutils literal notranslate"><span class="pre">Probing</span></code></a><ul>
+<li><a class="reference internal" href="#mergeset.probe.Probing.caught"><code class="docutils literal notranslate"><span class="pre">Probing.caught</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.probe.Probing.inconclusive"><code class="docutils literal notranslate"><span class="pre">Probing.inconclusive</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.probe.Probing.missed"><code class="docutils literal notranslate"><span class="pre">Probing.missed</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.probe.Probing.notes"><code class="docutils literal notranslate"><span class="pre">Probing.notes()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.probe.Probing.predict"><code class="docutils literal notranslate"><span class="pre">Probing.predict()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.probe.Probing.runs"><code class="docutils literal notranslate"><span class="pre">Probing.runs</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.probe.Probing.set_aside"><code class="docutils literal notranslate"><span class="pre">Probing.set_aside</span></code></a></li>
+</ul>
+</li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">mergeset</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="mergeset.html"><span itemprop="name">mergeset</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">mergeset.probe</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-mergeset.probe">
+<span id="mergeset-probe"></span><h1>mergeset.probe<a class="headerlink" href="#module-mergeset.probe" title="Link to this heading">#</a></h1>
+<p>The fail-first probe: run the checks likeliest to fail before a set’s full validation.</p>
+<p>A full validation can spend most of an hour on builds before it reaches the test that
+fails. With <code class="docutils literal notranslate"><span class="pre">analyze(fail_first=True)</span></code> each set the search asks about, and the full
+check has not judged, is first run through a <em>probe</em>: the validator’s <code class="docutils literal notranslate"><span class="pre">rerun</span></code>
+(<a class="reference internal" href="mergeset.validation.html#mergeset.validation.rerun_validation" title="mergeset.validation.rerun_validation"><code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.validation.rerun_validation()</span></code></a>) restricted to the tests and files the
+failure history predicts (<a class="reference internal" href="mergeset.history.html#mergeset.history.FailureHistory" title="mergeset.history.FailureHistory"><code class="xref py py-class docutils literal notranslate"><span class="pre">mergeset.history.FailureHistory</span></code></a>), plus any cheap
+stage that failed before.</p>
+<p>The probe only <strong>steers the search</strong>; it never decides a conflict:</p>
+<ul class="simple">
+<li><p>Its FAILs are kept in a log of their own, never in the full check’s log, so a later
+run without the probe, or with another history, never inherits them.</p></li>
+<li><p>A probe FAIL counts only when the probe also passes on the base (once per distinct
+probe) and the run names one of the predicted tests or files as failing, or a whole
+stage it ran unnarrowed failed. A runner that found no such test, a missing file, a
+failure the base shares: all are inconclusive, and the full check answers.</p></li>
+<li><p>Every conflict the search records is confirmed by a real run of the <strong>full</strong> check
+(<code class="docutils literal notranslate"><span class="pre">confirm_conflicts</span></code>), so a probe that fails a good set costs runs, never a wrong
+plan. A PASS always comes from the full check.</p></li>
+</ul>
+<p>Only paths that exist on the base and that no change in the set deletes are probed (a
+probe of a deleted test fails for want of the file), and a test the base fails in a
+probe is set aside for the rest of the run.</p>
+<p class="rubric">Classes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.probe.Probing" title="mergeset.probe.Probing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Probing</span></code></a>(full, probe_log, validate, history, ...)</p></td>
+<td><p>An oracle that probes before it runs the full check; it counts what it did.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py class">
+<dt class="sig sig-object py" id="mergeset.probe.Probing">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.probe.</span></span><span class="sig-name descname"><span class="pre">Probing</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">full</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">probe_log</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">validate</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">history</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">oracle_for</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">files_of</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">present</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">Probing.&lt;lambda&gt;&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">heads</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on_event</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">Probing.&lt;lambda&gt;&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">runs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caught</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">set()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">missed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inconclusive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seconds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">set_aside</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">set()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caught_seconds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">_oracles</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">_base</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/probe.html#Probing"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.probe.Probing" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>An oracle that probes before it runs the full check; it counts what it did.</p>
+<p><code class="docutils literal notranslate"><span class="pre">full</span></code> is the full check, already answering from its log; <code class="docutils literal notranslate"><span class="pre">probe_log</span></code> is the
+probes’ own (pinned) log; <code class="docutils literal notranslate"><span class="pre">oracle_for(validator)</span></code> builds an oracle merging a set
+and running <code class="docutils literal notranslate"><span class="pre">validator</span></code> on it; <code class="docutils literal notranslate"><span class="pre">files_of(subset)</span></code> the files the set’s changes
+touch; <code class="docutils literal notranslate"><span class="pre">present(subset)</span></code> says whether a path exists on the base and survives the
+set (default: every path does).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.log</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluationLog</span><span class="p">,</span> <span class="n">MemoryLines</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">full</span><span class="p">(</span><span class="n">s</span><span class="p">):</span>
+</span><span data-line="3"><span class="gp">... </span>    <span class="k">return</span> <span class="n">Evaluation</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span> <span class="k">if</span> <span class="s1">'b'</span> <span class="ow">in</span> <span class="n">s</span> <span class="k">else</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">)</span>
+</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">p</span> <span class="o">=</span> <span class="n">Probing</span><span class="p">(</span><span class="n">full</span><span class="p">,</span> <span class="n">probe_log</span><span class="o">=</span><span class="n">EvaluationLog</span><span class="p">(</span><span class="n">MemoryLines</span><span class="p">()),</span> <span class="n">validate</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="5"><span class="gp">... </span>            <span class="n">history</span><span class="o">=</span><span class="n">FailureHistory</span><span class="p">(),</span> <span class="n">oracle_for</span><span class="o">=</span><span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="n">full</span><span class="p">,</span>
+</span><span data-line="6"><span class="gp">... </span>            <span class="n">files_of</span><span class="o">=</span><span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="nb">set</span><span class="p">())</span>
+</span><span data-line="7"><span class="gp">&gt;&gt;&gt; </span><span class="n">p</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="s1">'ab'</span><span class="p">))</span><span class="o">.</span><span class="n">verdict</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">p</span><span class="o">.</span><span class="n">runs</span>
+</span><span data-line="8"><span class="go">('fail', 0)</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.probe.Probing.caught">
+<span class="sig-name descname"><span class="pre">caught</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Set" title="(in Python v3.15)"><span class="pre">Set</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><span class="pre">frozenset</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#mergeset.probe.Probing.caught" title="Link to this definition">#</a></dt>
+<dd><p>Distinct sets a probe failed.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.probe.Probing.inconclusive">
+<span class="sig-name descname"><span class="pre">inconclusive</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#mergeset.probe.Probing.inconclusive" title="Link to this definition">#</a></dt>
+<dd><p>Probes whose FAIL was not taken (inconclusive), each a full run after it.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.probe.Probing.missed">
+<span class="sig-name descname"><span class="pre">missed</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#mergeset.probe.Probing.missed" title="Link to this definition">#</a></dt>
+<dd><p>Sets a probe passed, then the full check failed (the history missed).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.probe.Probing.notes">
+<span class="sig-name descname"><span class="pre">notes</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/probe.html#Probing.notes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.probe.Probing.notes" title="Link to this definition">#</a></dt>
+<dd><p>What the probe did, for the report.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.probe.Probing.predict">
+<span class="sig-name descname"><span class="pre">predict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">subset</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/probe.html#Probing.predict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.probe.Probing.predict" title="Link to this definition">#</a></dt>
+<dd><p>What the probe for <code class="docutils literal notranslate"><span class="pre">subset</span></code> would run: predicted, present, not set aside.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="mergeset.history.html#mergeset.history.Prediction" title="mergeset.history.Prediction"><code class="xref py py-class docutils literal notranslate"><span class="pre">Prediction</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.probe.Probing.runs">
+<span class="sig-name descname"><span class="pre">runs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#mergeset.probe.Probing.runs" title="Link to this definition">#</a></dt>
+<dd><p>Probe runs, base probes included.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.probe.Probing.set_aside">
+<span class="sig-name descname"><span class="pre">set_aside</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Set" title="(in Python v3.15)"><span class="pre">Set</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#mergeset.probe.Probing.set_aside" title="Link to this definition">#</a></dt>
+<dd><p>the base failed them in a probe.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Tests and files set aside</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="mergeset.oracle_delta.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">mergeset.oracle_delta</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="mergeset.report.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">mergeset.report</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/i2mint/mergeset" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=ba6d0b80"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

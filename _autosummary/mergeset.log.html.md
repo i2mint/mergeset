@@ -43,7 +43,7 @@ not matched (i2mint/mergeset#32).
 | [`Pins`](#mergeset.log.Pins)(base, heads[, validator, resolver])            | What a question is about: the base, each change's head sha, the validator.                            |
 | [`StoreLines`](#mergeset.log.StoreLines)(store, key)                              | Lines backed by one key of a `MutableMapping` — the non-file backend.                                 |
 
-### *class* mergeset.log.EvaluationLog(store=None, , pins=None, trust_unpinned=False, rewrites_oracle=())
+### *class* mergeset.log.EvaluationLog(store=None, `*`, pins=None, trust_unpinned=False, rewrites_oracle=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -93,7 +93,7 @@ by the base’s version of them, so its PASS is not inferred:
 (True, 'pass')
 ```
 
-#### caching(evaluate, , infer_pass=True)
+#### caching(evaluate, `*`, infer_pass=True)
 
 Wrap `evaluate` so known sets are answered from the log.
 
@@ -215,7 +215,7 @@ Usually a tier or `--validate-command` whose command was edited.
 
 Sets recorded as good, largest first.
 
-#### pin(, base, heads, validator=None, resolver=None, rewrites_oracle=None)
+#### pin(`*`, base, heads, validator=None, resolver=None, rewrites_oracle=None)
 
 Scope *this* log to `base`, these heads and `validator`; returns `self`.
 
@@ -251,7 +251,7 @@ rows stay in the store and in [`rows`](#mergeset.log.EvaluationLog.rows), and ar
 * **Return type:**
   [`EvaluationLog`](#mergeset.log.EvaluationLog)
 
-#### pinned(, base, heads, validator=None, resolver=None, trust_unpinned=None, rewrites_oracle=None)
+#### pinned(`*`, base, heads, validator=None, resolver=None, trust_unpinned=None, rewrites_oracle=None)
 
 A view of this log scoped to `base`, these heads and `validator`.
 
@@ -353,7 +353,7 @@ The recorded evaluation, when the set itself was evaluated.
 
 The witness set that implied the verdict, when it was inferred.
 
-### *class* mergeset.log.MemoryLines(iterable=(),)
+### *class* mergeset.log.MemoryLines(iterable=(), `/`)
 
 Bases: [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 

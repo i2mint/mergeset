@@ -175,7 +175,7 @@ is read against `base` (default: its own base).
 * **Return type:**
   [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`Collision`](#mergeset.collide.Collision), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### mergeset.collide.describe(report, , max_files=5)
+### mergeset.collide.describe(report, `*`, max_files=5)
 
 The report as a few plain lines, for a person or a session to read.
 
@@ -187,7 +187,7 @@ The report as a few plain lines, for a person or a session to read.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.collide.open_changes(repo_spec, , repo='.', fetch=True, pull_requests=None, remote='origin', limit=200, timeout=None)
+### mergeset.collide.open_changes(repo_spec, `*`, repo='.', fetch=True, pull_requests=None, remote='origin', limit=200, timeout=None)
 
 The open PRs of `repo_spec` as changes whose commits are in `repo`.
 

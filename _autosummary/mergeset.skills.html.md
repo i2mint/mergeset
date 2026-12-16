@@ -57,7 +57,7 @@ from anywhere.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]
 
-### mergeset.skills.install_skills(target='~/.claude/skills', , skills_root=None, link=True, overwrite=False)
+### mergeset.skills.install_skills(target='~/.claude/skills', `*`, skills_root=None, link=True, overwrite=False)
 
 Put the bundled skills where an agent host will find them.
 

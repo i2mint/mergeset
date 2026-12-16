@@ -50,7 +50,7 @@ Fields worth asking `gh` for; anything else is noise in the report.
 
 Seconds one `gh api` call about a failed job may take.
 
-### mergeset.sources.branch_changes(repo, branches, , base='HEAD', prefix='')
+### mergeset.sources.branch_changes(repo, branches, `*`, base='HEAD', prefix='')
 
 Changes from local or remote branches.
 
@@ -69,7 +69,7 @@ Raise a fixable error if the GitHub CLI is unusable.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### mergeset.sources.commit_changes(repo, commits, , base='HEAD')
+### mergeset.sources.commit_changes(repo, commits, `*`, base='HEAD')
 
 Changes from an explicit list of commit-ishes, one change per commit.
 
@@ -96,7 +96,7 @@ the parent. Recorded so the report can say so and the solver can be told.
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.sources.fetch_failed_steps(checks, , timeout=30)
+### mergeset.sources.fetch_failed_steps(checks, `*`, timeout=30)
 
 Names of the failed steps behind a PR’s failed checks, read with `gh`.
 
@@ -106,7 +106,7 @@ or a job `gh` cannot read. Steps found before that still count.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### mergeset.sources.fetch_pull_requests(repo_spec, , author=None, state='open', limit=100, extra_args=(), timeout=None)
+### mergeset.sources.fetch_pull_requests(repo_spec, `*`, author=None, state='open', limit=100, extra_args=(), timeout=None)
 
 Raw `gh pr list` records for `repo_spec` (`owner/name`).
 
@@ -115,14 +115,14 @@ Raw `gh pr list` records for `repo_spec` (`owner/name`).
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### mergeset.sources.local_branch_names(repo, , pattern=None, exclude=())
+### mergeset.sources.local_branch_names(repo, `*`, pattern=None, exclude=())
 
 Local branch names, optionally filtered by a glob `pattern`.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.sources.pr_changes(repo, pull_requests, , base=None, ref_of=None, failed_steps=None)
+### mergeset.sources.pr_changes(repo, pull_requests, `*`, base=None, ref_of=None, failed_steps=None)
 
 Turn `gh pr list` records into changes.
 

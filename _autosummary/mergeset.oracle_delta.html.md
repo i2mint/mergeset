@@ -255,7 +255,7 @@ What [`mergeset.log.EvaluationLog.pin()`](mergeset.log.html.md#mergeset.log.Eval
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)]
 
-### mergeset.oracle_delta.run_overlaid(repo, base, heads, , overlay_from, paths, validate, kinds, worktree_root=None, reuse_worktree=None)
+### mergeset.oracle_delta.run_overlaid(repo, base, heads, `*`, overlay_from, paths, validate, kinds, worktree_root=None, reuse_worktree=None)
 
 Merge `heads` onto `base`, take `paths` from `overlay_from`, judge them.
 

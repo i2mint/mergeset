@@ -8,8 +8,10 @@ mergeset.analysis
 
    .. autosummary::
    
+      HISTORY
       DFLT_RISK_THRESHOLD
       NARROWED_LOG_KEY
+      PROBE_LOG_KEY
    
    .. rubric:: Functions
 

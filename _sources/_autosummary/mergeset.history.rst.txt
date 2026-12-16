@@ -1,0 +1,22 @@
+mergeset.history
+================
+
+.. automodule:: mergeset.history
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      is_test_file
+      order_by_risk
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      FailFirst
+      Failure
+      FailureHistory
+      Prediction
+   

@@ -103,7 +103,7 @@ Raise a fixable error if git is missing or too old for `merge-tree`.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### mergeset.gitops.create_integration_branch(repo, name, base, heads, , force=False)
+### mergeset.gitops.create_integration_branch(repo, name, base, heads, `*`, force=False)
 
 Create a local branch holding `base` + all heads, for manual testing.
 
@@ -171,7 +171,7 @@ which is what keeps a stale branch from manufacturing false conflicts.
 * **Return type:**
   [`SequenceMerge`](#mergeset.gitops.SequenceMerge)
 
-### mergeset.gitops.merged_worktree(repo, base, heads, , root=None, keep=False, reuse=None)
+### mergeset.gitops.merged_worktree(repo, base, heads, `*`, root=None, keep=False, reuse=None)
 
 Materialize `base` plus every head in a worktree, ready for validation.
 

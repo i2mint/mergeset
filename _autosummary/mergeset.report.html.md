@@ -29,7 +29,7 @@ format name -> (key suffix, is it bytes).
 * **Type:**
   What `write_reports` can produce
 
-### mergeset.report.html_report(analysis, , title='mergeset')
+### mergeset.report.html_report(analysis, `*`, title='mergeset')
 
 Render the analysis as one self-contained HTML file.
 
@@ -41,7 +41,7 @@ and the evaluation timeline.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.report.markdown_report(analysis, , title='mergeset report')
+### mergeset.report.markdown_report(analysis, `*`, title='mergeset report')
 
 Render the analysis as Markdown.
 
@@ -51,7 +51,7 @@ stops the rest, and only then the evidence.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.report.pdf_report(analysis, , title='mergeset report')
+### mergeset.report.pdf_report(analysis, `*`, title='mergeset report')
 
 Render the analysis as a PDF, for the reader who wants one file to keep.
 
@@ -93,7 +93,7 @@ total – merging, worktree setup – is shown as `other`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.report.write_reports(analysis, , title='mergeset report', formats=('markdown', 'html'), key=None, reports=None, binary_reports=None, rootdir=None)
+### mergeset.report.write_reports(analysis, `*`, title='mergeset report', formats=('markdown', 'html'), key=None, reports=None, binary_reports=None, rootdir=None)
 
 Render a run’s reports into the artifact store; return `{format: key}`.
 

@@ -91,7 +91,7 @@ caller can paper over.
 
 alias of `Callable`[[…], [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)]
 
-### mergeset.storage.app_data_rootdir(, app_name='mergeset', envvar='MERGESET_DATA_DIR')
+### mergeset.storage.app_data_rootdir(`*`, app_name='mergeset', envvar='MERGESET_DATA_DIR')
 
 The artifact root for `app_name`, honouring `$MERGESET_DATA_DIR`.
 
@@ -112,7 +112,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.storage.artifact_mall(, rootdir=None, store_factory=None, kinds=('reports', 'evaluations', 'logs', 'fixtures'), app_name='mergeset', binary=False)
+### mergeset.storage.artifact_mall(`*`, rootdir=None, store_factory=None, kinds=('reports', 'evaluations', 'logs', 'fixtures'), app_name='mergeset', binary=False)
 
 All the artifact stores, keyed by kind — a *mall*, in `dol` terms.
 
@@ -130,7 +130,7 @@ for a kind you do not use.
 * **Return type:**
   [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)]
 
-### mergeset.storage.artifact_path(kind, key='', , rootdir=None, app_name='mergeset')
+### mergeset.storage.artifact_path(kind, key='', `*`, rootdir=None, app_name='mergeset')
 
 Filesystem path for `kind`/`key` under the *local* artifact root.
 
@@ -150,7 +150,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.storage.artifact_store(kind, , rootdir=None, store_factory=None, app_name='mergeset', binary=False)
+### mergeset.storage.artifact_store(kind, `*`, rootdir=None, store_factory=None, app_name='mergeset', binary=False)
 
 A store for one kind of artifact — `str` values, or `bytes`.
 
@@ -175,7 +175,7 @@ A store for one kind of artifact — `str` values, or `bytes`.
 'all green'
 ```
 
-### mergeset.storage.evaluation_lines(repo, , store=None, rootdir=None, app_name='mergeset')
+### mergeset.storage.evaluation_lines(repo, `*`, store=None, rootdir=None, app_name='mergeset')
 
 The append-only lines object backing this repo’s evaluation log.
 
@@ -199,7 +199,7 @@ be the one thing that cannot leave the filesystem.
 True
 ```
 
-### mergeset.storage.evaluation_log_path(repo, , rootdir=None, app_name='mergeset')
+### mergeset.storage.evaluation_log_path(repo, `*`, rootdir=None, app_name='mergeset')
 
 Default evaluation-log path for `repo` — in the artifact store.
 
@@ -222,7 +222,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.storage.run_key(repo, , at=None)
+### mergeset.storage.run_key(repo, `*`, at=None)
 
 A key naming one run of one repository: `<repo-slug>/<timestamp>`.
 
@@ -243,7 +243,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.storage.slash_separated_keys(store, , sep='/')
+### mergeset.storage.slash_separated_keys(store, `*`, sep='/')
 
 Make `/` the key separator whatever the platform’s is.
 
@@ -277,7 +277,7 @@ callers keep using `/`:
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### mergeset.storage.slugify(text, , maxlen=48)
+### mergeset.storage.slugify(text, `*`, maxlen=48)
 
 A filesystem-safe key naming a run after its repository.
 

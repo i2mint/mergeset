@@ -251,7 +251,7 @@ because an estimate with no provenance reads as a fact.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-#### credited_tier(subset, , entered=None)
+#### credited_tier(subset, `*`, entered=None)
 
 [`verified_tier()`](#mergeset.tiers.TieredAnalysis.verified_tier), crediting a tier deeper than `entered` (one this
 run did not enter, so its rows come from an earlier run) only when its exact
@@ -303,7 +303,7 @@ D25’s rule, applied per tier.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.tiers.analyze_tiered(repo, changes, , tiers, cost_model=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=(), on_event=None, \*\*analyze_kwargs)
+### mergeset.tiers.analyze_tiered(repo, changes, `*`, tiers, cost_model=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=(), on_event=None, \*\*analyze_kwargs)
 
 Screen with the cheap tier, confirm the frontier with the expensive ones.
 
@@ -341,7 +341,7 @@ Screen with the cheap tier, confirm the frontier with the expensive ones.
 * **Returns:**
   A [`TieredAnalysis`](#mergeset.tiers.TieredAnalysis).
 
-### mergeset.tiers.anytime_answer(change_ids, conflicts, , weight, verified, tiers, cost_model=None, remaining_tiers=(), depends_on=None, spent=None, pending_limit=5, bound_search_limit=64)
+### mergeset.tiers.anytime_answer(change_ids, conflicts, `*`, weight, verified, tiers, cost_model=None, remaining_tiers=(), depends_on=None, spent=None, pending_limit=5, bound_search_limit=64)
 
 The best validated set so far, plus a sound bound on what is being missed.
 
@@ -500,7 +500,7 @@ False
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.tiers.tier_lines(repo, tier, , store=None)
+### mergeset.tiers.tier_lines(repo, tier, `*`, store=None)
 
 The append-only lines object backing one tier’s evaluation log.
 

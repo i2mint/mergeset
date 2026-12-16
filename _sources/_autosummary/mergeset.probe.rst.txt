@@ -1,0 +1,12 @@
+mergeset.probe
+==============
+
+.. automodule:: mergeset.probe
+
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Probing
+   

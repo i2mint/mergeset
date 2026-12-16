@@ -76,9 +76,11 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="mergeset.cost.html">mergeset.cost</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.depends.html">mergeset.depends</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.gitops.html">mergeset.gitops</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.history.html">mergeset.history</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.log.html">mergeset.log</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.oracle.html">mergeset.oracle</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.oracle_delta.html">mergeset.oracle_delta</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.probe.html">mergeset.probe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.report.html">mergeset.report</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.skills.html">mergeset.skills</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">mergeset.solve</a></li>
@@ -105,6 +107,7 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#mergeset.solve.SHRINKS"><code class="docutils literal notranslate"><span class="pre">SHRINKS</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.solve.SearchState"><code class="docutils literal notranslate"><span class="pre">SearchState</span></code></a><ul>
 <li><a class="reference internal" href="#mergeset.solve.SearchState.add_conflict"><code class="docutils literal notranslate"><span class="pre">SearchState.add_conflict()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.solve.SearchState.error"><code class="docutils literal notranslate"><span class="pre">SearchState.error</span></code></a></li>
@@ -115,8 +118,10 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.solve.combine_components"><code class="docutils literal notranslate"><span class="pre">combine_components()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.solve.confirm_conflict"><code class="docutils literal notranslate"><span class="pre">confirm_conflict()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.solve.find_maximal_good_sets"><code class="docutils literal notranslate"><span class="pre">find_maximal_good_sets()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.solve.halve_first"><code class="docutils literal notranslate"><span class="pre">halve_first()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.solve.independent_components"><code class="docutils literal notranslate"><span class="pre">independent_components()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.solve.minimal_hitting_sets"><code class="docutils literal notranslate"><span class="pre">minimal_hitting_sets()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.solve.ordered"><code class="docutils literal notranslate"><span class="pre">ordered()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.solve.quickxplain"><code class="docutils literal notranslate"><span class="pre">quickxplain()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.solve.shrink_linear"><code class="docutils literal notranslate"><span class="pre">shrink_linear()</span></code></a></li>
 </ul>
@@ -174,6 +179,16 @@ new conflict (QuickXplain) and propose again; if it passes, it is a maximal good
 set — record it and ask for the next-cheapest hitting set.</p>
 <p>Nothing here knows about git. The only thing it needs is <code class="docutils literal notranslate"><span class="pre">evaluate(subset)</span> <span class="pre">-&gt;</span>
 <span class="pre">Evaluation</span></code>, which is why the whole package is testable without a repository.</p>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.solve.SHRINKS" title="mergeset.solve.SHRINKS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SHRINKS</span></code></a></p></td>
+<td><p>The conflict-shrinking strategies, by the name a CLI or a config gives them.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <p class="rubric">Functions</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -187,11 +202,17 @@ set — record it and ask for the next-cheapest hitting set.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.solve.find_maximal_good_sets" title="mergeset.solve.find_maximal_good_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find_maximal_good_sets</span></code></a>(changes, evaluate, *)</p></td>
 <td><p>Enumerate maximal good subsets of <code class="docutils literal notranslate"><span class="pre">changes</span></code>, cheapest-dropped first.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.solve.independent_components" title="mergeset.solve.independent_components"><code class="xref py py-obj docutils literal notranslate"><span class="pre">independent_components</span></code></a>(changes, files_of)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.solve.halve_first" title="mergeset.solve.halve_first"><code class="xref py py-obj docutils literal notranslate"><span class="pre">halve_first</span></code></a>(evaluate, candidates, *[, ...])</p></td>
+<td><p>Shrink a known-bad set by halving; QuickXplain only for a failure across the halves.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.solve.independent_components" title="mergeset.solve.independent_components"><code class="xref py py-obj docutils literal notranslate"><span class="pre">independent_components</span></code></a>(changes, files_of)</p></td>
 <td><p>Split changes into groups that cannot possibly interact via files.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.solve.minimal_hitting_sets" title="mergeset.solve.minimal_hitting_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">minimal_hitting_sets</span></code></a>(conflicts, *[, weight, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.solve.minimal_hitting_sets" title="mergeset.solve.minimal_hitting_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">minimal_hitting_sets</span></code></a>(conflicts, *[, weight, ...])</p></td>
 <td><p>Yield minimal hitting sets of <code class="docutils literal notranslate"><span class="pre">conflicts</span></code>, cheapest total weight first.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.solve.ordered" title="mergeset.solve.ordered"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ordered</span></code></a>(shrink, key)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">shrink</span></code> with its candidates sorted by <code class="docutils literal notranslate"><span class="pre">key</span></code> first: the order seam.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#mergeset.solve.quickxplain" title="mergeset.solve.quickxplain"><code class="xref py py-obj docutils literal notranslate"><span class="pre">quickxplain</span></code></a>(evaluate, candidates, *[, ...])</p></td>
 <td><p>Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.</p></td>
@@ -212,6 +233,12 @@ set — record it and ask for the next-cheapest hitting set.</p>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.solve.SHRINKS">
+<span class="sig-prename descclassname"><span class="pre">mergeset.solve.</span></span><span class="sig-name descname"><span class="pre">SHRINKS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'halve':</span> <span class="pre">&lt;function</span> <span class="pre">halve_first&gt;,</span> <span class="pre">'linear':</span> <span class="pre">&lt;function</span> <span class="pre">shrink_linear&gt;,</span> <span class="pre">'quickxplain':</span> <span class="pre">&lt;function</span> <span class="pre">quickxplain&gt;}</span></span><a class="headerlink" href="#mergeset.solve.SHRINKS" title="Link to this definition">#</a></dt>
+<dd><p>The conflict-shrinking strategies, by the name a CLI or a config gives them.</p>
+</dd></dl>
+
 <dl class="py class">
 <dt class="sig sig-object py" id="mergeset.solve.SearchState">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.solve.</span></span><span class="sig-name descname"><span class="pre">SearchState</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conflicts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">maximal_good_sets</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evaluations</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">narrowed_evaluations</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">elapsed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exhausted</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stopped_because</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">error</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suspected_flakes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/solve.html#SearchState"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.solve.SearchState" title="Link to this definition">#</a></dt>
@@ -376,6 +403,42 @@ complete or merely the best found within budget.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="mergeset.solve.halve_first">
+<span class="sig-prename descclassname"><span class="pre">mergeset.solve.</span></span><span class="sig-name descname"><span class="pre">halve_first</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">evaluate</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidates</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">background</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/solve.html#halve_first"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.solve.halve_first" title="Link to this definition">#</a></dt>
+<dd><p>Shrink a known-bad set by halving; QuickXplain only for a failure across the halves.</p>
+<p>Bisection as a merge queue does it (generalized binary splitting, Hwang 1972): run
+one half; if it fails, keep halving inside it; if it passes, run the other half
+and keep halving there. When both halves pass, the failure needs members of both
+(an interaction), and <a class="reference internal" href="#mergeset.solve.quickxplain" title="mergeset.solve.quickxplain"><code class="xref py py-func docutils literal notranslate"><span class="pre">quickxplain()</span></code></a> finds it (i2mint/mergeset#74).</p>
+<p><code class="docutils literal notranslate"><span class="pre">key</span></code> orders the candidates before they are split (see <a class="reference internal" href="#mergeset.solve.ordered" title="mergeset.solve.ordered"><code class="xref py py-func docutils literal notranslate"><span class="pre">ordered()</span></code></a>).</p>
+<p>Measured against <a class="reference internal" href="#mergeset.solve.quickxplain" title="mergeset.solve.quickxplain"><code class="xref py py-func docutils literal notranslate"><span class="pre">quickxplain()</span></code></a>: for one culprit the two cost the same runs
+(a mean of 4.5, 6 and 7.5 at n = 8, 16, 32; QuickXplain is recursive halving
+too), and inside the search, with the log answering repeated sets, halving costs
+a few percent more with several culprits or interactions. It is kept as the
+strategy a merge queue names, so the two can be compared on one log; what pays
+is the order of the split (<a class="reference internal" href="#mergeset.solve.ordered" title="mergeset.solve.ordered"><code class="xref py py-func docutils literal notranslate"><span class="pre">ordered()</span></code></a>).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">bad</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'c'</span><span class="p">}</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">runs</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">ev</span><span class="p">(</span><span class="n">s</span><span class="p">):</span>
+</span><span data-line="4"><span class="gp">... </span>    <span class="n">runs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">set_key</span><span class="p">(</span><span class="n">s</span><span class="p">))</span>
+</span><span data-line="5"><span class="gp">... </span>    <span class="k">return</span> <span class="n">Evaluation</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span> <span class="k">if</span> <span class="n">bad</span> <span class="o">&amp;</span> <span class="nb">set</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">else</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">)</span>
+</span><span data-line="6"><span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">halve_first</span><span class="p">(</span><span class="n">ev</span><span class="p">,</span> <span class="s1">'abcdefgh'</span><span class="p">)),</span> <span class="nb">len</span><span class="p">(</span><span class="n">runs</span><span class="p">)</span>
+</span><span data-line="7"><span class="go">(['c'], 4)</span>
+</span><span data-line="8"><span class="gp">&gt;&gt;&gt; </span><span class="n">bad_pair</span> <span class="o">=</span> <span class="p">[{</span><span class="s1">'a'</span><span class="p">,</span> <span class="s1">'h'</span><span class="p">}]</span>
+</span><span data-line="9"><span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">ev2</span><span class="p">(</span><span class="n">s</span><span class="p">):</span>
+</span><span data-line="10"><span class="gp">... </span>    <span class="k">return</span> <span class="n">Evaluation</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span> <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">p</span> <span class="o">&lt;=</span> <span class="nb">set</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">bad_pair</span><span class="p">)</span> <span class="k">else</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">)</span>
+</span><span data-line="11"><span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">halve_first</span><span class="p">(</span><span class="n">ev2</span><span class="p">,</span> <span class="s1">'abcdefgh'</span><span class="p">))</span>
+</span><span data-line="12"><span class="go">['a', 'h']</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="mergeset.solve.independent_components">
 <span class="sig-prename descclassname"><span class="pre">mergeset.solve.</span></span><span class="sig-name descname"><span class="pre">independent_components</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">changes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">files_of</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/solve.html#independent_components"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.solve.independent_components" title="Link to this definition">#</a></dt>
 <dd><p>Split changes into groups that cannot possibly interact via files.</p>
@@ -411,6 +474,32 @@ the solver proposes dropping the <em>least valuable</em> changes first.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.solve.ordered">
+<span class="sig-prename descclassname"><span class="pre">mergeset.solve.</span></span><span class="sig-name descname"><span class="pre">ordered</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shrink</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/solve.html#ordered"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.solve.ordered" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">shrink</span></code> with its candidates sorted by <code class="docutils literal notranslate"><span class="pre">key</span></code> first: the order seam.</p>
+<p>Every shrink here splits its candidates in the order given, so the order decides
+which changes share a half. Riskiest first (<a class="reference internal" href="mergeset.history.html#mergeset.history.order_by_risk" title="mergeset.history.order_by_risk"><code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.history.order_by_risk()</span></code></a>)
+keeps the likely culprits together, and the half that holds them is usually the
+one that fails: measured on random worlds, about a third fewer runs when the
+risks are informative, whichever shrink is used (i2mint/mergeset#75).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">runs</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">ev</span><span class="p">(</span><span class="n">s</span><span class="p">):</span>
+</span><span data-line="3"><span class="gp">... </span>    <span class="n">runs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">set_key</span><span class="p">(</span><span class="n">s</span><span class="p">))</span>
+</span><span data-line="4"><span class="gp">... </span>    <span class="k">return</span> <span class="n">Evaluation</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span> <span class="k">if</span> <span class="s1">'p'</span> <span class="ow">in</span> <span class="n">s</span> <span class="k">else</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">)</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">ordered</span><span class="p">(</span><span class="n">quickxplain</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="p">(</span><span class="n">c</span> <span class="o">!=</span> <span class="s1">'p'</span><span class="p">,</span> <span class="n">c</span><span class="p">))(</span><span class="n">ev</span><span class="p">,</span> <span class="s1">'abcdefghijklmnop'</span><span class="p">))</span>
+</span><span data-line="6"><span class="go">['p']</span>
+</span><span data-line="7"><span class="gp">&gt;&gt;&gt; </span><span class="s1">'p'</span> <span class="ow">in</span> <span class="n">runs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>  <span class="c1"># the first half tried holds the risky change</span>
+</span><span data-line="8"><span class="go">True</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -503,7 +592,7 @@ is not actually slower.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=8d9581ea"></script>
+      <script src="../_static/documentation_options.js?v=ba6d0b80"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

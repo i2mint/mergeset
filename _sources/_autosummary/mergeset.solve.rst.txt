@@ -4,6 +4,12 @@ mergeset.solve
 .. automodule:: mergeset.solve
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SHRINKS
+   
    .. rubric:: Functions
 
    .. autosummary::
@@ -11,8 +17,10 @@ mergeset.solve
       combine_components
       confirm_conflict
       find_maximal_good_sets
+      halve_first
       independent_components
       minimal_hitting_sets
+      ordered
       quickxplain
       shrink_linear
    

@@ -126,9 +126,11 @@
    cost
    depends
    gitops
+   history
    log
    oracle
    oracle_delta
+   probe
    report
    skills
    solve

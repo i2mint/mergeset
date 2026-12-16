@@ -76,9 +76,11 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="mergeset.cost.html">mergeset.cost</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.depends.html">mergeset.depends</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.gitops.html">mergeset.gitops</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.history.html">mergeset.history</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.log.html">mergeset.log</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.oracle.html">mergeset.oracle</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.oracle_delta.html">mergeset.oracle_delta</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.probe.html">mergeset.probe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.report.html">mergeset.report</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.skills.html">mergeset.skills</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.solve.html">mergeset.solve</a></li>
@@ -112,6 +114,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.validation.MAX_CACHED_DIGESTS"><code class="docutils literal notranslate"><span class="pre">MAX_CACHED_DIGESTS</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.NARROW_ATTR"><code class="docutils literal notranslate"><span class="pre">NARROW_ATTR</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.RACY_SECONDS"><code class="docutils literal notranslate"><span class="pre">RACY_SECONDS</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.validation.RERUN_ATTR"><code class="docutils literal notranslate"><span class="pre">RERUN_ATTR</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.ValidationStage"><code class="docutils literal notranslate"><span class="pre">ValidationStage</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.act_validation"><code class="docutils literal notranslate"><span class="pre">act_validation()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.callable_validation"><code class="docutils literal notranslate"><span class="pre">callable_validation()</span></code></a></li>
@@ -128,6 +131,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.validation.narrowed_validation"><code class="docutils literal notranslate"><span class="pre">narrowed_validation()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.pytest_validation"><code class="docutils literal notranslate"><span class="pre">pytest_validation()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.recorded_fingerprint"><code class="docutils literal notranslate"><span class="pre">recorded_fingerprint()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.validation.rerun_validation"><code class="docutils literal notranslate"><span class="pre">rerun_validation()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.run_tree"><code class="docutils literal notranslate"><span class="pre">run_tree()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.staged_validation"><code class="docutils literal notranslate"><span class="pre">staged_validation()</span></code></a></li>
 </ul>
@@ -212,19 +216,22 @@ gave (i2mint/mergeset#39).</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.NARROW_ATTR" title="mergeset.validation.NARROW_ATTR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NARROW_ATTR</span></code></a></p></td>
 <td><p>The attribute a validator carries when it can narrow itself (#72).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.FINGERPRINT_ATTR" title="mergeset.validation.FINGERPRINT_ATTR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FINGERPRINT_ATTR</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.RERUN_ATTR" title="mergeset.validation.RERUN_ATTR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RERUN_ATTR</span></code></a></p></td>
+<td><p>The attribute a validator carries when it can run only some of its checks: <code class="docutils literal notranslate"><span class="pre">rerun(tests=...,</span> <span class="pre">files=...,</span> <span class="pre">stages=...)</span> <span class="pre">-&gt;</span> <span class="pre">validator</span> <span class="pre">or</span> <span class="pre">None</span></code> (i2mint/mergeset#81).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.FINGERPRINT_ATTR" title="mergeset.validation.FINGERPRINT_ATTR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FINGERPRINT_ATTR</span></code></a></p></td>
 <td><p>The attribute a validator carries to say what it runs (i2mint/mergeset#32).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.RACY_SECONDS" title="mergeset.validation.RACY_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RACY_SECONDS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.RACY_SECONDS" title="mergeset.validation.RACY_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RACY_SECONDS</span></code></a></p></td>
 <td><p>How old a file's last change must be before its stat may vouch for its contents.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.MAX_CACHED_DIGESTS" title="mergeset.validation.MAX_CACHED_DIGESTS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_CACHED_DIGESTS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.MAX_CACHED_DIGESTS" title="mergeset.validation.MAX_CACHED_DIGESTS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_CACHED_DIGESTS</span></code></a></p></td>
 <td><p>How many file digests <a class="reference internal" href="#mergeset.validation.FILE_DIGESTS" title="mergeset.validation.FILE_DIGESTS"><code class="xref py py-data docutils literal notranslate"><span class="pre">FILE_DIGESTS</span></code></a> holds before it starts over: about 110 MiB, room for a large virtual environment.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.FILE_DIGESTS" title="mergeset.validation.FILE_DIGESTS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FILE_DIGESTS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.FILE_DIGESTS" title="mergeset.validation.FILE_DIGESTS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FILE_DIGESTS</span></code></a></p></td>
 <td><p>Content digests of input files, keyed by the file's path and stat (#42).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.KILL_GRACE_S" title="mergeset.validation.KILL_GRACE_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KILL_GRACE_S</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.KILL_GRACE_S" title="mergeset.validation.KILL_GRACE_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KILL_GRACE_S</span></code></a></p></td>
 <td><p>Seconds a timed-out command's process group gets between SIGTERM and SIGKILL, and again for its output pipes to close after the SIGKILL.</p></td>
 </tr>
 </tbody>
@@ -279,10 +286,13 @@ gave (i2mint/mergeset#39).</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.recorded_fingerprint" title="mergeset.validation.recorded_fingerprint"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recorded_fingerprint</span></code></a>(validate)</p></td>
 <td><p>The fingerprint a log row records for <code class="docutils literal notranslate"><span class="pre">validate</span></code>: never <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.run_tree" title="mergeset.validation.run_tree"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_tree</span></code></a>(cmd, *, cwd, timeout[, env, shell, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.rerun_validation" title="mergeset.validation.rerun_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rerun_validation</span></code></a>(validate, *[, tests, ...])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">validate</span></code> running only <code class="docutils literal notranslate"><span class="pre">tests</span></code>, <code class="docutils literal notranslate"><span class="pre">files</span></code> and whole <code class="docutils literal notranslate"><span class="pre">stages</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> if it cannot.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.run_tree" title="mergeset.validation.run_tree"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_tree</span></code></a>(cmd, *, cwd, timeout[, env, shell, ...])</p></td>
 <td><p>Run <code class="docutils literal notranslate"><span class="pre">cmd</span></code> and return <code class="docutils literal notranslate"><span class="pre">(output,</span> <span class="pre">returncode,</span> <span class="pre">timed_out)</span></code>, stdout then stderr.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.staged_validation" title="mergeset.validation.staged_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">staged_validation</span></code></a>(stages, *[, env, inputs])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.staged_validation" title="mergeset.validation.staged_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">staged_validation</span></code></a>(stages, *[, env, inputs])</p></td>
 <td><p>Run an ordered list of <a class="reference internal" href="#mergeset.validation.ValidationStage" title="mergeset.validation.ValidationStage"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValidationStage</span></code></a> steps, reporting which one failed.</p></td>
 </tr>
 </tbody>
@@ -351,6 +361,16 @@ about 110 MiB, room for a large virtual environment.</p>
 contents. An edit within one timestamp tick of a read leaves size and mtime
 as they were (git’s “racy clean” problem); 2 s covers the coarsest common
 filesystem timestamps (FAT). Younger files are always read.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.validation.RERUN_ATTR">
+<span class="sig-prename descclassname"><span class="pre">mergeset.validation.</span></span><span class="sig-name descname"><span class="pre">RERUN_ATTR</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'rerun'</span></span><a class="headerlink" href="#mergeset.validation.RERUN_ATTR" title="Link to this definition">#</a></dt>
+<dd><p>The attribute a validator carries when it can run only some of its checks:
+<code class="docutils literal notranslate"><span class="pre">rerun(tests=...,</span> <span class="pre">files=...,</span> <span class="pre">stages=...)</span> <span class="pre">-&gt;</span> <span class="pre">validator</span> <span class="pre">or</span> <span class="pre">None</span></code> (i2mint/mergeset#81).
+<code class="docutils literal notranslate"><span class="pre">tests</span></code> and <code class="docutils literal notranslate"><span class="pre">files</span></code> are sequences, or <code class="docutils literal notranslate"><span class="pre">{stage</span> <span class="pre">name:</span> <span class="pre">sequence}</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>: any
+stage); <code class="docutils literal notranslate"><span class="pre">stages</span></code> names whole stages of a staged validator to run. The fail-first
+probe (<code class="docutils literal notranslate"><span class="pre">analyze(fail_first=True)</span></code>) is built with it.</p>
 </dd></dl>
 
 <dl class="py class">
@@ -678,6 +698,25 @@ each evaluation gets dramatically cheaper. Default: run everything.</p></li>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="mergeset.validation.rerun_validation">
+<span class="sig-prename descclassname"><span class="pre">mergeset.validation.</span></span><span class="sig-name descname"><span class="pre">rerun_validation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">validate</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">tests</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">files</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stages</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/validation.html#rerun_validation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.validation.rerun_validation" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">validate</span></code> running only <code class="docutils literal notranslate"><span class="pre">tests</span></code>, <code class="docutils literal notranslate"><span class="pre">files</span></code> and whole <code class="docutils literal notranslate"><span class="pre">stages</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> if it cannot.</p>
+<p><code class="docutils literal notranslate"><span class="pre">None</span></code> when the validator has no <code class="docutils literal notranslate"><span class="pre">rerun</span></code>, when its <code class="docutils literal notranslate"><span class="pre">rerun</span></code> was inherited by
+a wrapper that checks something else, or when nothing asked for is something it
+can run alone. The result is a <em>screen</em>: its FAIL means the set fails those
+checks, its PASS says nothing about the rest.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">rerun_validation</span><span class="p">(</span><span class="k">lambda</span> <span class="n">worktree</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="n">files</span><span class="o">=</span><span class="p">[</span><span class="s1">'a.test.ts'</span><span class="p">])</span> <span class="ow">is</span> <span class="kc">None</span>
+</span><span data-line="2"><span class="go">True</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <a class="reference internal" href="mergeset.base.html#mergeset.base.ValidationOutcome" title="mergeset.base.ValidationOutcome"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValidationOutcome</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="mergeset.validation.run_tree">
 <span class="sig-prename descclassname"><span class="pre">mergeset.validation.</span></span><span class="sig-name descname"><span class="pre">run_tree</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cmd</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">env</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shell</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">grace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/validation.html#run_tree"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.validation.run_tree" title="Link to this definition">#</a></dt>
 <dd><p>Run <code class="docutils literal notranslate"><span class="pre">cmd</span></code> and return <code class="docutils literal notranslate"><span class="pre">(output,</span> <span class="pre">returncode,</span> <span class="pre">timed_out)</span></code>, stdout then stderr.</p>
@@ -767,7 +806,7 @@ contents join the fingerprint (see <a class="reference internal" href="#mergeset
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=8d9581ea"></script>
+      <script src="../_static/documentation_options.js?v=ba6d0b80"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

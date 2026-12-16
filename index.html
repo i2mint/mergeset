@@ -76,9 +76,11 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.cost.html">mergeset.cost</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.depends.html">mergeset.depends</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.gitops.html">mergeset.gitops</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.history.html">mergeset.history</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.log.html">mergeset.log</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.oracle.html">mergeset.oracle</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.oracle_delta.html">mergeset.oracle_delta</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.probe.html">mergeset.probe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.report.html">mergeset.report</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.skills.html">mergeset.skills</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.solve.html">mergeset.solve</a></li>
@@ -115,6 +117,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#validation-is-a-sequence-not-a-command">Validation is a sequence, not a command</a></li>
 <li><a class="reference internal" href="#tiered-validation-screen-cheaply-confirm-expensively">Tiered validation: screen cheaply, confirm expensively</a></li>
 <li><a class="reference internal" href="#narrowing-rerun-only-what-failed">Narrowing: rerun only what failed</a></li>
+<li><a class="reference internal" href="#fail-first-run-the-likeliest-failures-before-the-full-check">Fail first: run the likeliest failures before the full check</a></li>
 <li><a class="reference internal" href="#measuring-the-log-show-log-stats">Measuring the log: <code class="docutils literal notranslate"><span class="pre">show-log</span> <span class="pre">--stats</span></code></a></li>
 <li><a class="reference internal" href="#output">Output</a></li>
 <li><a class="reference internal" href="#requirements">Requirements</a></li>
@@ -438,6 +441,26 @@ data-aria-dark="Switch to auto color mode">
 </div>
 <p>With <code class="docutils literal notranslate"><span class="pre">--validate-command</span></code>, give one template. In the library: <code class="docutils literal notranslate"><span class="pre">analyze(...,</span> <span class="pre">narrow_to_failing=True)</span></code>, with the template on <code class="docutils literal notranslate"><span class="pre">ValidationStage(...,</span> <span class="pre">narrow=...)</span></code> or <code class="docutils literal notranslate"><span class="pre">command_validation(...,</span> <span class="pre">narrow=...)</span></code>; <code class="docutils literal notranslate"><span class="pre">narrowed_validation</span></code> builds the narrowed check from a failed outcome. Not yet combined with <code class="docutils literal notranslate"><span class="pre">--tier</span></code> or <code class="docutils literal notranslate"><span class="pre">--merge-only</span></code>, and <code class="docutils literal notranslate"><span class="pre">--validate-narrow</span></code> without <code class="docutils literal notranslate"><span class="pre">--narrow-to-failing</span></code> is refused; with <code class="docutils literal notranslate"><span class="pre">--resolver</span></code> narrowing is off. Follow-ups: <a class="reference external" href="https://github.com/i2mint/mergeset/issues/81">#81</a>.</p>
 </section>
+<section id="fail-first-run-the-likeliest-failures-before-the-full-check">
+<h2>Fail first: run the likeliest failures before the full check<a class="headerlink" href="#fail-first-run-the-likeliest-failures-before-the-full-check" title="Link to this heading">#</a></h2>
+<p>A full validation can spend most of an hour on builds before it reaches the test that fails. <code class="docutils literal notranslate"><span class="pre">--fail-first</span></code> reads the evaluation log as a failure history and, before each set’s full validation, runs only the tests most likely to fail for that set (a <em>probe</em>, through the same <code class="docutils literal notranslate"><span class="pre">{tests}</span></code>/<code class="docutils literal notranslate"><span class="pre">{files}</span></code> template narrowing uses). The prediction weighs:</p>
+<ul class="simple">
+<li><p><strong>per test and file</strong>: what failed before, recent failures more (a half-life of 14 days);</p></li>
+<li><p><strong>per change</strong>: failures that held one of the changes being judged, less when they were about an older head of it;</p></li>
+<li><p><strong>per changed file</strong>: the test files the changes edit, and failing tests named like a changed source file;</p></li>
+<li><p><strong>per stage</strong>: a cheap stage (median under 5 minutes) that failed before runs whole.</p></li>
+</ul>
+<p>The probe only steers the search. A set that fails it fails there, in the time of those tests, when the run names one of the predicted tests as failing and the same probe passes on the base; anything else (a runner that found no such test, a failure the base shares) is inconclusive and the full check answers. Only files that exist on the base and that the set does not delete are probed, a staged probe runs every stage the full check runs before the tests (an install, a build), and a test the base fails too is set aside. A set that passes the probe gets the full check. The probes’ verdicts go to their own log, never the full check’s, and every conflict is confirmed by a real run of the full check before it is recorded: a wrong probe costs runs, never a wrong plan.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">python<span class="w"> </span>-m<span class="w"> </span>mergeset<span class="w"> </span>prs<span class="w"> </span>OWNER/REPO<span class="w"> </span>--repo<span class="w"> </span>.<span class="w"> </span><span class="se">\</span>
+</span><span data-line="2"><span class="w">    </span>--validate-stage<span class="w"> </span><span class="s1">'setup:npm ci'</span><span class="w"> </span><span class="s1">'gate:npm run gate'</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="3"><span class="w">    </span>--validate-fingerprint<span class="w"> </span><span class="s1">'setup:package-lock.json'</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="4"><span class="w">    </span>--validate-narrow<span class="w"> </span><span class="s1">'gate:npx vitest run {files}'</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="5"><span class="w">    </span>--fail-first<span class="w"> </span>--risk-from-history<span class="w"> </span>--no-decompose
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--risk-from-history</span></code> gives each change the failure prior its history says (blame shared over the members of each failing set, against the base rate): risky changes run alone first, and every failing set is split with the riskiest changes in its first half. On random worlds that cuts runs by about a third when the priors are informative. <code class="docutils literal notranslate"><span class="pre">--shrink</span> <span class="pre">halve</span></code> names merge-queue bisection; inside mergeset’s search it costs the same runs as the default QuickXplain (which is recursive halving too), so it is there to compare, not to switch to. <code class="docutils literal notranslate"><span class="pre">--no-decompose</span></code> validates the whole set first instead of each file-overlap component: with a slow whole-repository check and fail-first on, a failing whole set costs minutes, so the whole set first is the cheap bet.</p>
+<p>In the library: <code class="docutils literal notranslate"><span class="pre">analyze(...,</span> <span class="pre">fail_first=True,</span> <span class="pre">risk=&quot;history&quot;)</span></code>; <code class="docutils literal notranslate"><span class="pre">FailureHistory.from_rows(log.rows)</span></code> is the history, <code class="docutils literal notranslate"><span class="pre">FailFirst(...)</span></code> tunes it, and a validator’s <code class="docutils literal notranslate"><span class="pre">rerun(tests=,</span> <span class="pre">files=,</span> <span class="pre">stages=)</span></code> (<code class="docutils literal notranslate"><span class="pre">rerun_validation</span></code>) runs only some of its checks.</p>
+</section>
 <section id="measuring-the-log-show-log-stats">
 <span id="measuring-the-log-show-log---stats"></span><h2>Measuring the log: <code class="docutils literal notranslate"><span class="pre">show-log</span> <span class="pre">--stats</span></code><a class="headerlink" href="#measuring-the-log-show-log-stats" title="Link to this heading">#</a></h2>
 <p>Whether to batch changes, and how many at a time, depends on how often integration fails, whether failures are single changes or interactions, how much sooner failing runs end, and how flaky the tests are. The log already holds all four:</p>
@@ -492,7 +515,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-14 04:06 UTC from <a href="https://github.com/i2mint/mergeset/commit/89ff95e6279b936372a18dbd37978a84ff9bfc14">89ff95e</a> (main) · mergeset 0.0.71 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-16 10:07 UTC from <a href="https://github.com/i2mint/mergeset/commit/a74307e6c5bfa635ff55fca44569965ce1aec7f1">a74307e</a> (main) · mergeset 0.0.72 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -527,7 +550,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=8d9581ea"></script>
+      <script src="_static/documentation_options.js?v=ba6d0b80"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

@@ -76,9 +76,11 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.cost.html">mergeset.cost</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.depends.html">mergeset.depends</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.gitops.html">mergeset.gitops</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.history.html">mergeset.history</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.log.html">mergeset.log</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.oracle.html">mergeset.oracle</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.oracle_delta.html">mergeset.oracle_delta</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.probe.html">mergeset.probe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.report.html">mergeset.report</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.skills.html">mergeset.skills</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.solve.html">mergeset.solve</a></li>
@@ -155,7 +157,7 @@ machine-readable copies of this documentation.</p>
 <p>Skills are folders holding a <code class="docutils literal notranslate"><span class="pre">SKILL.md</span></code> (the <a class="reference external" href="https://agentskills.io">Agent Skills</a> format): a description that tells an agent when to use it and a body with the procedure. Install one into your agent with <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">skill</span></code> (any host: <code class="docutils literal notranslate"><span class="pre">--agent</span> <span class="pre">claude-code</span></code>, <code class="docutils literal notranslate"><span class="pre">copilot</span></code>, <code class="docutils literal notranslate"><span class="pre">cursor</span></code>, <code class="docutils literal notranslate"><span class="pre">codex</span></code>, <code class="docutils literal notranslate"><span class="pre">gemini</span></code>), or use the copy bundled in the wheel.</p>
 <section id="mergeset">
 <h3><code class="docutils literal notranslate"><span class="pre">mergeset</span></code><a class="headerlink" href="#mergeset" title="Link to this heading">#</a></h3>
-<p>Work out which changes (commits, branches, pull requests, stacks) can be merged together, and in what order, including changes that need changes in other repositories (Depends-On). Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also use when a pull request says Depends-On, or someone asks whether a change may land before another repository’s change lands or is released. Also use to read or explain an existing mergeset report or evaluation log.</p>
+<p>Work out which changes (commits, branches, pull requests, stacks) can be merged together, and in what order, including changes that need changes in other repositories (Depends-On). Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also the specialist for a merge queue or lander: batching pending PRs (whole set first, then bisecting to the culprits), fail-fast validation (running the checks and tests likeliest to fail first, from the failure history per change, file and test), and choosing the batch size; use it before writing any batching, bisection, test-ordering or merge-train logic, and before configuring a lander. Also use when a pull request says Depends-On, or someone asks whether a change may land before another repository’s change lands or is released. Also use to read or explain an existing mergeset report or evaluation log.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>i2mint/mergeset<span class="w"> </span>mergeset<span class="w"> </span>--agent<span class="w"> </span>claude-code
 </span></pre></div>
 </div>
@@ -216,7 +218,7 @@ machine-readable copies of this documentation.</p>
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=8d9581ea"></script>
+      <script src="_static/documentation_options.js?v=ba6d0b80"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

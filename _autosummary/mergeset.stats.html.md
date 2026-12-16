@@ -123,7 +123,7 @@ The statistics as plain text, one fact per line.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.stats.log_statistics(rows, , since=None, until=None, z=1.959964)
+### mergeset.stats.log_statistics(rows, `*`, since=None, until=None, z=1.959964)
 
 The statistics of `rows`, optionally restricted to a date range.
 
@@ -142,7 +142,7 @@ Only PASS and FAIL rows speak; ERROR and SKIPPED rows carry no information
 about the changes and are counted in `verdicts` only. A FAIL row with no
 `stage` counts as a validation failure.
 
-### mergeset.stats.wilson_interval(k, n, , z=1.959964)
+### mergeset.stats.wilson_interval(k, n, `*`, z=1.959964)
 
 The Wilson score interval of a proportion `k / n` (`(0, 1)` when `n == 0`).
 

@@ -2,13 +2,12 @@
 
 > Find which branches/PRs can be merged together: maximal conflict-free, test-passing subsets of changes.
 
-
 ## Pages in this subsection
 
 - [mergeset](mergeset.html.md): Which of these branches can be merged together?
 - [mergeset.analysis](mergeset.analysis.html.md): The facade: one call that goes from a repository to a merge plan.
 - [mergeset.attribution](mergeset.attribution.html.md): From a failure to the changes that probably caused it.
-- [mergeset.base](mergeset.base.html.md): Core data structures and vocabulary of &#96;mergeset&#96;.
+- [mergeset.base](mergeset.base.html.md): Core data structures and vocabulary of mergeset.
 - [mergeset.batching](mergeset.batching.html.md): How many changes to search together, given how often integration fails.
 - [mergeset.cli](mergeset.cli.html.md): Command line surface.
 - [mergeset.collide](mergeset.collide.html.md): Collisions: which other changes one change will run into, and on which files.
@@ -16,10 +15,12 @@
 - [mergeset.cost](mergeset.cost.html.md): What an evaluation costs — per validation tier, and per change.
 - [mergeset.depends](mergeset.depends.html.md): Cross-repo dependencies: a change that needs changes in other repositories.
 - [mergeset.gitops](mergeset.gitops.html.md): Git primitives: the cheap pre-oracles and the isolated merge.
+- [mergeset.history](mergeset.history.html.md): Failure history: which checks and tests fail, read from the evaluation log, so the likeliest run fir...
 - [mergeset.log](mergeset.log.html.md): The evaluation log: append-only JSONL, and the single source of truth.
 - [mergeset.oracle](mergeset.oracle.html.md): The oracle: turn a change set into a verdict by merging, then validating.
 - [mergeset.oracle_delta](mergeset.oracle_delta.html.md): The oracle is part of each change: the tests a change adds, edits or removes.
-- [mergeset.report](mergeset.report.html.md): Rendering an &#96;Analysis&#96; for humans.
+- [mergeset.probe](mergeset.probe.html.md): The fail-first probe: run the checks likeliest to fail before a set’s full validation.
+- [mergeset.report](mergeset.report.html.md): Rendering an Analysis for humans.
 - [mergeset.skills](mergeset.skills.html.md): The agent skill that ships inside the package, and how to install it.
 - [mergeset.solve](mergeset.solve.html.md): The search: from expensive yes/no evaluations to maximal good sets.
 - [mergeset.sources](mergeset.sources.html.md): Change sources: where the candidate changes come from.

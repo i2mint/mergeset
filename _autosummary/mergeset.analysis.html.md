@@ -16,9 +16,11 @@ The order of operations is the whole point, because it is the order of *cost*:
 
 ### Module Attributes
 
-| [`DFLT_RISK_THRESHOLD`](#mergeset.analysis.DFLT_RISK_THRESHOLD)   | Failure probability from which a change is worth running alone first (#70).   |
-|------------------------------------------------------------------------|-------------------------------------------------------------------------------|
-| [`NARROWED_LOG_KEY`](#mergeset.analysis.NARROWED_LOG_KEY)      | The artifact-store key of the narrowed checks' log.                           |
+| [`HISTORY`](#mergeset.analysis.HISTORY)             | each change's failure prior from the log's history.                               |
+|----------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`DFLT_RISK_THRESHOLD`](#mergeset.analysis.DFLT_RISK_THRESHOLD) | Failure probability from which a change is worth running alone first (#70).       |
+| [`NARROWED_LOG_KEY`](#mergeset.analysis.NARROWED_LOG_KEY)    | The artifact-store key of the narrowed checks' log.                               |
+| [`PROBE_LOG_KEY`](#mergeset.analysis.PROBE_LOG_KEY)       | The artifact-store key of the fail-first probes' log (`analyze(fail_first=...)`). |
 
 ### Functions
 
@@ -36,7 +38,7 @@ The order of operations is the whole point, because it is the order of *cost*:
 | [`Analysis`](#mergeset.analysis.Analysis)(repo, base, base_sha, changes[, ...])   | Everything a run learned.   |
 |---------------------------------------------------------------------------------------------------|-----------------------------|
 
-### *class* mergeset.analysis.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, searches=list(), notes=list(), pre_existing=None)
+### *class* mergeset.analysis.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, probing=None, probe_log=None, searches=list(), notes=list(), pre_existing=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -178,6 +180,18 @@ to report that (`analyze(base_failure="report")`). `None` otherwise.
 A failure here is *pre-existing*: it belongs to the base, no change is
 blamed for it, and no culprit search ran (i2mint/mergeset#68).
 
+#### probe_log *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[EvaluationLog](mergeset.log.html.md#mergeset.log.EvaluationLog)]* *= None*
+
+their FAILs steer the search and are never the full
+check’s answer, so they are kept apart from `log`.
+
+* **Type:**
+  The probes’ own log
+
+#### probing *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[Probing](mergeset.probe.html.md#mergeset.probe.Probing)]* *= None*
+
+What the fail-first probe did (`analyze(fail_first=...)`), when it was on.
+
 #### singleton_conflicts *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [List](https://docs.python.org/3/library/typing.html#typing.List)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
 Changes that will not even merge onto base alone -> conflicting files.
@@ -206,12 +220,23 @@ Cost of dropping each change *including its descendant cone*.
 
 Failure probability from which a change is worth running alone first (#70).
 
+### mergeset.analysis.HISTORY *= 'history'*
+
+each change’s failure prior from the log’s history.
+
+* **Type:**
+  `analyze(risk=HISTORY)`
+
 ### mergeset.analysis.NARROWED_LOG_KEY *= 'narrowed-checks'*
 
 The artifact-store key of the narrowed checks’ log. Not a valid tier name
 (tiers are identifiers), so it cannot collide with one.
 
-### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, shrink=<function quickxplain>, risk=None, risk_threshold=0.3, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analysis.PROBE_LOG_KEY *= 'fail-first-probes'*
+
+The artifact-store key of the fail-first probes’ log (`analyze(fail_first=...)`).
+
+### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, shrink=<function quickxplain>, risk=None, risk_threshold=0.3, fail_first=None, history=None, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -301,19 +326,43 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     [`mergeset.batching.MIN_CHANGES_MEASURED`](mergeset.batching.html.md#mergeset.batching.MIN_CHANGES_MEASURED) changes, no split.
     When split, `max_evaluations` and `max_seconds` are shared by
     the batches and the final check.
-  * **shrink** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – `(evaluate, candidates) -> a minimal conflict`: how a
-    failing set is narrowed. Default
-    [`quickxplain()`](mergeset.solve.html.md#mergeset.solve.quickxplain); pass another (such as
-    [`shrink_linear()`](mergeset.solve.html.md#mergeset.solve.shrink_linear)) to compare what each costs
-    (i2mint/mergeset#74). With tiers, it is the screen’s.
-  * **risk** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Change`](mergeset.base.html.md#mergeset.base.Change)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `change -> probability that it breaks the integration` (not
+  * **shrink** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]) – `(evaluate, candidates) -> a minimal conflict`: how a
+    failing set is narrowed, or the name of one in
+    [`mergeset.solve.SHRINKS`](mergeset.solve.html.md#mergeset.solve.SHRINKS). Default
+    [`quickxplain()`](mergeset.solve.html.md#mergeset.solve.quickxplain); `'halve'`
+    ([`halve_first()`](mergeset.solve.html.md#mergeset.solve.halve_first)) bisects the failing set as a
+    merge queue does, and leaves QuickXplain only the failures that need
+    both halves (i2mint/mergeset#74). With a `risk`, any shrink splits
+    the riskiest changes into the first half
+    ([`ordered()`](mergeset.solve.html.md#mergeset.solve.ordered)). With tiers, it is the screen’s.
+  * **risk** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Change`](mergeset.base.html.md#mergeset.base.Change)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `change -> probability that it breaks the integration` (not
     `weight`, which is the cost of dropping it). Changes at or above
     `risk_threshold` are run alone before the search, riskiest first,
     so a bad one is excluded at the price of one run instead of a
     culprit search (i2mint/mergeset#75). Pays when risks differ a lot.
     One that fails alone is excluded, even if it would pass beside a
     change it needs: leave such changes out of `risk`, or stack them.
+    `'history'`: the failure prior the log’s history gives each
+    change ([`mergeset.history.FailureHistory.change_risk()`](mergeset.history.html.md#mergeset.history.FailureHistory.change_risk)).
     Default: no change is singled out.
+  * **fail_first** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`FailFirst`](mergeset.history.html.md#mergeset.history.FailFirst)]) – Before each set’s full validation, run the tests and files
+    the failure history predicts for it, through the validator’s
+    `rerun` ([`mergeset.probe`](mergeset.probe.html.md#module-mergeset.probe)): a set that fails them fails in
+    the time of those tests, not of the whole validation; a set that
+    passes them is validated in full. `True` for the defaults, or a
+    [`FailFirst`](mergeset.history.html.md#mergeset.history.FailFirst) to tune them. Needs a
+    validator that can rerun some of its checks (pytest, a command with
+    a `narrow` template, a staged validator with a `narrow` stage);
+    otherwise a note says so and nothing changes. A probe only steers
+    the search: its FAILs are kept in their own log (never the full
+    check’s), and every conflict is confirmed by the full check. A set
+    caught by a probe counts as one evaluation against
+    `max_evaluations` (probe runs are reported apart, in
+    [`Analysis.probing`](#mergeset.analysis.Analysis.probing)); `max_seconds` sees every run. Off,
+    with a note, when a `resolver` is in use.
+  * **history** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`FailureHistory`](mergeset.history.html.md#mergeset.history.FailureHistory)]) – The [`FailureHistory`](mergeset.history.html.md#mergeset.history.FailureHistory) that
+    `fail_first` and `risk='history'` read. Default: every row of
+    the log, whatever base, heads or validator it was about.
   * **use_ci_status** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Treat a change whose own CI is red as a size-1 conflict.
   * **trust_green_ci** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Collection`](https://docs.python.org/3/library/typing.html#typing.Collection)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – Also take a change’s green CI as a PASS of that change
     alone, so the search never pays to run it
@@ -365,7 +414,7 @@ base check [`analyze()`](#mergeset.analysis.analyze) makes, callable on its own 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.analysis.direct_conflicts(analysis, log, validate, , worktree_root=None, reuse_worktree=None)
+### mergeset.analysis.direct_conflicts(analysis, log, validate, `*`, worktree_root=None, reuse_worktree=None)
 
 Give each conflict found by `log`’s validator its direction (ADR 0046).
 
@@ -379,7 +428,7 @@ owner and tests. Appended to [`Analysis.directions`](#mergeset.analysis.Analysis
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Direction`](mergeset.attribution.html.md#mergeset.attribution.Direction)]
 
-### mergeset.analysis.green_ci_changes(repo, changes, , base, base_sha, head_shas, skip=frozenset({}), required=())
+### mergeset.analysis.green_ci_changes(repo, changes, `*`, base, base_sha, head_shas, skip=frozenset({}), required=())
 
 The changes whose green forge CI judged the tree this analysis would build.
 
@@ -419,7 +468,7 @@ monotonicity violation.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### mergeset.analysis.unmatched_log_notes(log, , label='')
+### mergeset.analysis.unmatched_log_notes(log, `*`, label='')
 
 Say how many rows a pinned log is keeping but not using, and why.
 

@@ -162,7 +162,7 @@ version of its tests in the tree, and runs them (`None`: could not run).
 * **Return type:**
   [`Direction`](#mergeset.attribution.Direction)
 
-### mergeset.attribution.suspects(outcome, , files_by_change, within, diff_of=None)
+### mergeset.attribution.suspects(outcome, `*`, files_by_change, within, diff_of=None)
 
 Changes the failure points at, or an empty set when it points nowhere.
 

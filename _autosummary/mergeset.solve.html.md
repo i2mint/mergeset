@@ -18,21 +18,32 @@ set — record it and ask for the next-cheapest hitting set.
 Nothing here knows about git. The only thing it needs is `evaluate(subset) ->
 Evaluation`, which is why the whole package is testable without a repository.
 
+### Module Attributes
+
+| [`SHRINKS`](#mergeset.solve.SHRINKS)   | The conflict-shrinking strategies, by the name a CLI or a config gives them.   |
+|------------------------------------------------------------|--------------------------------------------------------------------------------|
+
 ### Functions
 
-| [`combine_components`](#mergeset.solve.combine_components)(per_component)                  | Cartesian-combine per-component maximal sets into global ones.             |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
-| [`confirm_conflict`](#mergeset.solve.confirm_conflict)(conflict, candidate, \*, ...)     | `conflict` if it fails again when run for real, else what to record.       |
-| [`find_maximal_good_sets`](#mergeset.solve.find_maximal_good_sets)(changes, evaluate, \*)      | Enumerate maximal good subsets of `changes`, cheapest-dropped first.       |
-| [`independent_components`](#mergeset.solve.independent_components)(changes, files_of)          | Split changes into groups that cannot possibly interact via files.         |
-| [`minimal_hitting_sets`](#mergeset.solve.minimal_hitting_sets)(conflicts, \*[, weight, ...]) | Yield minimal hitting sets of `conflicts`, cheapest total weight first.    |
-| [`quickxplain`](#mergeset.solve.quickxplain)(evaluate, candidates, \*[, ...])       | Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations. |
-| [`shrink_linear`](#mergeset.solve.shrink_linear)(evaluate, candidates, \*[, ...])     | One-at-a-time conflict shrinking: `n` evaluations, dead simple.            |
+| [`combine_components`](#mergeset.solve.combine_components)(per_component)                  | Cartesian-combine per-component maximal sets into global ones.                       |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| [`confirm_conflict`](#mergeset.solve.confirm_conflict)(conflict, candidate, \*, ...)     | `conflict` if it fails again when run for real, else what to record.                 |
+| [`find_maximal_good_sets`](#mergeset.solve.find_maximal_good_sets)(changes, evaluate, \*)      | Enumerate maximal good subsets of `changes`, cheapest-dropped first.                 |
+| [`halve_first`](#mergeset.solve.halve_first)(evaluate, candidates, \*[, ...])       | Shrink a known-bad set by halving; QuickXplain only for a failure across the halves. |
+| [`independent_components`](#mergeset.solve.independent_components)(changes, files_of)          | Split changes into groups that cannot possibly interact via files.                   |
+| [`minimal_hitting_sets`](#mergeset.solve.minimal_hitting_sets)(conflicts, \*[, weight, ...]) | Yield minimal hitting sets of `conflicts`, cheapest total weight first.              |
+| [`ordered`](#mergeset.solve.ordered)(shrink, key)                               | `shrink` with its candidates sorted by `key` first: the order seam.                  |
+| [`quickxplain`](#mergeset.solve.quickxplain)(evaluate, candidates, \*[, ...])       | Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.           |
+| [`shrink_linear`](#mergeset.solve.shrink_linear)(evaluate, candidates, \*[, ...])     | One-at-a-time conflict shrinking: `n` evaluations, dead simple.                      |
 
 ### Classes
 
 | [`SearchState`](#mergeset.solve.SearchState)([conflicts, maximal_good_sets, ...])   | Everything the search accumulated.   |
 |-----------------------------------------------------------------------------------------------------|--------------------------------------|
+
+### mergeset.solve.SHRINKS *= {'halve': <function halve_first>, 'linear': <function shrink_linear>, 'quickxplain': <function quickxplain>}*
+
+The conflict-shrinking strategies, by the name a CLI or a config gives them.
 
 ### *class* mergeset.solve.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, stopped_because='', error='', suspected_flakes=list())
 
@@ -171,6 +182,42 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 [('a', 'c')]
 ```
 
+### mergeset.solve.halve_first(evaluate, candidates, `*`, background=frozenset({}), key=None)
+
+Shrink a known-bad set by halving; QuickXplain only for a failure across the halves.
+
+Bisection as a merge queue does it (generalized binary splitting, Hwang 1972): run
+one half; if it fails, keep halving inside it; if it passes, run the other half
+and keep halving there. When both halves pass, the failure needs members of both
+(an interaction), and [`quickxplain()`](#mergeset.solve.quickxplain) finds it (i2mint/mergeset#74).
+
+`key` orders the candidates before they are split (see [`ordered()`](#mergeset.solve.ordered)).
+
+Measured against [`quickxplain()`](#mergeset.solve.quickxplain): for one culprit the two cost the same runs
+(a mean of 4.5, 6 and 7.5 at n = 8, 16, 32; QuickXplain is recursive halving
+too), and inside the search, with the log answering repeated sets, halving costs
+a few percent more with several culprits or interactions. It is kept as the
+strategy a merge queue names, so the two can be compared on one log; what pays
+is the order of the split ([`ordered()`](#mergeset.solve.ordered)).
+
+```pycon
+>>> bad = {'c'}
+>>> runs = []
+>>> def ev(s):
+...     runs.append(set_key(s))
+...     return Evaluation(s, Verdict.FAIL if bad & set(s) else Verdict.PASS)
+>>> sorted(halve_first(ev, 'abcdefgh')), len(runs)
+(['c'], 4)
+>>> bad_pair = [{'a', 'h'}]
+>>> def ev2(s):
+...     return Evaluation(s, Verdict.FAIL if any(p <= set(s) for p in bad_pair) else Verdict.PASS)
+>>> sorted(halve_first(ev2, 'abcdefgh'))
+['a', 'h']
+```
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
 ### mergeset.solve.independent_components(changes, files_of)
 
 Split changes into groups that cannot possibly interact via files.
@@ -190,7 +237,7 @@ turns one `2**n` search into several much smaller ones.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.solve.minimal_hitting_sets(conflicts, , weight=None, limit=None)
+### mergeset.solve.minimal_hitting_sets(conflicts, `*`, weight=None, limit=None)
 
 Yield minimal hitting sets of `conflicts`, cheapest total weight first.
 
@@ -207,7 +254,31 @@ the solver proposes dropping the *least valuable* changes first.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.solve.quickxplain(evaluate, candidates, , background=frozenset({}))
+### mergeset.solve.ordered(shrink, key)
+
+`shrink` with its candidates sorted by `key` first: the order seam.
+
+Every shrink here splits its candidates in the order given, so the order decides
+which changes share a half. Riskiest first ([`mergeset.history.order_by_risk()`](mergeset.history.html.md#mergeset.history.order_by_risk))
+keeps the likely culprits together, and the half that holds them is usually the
+one that fails: measured on random worlds, about a third fewer runs when the
+risks are informative, whichever shrink is used (i2mint/mergeset#75).
+
+```pycon
+>>> runs = []
+>>> def ev(s):
+...     runs.append(set_key(s))
+...     return Evaluation(s, Verdict.FAIL if 'p' in s else Verdict.PASS)
+>>> sorted(ordered(quickxplain, key=lambda c: (c != 'p', c))(ev, 'abcdefghijklmnop'))
+['p']
+>>> 'p' in runs[0]  # the first half tried holds the risky change
+True
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+### mergeset.solve.quickxplain(evaluate, candidates, `*`, background=frozenset({}))
 
 Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.
 
@@ -233,7 +304,7 @@ the `O(n)` of naive one-at-a-time removal.
 ['a', 'c']
 ```
 
-### mergeset.solve.shrink_linear(evaluate, candidates, , background=frozenset({}))
+### mergeset.solve.shrink_linear(evaluate, candidates, `*`, background=frozenset({}))
 
 One-at-a-time conflict shrinking: `n` evaluations, dead simple.
 

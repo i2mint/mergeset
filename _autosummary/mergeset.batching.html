@@ -76,9 +76,11 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="mergeset.cost.html">mergeset.cost</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.depends.html">mergeset.depends</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.gitops.html">mergeset.gitops</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.history.html">mergeset.history</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.log.html">mergeset.log</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.oracle.html">mergeset.oracle</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.oracle_delta.html">mergeset.oracle_delta</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.probe.html">mergeset.probe</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.report.html">mergeset.report</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.skills.html">mergeset.skills</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.solve.html">mergeset.solve</a></li>
@@ -156,6 +158,11 @@ data-aria-dark="Switch to auto color mode">
 the failure rate <em>p</em> grows, most runs of a large set fail and have to be split,
 so smaller batches cost less: about <code class="docutils literal notranslate"><span class="pre">1/sqrt(p)</span></code> changes each (Dorfman
 pooling), and one at a time past the break-even (i2mint/mergeset#73).</p>
+<p>That arithmetic counts runs, as if a failing run cost what a passing one does. With
+<code class="docutils literal notranslate"><span class="pre">analyze(fail_first=True)</span></code> a failing set usually stops in its first predicted tests,
+so a failed attempt at the whole set is cheap, and the whole pending set first
+(<code class="docutils literal notranslate"><span class="pre">batch_size=None</span></code>, no cap from the caller) is the better bet; split only where
+failing runs still cost about as much as passing ones.</p>
 <p class="rubric">Module Attributes</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -307,7 +314,7 @@ so a stack longer than <code class="docutils literal notranslate"><span class="p
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=8d9581ea"></script>
+      <script src="../_static/documentation_options.js?v=ba6d0b80"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

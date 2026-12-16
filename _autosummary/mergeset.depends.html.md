@@ -274,7 +274,7 @@ unreadable change means. A declaration that cannot be read is in the report’s
 * **Return type:**
   [`DependsReport`](#mergeset.depends.DependsReport)
 
-### mergeset.depends.declared(text, , repo=None)
+### mergeset.depends.declared(text, `*`, repo=None)
 
 The changes a description declares it depends on, in order, without repeats.
 
@@ -401,7 +401,7 @@ mergeset.base.MergesetError: these changes depend on each other in a cycle, so n
 * **Return type:**
   [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`ChangeRef`](#mergeset.depends.ChangeRef), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### mergeset.depends.parse_ref(text, , repo=None)
+### mergeset.depends.parse_ref(text, `*`, repo=None)
 
 One reference: a PR url, `owner/name#N`, or `#N` in `repo`.
 
@@ -419,7 +419,7 @@ ValueError: '#7' names no repository; write owner/name#7
 * **Return type:**
   [`ChangeRef`](#mergeset.depends.ChangeRef)
 
-### mergeset.depends.pypi_registry(name, , timeout=30.0)
+### mergeset.depends.pypi_registry(name, `*`, timeout=30.0)
 
 PyPI’s record of `name`: released versions with upload times (yanked files and
 pre-releases left out, which a plain `pip install` would not take) and the project’s

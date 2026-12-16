@@ -5,17 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-14 04:06 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/89ff95e6279b936372a18dbd37978a84ff9bfc14"><code>89ff95e</code></a> on branch <code>main</code>, for **mergeset 0.0.71** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-16 10:07 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/a74307e6c5bfa635ff55fca44569965ce1aec7f1"><code>a74307e</code></a> on branch <code>main</code>, for **mergeset 0.0.72** (from <code>pyproject.toml</code>).
 
-:::{note}
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+:::{warning}
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.72) is behind the latest release on PyPI (0.0.73): `pip install mergeset` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/i2mint/mergeset/commit/89ff95e6279b936372a18dbd37978a84ff9bfc14"><code>89ff95e6279b936372a18dbd37978a84ff9bfc14</code></a> |
+| Commit | <a href="https://github.com/i2mint/mergeset/commit/a74307e6c5bfa635ff55fca44569965ce1aec7f1"><code>a74307e6c5bfa635ff55fca44569965ce1aec7f1</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +28,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>i2mint/mergeset</code> |
-| Run | <a href="https://github.com/i2mint/mergeset/actions/runs/49209628613">49209628613</a> |
+| Run | <a href="https://github.com/i2mint/mergeset/actions/runs/49770783598">49770783598</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>89ff95e6279b936372a18dbd37978a84ff9bfc14</code> (in the history of the built commit) |
+| Event commit | <code>a74307e6c5bfa635ff55fca44569965ce1aec7f1</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +55,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.71/">0.0.71</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.73/">0.0.73</a>, newer than the documented version (0.0.72).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 89ff95e6279b936372a18dbd37978a84ff9bfc14
+git checkout a74307e6c5bfa635ff55fca44569965ce1aec7f1
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

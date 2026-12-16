@@ -43,6 +43,7 @@ gave (i2mint/mergeset#39).
 | [`DEFAULT_PYTEST_ARGS`](#mergeset.validation.DEFAULT_PYTEST_ARGS)   | the answer we need is a bit, and the first failure has it.                                                                                                            |
 |------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`NARROW_ATTR`](#mergeset.validation.NARROW_ATTR)           | The attribute a validator carries when it can narrow itself (#72).                                                                                                    |
+| [`RERUN_ATTR`](#mergeset.validation.RERUN_ATTR)            | The attribute a validator carries when it can run only some of its checks: `rerun(tests=..., files=..., stages=...) -> validator or None` (i2mint/mergeset#81).       |
 | [`FINGERPRINT_ATTR`](#mergeset.validation.FINGERPRINT_ATTR)      | The attribute a validator carries to say what it runs (i2mint/mergeset#32).                                                                                           |
 | [`RACY_SECONDS`](#mergeset.validation.RACY_SECONDS)          | How old a file's last change must be before its stat may vouch for its contents.                                                                                      |
 | [`MAX_CACHED_DIGESTS`](#mergeset.validation.MAX_CACHED_DIGESTS)    | How many file digests [`FILE_DIGESTS`](#mergeset.validation.FILE_DIGESTS) holds before it starts over: about 110 MiB, room for a large virtual environment. |
@@ -67,6 +68,7 @@ gave (i2mint/mergeset#39).
 | [`narrowed_validation`](#mergeset.validation.narrowed_validation)(validate, outcome)             | The cheapest check that reproduces the failure in `outcome`, or `None`.                                                    |
 | [`pytest_validation`](#mergeset.validation.pytest_validation)(\*[, args, timeout, env, ...])   | A validator that runs the project's pytest suite, fail-fast by default.                                                    |
 | [`recorded_fingerprint`](#mergeset.validation.recorded_fingerprint)(validate)                     | The fingerprint a log row records for `validate`: never `None`.                                                            |
+| [`rerun_validation`](#mergeset.validation.rerun_validation)(validate, \*[, tests, ...])       | `validate` running only `tests`, `files` and whole `stages`; `None` if it cannot.                                          |
 | [`run_tree`](#mergeset.validation.run_tree)(cmd, \*, cwd, timeout[, env, shell, ...]) | Run `cmd` and return `(output, returncode, timed_out)`, stdout then stderr.                                                |
 | [`staged_validation`](#mergeset.validation.staged_validation)(stages, \*[, env, inputs])       | Run an ordered list of [`ValidationStage`](#mergeset.validation.ValidationStage) steps, reporting which one failed. |
 
@@ -114,6 +116,14 @@ contents. An edit within one timestamp tick of a read leaves size and mtime
 as they were (git’s “racy clean” problem); 2 s covers the coarsest common
 filesystem timestamps (FAT). Younger files are always read.
 
+### mergeset.validation.RERUN_ATTR *= 'rerun'*
+
+The attribute a validator carries when it can run only some of its checks:
+`rerun(tests=..., files=..., stages=...) -> validator or None` (i2mint/mergeset#81).
+`tests` and `files` are sequences, or `{stage name: sequence}` (`""`: any
+stage); `stages` names whole stages of a staged validator to run. The fail-first
+probe (`analyze(fail_first=True)`) is built with it.
+
 ### *class* mergeset.validation.ValidationStage(name, command, fingerprint=None, timeout=None, required=True, narrow=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -143,7 +153,7 @@ One step of a staged validation.
     narrowed check still stops after this stage when it is the one that
     failed, but reruns it whole.
 
-### mergeset.validation.act_validation(, job=None, timeout=None, env=None, inputs=())
+### mergeset.validation.act_validation(`*`, job=None, timeout=None, env=None, inputs=())
 
 A validator that runs the repository’s GitHub Actions locally with `act`.
 
@@ -189,7 +199,7 @@ Raise a *fixable* error if `runner` cannot work on `path`.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### mergeset.validation.command_validation(command, , timeout=None, env=None, inputs=(), narrow=None)
+### mergeset.validation.command_validation(command, `*`, timeout=None, env=None, inputs=(), narrow=None)
 
 A validator that runs an arbitrary shell command in the merged worktree.
 
@@ -260,7 +270,7 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.validation.flake_tolerant(validate, , retries=1)
+### mergeset.validation.flake_tolerant(validate, `*`, retries=1)
 
 Re-run a failing validation `retries` times before believing it.
 
@@ -274,7 +284,7 @@ records the ones that do not reproduce); the honest report is
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.validation.inputs_digest(paths, , cache=FILE_DIGESTS)
+### mergeset.validation.inputs_digest(paths, `*`, cache=FILE_DIGESTS)
 
 A digest of each path’s current contents, keyed by its real path.
 
@@ -321,7 +331,7 @@ False
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.validation.js_validation(, install='pnpm install --frozen-lockfile', build=None, test='pnpm run test', lint=None, lockfile='pnpm-lock.yaml', timeout=None, inputs=())
+### mergeset.validation.js_validation(`*`, install='pnpm install --frozen-lockfile', build=None, test='pnpm run test', lint=None, lockfile='pnpm-lock.yaml', timeout=None, inputs=())
 
 A staged validator shaped like a JavaScript project.
 
@@ -362,7 +372,7 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]]
 
-### mergeset.validation.pytest_validation(, args=('-x', '-q', '--tb=short', '-p', 'no:cacheprovider'), timeout=None, env=None, select_paths=None, inputs=())
+### mergeset.validation.pytest_validation(`*`, args=('-x', '-q', '--tb=short', '-p', 'no:cacheprovider'), timeout=None, env=None, select_paths=None, inputs=())
 
 A validator that runs the project’s pytest suite, fail-fast by default.
 
@@ -391,7 +401,24 @@ The fingerprint a log row records for `validate`: never `None`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.validation.run_tree(cmd, , cwd, timeout, env=None, shell=False, grace=10.0)
+### mergeset.validation.rerun_validation(validate, `*`, tests=(), files=(), stages=())
+
+`validate` running only `tests`, `files` and whole `stages`; `None` if it cannot.
+
+`None` when the validator has no `rerun`, when its `rerun` was inherited by
+a wrapper that checks something else, or when nothing asked for is something it
+can run alone. The result is a *screen*: its FAIL means the set fails those
+checks, its PASS says nothing about the rest.
+
+```pycon
+>>> rerun_validation(lambda worktree: None, files=['a.test.ts']) is None
+True
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]]
+
+### mergeset.validation.run_tree(cmd, `*`, cwd, timeout, env=None, shell=False, grace=10.0)
 
 Run `cmd` and return `(output, returncode, timed_out)`, stdout then stderr.
 
@@ -416,7 +443,7 @@ A timed-out run’s `returncode` is -1.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int), [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
-### mergeset.validation.staged_validation(stages, , env=None, inputs=())
+### mergeset.validation.staged_validation(stages, `*`, env=None, inputs=())
 
 Run an ordered list of [`ValidationStage`](#mergeset.validation.ValidationStage) steps, reporting which one failed.
 

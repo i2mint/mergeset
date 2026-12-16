@@ -10,6 +10,7 @@ mergeset.validation
    
       DEFAULT_PYTEST_ARGS
       NARROW_ATTR
+      RERUN_ATTR
       FINGERPRINT_ATTR
       RACY_SECONDS
       MAX_CACHED_DIGESTS
@@ -35,6 +36,7 @@ mergeset.validation
       narrowed_validation
       pytest_validation
       recorded_fingerprint
+      rerun_validation
       run_tree
       staged_validation
    

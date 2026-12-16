@@ -136,7 +136,7 @@ changes.
 | [`EvaluationAborted`](#mergeset.EvaluationAborted)(why[, conflicts, best_so_far]) | An evaluation could not be performed (`Verdict.ERROR`, ADR 0017).          |
 | [`CapabilityError`](#mergeset.CapabilityError)                                  | A required external capability is missing; the message says how to fix it. |
 
-### *class* mergeset.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, searches=list(), notes=list(), pre_existing=None)
+### *class* mergeset.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, probing=None, probe_log=None, searches=list(), notes=list(), pre_existing=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -277,6 +277,18 @@ Why the base itself failed validation, when it did and the run was asked
 to report that (`analyze(base_failure="report")`). `None` otherwise.
 A failure here is *pre-existing*: it belongs to the base, no change is
 blamed for it, and no culprit search ran (i2mint/mergeset#68).
+
+#### probe_log *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[EvaluationLog](mergeset.log.html.md#mergeset.log.EvaluationLog)]* *= None*
+
+their FAILs steer the search and are never the full
+check’s answer, so they are kept apart from `log`.
+
+* **Type:**
+  The probes’ own log
+
+#### probing *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[Probing](mergeset.probe.html.md#mergeset.probe.Probing)]* *= None*
+
+What the fail-first probe did (`analyze(fail_first=...)`), when it was on.
 
 #### singleton_conflicts *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [List](https://docs.python.org/3/library/typing.html#typing.List)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
@@ -648,7 +660,7 @@ before it.
 A set that was validated before the abort (and keeps what was asked),
 not proven the heaviest; `None` when there is none.
 
-### *class* mergeset.EvaluationLog(store=None, , pins=None, trust_unpinned=False, rewrites_oracle=())
+### *class* mergeset.EvaluationLog(store=None, `*`, pins=None, trust_unpinned=False, rewrites_oracle=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -698,7 +710,7 @@ by the base’s version of them, so its PASS is not inferred:
 (True, 'pass')
 ```
 
-#### caching(evaluate, , infer_pass=True)
+#### caching(evaluate, `*`, infer_pass=True)
 
 Wrap `evaluate` so known sets are answered from the log.
 
@@ -820,7 +832,7 @@ Usually a tier or `--validate-command` whose command was edited.
 
 Sets recorded as good, largest first.
 
-#### pin(, base, heads, validator=None, resolver=None, rewrites_oracle=None)
+#### pin(`*`, base, heads, validator=None, resolver=None, rewrites_oracle=None)
 
 Scope *this* log to `base`, these heads and `validator`; returns `self`.
 
@@ -856,7 +868,7 @@ rows stay in the store and in [`rows`](#mergeset.EvaluationLog.rows), and are re
 * **Return type:**
   [`EvaluationLog`](mergeset.log.html.md#mergeset.log.EvaluationLog)
 
-#### pinned(, base, heads, validator=None, resolver=None, trust_unpinned=None, rewrites_oracle=None)
+#### pinned(`*`, base, heads, validator=None, resolver=None, trust_unpinned=None, rewrites_oracle=None)
 
 A view of this log scoped to `base`, these heads and `validator`.
 
@@ -1086,7 +1098,7 @@ private, so its shape can change without breaking callers.
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### *class* mergeset.MemoryLines(iterable=(),)
+### *class* mergeset.MemoryLines(iterable=(), `/`)
 
 Bases: [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 
@@ -1278,7 +1290,7 @@ because an estimate with no provenance reads as a fact.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-#### credited_tier(subset, , entered=None)
+#### credited_tier(subset, `*`, entered=None)
 
 [`verified_tier()`](#mergeset.TieredAnalysis.verified_tier), crediting a tier deeper than `entered` (one this
 run did not enter, so its rows come from an earlier run) only when its exact
@@ -1406,7 +1418,7 @@ Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Enum`](h
 
 Outcome of evaluating a change set.
 
-### mergeset.act_validation(, job=None, timeout=None, env=None, inputs=())
+### mergeset.act_validation(`*`, job=None, timeout=None, env=None, inputs=())
 
 A validator that runs the repository’s GitHub Actions locally with `act`.
 
@@ -1416,7 +1428,7 @@ A validator that runs the repository’s GitHub Actions locally with `act`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, shrink=<function quickxplain>, risk=None, risk_threshold=0.3, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, shrink=<function quickxplain>, risk=None, risk_threshold=0.3, fail_first=None, history=None, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -1506,19 +1518,43 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     [`mergeset.batching.MIN_CHANGES_MEASURED`](mergeset.batching.html.md#mergeset.batching.MIN_CHANGES_MEASURED) changes, no split.
     When split, `max_evaluations` and `max_seconds` are shared by
     the batches and the final check.
-  * **shrink** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – `(evaluate, candidates) -> a minimal conflict`: how a
-    failing set is narrowed. Default
-    [`quickxplain()`](mergeset.solve.html.md#mergeset.solve.quickxplain); pass another (such as
-    [`shrink_linear()`](mergeset.solve.html.md#mergeset.solve.shrink_linear)) to compare what each costs
-    (i2mint/mergeset#74). With tiers, it is the screen’s.
-  * **risk** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Change`](mergeset.base.html.md#mergeset.base.Change)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `change -> probability that it breaks the integration` (not
+  * **shrink** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]) – `(evaluate, candidates) -> a minimal conflict`: how a
+    failing set is narrowed, or the name of one in
+    [`mergeset.solve.SHRINKS`](mergeset.solve.html.md#mergeset.solve.SHRINKS). Default
+    [`quickxplain()`](mergeset.solve.html.md#mergeset.solve.quickxplain); `'halve'`
+    ([`halve_first()`](mergeset.solve.html.md#mergeset.solve.halve_first)) bisects the failing set as a
+    merge queue does, and leaves QuickXplain only the failures that need
+    both halves (i2mint/mergeset#74). With a `risk`, any shrink splits
+    the riskiest changes into the first half
+    ([`ordered()`](mergeset.solve.html.md#mergeset.solve.ordered)). With tiers, it is the screen’s.
+  * **risk** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Change`](mergeset.base.html.md#mergeset.base.Change)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `change -> probability that it breaks the integration` (not
     `weight`, which is the cost of dropping it). Changes at or above
     `risk_threshold` are run alone before the search, riskiest first,
     so a bad one is excluded at the price of one run instead of a
     culprit search (i2mint/mergeset#75). Pays when risks differ a lot.
     One that fails alone is excluded, even if it would pass beside a
     change it needs: leave such changes out of `risk`, or stack them.
+    `'history'`: the failure prior the log’s history gives each
+    change ([`mergeset.history.FailureHistory.change_risk()`](mergeset.history.html.md#mergeset.history.FailureHistory.change_risk)).
     Default: no change is singled out.
+  * **fail_first** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`FailFirst`](mergeset.history.html.md#mergeset.history.FailFirst)]) – Before each set’s full validation, run the tests and files
+    the failure history predicts for it, through the validator’s
+    `rerun` ([`mergeset.probe`](mergeset.probe.html.md#module-mergeset.probe)): a set that fails them fails in
+    the time of those tests, not of the whole validation; a set that
+    passes them is validated in full. `True` for the defaults, or a
+    [`FailFirst`](mergeset.history.html.md#mergeset.history.FailFirst) to tune them. Needs a
+    validator that can rerun some of its checks (pytest, a command with
+    a `narrow` template, a staged validator with a `narrow` stage);
+    otherwise a note says so and nothing changes. A probe only steers
+    the search: its FAILs are kept in their own log (never the full
+    check’s), and every conflict is confirmed by the full check. A set
+    caught by a probe counts as one evaluation against
+    `max_evaluations` (probe runs are reported apart, in
+    [`Analysis.probing`](#mergeset.Analysis.probing)); `max_seconds` sees every run. Off,
+    with a note, when a `resolver` is in use.
+  * **history** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`FailureHistory`](mergeset.history.html.md#mergeset.history.FailureHistory)]) – The [`FailureHistory`](mergeset.history.html.md#mergeset.history.FailureHistory) that
+    `fail_first` and `risk='history'` read. Default: every row of
+    the log, whatever base, heads or validator it was about.
   * **use_ci_status** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Treat a change whose own CI is red as a size-1 conflict.
   * **trust_green_ci** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Collection`](https://docs.python.org/3/library/typing.html#typing.Collection)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – Also take a change’s green CI as a PASS of that change
     alone, so the search never pays to run it
@@ -1558,7 +1594,7 @@ Find the maximal sets of `changes` that merge and validate on `base`.
 * **Returns:**
   An [`Analysis`](#mergeset.Analysis).
 
-### mergeset.analyze_tiered(repo, changes, , tiers, cost_model=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=(), on_event=None, \*\*analyze_kwargs)
+### mergeset.analyze_tiered(repo, changes, `*`, tiers, cost_model=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=(), on_event=None, \*\*analyze_kwargs)
 
 Screen with the cheap tier, confirm the frontier with the expensive ones.
 
@@ -1608,7 +1644,7 @@ Every change `change` is stacked on, transitively.
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
 
-### mergeset.anytime_answer(change_ids, conflicts, , weight, verified, tiers, cost_model=None, remaining_tiers=(), depends_on=None, spent=None, pending_limit=5, bound_search_limit=64)
+### mergeset.anytime_answer(change_ids, conflicts, `*`, weight, verified, tiers, cost_model=None, remaining_tiers=(), depends_on=None, spent=None, pending_limit=5, bound_search_limit=64)
 
 The best validated set so far, plus a sound bound on what is being missed.
 
@@ -1654,7 +1690,7 @@ tier that passed:
 (False, False, 'unit')
 ```
 
-### mergeset.app_data_rootdir(, app_name='mergeset', envvar='MERGESET_DATA_DIR')
+### mergeset.app_data_rootdir(`*`, app_name='mergeset', envvar='MERGESET_DATA_DIR')
 
 The artifact root for `app_name`, honouring `$MERGESET_DATA_DIR`.
 
@@ -1675,7 +1711,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.artifact_mall(, rootdir=None, store_factory=None, kinds=('reports', 'evaluations', 'logs', 'fixtures'), app_name='mergeset', binary=False)
+### mergeset.artifact_mall(`*`, rootdir=None, store_factory=None, kinds=('reports', 'evaluations', 'logs', 'fixtures'), app_name='mergeset', binary=False)
 
 All the artifact stores, keyed by kind — a *mall*, in `dol` terms.
 
@@ -1693,7 +1729,7 @@ for a kind you do not use.
 * **Return type:**
   [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)]
 
-### mergeset.artifact_path(kind, key='', , rootdir=None, app_name='mergeset')
+### mergeset.artifact_path(kind, key='', `*`, rootdir=None, app_name='mergeset')
 
 Filesystem path for `kind`/`key` under the *local* artifact root.
 
@@ -1713,7 +1749,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.artifact_store(kind, , rootdir=None, store_factory=None, app_name='mergeset', binary=False)
+### mergeset.artifact_store(kind, `*`, rootdir=None, store_factory=None, app_name='mergeset', binary=False)
 
 A store for one kind of artifact — `str` values, or `bytes`.
 
@@ -1792,7 +1828,7 @@ enumerates.
 Unconstrained, the answer would have been the three changes that exclude
 `h` — bigger, and not an answer to the question that was asked.
 
-### mergeset.branch_changes(repo, branches, , base='HEAD', prefix='')
+### mergeset.branch_changes(repo, branches, `*`, base='HEAD', prefix='')
 
 Changes from local or remote branches.
 
@@ -1878,7 +1914,7 @@ change is measured by what *it* did, not by what happened on base meanwhile.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.claude_code_resolver(, timeout=300.0, command='claude')
+### mergeset.claude_code_resolver(`*`, timeout=300.0, command='claude')
 
 Resolve conflicts with a Claude Code subagent, under a strict policy.
 
@@ -1949,7 +1985,7 @@ Cartesian-combine per-component maximal sets into global ones.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.command_validation(command, , timeout=None, env=None, inputs=(), narrow=None)
+### mergeset.command_validation(command, `*`, timeout=None, env=None, inputs=(), narrow=None)
 
 A validator that runs an arbitrary shell command in the merged worktree.
 
@@ -1966,7 +2002,7 @@ failing tests (i2mint/mergeset#72); without it this validator cannot narrow.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.commit_changes(repo, commits, , base='HEAD')
+### mergeset.commit_changes(repo, commits, `*`, base='HEAD')
 
 Changes from an explicit list of commit-ishes, one change per commit.
 
@@ -1988,7 +2024,7 @@ or it will pick the “cheapest” change and take eight thousand lines with it.
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
-### mergeset.cost_from_log(log, , tier, declared=None, per_change=None, unmeasured_seconds=60.0)
+### mergeset.cost_from_log(log, `*`, tier, declared=None, per_change=None, unmeasured_seconds=60.0)
 
 Seed a cost model from an existing evaluation log — the real default.
 
@@ -2029,7 +2065,7 @@ than 32768, which is the difference between “enumerate carefully” and
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### mergeset.create_integration_branch(repo, name, base, heads, , force=False)
+### mergeset.create_integration_branch(repo, name, base, heads, `*`, force=False)
 
 Create a local branch holding `base` + all heads, for manual testing.
 
@@ -2084,7 +2120,7 @@ the parent. Recorded so the report can say so and the solver can be told.
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.evaluation_lines(repo, , store=None, rootdir=None, app_name='mergeset')
+### mergeset.evaluation_lines(repo, `*`, store=None, rootdir=None, app_name='mergeset')
 
 The append-only lines object backing this repo’s evaluation log.
 
@@ -2108,7 +2144,7 @@ be the one thing that cannot leave the filesystem.
 True
 ```
 
-### mergeset.evaluation_log_path(repo, , rootdir=None, app_name='mergeset')
+### mergeset.evaluation_log_path(repo, `*`, rootdir=None, app_name='mergeset')
 
 Default evaluation-log path for `repo` — in the artifact store.
 
@@ -2131,7 +2167,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.fetch_failed_steps(checks, , timeout=30)
+### mergeset.fetch_failed_steps(checks, `*`, timeout=30)
 
 Names of the failed steps behind a PR’s failed checks, read with `gh`.
 
@@ -2141,7 +2177,7 @@ or a job `gh` cannot read. Steps found before that still count.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### mergeset.fetch_pull_requests(repo_spec, , author=None, state='open', limit=100, extra_args=(), timeout=None)
+### mergeset.fetch_pull_requests(repo_spec, `*`, author=None, state='open', limit=100, extra_args=(), timeout=None)
 
 Raw `gh pr list` records for `repo_spec` (`owner/name`).
 
@@ -2225,7 +2261,7 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 [('a', 'c')]
 ```
 
-### mergeset.flake_tolerant(validate, , retries=1)
+### mergeset.flake_tolerant(validate, `*`, retries=1)
 
 Re-run a failing validation `retries` times before believing it.
 
@@ -2239,7 +2275,7 @@ records the ones that do not reproduce); the honest report is
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.git_oracle(repo, base, changes, , validate=None, resolver=None, resolution=None, depends_on=None, reuse_worktree=None, worktree_root=None, keep_worktrees=False, oracle_deltas=None, on_event=None)
+### mergeset.git_oracle(repo, base, changes, `*`, validate=None, resolver=None, resolution=None, depends_on=None, reuse_worktree=None, worktree_root=None, keep_worktrees=False, oracle_deltas=None, on_event=None)
 
 Build the evaluator: merge the set onto `base`, then validate the tree.
 
@@ -2285,7 +2321,7 @@ Build the evaluator: merge the set onto `base`, then validate the tree.
   `evaluate(subset) -> Evaluation`. Wrap it in
   `EvaluationLog.caching` before handing it to the solver.
 
-### mergeset.html_report(analysis, , title='mergeset')
+### mergeset.html_report(analysis, `*`, title='mergeset')
 
 Render the analysis as one self-contained HTML file.
 
@@ -2316,7 +2352,7 @@ turns one `2**n` search into several much smaller ones.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.inputs_digest(paths, , cache=FILE_DIGESTS)
+### mergeset.inputs_digest(paths, `*`, cache=FILE_DIGESTS)
 
 A digest of each path’s current contents, keyed by its real path.
 
@@ -2363,7 +2399,7 @@ False
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.install_skills(target='~/.claude/skills', , skills_root=None, link=True, overwrite=False)
+### mergeset.install_skills(target='~/.claude/skills', `*`, skills_root=None, link=True, overwrite=False)
 
 Put the bundled skills where an agent host will find them.
 
@@ -2390,7 +2426,7 @@ True
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.js_validation(, install='pnpm install --frozen-lockfile', build=None, test='pnpm run test', lint=None, lockfile='pnpm-lock.yaml', timeout=None, inputs=())
+### mergeset.js_validation(`*`, install='pnpm install --frozen-lockfile', build=None, test='pnpm run test', lint=None, lockfile='pnpm-lock.yaml', timeout=None, inputs=())
 
 A staged validator shaped like a JavaScript project.
 
@@ -2420,14 +2456,14 @@ too, and no amount of wanting them back changes that.
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
 
-### mergeset.local_branch_names(repo, , pattern=None, exclude=())
+### mergeset.local_branch_names(repo, `*`, pattern=None, exclude=())
 
 Local branch names, optionally filtered by a glob `pattern`.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.markdown_report(analysis, , title='mergeset report')
+### mergeset.markdown_report(analysis, `*`, title='mergeset report')
 
 Render the analysis as Markdown.
 
@@ -2487,7 +2523,7 @@ which is what keeps a stale branch from manufacturing false conflicts.
 * **Return type:**
   [`SequenceMerge`](mergeset.gitops.html.md#mergeset.gitops.SequenceMerge)
 
-### mergeset.merged_worktree(repo, base, heads, , root=None, keep=False, reuse=None)
+### mergeset.merged_worktree(repo, base, heads, `*`, root=None, keep=False, reuse=None)
 
 Materialize `base` plus every head in a worktree, ready for validation.
 
@@ -2510,7 +2546,7 @@ to the suspects instead of halving blindly.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`MergeOutcome`](mergeset.base.html.md#mergeset.base.MergeOutcome)]]
 
-### mergeset.minimal_hitting_sets(conflicts, , weight=None, limit=None)
+### mergeset.minimal_hitting_sets(conflicts, `*`, weight=None, limit=None)
 
 Yield minimal hitting sets of `conflicts`, cheapest total weight first.
 
@@ -2569,7 +2605,7 @@ directory. Returns `path`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.pr_changes(repo, pull_requests, , base=None, ref_of=None, failed_steps=None)
+### mergeset.pr_changes(repo, pull_requests, `*`, base=None, ref_of=None, failed_steps=None)
 
 Turn `gh pr list` records into changes.
 
@@ -2599,7 +2635,7 @@ arguments are `open_changes()`’s.
 * **Return type:**
   [`CollisionReport`](mergeset.collide.html.md#mergeset.collide.CollisionReport)
 
-### mergeset.pytest_validation(, args=('-x', '-q', '--tb=short', '-p', 'no:cacheprovider'), timeout=None, env=None, select_paths=None, inputs=())
+### mergeset.pytest_validation(`*`, args=('-x', '-q', '--tb=short', '-p', 'no:cacheprovider'), timeout=None, env=None, select_paths=None, inputs=())
 
 A validator that runs the project’s pytest suite, fail-fast by default.
 
@@ -2616,7 +2652,7 @@ A validator that runs the project’s pytest suite, fail-fast by default.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.quickxplain(evaluate, candidates, , background=frozenset({}))
+### mergeset.quickxplain(evaluate, candidates, `*`, background=frozenset({}))
 
 Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.
 
@@ -2642,7 +2678,7 @@ the `O(n)` of naive one-at-a-time removal.
 ['a', 'c']
 ```
 
-### mergeset.run_key(repo, , at=None)
+### mergeset.run_key(repo, `*`, at=None)
 
 A key naming one run of one repository: `<repo-slug>/<timestamp>`.
 
@@ -2663,7 +2699,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.set_cost(cost_model, tiers, subset, , pessimistic=False)
+### mergeset.set_cost(cost_model, tiers, subset, `*`, pessimistic=False)
 
 What it costs to take `subset` all the way down `tiers`.
 
@@ -2715,7 +2751,7 @@ The directory of skills bundled inside the installed package.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### mergeset.slash_separated_keys(store, , sep='/')
+### mergeset.slash_separated_keys(store, `*`, sep='/')
 
 Make `/` the key separator whatever the platform’s is.
 
@@ -2749,7 +2785,7 @@ callers keep using `/`:
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### mergeset.staged_validation(stages, , env=None, inputs=())
+### mergeset.staged_validation(stages, `*`, env=None, inputs=())
 
 Run an ordered list of [`ValidationStage`](#mergeset.ValidationStage) steps, reporting which one failed.
 
@@ -2787,7 +2823,7 @@ whether B then conflicts with *that*.
   `None` when the merge is clean, otherwise the list of conflicted paths
   (possibly empty if git reported a conflict it could not attribute).
 
-### mergeset.tier_lines(repo, tier, , store=None)
+### mergeset.tier_lines(repo, tier, `*`, store=None)
 
 The append-only lines object backing one tier’s evaluation log.
 
@@ -2832,9 +2868,11 @@ Merging these brings the rest along for free.
 | [`cost`](mergeset.cost.html.md#module-mergeset.cost)                 | What an evaluation costs — per validation tier, and per change.                                               |
 | [`depends`](mergeset.depends.html.md#module-mergeset.depends)           | Cross-repo dependencies: a change that needs changes in other repositories.                                   |
 | [`gitops`](mergeset.gitops.html.md#module-mergeset.gitops)             | Git primitives: the cheap pre-oracles and the isolated merge.                                                 |
+| [`history`](mergeset.history.html.md#module-mergeset.history)           | Failure history: which checks and tests fail, read from the evaluation log, so the likeliest run first.       |
 | [`log`](mergeset.log.html.md#module-mergeset.log)                   | The evaluation log: append-only JSONL, and the single source of truth.                                        |
 | [`oracle`](mergeset.oracle.html.md#module-mergeset.oracle)             | The oracle: turn a change set into a verdict by merging, then validating.                                     |
 | [`oracle_delta`](mergeset.oracle_delta.html.md#module-mergeset.oracle_delta) | The oracle is part of each change: the tests a change adds, edits or removes.                                 |
+| [`probe`](mergeset.probe.html.md#module-mergeset.probe)               | The fail-first probe: run the checks likeliest to fail before a set's full validation.                        |
 | [`report`](mergeset.report.html.md#module-mergeset.report)             | Rendering an [`Analysis`](mergeset.analysis.html.md#mergeset.analysis.Analysis) for humans. |
 | [`skills`](mergeset.skills.html.md#module-mergeset.skills)             | The agent skill that ships inside the package, and how to install it.                                         |
 | [`solve`](mergeset.solve.html.md#module-mergeset.solve)               | The search: from expensive yes/no evaluations to maximal good sets.                                           |

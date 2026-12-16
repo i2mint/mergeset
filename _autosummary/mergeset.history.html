@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="lime" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>mergeset.history - mergeset</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="mergeset.log" href="mergeset.log.html" /><link rel="prev" title="mergeset.gitops" href="mergeset.gitops.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="mergeset.history"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="mergeset.history.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>mergeset</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/i2mint/mergeset" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="mergeset.html">mergeset</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="mergeset.analysis.html">mergeset.analysis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.attribution.html">mergeset.attribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.base.html">mergeset.base</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.batching.html">mergeset.batching</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.cli.html">mergeset.cli</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.collide.html">mergeset.collide</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.confirm.html">mergeset.confirm</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.cost.html">mergeset.cost</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.depends.html">mergeset.depends</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.gitops.html">mergeset.gitops</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">mergeset.history</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.log.html">mergeset.log</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.oracle.html">mergeset.oracle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.oracle_delta.html">mergeset.oracle_delta</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.probe.html">mergeset.probe</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.report.html">mergeset.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.skills.html">mergeset.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.solve.html">mergeset.solve</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.sources.html">mergeset.sources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.stacks.html">mergeset.stacks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.stats.html">mergeset.stats</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.storage.html">mergeset.storage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.tiers.html">mergeset.tiers</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.validation.html">mergeset.validation</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#mergeset.history.FailFirst"><code class="docutils literal notranslate"><span class="pre">FailFirst</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.history.Failure"><code class="docutils literal notranslate"><span class="pre">Failure</span></code></a><ul>
+<li><a class="reference internal" href="#mergeset.history.Failure.files"><code class="docutils literal notranslate"><span class="pre">Failure.files</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.history.Failure.stage"><code class="docutils literal notranslate"><span class="pre">Failure.stage</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.history.Failure.tests"><code class="docutils literal notranslate"><span class="pre">Failure.tests</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#mergeset.history.FailureHistory"><code class="docutils literal notranslate"><span class="pre">FailureHistory</span></code></a><ul>
+<li><a class="reference internal" href="#mergeset.history.FailureHistory.base_rate"><code class="docutils literal notranslate"><span class="pre">FailureHistory.base_rate()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.history.FailureHistory.change_risk"><code class="docutils literal notranslate"><span class="pre">FailureHistory.change_risk()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.history.FailureHistory.cheap_failing_stages"><code class="docutils literal notranslate"><span class="pre">FailureHistory.cheap_failing_stages()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.history.FailureHistory.exposure"><code class="docutils literal notranslate"><span class="pre">FailureHistory.exposure</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.history.FailureHistory.from_rows"><code class="docutils literal notranslate"><span class="pre">FailureHistory.from_rows()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.history.FailureHistory.judged"><code class="docutils literal notranslate"><span class="pre">FailureHistory.judged</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.history.FailureHistory.predict"><code class="docutils literal notranslate"><span class="pre">FailureHistory.predict()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.history.FailureHistory.risk"><code class="docutils literal notranslate"><span class="pre">FailureHistory.risk()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.history.FailureHistory.scores"><code class="docutils literal notranslate"><span class="pre">FailureHistory.scores()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#mergeset.history.Prediction"><code class="docutils literal notranslate"><span class="pre">Prediction</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.history.is_test_file"><code class="docutils literal notranslate"><span class="pre">is_test_file()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.history.order_by_risk"><code class="docutils literal notranslate"><span class="pre">order_by_risk()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">mergeset</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="mergeset.html"><span itemprop="name">mergeset</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">mergeset.history</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-mergeset.history">
+<span id="mergeset-history"></span><h1>mergeset.history<a class="headerlink" href="#module-mergeset.history" title="Link to this heading">#</a></h1>
+<p>Failure history: which checks and tests fail, read from the evaluation log, so the likeliest run first.</p>
+<p>A merged set’s full validation can take an hour, and the step that fails is often near
+the end of it: a test suite that runs after the builds. The evaluation log already
+records, for every failing set, the changes it held, the stage that failed and the
+tests and files it named. This module turns those rows into predictions, so that a
+search can run the checks most likely to fail <em>first</em> (test prioritization, predictive
+test selection) and stop a failing set in minutes:</p>
+<ul class="simple">
+<li><p><strong>per test and per file</strong>: every failing row votes for the tests and files it named,
+weighted by recency (a half-life in days), and more strongly when it held one of the
+changes now being judged;</p></li>
+<li><p><strong>per changed file</strong>: a test file the judged changes edit is a candidate even with
+no history (the tests a change brings are the ones likeliest to disagree with the
+others; one it adds is not on the base, so the probe leaves it out), and a failing
+test whose name matches a changed source file is promoted;</p></li>
+<li><p><strong>per stage</strong>: how often each stage of a staged validator failed, and its median
+duration, so a cheap check that has failed before can run in the probe whole;</p></li>
+<li><p><strong>per change</strong>: a failure prior for each change (<a class="reference internal" href="#mergeset.history.FailureHistory.change_risk" title="mergeset.history.FailureHistory.change_risk"><code class="xref py py-meth docutils literal notranslate"><span class="pre">FailureHistory.change_risk()</span></code></a>),
+the blame of each failing set shared over its members, against a base rate, with
+rows about an older head of the change discounted. It is the built-in <code class="docutils literal notranslate"><span class="pre">risk=</span></code> of
+<a class="reference internal" href="mergeset.html#mergeset.analyze" title="mergeset.analyze"><code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.analyze()</span></code></a> (i2mint/mergeset#75).</p></li>
+</ul>
+<p><a class="reference internal" href="mergeset.html#mergeset.analyze" title="mergeset.analyze"><code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.analyze()</span></code></a> uses it with <code class="docutils literal notranslate"><span class="pre">fail_first=True</span></code>: before each full validation
+of a set, the predicted tests run on their own (the validator’s <code class="docutils literal notranslate"><span class="pre">rerun</span></code>); a set that
+fails them fails there, a set that passes them gets the full validation. Nothing here
+runs anything: it reads rows.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Evaluation</span><span class="p">,</span> <span class="n">Stage</span><span class="p">,</span> <span class="n">ValidationOutcome</span><span class="p">,</span> <span class="n">Verdict</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">rows</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="3"><span class="gp">... </span>    <span class="n">Evaluation</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">({</span><span class="s1">'a'</span><span class="p">,</span> <span class="s1">'b'</span><span class="p">}),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">,</span> <span class="n">stage</span><span class="o">=</span><span class="n">Stage</span><span class="o">.</span><span class="n">VALIDATE</span><span class="p">,</span>
+</span><span data-line="4"><span class="gp">... </span>               <span class="n">validation</span><span class="o">=</span><span class="n">ValidationOutcome</span><span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="n">failing_files</span><span class="o">=</span><span class="p">[</span><span class="s1">'t/x.test.ts'</span><span class="p">])),</span>
+</span><span data-line="5"><span class="gp">... </span>    <span class="n">Evaluation</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">({</span><span class="s1">'c'</span><span class="p">}),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">),</span>
+</span><span data-line="6"><span class="gp">... </span><span class="p">]</span>
+</span><span data-line="7"><span class="gp">&gt;&gt;&gt; </span><span class="n">history</span> <span class="o">=</span> <span class="n">FailureHistory</span><span class="o">.</span><span class="n">from_rows</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
+</span><span data-line="8"><span class="gp">&gt;&gt;&gt; </span><span class="n">history</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">changes</span><span class="o">=</span><span class="p">{</span><span class="s1">'a'</span><span class="p">})</span><span class="o">.</span><span class="n">files</span>
+</span><span data-line="9"><span class="go">('t/x.test.ts',)</span>
+</span><span data-line="10"><span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">history</span><span class="o">.</span><span class="n">change_risk</span><span class="p">(</span><span class="s1">'a'</span><span class="p">),</span> <span class="mi">2</span><span class="p">)</span> <span class="o">&gt;</span> <span class="nb">round</span><span class="p">(</span><span class="n">history</span><span class="o">.</span><span class="n">change_risk</span><span class="p">(</span><span class="s1">'c'</span><span class="p">),</span> <span class="mi">2</span><span class="p">)</span>
+</span><span data-line="11"><span class="go">True</span>
+</span></pre></div>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.history.is_test_file" title="mergeset.history.is_test_file"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_test_file</span></code></a>(path)</p></td>
+<td><p>Whether <code class="docutils literal notranslate"><span class="pre">path</span></code> looks like a test file.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.history.order_by_risk" title="mergeset.history.order_by_risk"><code class="xref py py-obj docutils literal notranslate"><span class="pre">order_by_risk</span></code></a>(changes, risk_of)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">changes</span></code> riskiest first (ties by id), the order a halving search splits in.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Classes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.history.FailFirst" title="mergeset.history.FailFirst"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FailFirst</span></code></a>([max_tests, half_life_days, ...])</p></td>
+<td><p>How to choose and run the checks likeliest to fail (<code class="docutils literal notranslate"><span class="pre">analyze(fail_first=...)</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.history.Failure" title="mergeset.history.Failure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Failure</span></code></a>(subset[, at, heads, tests, files, stage])</p></td>
+<td><p>One failing evaluation, as the history keeps it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.history.FailureHistory" title="mergeset.history.FailureHistory"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FailureHistory</span></code></a>([failures, judged, exposure, ...])</p></td>
+<td><p>What the log says failed, and how often each stage failed and took.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.history.Prediction" title="mergeset.history.Prediction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Prediction</span></code></a>([tests, files, by_stage, stages, ...])</p></td>
+<td><p>The checks a probe should run first, best first.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py class">
+<dt class="sig sig-object py" id="mergeset.history.FailFirst">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.history.</span></span><span class="sig-name descname"><span class="pre">FailFirst</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">max_tests</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">half_life_days</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">14.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">change_affinity</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">file_affinity</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">touched_weight</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stale_head</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_stage_seconds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">300.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/history.html#FailFirst"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.history.FailFirst" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>How to choose and run the checks likeliest to fail (<code class="docutils literal notranslate"><span class="pre">analyze(fail_first=...)</span></code>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>max_tests</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span>) – At most this many tests (or test files) in one probe.</p></li>
+<li><p><strong>half_life_days</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span>) – A failure this many days old counts half as much as one today.</p></li>
+<li><p><strong>change_affinity</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span>) – Extra weight of a failure that held one of the judged changes
+(<code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">+</span> <span class="pre">change_affinity</span></code> times). The per-change signal.</p></li>
+<li><p><strong>file_affinity</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span>) – Extra weight of a failing test whose name matches a file the
+judged changes touch. The per-file signal.</p></li>
+<li><p><strong>touched_weight</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span>) – Score of a test file the judged changes add or edit, history
+or not.</p></li>
+<li><p><strong>stale_head</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span>) – Weight of a failure that held an <em>older</em> head of a judged change
+(it may since have been fixed).</p></li>
+<li><p><strong>max_stage_seconds</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span>) – A whole stage of a staged validator joins the probe when it
+failed before and its median run is at most this many seconds; <code class="docutils literal notranslate"><span class="pre">0</span></code>
+keeps whole stages out.</p></li>
+<li><p><strong>min_score</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span>) – Tests scoring at most this are not probed.</p></li>
+</ul>
+</dd>
+</dl>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">FailFirst</span><span class="p">()</span><span class="o">.</span><span class="n">max_tests</span>
+</span><span data-line="2"><span class="go">10</span>
+</span></pre></div>
+</div>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="mergeset.history.Failure">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.history.</span></span><span class="sig-name descname"><span class="pre">Failure</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">subset</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">heads</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tests</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">files</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stage</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/history.html#Failure"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.history.Failure" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>One failing evaluation, as the history keeps it.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.history.Failure.files">
+<span class="sig-name descname"><span class="pre">files</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><span class="pre">Tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><span class="pre">Tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">()</span></span><a class="headerlink" href="#mergeset.history.Failure.files" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(stage</span> <span class="pre">or</span> <span class="pre">&quot;&quot;,</span> <span class="pre">file)</span></code> for each failing file the row named.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.history.Failure.stage">
+<span class="sig-name descname"><span class="pre">stage</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">''</span></span><a class="headerlink" href="#mergeset.history.Failure.stage" title="Link to this definition">#</a></dt>
+<dd><p>The stage that failed, when the validator was staged.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.history.Failure.tests">
+<span class="sig-name descname"><span class="pre">tests</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><span class="pre">Tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><span class="pre">Tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">()</span></span><a class="headerlink" href="#mergeset.history.Failure.tests" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(stage</span> <span class="pre">or</span> <span class="pre">&quot;&quot;,</span> <span class="pre">test</span> <span class="pre">id)</span></code> for each failing test the row named.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="mergeset.history.FailureHistory">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.history.</span></span><span class="sig-name descname"><span class="pre">FailureHistory</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">failures</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">judged</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exposure</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stage_failures</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">Counter()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stage_seconds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">FailFirst()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/history.html#FailureHistory"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.history.FailureHistory" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>What the log says failed, and how often each stage failed and took.</p>
+<p>Build it with <a class="reference internal" href="#mergeset.history.FailureHistory.from_rows" title="mergeset.history.FailureHistory.from_rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">from_rows()</span></code></a> (an <a class="reference internal" href="mergeset.log.html#mergeset.log.EvaluationLog" title="mergeset.log.EvaluationLog"><code class="xref py py-class docutils literal notranslate"><span class="pre">EvaluationLog</span></code></a> iterates as
+rows; pass <code class="docutils literal notranslate"><span class="pre">log.rows</span></code> to read rows about other bases and heads too, which is the
+point: history outlives the commits it was measured on).</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.history.FailureHistory.base_rate">
+<span class="sig-name descname"><span class="pre">base_rate</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/history.html#FailureHistory.base_rate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.history.FailureHistory.base_rate" title="Link to this definition">#</a></dt>
+<dd><p>The share of judged non-empty sets that failed, per change, smoothed.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">FailureHistory</span><span class="p">()</span><span class="o">.</span><span class="n">base_rate</span><span class="p">()</span>
+</span><span data-line="2"><span class="go">0.1</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.history.FailureHistory.change_risk">
+<span class="sig-name descname"><span class="pre">change_risk</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">change</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">head</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strength</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/history.html#FailureHistory.change_risk"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.history.FailureHistory.change_risk" title="Link to this definition">#</a></dt>
+<dd><p>A failure prior for <code class="docutils literal notranslate"><span class="pre">change</span></code>: its share of the blame, against the base rate.</p>
+<p>Each judged set that held it is one exposure (recency-weighted); each failing
+one adds <code class="docutils literal notranslate"><span class="pre">1/size</span></code> of blame, so a change that failed alone carries it all.
+Rows about another head of the change count <code class="docutils literal notranslate"><span class="pre">settings.stale_head</span></code> as much.
+<code class="docutils literal notranslate"><span class="pre">strength</span></code> is how many exposures the base rate is worth.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.history.FailureHistory.cheap_failing_stages">
+<span class="sig-name descname"><span class="pre">cheap_failing_stages</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/history.html#FailureHistory.cheap_failing_stages"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.history.FailureHistory.cheap_failing_stages" title="Link to this definition">#</a></dt>
+<dd><p>Stages that failed before and whose median run is short, most failures first.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">h</span> <span class="o">=</span> <span class="n">FailureHistory</span><span class="p">(</span><span class="n">stage_failures</span><span class="o">=</span><span class="n">Counter</span><span class="p">(</span><span class="n">lint</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">build</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+</span><span data-line="2"><span class="gp">... </span>                   <span class="n">stage_seconds</span><span class="o">=</span><span class="p">{</span><span class="s1">'lint'</span><span class="p">:</span> <span class="p">[</span><span class="mf">20.0</span><span class="p">],</span> <span class="s1">'build'</span><span class="p">:</span> <span class="p">[</span><span class="mf">900.0</span><span class="p">]})</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">h</span><span class="o">.</span><span class="n">cheap_failing_stages</span><span class="p">()</span>
+</span><span data-line="4"><span class="go">('lint',)</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.history.FailureHistory.exposure">
+<span class="sig-name descname"><span class="pre">exposure</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><span class="pre">Dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#mergeset.history.FailureHistory.exposure" title="Link to this definition">#</a></dt>
+<dd><p>every judged row that held it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">{change:</span> <span class="pre">[(at,</span> <span class="pre">head,</span> <span class="pre">failed,</span> <span class="pre">size),</span> <span class="pre">...]}</span></code></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.history.FailureHistory.from_rows">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_rows</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/history.html#FailureHistory.from_rows"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.history.FailureHistory.from_rows" title="Link to this definition">#</a></dt>
+<dd><p>Read the failures, exposures and stage timings out of <code class="docutils literal notranslate"><span class="pre">rows</span></code>.</p>
+<p>Merge failures (a textual conflict) and the base’s own rows are no test
+history; an ERROR is no verdict.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#mergeset.history.FailureHistory" title="mergeset.history.FailureHistory"><code class="xref py py-class docutils literal notranslate"><span class="pre">FailureHistory</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.history.FailureHistory.judged">
+<span class="sig-name descname"><span class="pre">judged</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#mergeset.history.FailureHistory.judged" title="Link to this definition">#</a></dt>
+<dd><p>Rows with a validation verdict about a non-empty set.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.history.FailureHistory.predict">
+<span class="sig-name descname"><span class="pre">predict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">changes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">files</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">heads</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/history.html#FailureHistory.predict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.history.FailureHistory.predict" title="Link to this definition">#</a></dt>
+<dd><p>The tests and files likeliest to fail for <code class="docutils literal notranslate"><span class="pre">changes</span></code>, best first.</p>
+<p>A test named by id is preferred to its file (it is the narrower run); a file is
+kept when no test of it scored. At most <code class="docutils literal notranslate"><span class="pre">settings.max_tests</span></code> in all.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">FailureHistory</span><span class="p">()</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">files</span><span class="o">=</span><span class="p">[</span><span class="s1">'src/a.ts'</span><span class="p">,</span> <span class="s1">'src/a.test.ts'</span><span class="p">])</span><span class="o">.</span><span class="n">files</span>
+</span><span data-line="2"><span class="go">('src/a.test.ts',)</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#mergeset.history.Prediction" title="mergeset.history.Prediction"><code class="xref py py-class docutils literal notranslate"><span class="pre">Prediction</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.history.FailureHistory.risk">
+<span class="sig-name descname"><span class="pre">risk</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">heads</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/history.html#FailureHistory.risk"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.history.FailureHistory.risk" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">change</span> <span class="pre">-&gt;</span> <span class="pre">prior</span></code>, the shape <code class="docutils literal notranslate"><span class="pre">analyze(risk=...)</span></code> takes.</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.history.FailureHistory.scores">
+<span class="sig-name descname"><span class="pre">scores</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">changes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">files</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">heads</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/history.html#FailureHistory.scores"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.history.FailureHistory.scores" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{(kind,</span> <span class="pre">stage,</span> <span class="pre">name):</span> <span class="pre">score}</span></code> for every test (<code class="docutils literal notranslate"><span class="pre">kind='test'</span></code>) and file (<code class="docutils literal notranslate"><span class="pre">'file'</span></code>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">changes</span></code> are the changes being judged, <code class="docutils literal notranslate"><span class="pre">files</span></code> the files they touch,
+<code class="docutils literal notranslate"><span class="pre">heads</span></code> their current heads (a failure that held an older head counts less).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="mergeset.history.Prediction">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.history.</span></span><span class="sig-name descname"><span class="pre">Prediction</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tests</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">files</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">by_stage</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stages</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/history.html#Prediction"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.history.Prediction" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>The checks a probe should run first, best first.</p>
+<p><code class="docutils literal notranslate"><span class="pre">tests</span></code> and <code class="docutils literal notranslate"><span class="pre">files</span></code> are what a validator’s <code class="docutils literal notranslate"><span class="pre">rerun</span></code> takes; <code class="docutils literal notranslate"><span class="pre">by_stage</span></code> holds
+the same per stage (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>: not staged); <code class="docutils literal notranslate"><span class="pre">stages</span></code> names whole stages to run;
+<code class="docutils literal notranslate"><span class="pre">scores</span></code> says why.</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.history.is_test_file">
+<span class="sig-prename descclassname"><span class="pre">mergeset.history.</span></span><span class="sig-name descname"><span class="pre">is_test_file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/history.html#is_test_file"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.history.is_test_file" title="Link to this definition">#</a></dt>
+<dd><p>Whether <code class="docutils literal notranslate"><span class="pre">path</span></code> looks like a test file.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">is_test_file</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'tests/test_a.py'</span><span class="p">,</span> <span class="s1">'src/a.test.ts'</span><span class="p">,</span> <span class="s1">'src/a.ts'</span><span class="p">)]</span>
+</span><span data-line="2"><span class="go">[True, True, False]</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.history.order_by_risk">
+<span class="sig-prename descclassname"><span class="pre">mergeset.history.</span></span><span class="sig-name descname"><span class="pre">order_by_risk</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">changes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">risk_of</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/history.html#order_by_risk"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.history.order_by_risk" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">changes</span></code> riskiest first (ties by id), the order a halving search splits in.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">order_by_risk</span><span class="p">([</span><span class="s1">'a'</span><span class="p">,</span> <span class="s1">'b'</span><span class="p">,</span> <span class="s1">'c'</span><span class="p">],</span> <span class="p">{</span><span class="s1">'b'</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">,</span> <span class="s1">'a'</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">,</span> <span class="s1">'c'</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">}</span><span class="o">.</span><span class="n">get</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">['b', 'c', 'a']</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="mergeset.gitops.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">mergeset.gitops</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="mergeset.log.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">mergeset.log</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/i2mint/mergeset" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=ba6d0b80"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

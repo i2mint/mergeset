@@ -64,7 +64,7 @@ Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 A `depends` report saying the change must not land yet; the CLI exits
 [`EXIT_NOT_READY`](#mergeset.cli.EXIT_NOT_READY) on it.
 
-### mergeset.cli.branches(branch, , repo='.', base='HEAD', validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False, max_batch=None, failure_rate=None, no_oracle_delta=False)
+### mergeset.cli.branches(branch, `*`, repo='.', base='HEAD', validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False, max_batch=None, failure_rate=None, fail_first=False, shrink='quickxplain', risk_from_history=False, no_oracle_delta=False)
 
 Find maximal mergeable sets among the given branches.
 
@@ -166,13 +166,23 @@ Find maximal mergeable sets among the given branches.
     rate. Default: no split.
   * **failure_rate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – With –max-batch auto, how often one change breaks the
     integration (0 to 1). Default: what the evaluation log measured.
+  * **fail_first** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Before each set’s full validation, run the tests the
+    failure history predicts for it (per change, file and test), and fail
+    the set there when they fail. Needs a rerun-able validator: pytest,
+    –validate-command with –validate-narrow, or a stage with a narrow
+    template.
+  * **shrink** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – How a failing set is searched for its culprit: quickxplain
+    (default), halve (bisect it, as a merge queue does), or linear.
+  * **risk_from_history** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Give each change the failure prior its history in
+    the evaluation log says: risky ones run alone first, and a failing set
+    is split with them in its first half.
   * **no_oracle_delta** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Judge every set with one test suite: do not treat the
     tests a change adds, edits or removes as part of it, so no base
     version of rewritten tests is run beside it.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.cli.collisions(repo_spec, pr, , repo='.', remote='origin', no_fetch=False, json=False)
+### mergeset.cli.collisions(repo_spec, pr, `*`, repo='.', remote='origin', no_fetch=False, json=False)
 
 Which open pull requests one pull request collides with, and on which files.
 
@@ -190,7 +200,7 @@ Every merge is chained through the base, in the object database: no checkout.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.cli.depends(pr, , repo_spec='', wait=0.0, interval=30.0, json=False)
+### mergeset.cli.depends(pr, `*`, repo_spec='', wait=0.0, interval=30.0, json=False)
 
 Whether a pull request may land: are the changes its description declares ready?
 
@@ -210,7 +220,7 @@ a script can refuse on it.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.cli.install_skills(target='~/.claude/skills', , copy=False, overwrite=False)
+### mergeset.cli.install_skills(target='~/.claude/skills', `*`, copy=False, overwrite=False)
 
 Install the agent skill bundled in this package into an agent host.
 
@@ -235,7 +245,7 @@ merges the declarations on top.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### mergeset.cli.prs(repo_spec, , repo='.', author=None, updated_within_hours=None, base=None, include_drafts=False, validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False, trust_green_ci=False, green_check=None, max_batch=None, failure_rate=None, no_oracle_delta=False)
+### mergeset.cli.prs(repo_spec, `*`, repo='.', author=None, updated_within_hours=None, base=None, include_drafts=False, validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False, trust_green_ci=False, green_check=None, max_batch=None, failure_rate=None, fail_first=False, shrink='quickxplain', risk_from_history=False, no_oracle_delta=False)
 
 Find maximal mergeable sets among a repository’s open pull requests.
 
@@ -296,13 +306,23 @@ Find maximal mergeable sets among a repository’s open pull requests.
     rate. Default: no split.
   * **failure_rate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – With –max-batch auto, how often one change breaks the
     integration (0 to 1). Default: what the evaluation log measured.
+  * **fail_first** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Before each set’s full validation, run the tests the
+    failure history predicts for it (per change, file and test), and fail
+    the set there when they fail. Needs a rerun-able validator: pytest,
+    –validate-command with –validate-narrow, or a stage with a narrow
+    template.
+  * **shrink** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – How a failing set is searched for its culprit: quickxplain
+    (default), halve (bisect it, as a merge queue does), or linear.
+  * **risk_from_history** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Give each change the failure prior its history in
+    the evaluation log says: risky ones run alone first, and a failing set
+    is split with them in its first half.
   * **no_oracle_delta** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Judge every set with one test suite: do not treat the
     tests a change adds, edits or removes as part of it, so no base
     version of rewritten tests is run beside it.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.cli.show_log(, log_path=None, repo='.', stats=False, since=None, until=None)
+### mergeset.cli.show_log(`*`, log_path=None, repo='.', stats=False, since=None, until=None)
 
 Print what the evaluation log already knows, without evaluating anything.
 

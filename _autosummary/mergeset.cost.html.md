@@ -281,7 +281,7 @@ timed, small enough that a first run still gets scheduled at all. `inf`
 would be safer still and would mean no new tier ever runs a first time, which
 is not a cost model but a refusal. Override it with one keyword argument.
 
-### mergeset.cost.cost_from_log(log, , tier, declared=None, per_change=None, unmeasured_seconds=60.0)
+### mergeset.cost.cost_from_log(log, `*`, tier, declared=None, per_change=None, unmeasured_seconds=60.0)
 
 Seed a cost model from an existing evaluation log — the real default.
 
@@ -306,7 +306,7 @@ not say — one log holds one tier’s rows by construction
 * **Return type:**
   [`MeasuredCost`](#mergeset.cost.MeasuredCost)
 
-### mergeset.cost.set_cost(cost_model, tiers, subset, , pessimistic=False)
+### mergeset.cost.set_cost(cost_model, tiers, subset, `*`, pessimistic=False)
 
 What it costs to take `subset` all the way down `tiers`.
 
