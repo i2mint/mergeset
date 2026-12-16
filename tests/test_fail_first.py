@@ -536,3 +536,28 @@ def test_fail_first_is_off_with_a_resolver(repo, tmp_path, monkeypatch):
     )
     assert analysis.probing is None
     assert any("fail_first is off when a resolver" in n for n in analysis.notes)
+
+
+def test_a_failure_the_full_check_finds_is_probed_from_then_on():
+    """A test that never failed before fails in a full run: the next sets probe it."""
+    probing, calls = _probing([{"c"}], [{"c"}], history=FailureHistory())
+
+    def full(subset):
+        calls["full"].append(frozenset(subset))
+        failed = "c" in subset
+        return Evaluation(
+            frozenset(subset),
+            Verdict.FAIL if failed else Verdict.PASS,
+            stage=Stage.VALIDATE,
+            validation=ValidationOutcome(
+                not failed, failing_files=["t/c.test.ts"] if failed else []
+            ),
+        )
+
+    probing.full = full
+    assert probing(frozenset("abc")).verdict is Verdict.FAIL
+    assert calls["probe"] == [] and calls["full"] == [frozenset("abc")]
+    # The next set is probed for t/c.test.ts and fails there, without a full run.
+    assert probing(frozenset("bc")).verdict is Verdict.FAIL
+    assert calls["full"] == [frozenset("abc")] and frozenset("bc") in probing.caught
+    assert any("found during the search" in n for n in probing.notes())

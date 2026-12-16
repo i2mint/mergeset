@@ -209,30 +209,44 @@ class FailureHistory:
         """
         history = cls(settings=settings or FailFirst())
         for row in rows:
-            if row.verdict is Verdict.ERROR or row.stage is Stage.MERGE:
-                continue
-            outcome = row.validation
-            if outcome is not None:
-                for run in outcome.stages:
-                    if not run.skipped and run.duration:
-                        history.stage_seconds.setdefault(run.name, []).append(
-                            run.duration
-                        )
-            if not row.subset:
-                continue
-            failed = row.verdict is Verdict.FAIL
-            history.judged += 1
-            for change in row.subset:
-                history.exposure.setdefault(change, []).append(
-                    (_moment(row.at), row.heads.get(change), failed, len(row.subset))
-                )
-            if failed and outcome is not None:
-                history.failures.append(_failure_of(row))
-                if outcome.stages:
-                    last = outcome.stages[-1]
-                    if last.returncode not in (0, None):
-                        history.stage_failures[last.name] += 1
+            history.add(row)
         return history
+
+    def add(self, row: Evaluation) -> "FailureHistory":
+        """Learn one row: a run judged during a search teaches the probes after it.
+
+        A test that fails for the first time in a full check is then predicted for every
+        later set, so the search that isolates its culprit runs it, not the full check.
+
+        >>> from mergeset.base import Evaluation, Verdict, ValidationOutcome
+        >>> h = FailureHistory()
+        >>> _ = h.add(Evaluation(frozenset('ab'), Verdict.FAIL,
+        ...           validation=ValidationOutcome(False, failing_files=['t/x.test.ts'])))
+        >>> h.predict(changes='a').files
+        ('t/x.test.ts',)
+        """
+        if row.verdict is Verdict.ERROR or row.stage is Stage.MERGE:
+            return self
+        outcome = row.validation
+        if outcome is not None:
+            for run in outcome.stages:
+                if not run.skipped and run.duration:
+                    self.stage_seconds.setdefault(run.name, []).append(run.duration)
+        if not row.subset:
+            return self
+        failed = row.verdict is Verdict.FAIL
+        self.judged += 1
+        for change in row.subset:
+            self.exposure.setdefault(change, []).append(
+                (_moment(row.at), row.heads.get(change), failed, len(row.subset))
+            )
+        if failed and outcome is not None:
+            self.failures.append(_failure_of(row))
+            if outcome.stages:
+                last = outcome.stages[-1]
+                if last.returncode not in (0, None):
+                    self.stage_failures[last.name] += 1
+        return self
 
     # ---------------------------------------------------------------- weights
 
