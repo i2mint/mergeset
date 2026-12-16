@@ -114,6 +114,96 @@ def shrink_linear(
     return frozenset(current)
 
 
+def halve_first(
+    evaluate: Evaluate,
+    candidates: Sequence[ChangeId],
+    *,
+    background: ChangeSet = frozenset(),
+    key: Optional[Callable[[ChangeId], object]] = None,
+) -> ChangeSet:
+    """Shrink a known-bad set by halving; QuickXplain only for a failure across the halves.
+
+    Bisection as a merge queue does it (generalized binary splitting, Hwang 1972): run
+    one half; if it fails, keep halving inside it; if it passes, run the other half
+    and keep halving there. When both halves pass, the failure needs members of both
+    (an interaction), and :func:`quickxplain` finds it (i2mint/mergeset#74).
+
+    ``key`` orders the candidates before they are split (see :func:`ordered`).
+
+    Measured against :func:`quickxplain`: for one culprit the two cost the same runs
+    (a mean of 4.5, 6 and 7.5 at n = 8, 16, 32; QuickXplain is recursive halving
+    too), and inside the search, with the log answering repeated sets, halving costs
+    a few percent more with several culprits or interactions. It is kept as the
+    strategy a merge queue names, so the two can be compared on one log; what pays
+    is the order of the split (:func:`ordered`).
+
+    >>> bad = {'c'}
+    >>> runs = []
+    >>> def ev(s):
+    ...     runs.append(set_key(s))
+    ...     return Evaluation(s, Verdict.FAIL if bad & set(s) else Verdict.PASS)
+    >>> sorted(halve_first(ev, 'abcdefgh')), len(runs)
+    (['c'], 4)
+    >>> bad_pair = [{'a', 'h'}]
+    >>> def ev2(s):
+    ...     return Evaluation(s, Verdict.FAIL if any(p <= set(s) for p in bad_pair) else Verdict.PASS)
+    >>> sorted(halve_first(ev2, 'abcdefgh'))
+    ['a', 'h']
+    """
+    cands = sorted(candidates, key=key) if key is not None else list(candidates)
+    background = frozenset(background)
+
+    def bad(subset) -> bool:
+        return evaluate(background | frozenset(subset)).verdict is Verdict.FAIL
+
+    while len(cands) > 1:
+        mid = len(cands) // 2
+        left, right = cands[:mid], cands[mid:]
+        if bad(left):
+            cands = left
+        elif bad(right):
+            cands = right
+        else:
+            return quickxplain(evaluate, cands, background=background)
+    return frozenset(cands)
+
+
+def ordered(
+    shrink: Callable[..., ChangeSet], key: Callable[[ChangeId], object]
+) -> Callable[..., ChangeSet]:
+    """``shrink`` with its candidates sorted by ``key`` first: the order seam.
+
+    Every shrink here splits its candidates in the order given, so the order decides
+    which changes share a half. Riskiest first (:func:`mergeset.history.order_by_risk`)
+    keeps the likely culprits together, and the half that holds them is usually the
+    one that fails: measured on random worlds, about a third fewer runs when the
+    risks are informative, whichever shrink is used (i2mint/mergeset#75).
+
+    >>> runs = []
+    >>> def ev(s):
+    ...     runs.append(set_key(s))
+    ...     return Evaluation(s, Verdict.FAIL if 'p' in s else Verdict.PASS)
+    >>> sorted(ordered(quickxplain, key=lambda c: (c != 'p', c))(ev, 'abcdefghijklmnop'))
+    ['p']
+    >>> 'p' in runs[0]  # the first half tried holds the risky change
+    True
+    """
+
+    def shrink_ordered(evaluate, candidates, *, background=frozenset()):
+        return shrink(evaluate, sorted(candidates, key=key), background=background)
+
+    shrink_ordered.__name__ = getattr(shrink, "__name__", "shrink")
+    return shrink_ordered
+
+
+#: The conflict-shrinking strategies, by the name a CLI or a config gives them.
+SHRINKS = {
+    "quickxplain": quickxplain,
+    "halve": halve_first,
+    "linear": shrink_linear,
+}
+
+
 # --------------------------------------------------------------------------
 # Hitting sets (Reiter's HS-tree, best-first by weight)
 # --------------------------------------------------------------------------

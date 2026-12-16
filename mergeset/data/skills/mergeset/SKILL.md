@@ -1,6 +1,6 @@
 ---
 name: mergeset
-description: Work out which changes (commits, branches, pull requests, stacks) can be merged together, and in what order, including changes that need changes in other repositories (Depends-On). Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also use when a pull request says Depends-On, or someone asks whether a change may land before another repository's change lands or is released. Also use to read or explain an existing mergeset report or evaluation log.
+description: Work out which changes (commits, branches, pull requests, stacks) can be merged together, and in what order, including changes that need changes in other repositories (Depends-On). Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also the specialist for a merge queue or lander: batching pending PRs (whole set first, then bisecting to the culprits), fail-fast validation (running the checks and tests likeliest to fail first, from the failure history per change, file and test), and choosing the batch size; use it before writing any batching, bisection, test-ordering or merge-train logic, and before configuring a lander. Also use when a pull request says Depends-On, or someone asks whether a change may land before another repository's change lands or is released. Also use to read or explain an existing mergeset report or evaluation log.
 license: mit
 metadata:
   audience: users
@@ -66,6 +66,24 @@ python -m mergeset collisions OWNER/REPO 123 --repo .          # or the PR's url
 In Python: `collisions(repo, change, others)` for any changes, `pr_collisions(spec, n, repo=...)` for a forge's open PRs, and `declared_overlaps(repo, files, others)` for work not yet written (the files a task says it will touch).
 
 `--merge-only` costs seconds and usually finds most of the conflicts. Read that report before spending anything.
+
+## When the check is slow: fail first, whole set first
+
+When one full validation takes many minutes (a gate that replays CI, builds before tests), two flags change what a failing set costs:
+
+```bash
+python -m mergeset prs OWNER/REPO --repo . \
+    --validate-stage 'setup:npm ci' 'gate:npm run gate' \
+    --validate-fingerprint 'setup:package-lock.json' \
+    --validate-narrow 'gate:npx vitest run {files}' \
+    --fail-first --risk-from-history --no-decompose
+```
+
+- `--fail-first` runs, before each set's full check, the tests the evaluation log's history predicts will fail for that set (per change, per file, per test, and cheap stages that failed before). A set failing them fails in minutes; one passing them gets the full check. It needs a narrow template (or pytest).
+- `--risk-from-history` runs changes with a bad record alone first and splits each failing set with the risky changes in its first half.
+- `--no-decompose` validates the whole pending set first. mergeset then searches only on failure, by recursive halving (QuickXplain; `--shrink halve` is plain bisection and costs the same). Do not cap the set from outside (a lander's fixed batch of 4 or 12): pass every ready change, and `--max-batch auto` if the measured failure rate is high.
+
+The CLI refuses `--fail-first` with `--tier` for now.
 
 ## Use the library when the project needs more than one command
 

@@ -46,6 +46,8 @@ from mergeset.base import (
 )
 from mergeset.gitops import (
     changed_files,
+    changed_paths_status,
+    git,
     singleton_textual_conflicts,
     check_git_capability,
     is_ancestor,
@@ -79,11 +81,15 @@ from mergeset.oracle_delta import (
     rewritten_paths,
     run_overlaid,
 )
+from mergeset.history import FailFirst, FailureHistory
+from mergeset.probe import Probing
 from mergeset.solve import (
+    SHRINKS,
     SearchState,
     combine_components,
     find_maximal_good_sets,
     independent_components,
+    ordered,
     quickxplain,
 )
 from mergeset.stacks import close_down
@@ -95,7 +101,11 @@ from mergeset.validation import (
     narrowed_validation,
     pytest_validation,
     recorded_fingerprint,
+    rerun_validation,
 )
+
+#: ``analyze(risk=HISTORY)``: each change's failure prior from the log's history.
+HISTORY = "history"
 from mergeset.stacks import (
     close_up,
     cone_weights,
@@ -168,6 +178,11 @@ class Analysis:
     #: failing tests (``analyze(narrow_to_failing=True)``, i2mint/mergeset#72).
     #: Kept apart from ``log``: a narrowed PASS is no answer to the full check.
     narrowed_log: Optional[EvaluationLog] = None
+    #: What the fail-first probe did (``analyze(fail_first=...)``), when it was on.
+    probing: Optional[Probing] = None
+    #: The probes' own log: their FAILs steer the search and are never the full
+    #: check's answer, so they are kept apart from ``log``.
+    probe_log: Optional[EvaluationLog] = None
     searches: List[SearchState] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
     #: Why the base itself failed validation, when it did and the run was asked
@@ -374,9 +389,11 @@ def analyze(
     check_base: bool = True,
     base_failure: str = "raise",
     narrow_to_failing: bool = False,
-    shrink: Callable[..., ChangeSet] = quickxplain,
-    risk: Optional[Callable[[Change], float]] = None,
+    shrink: Union[str, Callable[..., ChangeSet]] = quickxplain,
+    risk: Union[None, str, Callable[[Change], float]] = None,
     risk_threshold: float = DFLT_RISK_THRESHOLD,
+    fail_first: Union[None, bool, FailFirst] = None,
+    history: Optional[FailureHistory] = None,
     confirm_conflicts: bool = True,
     max_evaluations: Optional[int] = None,
     max_seconds: Optional[float] = None,
@@ -475,10 +492,14 @@ def analyze(
             When split, ``max_evaluations`` and ``max_seconds`` are shared by
             the batches and the final check.
         shrink: ``(evaluate, candidates) -> a minimal conflict``: how a
-            failing set is narrowed. Default
-            :func:`~mergeset.solve.quickxplain`; pass another (such as
-            :func:`~mergeset.solve.shrink_linear`) to compare what each costs
-            (i2mint/mergeset#74). With tiers, it is the screen's.
+            failing set is narrowed, or the name of one in
+            :data:`mergeset.solve.SHRINKS`. Default
+            :func:`~mergeset.solve.quickxplain`; ``'halve'``
+            (:func:`~mergeset.solve.halve_first`) bisects the failing set as a
+            merge queue does, and leaves QuickXplain only the failures that need
+            both halves (i2mint/mergeset#74). With a ``risk``, any shrink splits
+            the riskiest changes into the first half
+            (:func:`~mergeset.solve.ordered`). With tiers, it is the screen's.
         risk: ``change -> probability that it breaks the integration`` (not
             ``weight``, which is the cost of dropping it). Changes at or above
             ``risk_threshold`` are run alone before the search, riskiest first,
@@ -486,7 +507,27 @@ def analyze(
             culprit search (i2mint/mergeset#75). Pays when risks differ a lot.
             One that fails alone is excluded, even if it would pass beside a
             change it needs: leave such changes out of ``risk``, or stack them.
+            ``'history'``: the failure prior the log's history gives each
+            change (:meth:`mergeset.history.FailureHistory.change_risk`).
             Default: no change is singled out.
+        fail_first: Before each set's full validation, run the tests and files
+            the failure history predicts for it, through the validator's
+            ``rerun`` (:mod:`mergeset.probe`): a set that fails them fails in
+            the time of those tests, not of the whole validation; a set that
+            passes them is validated in full. ``True`` for the defaults, or a
+            :class:`~mergeset.history.FailFirst` to tune them. Needs a
+            validator that can rerun some of its checks (pytest, a command with
+            a ``narrow`` template, a staged validator with a ``narrow`` stage);
+            otherwise a note says so and nothing changes. A probe only steers
+            the search: its FAILs are kept in their own log (never the full
+            check's), and every conflict is confirmed by the full check. A set
+            caught by a probe counts as one evaluation against
+            ``max_evaluations`` (probe runs are reported apart, in
+            :attr:`Analysis.probing`); ``max_seconds`` sees every run. Off,
+            with a note, when a ``resolver`` is in use.
+        history: The :class:`~mergeset.history.FailureHistory` that
+            ``fail_first`` and ``risk='history'`` read. Default: every row of
+            the log, whatever base, heads or validator it was about.
         use_ci_status: Treat a change whose own CI is red as a size-1 conflict.
         trust_green_ci: Also take a change's green CI as a PASS of that change
             alone, so the search never pays to run it
@@ -522,6 +563,16 @@ def analyze(
         An :class:`Analysis`.
     """
     check_batch_size(batch_size, failure_rate=failure_rate)
+    if isinstance(shrink, str):
+        if shrink not in SHRINKS:
+            raise ValueError(
+                f"shrink is one of {', '.join(SHRINKS)} or a callable, not {shrink!r}."
+            )
+        shrink = SHRINKS[shrink]
+    if isinstance(risk, str) and risk != HISTORY:
+        raise ValueError(f"risk is a callable or {HISTORY!r}, not {risk!r}.")
+    if fail_first is True:
+        fail_first = FailFirst()
     check_git_capability()
     changes = list(changes)
     emit = on_event or (lambda name, payload: None)
@@ -731,7 +782,71 @@ def analyze(
         ran.add(frozenset(subset))
         return oracle(subset)
 
+    if fail_first and history is not None:
+        history = replace(history, settings=fail_first)
+    if history is None and (fail_first or risk == HISTORY):
+        history = FailureHistory.from_rows(
+            log.rows, settings=fail_first or FailFirst()
+        )
+    if risk == HISTORY:
+        risk = history.risk(heads=head_shas)
+    if risk is not None:
+        # The order a failing set is split in: riskiest first, so the likely
+        # culprits share a half (the order seam of #81, the priors of #75).
+        risk_of = {c.id: risk(c) for c in changes}
+        shrink = ordered(shrink, key=lambda cid: (-(risk_of.get(cid) or 0.0), cid))
+
     evaluate = log.caching(recording_oracle)
+    if fail_first and resolver is not None:
+        # Each probe would merge again with its own oracle, and pay the resolver
+        # again, possibly for a different resolution than the full check judged.
+        analysis.notes.append(
+            "fail_first is off when a resolver is in use: each probe would resolve "
+            "the conflicting merges again, at a cost, and could judge another tree."
+        )
+    elif fail_first:
+        if rerun_validation(validate, files=["probe"], tests=["probe"]) is None:
+            analysis.notes.append(
+                "fail_first: the validator cannot run some of its checks alone (no "
+                "`rerun`: give a command a narrow template, or a stage one), so "
+                "every set was validated in full."
+            )
+        analysis.probe_log = _side_log(
+            log_path, repo, artifacts, caller_log=caller_log, key=PROBE_LOG_KEY
+        )
+        probing = Probing(
+            evaluate,
+            probe_log=analysis.probe_log.pinned(
+                base=base_sha,
+                heads=head_shas,
+                validator=f"fail-first:{recorded_fingerprint(validate)}",
+                resolver=resolver_fingerprint_of(resolver),
+                trust_unpinned=False,
+            ),
+            validate=validate,
+            history=history,
+            oracle_for=lambda check: git_oracle(
+                repo,
+                base_sha,
+                analysis.pinned_changes,
+                validate=check,
+                depends_on=analysis.merged_through,
+                reuse_worktree=reuse_worktree,
+                worktree_root=worktree_root,
+                on_event=on_event,
+            ),
+            files_of=lambda subset: {
+                f for cid in subset for f in analysis.files_by_change.get(cid, ())
+            },
+            present=_presence(repo, base_sha, head_shas),
+            heads=head_shas,
+            on_event=emit,
+        )
+        analysis.probing = probing
+        # The probe answers in front of the full check's log, never into it: the
+        # log holds only what the full check said (and a probe FAIL must not be
+        # inherited by a run without it). Confirmations below run the full check.
+        evaluate = probing
 
     forge_passed: FrozenSet[ChangeId] = frozenset()
     if trust_green_ci is not False:
@@ -1031,6 +1146,8 @@ def analyze(
         and not split
         and not (forge_passed and analysis.aborted),
     )
+    if analysis.probing is not None:
+        analysis.notes.extend(analysis.probing.notes())
     if analysis.narrowed_evaluations:
         analysis.notes.append(
             f"Narrowing: {analysis.narrowed_evaluations} runs this run checked only "
@@ -1745,7 +1862,21 @@ def _narrowed_log(
     *,
     caller_log: bool,
 ) -> EvaluationLog:
-    """The narrowed checks' own log.
+    """The narrowed checks' own log (:func:`_side_log`)."""
+    return _side_log(
+        log_path, repo, artifacts, caller_log=caller_log, key=NARROWED_LOG_KEY
+    )
+
+
+def _side_log(
+    log_path: Optional[str],
+    repo: str,
+    artifacts: Optional[Mapping[str, MutableMapping]],
+    *,
+    caller_log: bool,
+    key: str,
+) -> EvaluationLog:
+    """A log kept beside the full check's: the narrowed checks', the probes'.
 
     Beside an explicit log path; in memory when the caller passed its own log
     object (whose store we cannot see, so we do not write elsewhere behind its
@@ -1753,23 +1884,55 @@ def _narrowed_log(
     """
     if log_path:
         stem, ext = os.path.splitext(str(log_path))
-        return EvaluationLog(f"{stem}.narrowed{ext or '.jsonl'}")
+        suffix = "narrowed" if key == NARROWED_LOG_KEY else key
+        return EvaluationLog(f"{stem}.{suffix}{ext or '.jsonl'}")
     if caller_log:
         return EvaluationLog(MemoryLines())
     from mergeset.tiers import tier_lines  # tiers builds on this module
 
     return EvaluationLog(
-        tier_lines(
-            repo,
-            NARROWED_LOG_KEY,
-            store=artifacts["evaluations"] if artifacts else None,
-        )
+        tier_lines(repo, key, store=artifacts["evaluations"] if artifacts else None)
     )
+
+
+def _presence(repo: str, base_sha: str, head_shas: Mapping[ChangeId, str]):
+    """``subset -> (path -> whether it exists on the base and no change in subset deletes it)``.
+
+    Read from git once per change, when first asked: a probe of a file the merged
+    tree lacks fails for want of the file, which says nothing about the set.
+    """
+    on_base: List[set] = []
+    deleted: Dict[ChangeId, set] = {}
+
+    def base_files() -> set:
+        if not on_base:
+            listed = git(repo, "ls-tree", "-r", "--name-only", base_sha)
+            on_base.append(set(listed.stdout.splitlines()) if listed.ok else set())
+        return on_base[0]
+
+    def deleted_by(cid: ChangeId) -> set:
+        if cid not in deleted:
+            deleted[cid] = {
+                path
+                for status, path in changed_paths_status(repo, base_sha, head_shas[cid])
+                if status == "D"
+            }
+        return deleted[cid]
+
+    def present(subset: ChangeSet):
+        gone = set().union(*(deleted_by(c) for c in subset if c in head_shas))
+        files = base_files()
+        return lambda path: path in files and path not in gone
+
+    return present
 
 
 #: The artifact-store key of the narrowed checks' log. Not a valid tier name
 #: (tiers are identifiers), so it cannot collide with one.
 NARROWED_LOG_KEY = "narrowed-checks"
+
+#: The artifact-store key of the fail-first probes' log (``analyze(fail_first=...)``).
+PROBE_LOG_KEY = "fail-first-probes"
 
 #: At most this many "failed differently" notes per run; the rest are counted.
 _MAX_OTHER_FAILURE_NOTES = 5
