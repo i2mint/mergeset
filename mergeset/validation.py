@@ -510,8 +510,10 @@ def _flat(items) -> list:
     >>> _flat({'test': ['a'], '': ['b', 'a']}), _flat(('x',))
     (['a', 'b'], ['x'])
     """
-    if isinstance(items, dict) or hasattr(items, "values") and not isinstance(
-        items, (list, tuple)
+    if (
+        isinstance(items, dict)
+        or hasattr(items, "values")
+        and not isinstance(items, (list, tuple))
     ):
         return list(dict.fromkeys(i for group in items.values() for i in group))
     return list(dict.fromkeys(items or ()))

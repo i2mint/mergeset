@@ -131,7 +131,10 @@ class Probing:
             and exists(name.split("::", 1)[0])
         )
         by_stage = {
-            stage: {kind: tuple(sorted(n for n in names if keep(n))) for kind, names in kinds.items()}
+            stage: {
+                kind: tuple(sorted(n for n in names if keep(n)))
+                for kind, names in kinds.items()
+            }
             for stage, kinds in prediction.by_stage.items()
         }
         return replace(
@@ -173,7 +176,9 @@ class Probing:
         result = self._run(oracle, subset)
         if result.verdict is Verdict.FAIL and result.stage is Stage.MERGE:
             return result  # it does not merge: no check would say otherwise
-        if result.verdict is Verdict.FAIL and self._counts(result, prediction, check, key):
+        if result.verdict is Verdict.FAIL and self._counts(
+            result, prediction, check, key
+        ):
             self.caught.add(frozenset(subset))
             self.caught_seconds.append(time.time() - began)
             self.on_event(

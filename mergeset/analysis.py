@@ -785,9 +785,7 @@ def analyze(
     if fail_first and history is not None:
         history = replace(history, settings=fail_first)
     if history is None and (fail_first or risk == HISTORY):
-        history = FailureHistory.from_rows(
-            log.rows, settings=fail_first or FailFirst()
-        )
+        history = FailureHistory.from_rows(log.rows, settings=fail_first or FailFirst())
     if risk == HISTORY:
         risk = history.risk(heads=head_shas)
     if risk is not None:

@@ -377,7 +377,8 @@ class FailureHistory:
             for name, _ in sorted(
                 self.stage_failures.items(), key=lambda kv: (-kv[1], kv[0])
             )
-            if self.stage_seconds.get(name) and median(self.stage_seconds[name]) <= limit
+            if self.stage_seconds.get(name)
+            and median(self.stage_seconds[name]) <= limit
         )
 
     # ---------------------------------------------------------------- per change
