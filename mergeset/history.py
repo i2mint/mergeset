@@ -120,8 +120,10 @@ class FailFirst:
         stale_head: Weight of a failure that held an *older* head of a judged change
             (it may since have been fixed).
         max_stage_seconds: A whole stage of a staged validator joins the probe when it
-            failed before and its median run is at most this many seconds; ``0``
-            keeps whole stages out.
+            failed before and its median *completed* run (exit 0) is at most this many
+            seconds; ``0`` keeps whole stages out. Failing runs are not counted: a
+            stage that stops at its first failure looks short when it fails and costs
+            its whole length when it passes, which a probe on the base always does.
         min_score: Tests scoring at most this are not probed.
 
     >>> FailFirst().max_tests
@@ -195,6 +197,7 @@ class FailureHistory:
     #: ``{change: [(at, head, failed, size), ...]}``: every judged row that held it.
     exposure: Dict[ChangeId, List[tuple]] = field(default_factory=dict)
     stage_failures: Counter = field(default_factory=Counter)
+    #: ``{stage: [seconds, ...]}`` of runs that completed (exit 0): what a stage costs.
     stage_seconds: Dict[str, List[float]] = field(default_factory=dict)
     settings: FailFirst = field(default_factory=FailFirst)
 
@@ -230,7 +233,7 @@ class FailureHistory:
         outcome = row.validation
         if outcome is not None:
             for run in outcome.stages:
-                if not run.skipped and run.duration:
+                if not run.skipped and run.duration and run.returncode == 0:
                     self.stage_seconds.setdefault(run.name, []).append(run.duration)
         if not row.subset:
             return self
@@ -376,7 +379,7 @@ class FailureHistory:
         )
 
     def cheap_failing_stages(self) -> Tuple[str, ...]:
-        """Stages that failed before and whose median run is short, most failures first.
+        """Stages that failed before and whose median completed run is short, most failures first.
 
         >>> h = FailureHistory(stage_failures=Counter(lint=2, build=1),
         ...                    stage_seconds={'lint': [20.0], 'build': [900.0]})
