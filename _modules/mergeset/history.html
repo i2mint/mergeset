@@ -264,409 +264,412 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="120"><span class="sd">        stale_head: Weight of a failure that held an *older* head of a judged change</span>
 </span><span data-line="121"><span class="sd">            (it may since have been fixed).</span>
 </span><span data-line="122"><span class="sd">        max_stage_seconds: A whole stage of a staged validator joins the probe when it</span>
-</span><span data-line="123"><span class="sd">            failed before and its median run is at most this many seconds; ``0``</span>
-</span><span data-line="124"><span class="sd">            keeps whole stages out.</span>
-</span><span data-line="125"><span class="sd">        min_score: Tests scoring at most this are not probed.</span>
-</span><span data-line="126">
-</span><span data-line="127"><span class="sd">    &gt;&gt;&gt; FailFirst().max_tests</span>
-</span><span data-line="128"><span class="sd">    10</span>
-</span><span data-line="129"><span class="sd">    """</span>
-</span><span data-line="130">
-</span><span data-line="131">    <span class="n">max_tests</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span>
-</span><span data-line="132">    <span class="n">half_life_days</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">14.0</span>
-</span><span data-line="133">    <span class="n">change_affinity</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">3.0</span>
-</span><span data-line="134">    <span class="n">file_affinity</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span>
-</span><span data-line="135">    <span class="n">touched_weight</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span>
-</span><span data-line="136">    <span class="n">stale_head</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span>
-</span><span data-line="137">    <span class="n">max_stage_seconds</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">300.0</span>
-</span><span data-line="138">    <span class="n">min_score</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span>
-</span><span data-line="139">
-</span><span data-line="140">    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-</span><span data-line="141">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_tests</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-</span><span data-line="142">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"max_tests is at least 1, not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">max_tests</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
-</span><span data-line="143">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">half_life_days</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span data-line="144">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="145">                <span class="sa">f</span><span class="s2">"half_life_days is positive, not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">half_life_days</span><span class="si">!r}</span><span class="s2">."</span>
-</span><span data-line="146">            <span class="p">)</span></div>
+</span><span data-line="123"><span class="sd">            failed before and its median *completed* run (exit 0) is at most this many</span>
+</span><span data-line="124"><span class="sd">            seconds; ``0`` keeps whole stages out. Failing runs are not counted: a</span>
+</span><span data-line="125"><span class="sd">            stage that stops at its first failure looks short when it fails and costs</span>
+</span><span data-line="126"><span class="sd">            its whole length when it passes, which a probe on the base always does.</span>
+</span><span data-line="127"><span class="sd">        min_score: Tests scoring at most this are not probed.</span>
+</span><span data-line="128">
+</span><span data-line="129"><span class="sd">    &gt;&gt;&gt; FailFirst().max_tests</span>
+</span><span data-line="130"><span class="sd">    10</span>
+</span><span data-line="131"><span class="sd">    """</span>
+</span><span data-line="132">
+</span><span data-line="133">    <span class="n">max_tests</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span>
+</span><span data-line="134">    <span class="n">half_life_days</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">14.0</span>
+</span><span data-line="135">    <span class="n">change_affinity</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">3.0</span>
+</span><span data-line="136">    <span class="n">file_affinity</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span>
+</span><span data-line="137">    <span class="n">touched_weight</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span>
+</span><span data-line="138">    <span class="n">stale_head</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span>
+</span><span data-line="139">    <span class="n">max_stage_seconds</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">300.0</span>
+</span><span data-line="140">    <span class="n">min_score</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span>
+</span><span data-line="141">
+</span><span data-line="142">    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+</span><span data-line="143">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_tests</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+</span><span data-line="144">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"max_tests is at least 1, not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">max_tests</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+</span><span data-line="145">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">half_life_days</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span data-line="146">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="147">                <span class="sa">f</span><span class="s2">"half_life_days is positive, not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">half_life_days</span><span class="si">!r}</span><span class="s2">."</span>
+</span><span data-line="148">            <span class="p">)</span></div>
 
-</span><span data-line="147">
-</span><span data-line="148">
+</span><span data-line="149">
+</span><span data-line="150">
 <div class="viewcode-block" id="Failure">
 <a class="viewcode-back" href="../../_autosummary/mergeset.history.html#mergeset.history.Failure">[docs]</a>
-</span><span data-line="149"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="150"><span class="k">class</span><span class="w"> </span><span class="nc">Failure</span><span class="p">:</span>
-</span><span data-line="151"><span class="w">    </span><span class="sd">"""One failing evaluation, as the history keeps it."""</span>
-</span><span data-line="152">
-</span><span data-line="153">    <span class="n">subset</span><span class="p">:</span> <span class="n">ChangeSet</span>
-</span><span data-line="154">    <span class="n">at</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">datetime</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="155">    <span class="n">heads</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
-</span><span data-line="156">    <span class="c1">#: ``(stage or "", test id)`` for each failing test the row named.</span>
-</span><span data-line="157">    <span class="n">tests</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
-</span><span data-line="158">    <span class="c1">#: ``(stage or "", file)`` for each failing file the row named.</span>
-</span><span data-line="159">    <span class="n">files</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
-</span><span data-line="160">    <span class="c1">#: The stage that failed, when the validator was staged.</span>
-</span><span data-line="161">    <span class="n">stage</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span></div>
+</span><span data-line="151"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="152"><span class="k">class</span><span class="w"> </span><span class="nc">Failure</span><span class="p">:</span>
+</span><span data-line="153"><span class="w">    </span><span class="sd">"""One failing evaluation, as the history keeps it."""</span>
+</span><span data-line="154">
+</span><span data-line="155">    <span class="n">subset</span><span class="p">:</span> <span class="n">ChangeSet</span>
+</span><span data-line="156">    <span class="n">at</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">datetime</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="157">    <span class="n">heads</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+</span><span data-line="158">    <span class="c1">#: ``(stage or "", test id)`` for each failing test the row named.</span>
+</span><span data-line="159">    <span class="n">tests</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+</span><span data-line="160">    <span class="c1">#: ``(stage or "", file)`` for each failing file the row named.</span>
+</span><span data-line="161">    <span class="n">files</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+</span><span data-line="162">    <span class="c1">#: The stage that failed, when the validator was staged.</span>
+</span><span data-line="163">    <span class="n">stage</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span></div>
 
-</span><span data-line="162">
-</span><span data-line="163">
+</span><span data-line="164">
+</span><span data-line="165">
 <div class="viewcode-block" id="Prediction">
 <a class="viewcode-back" href="../../_autosummary/mergeset.history.html#mergeset.history.Prediction">[docs]</a>
-</span><span data-line="164"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="165"><span class="k">class</span><span class="w"> </span><span class="nc">Prediction</span><span class="p">:</span>
-</span><span data-line="166"><span class="w">    </span><span class="sd">"""The checks a probe should run first, best first.</span>
-</span><span data-line="167">
-</span><span data-line="168"><span class="sd">    ``tests`` and ``files`` are what a validator's ``rerun`` takes; ``by_stage`` holds</span>
-</span><span data-line="169"><span class="sd">    the same per stage (``""``: not staged); ``stages`` names whole stages to run;</span>
-</span><span data-line="170"><span class="sd">    ``scores`` says why.</span>
-</span><span data-line="171"><span class="sd">    """</span>
-</span><span data-line="172">
-</span><span data-line="173">    <span class="n">tests</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
-</span><span data-line="174">    <span class="n">files</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
-</span><span data-line="175">    <span class="n">by_stage</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
-</span><span data-line="176">    <span class="n">stages</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
-</span><span data-line="177">    <span class="n">scores</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
-</span><span data-line="178">
-</span><span data-line="179">    <span class="k">def</span><span class="w"> </span><span class="fm">__bool__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="180">        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tests</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">files</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">stages</span><span class="p">)</span></div>
+</span><span data-line="166"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="167"><span class="k">class</span><span class="w"> </span><span class="nc">Prediction</span><span class="p">:</span>
+</span><span data-line="168"><span class="w">    </span><span class="sd">"""The checks a probe should run first, best first.</span>
+</span><span data-line="169">
+</span><span data-line="170"><span class="sd">    ``tests`` and ``files`` are what a validator's ``rerun`` takes; ``by_stage`` holds</span>
+</span><span data-line="171"><span class="sd">    the same per stage (``""``: not staged); ``stages`` names whole stages to run;</span>
+</span><span data-line="172"><span class="sd">    ``scores`` says why.</span>
+</span><span data-line="173"><span class="sd">    """</span>
+</span><span data-line="174">
+</span><span data-line="175">    <span class="n">tests</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+</span><span data-line="176">    <span class="n">files</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+</span><span data-line="177">    <span class="n">by_stage</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+</span><span data-line="178">    <span class="n">stages</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+</span><span data-line="179">    <span class="n">scores</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+</span><span data-line="180">
+</span><span data-line="181">    <span class="k">def</span><span class="w"> </span><span class="fm">__bool__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="182">        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tests</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">files</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">stages</span><span class="p">)</span></div>
 
-</span><span data-line="181">
-</span><span data-line="182">
+</span><span data-line="183">
+</span><span data-line="184">
 <div class="viewcode-block" id="FailureHistory">
 <a class="viewcode-back" href="../../_autosummary/mergeset.history.html#mergeset.history.FailureHistory">[docs]</a>
-</span><span data-line="183"><span class="nd">@dataclass</span>
-</span><span data-line="184"><span class="k">class</span><span class="w"> </span><span class="nc">FailureHistory</span><span class="p">:</span>
-</span><span data-line="185"><span class="w">    </span><span class="sd">"""What the log says failed, and how often each stage failed and took.</span>
-</span><span data-line="186">
-</span><span data-line="187"><span class="sd">    Build it with :meth:`from_rows` (an :class:`~mergeset.log.EvaluationLog` iterates as</span>
-</span><span data-line="188"><span class="sd">    rows; pass ``log.rows`` to read rows about other bases and heads too, which is the</span>
-</span><span data-line="189"><span class="sd">    point: history outlives the commits it was measured on).</span>
-</span><span data-line="190"><span class="sd">    """</span>
-</span><span data-line="191">
-</span><span data-line="192">    <span class="n">failures</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Failure</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
-</span><span data-line="193">    <span class="c1">#: Rows with a validation verdict about a non-empty set.</span>
-</span><span data-line="194">    <span class="n">judged</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span data-line="195">    <span class="c1">#: ``{change: [(at, head, failed, size), ...]}``: every judged row that held it.</span>
-</span><span data-line="196">    <span class="n">exposure</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="nb">tuple</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
-</span><span data-line="197">    <span class="n">stage_failures</span><span class="p">:</span> <span class="n">Counter</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">Counter</span><span class="p">)</span>
-</span><span data-line="198">    <span class="n">stage_seconds</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
-</span><span data-line="199">    <span class="n">settings</span><span class="p">:</span> <span class="n">FailFirst</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">FailFirst</span><span class="p">)</span>
-</span><span data-line="200">
+</span><span data-line="185"><span class="nd">@dataclass</span>
+</span><span data-line="186"><span class="k">class</span><span class="w"> </span><span class="nc">FailureHistory</span><span class="p">:</span>
+</span><span data-line="187"><span class="w">    </span><span class="sd">"""What the log says failed, and how often each stage failed and took.</span>
+</span><span data-line="188">
+</span><span data-line="189"><span class="sd">    Build it with :meth:`from_rows` (an :class:`~mergeset.log.EvaluationLog` iterates as</span>
+</span><span data-line="190"><span class="sd">    rows; pass ``log.rows`` to read rows about other bases and heads too, which is the</span>
+</span><span data-line="191"><span class="sd">    point: history outlives the commits it was measured on).</span>
+</span><span data-line="192"><span class="sd">    """</span>
+</span><span data-line="193">
+</span><span data-line="194">    <span class="n">failures</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Failure</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+</span><span data-line="195">    <span class="c1">#: Rows with a validation verdict about a non-empty set.</span>
+</span><span data-line="196">    <span class="n">judged</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span data-line="197">    <span class="c1">#: ``{change: [(at, head, failed, size), ...]}``: every judged row that held it.</span>
+</span><span data-line="198">    <span class="n">exposure</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="nb">tuple</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+</span><span data-line="199">    <span class="n">stage_failures</span><span class="p">:</span> <span class="n">Counter</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">Counter</span><span class="p">)</span>
+</span><span data-line="200">    <span class="c1">#: ``{stage: [seconds, ...]}`` of runs that completed (exit 0): what a stage costs.</span>
+</span><span data-line="201">    <span class="n">stage_seconds</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+</span><span data-line="202">    <span class="n">settings</span><span class="p">:</span> <span class="n">FailFirst</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">FailFirst</span><span class="p">)</span>
+</span><span data-line="203">
 <div class="viewcode-block" id="FailureHistory.from_rows">
 <a class="viewcode-back" href="../../_autosummary/mergeset.history.html#mergeset.history.FailureHistory.from_rows">[docs]</a>
-</span><span data-line="201">    <span class="nd">@classmethod</span>
-</span><span data-line="202">    <span class="k">def</span><span class="w"> </span><span class="nf">from_rows</span><span class="p">(</span>
-</span><span data-line="203">        <span class="bp">cls</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Evaluation</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">settings</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">FailFirst</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="204">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"FailureHistory"</span><span class="p">:</span>
-</span><span data-line="205"><span class="w">        </span><span class="sd">"""Read the failures, exposures and stage timings out of ``rows``.</span>
-</span><span data-line="206">
-</span><span data-line="207"><span class="sd">        Merge failures (a textual conflict) and the base's own rows are no test</span>
-</span><span data-line="208"><span class="sd">        history; an ERROR is no verdict.</span>
-</span><span data-line="209"><span class="sd">        """</span>
-</span><span data-line="210">        <span class="n">history</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span><span class="n">settings</span><span class="o">=</span><span class="n">settings</span> <span class="ow">or</span> <span class="n">FailFirst</span><span class="p">())</span>
-</span><span data-line="211">        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
-</span><span data-line="212">            <span class="n">history</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
-</span><span data-line="213">        <span class="k">return</span> <span class="n">history</span></div>
+</span><span data-line="204">    <span class="nd">@classmethod</span>
+</span><span data-line="205">    <span class="k">def</span><span class="w"> </span><span class="nf">from_rows</span><span class="p">(</span>
+</span><span data-line="206">        <span class="bp">cls</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Evaluation</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">settings</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">FailFirst</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="207">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"FailureHistory"</span><span class="p">:</span>
+</span><span data-line="208"><span class="w">        </span><span class="sd">"""Read the failures, exposures and stage timings out of ``rows``.</span>
+</span><span data-line="209">
+</span><span data-line="210"><span class="sd">        Merge failures (a textual conflict) and the base's own rows are no test</span>
+</span><span data-line="211"><span class="sd">        history; an ERROR is no verdict.</span>
+</span><span data-line="212"><span class="sd">        """</span>
+</span><span data-line="213">        <span class="n">history</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span><span class="n">settings</span><span class="o">=</span><span class="n">settings</span> <span class="ow">or</span> <span class="n">FailFirst</span><span class="p">())</span>
+</span><span data-line="214">        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+</span><span data-line="215">            <span class="n">history</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+</span><span data-line="216">        <span class="k">return</span> <span class="n">history</span></div>
 
-</span><span data-line="214">
+</span><span data-line="217">
 <div class="viewcode-block" id="FailureHistory.add">
 <a class="viewcode-back" href="../../_autosummary/mergeset.history.html#mergeset.history.FailureHistory.add">[docs]</a>
-</span><span data-line="215">    <span class="k">def</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">row</span><span class="p">:</span> <span class="n">Evaluation</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"FailureHistory"</span><span class="p">:</span>
-</span><span data-line="216"><span class="w">        </span><span class="sd">"""Learn one row: a run judged during a search teaches the probes after it.</span>
-</span><span data-line="217">
-</span><span data-line="218"><span class="sd">        A test that fails for the first time in a full check is then predicted for every</span>
-</span><span data-line="219"><span class="sd">        later set, so the search that isolates its culprit runs it, not the full check.</span>
+</span><span data-line="218">    <span class="k">def</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">row</span><span class="p">:</span> <span class="n">Evaluation</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"FailureHistory"</span><span class="p">:</span>
+</span><span data-line="219"><span class="w">        </span><span class="sd">"""Learn one row: a run judged during a search teaches the probes after it.</span>
 </span><span data-line="220">
-</span><span data-line="221"><span class="sd">        &gt;&gt;&gt; from mergeset.base import Evaluation, Verdict, ValidationOutcome</span>
-</span><span data-line="222"><span class="sd">        &gt;&gt;&gt; h = FailureHistory()</span>
-</span><span data-line="223"><span class="sd">        &gt;&gt;&gt; _ = h.add(Evaluation(frozenset('ab'), Verdict.FAIL,</span>
-</span><span data-line="224"><span class="sd">        ...           validation=ValidationOutcome(False, failing_files=['t/x.test.ts'])))</span>
-</span><span data-line="225"><span class="sd">        &gt;&gt;&gt; h.predict(changes='a').files</span>
-</span><span data-line="226"><span class="sd">        ('t/x.test.ts',)</span>
-</span><span data-line="227"><span class="sd">        """</span>
-</span><span data-line="228">        <span class="k">if</span> <span class="n">row</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">ERROR</span> <span class="ow">or</span> <span class="n">row</span><span class="o">.</span><span class="n">stage</span> <span class="ow">is</span> <span class="n">Stage</span><span class="o">.</span><span class="n">MERGE</span><span class="p">:</span>
-</span><span data-line="229">            <span class="k">return</span> <span class="bp">self</span>
-</span><span data-line="230">        <span class="n">outcome</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">validation</span>
-</span><span data-line="231">        <span class="k">if</span> <span class="n">outcome</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="232">            <span class="k">for</span> <span class="n">run</span> <span class="ow">in</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stages</span><span class="p">:</span>
-</span><span data-line="233">                <span class="k">if</span> <span class="ow">not</span> <span class="n">run</span><span class="o">.</span><span class="n">skipped</span> <span class="ow">and</span> <span class="n">run</span><span class="o">.</span><span class="n">duration</span><span class="p">:</span>
-</span><span data-line="234">                    <span class="bp">self</span><span class="o">.</span><span class="n">stage_seconds</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">duration</span><span class="p">)</span>
-</span><span data-line="235">        <span class="k">if</span> <span class="ow">not</span> <span class="n">row</span><span class="o">.</span><span class="n">subset</span><span class="p">:</span>
-</span><span data-line="236">            <span class="k">return</span> <span class="bp">self</span>
-</span><span data-line="237">        <span class="n">failed</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span>
-</span><span data-line="238">        <span class="bp">self</span><span class="o">.</span><span class="n">judged</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="239">        <span class="k">for</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">subset</span><span class="p">:</span>
-</span><span data-line="240">            <span class="bp">self</span><span class="o">.</span><span class="n">exposure</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="241">                <span class="p">(</span><span class="n">_moment</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">at</span><span class="p">),</span> <span class="n">row</span><span class="o">.</span><span class="n">heads</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">change</span><span class="p">),</span> <span class="n">failed</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">subset</span><span class="p">))</span>
-</span><span data-line="242">            <span class="p">)</span>
-</span><span data-line="243">        <span class="k">if</span> <span class="n">failed</span> <span class="ow">and</span> <span class="n">outcome</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="244">            <span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_failure_of</span><span class="p">(</span><span class="n">row</span><span class="p">))</span>
-</span><span data-line="245">            <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stages</span><span class="p">:</span>
-</span><span data-line="246">                <span class="n">last</span> <span class="o">=</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stages</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-</span><span data-line="247">                <span class="k">if</span> <span class="n">last</span><span class="o">.</span><span class="n">returncode</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
-</span><span data-line="248">                    <span class="bp">self</span><span class="o">.</span><span class="n">stage_failures</span><span class="p">[</span><span class="n">last</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="249">        <span class="k">return</span> <span class="bp">self</span></div>
+</span><span data-line="221"><span class="sd">        A test that fails for the first time in a full check is then predicted for every</span>
+</span><span data-line="222"><span class="sd">        later set, so the search that isolates its culprit runs it, not the full check.</span>
+</span><span data-line="223">
+</span><span data-line="224"><span class="sd">        &gt;&gt;&gt; from mergeset.base import Evaluation, Verdict, ValidationOutcome</span>
+</span><span data-line="225"><span class="sd">        &gt;&gt;&gt; h = FailureHistory()</span>
+</span><span data-line="226"><span class="sd">        &gt;&gt;&gt; _ = h.add(Evaluation(frozenset('ab'), Verdict.FAIL,</span>
+</span><span data-line="227"><span class="sd">        ...           validation=ValidationOutcome(False, failing_files=['t/x.test.ts'])))</span>
+</span><span data-line="228"><span class="sd">        &gt;&gt;&gt; h.predict(changes='a').files</span>
+</span><span data-line="229"><span class="sd">        ('t/x.test.ts',)</span>
+</span><span data-line="230"><span class="sd">        """</span>
+</span><span data-line="231">        <span class="k">if</span> <span class="n">row</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">ERROR</span> <span class="ow">or</span> <span class="n">row</span><span class="o">.</span><span class="n">stage</span> <span class="ow">is</span> <span class="n">Stage</span><span class="o">.</span><span class="n">MERGE</span><span class="p">:</span>
+</span><span data-line="232">            <span class="k">return</span> <span class="bp">self</span>
+</span><span data-line="233">        <span class="n">outcome</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">validation</span>
+</span><span data-line="234">        <span class="k">if</span> <span class="n">outcome</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="235">            <span class="k">for</span> <span class="n">run</span> <span class="ow">in</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stages</span><span class="p">:</span>
+</span><span data-line="236">                <span class="k">if</span> <span class="ow">not</span> <span class="n">run</span><span class="o">.</span><span class="n">skipped</span> <span class="ow">and</span> <span class="n">run</span><span class="o">.</span><span class="n">duration</span> <span class="ow">and</span> <span class="n">run</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+</span><span data-line="237">                    <span class="bp">self</span><span class="o">.</span><span class="n">stage_seconds</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">duration</span><span class="p">)</span>
+</span><span data-line="238">        <span class="k">if</span> <span class="ow">not</span> <span class="n">row</span><span class="o">.</span><span class="n">subset</span><span class="p">:</span>
+</span><span data-line="239">            <span class="k">return</span> <span class="bp">self</span>
+</span><span data-line="240">        <span class="n">failed</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span>
+</span><span data-line="241">        <span class="bp">self</span><span class="o">.</span><span class="n">judged</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="242">        <span class="k">for</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">subset</span><span class="p">:</span>
+</span><span data-line="243">            <span class="bp">self</span><span class="o">.</span><span class="n">exposure</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="244">                <span class="p">(</span><span class="n">_moment</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">at</span><span class="p">),</span> <span class="n">row</span><span class="o">.</span><span class="n">heads</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">change</span><span class="p">),</span> <span class="n">failed</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">subset</span><span class="p">))</span>
+</span><span data-line="245">            <span class="p">)</span>
+</span><span data-line="246">        <span class="k">if</span> <span class="n">failed</span> <span class="ow">and</span> <span class="n">outcome</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="247">            <span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_failure_of</span><span class="p">(</span><span class="n">row</span><span class="p">))</span>
+</span><span data-line="248">            <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stages</span><span class="p">:</span>
+</span><span data-line="249">                <span class="n">last</span> <span class="o">=</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stages</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+</span><span data-line="250">                <span class="k">if</span> <span class="n">last</span><span class="o">.</span><span class="n">returncode</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
+</span><span data-line="251">                    <span class="bp">self</span><span class="o">.</span><span class="n">stage_failures</span><span class="p">[</span><span class="n">last</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="252">        <span class="k">return</span> <span class="bp">self</span></div>
 
-</span><span data-line="250">
-</span><span data-line="251">    <span class="c1"># ---------------------------------------------------------------- weights</span>
-</span><span data-line="252">
-</span><span data-line="253">    <span class="k">def</span><span class="w"> </span><span class="nf">_decay</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">at</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">datetime</span><span class="p">],</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span data-line="254">        <span class="k">if</span> <span class="n">at</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="255">            <span class="k">return</span> <span class="mf">1.0</span>
-</span><span data-line="256">        <span class="n">days</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="p">(</span><span class="n">now</span> <span class="o">-</span> <span class="n">at</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">/</span> <span class="mf">86400.0</span><span class="p">)</span>
-</span><span data-line="257">        <span class="k">return</span> <span class="mf">0.5</span> <span class="o">**</span> <span class="p">(</span><span class="n">days</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">half_life_days</span><span class="p">)</span>
-</span><span data-line="258">
-</span><span data-line="259">    <span class="k">def</span><span class="w"> </span><span class="nf">_weight</span><span class="p">(</span>
-</span><span data-line="260">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="261">        <span class="n">failure</span><span class="p">:</span> <span class="n">Failure</span><span class="p">,</span>
-</span><span data-line="262">        <span class="o">*</span><span class="p">,</span>
-</span><span data-line="263">        <span class="n">changes</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">],</span>
-</span><span data-line="264">        <span class="n">heads</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
-</span><span data-line="265">        <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
-</span><span data-line="266">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span data-line="267">        <span class="n">weight</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decay</span><span class="p">(</span><span class="n">failure</span><span class="o">.</span><span class="n">at</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
-</span><span data-line="268">        <span class="n">shared</span> <span class="o">=</span> <span class="n">failure</span><span class="o">.</span><span class="n">subset</span> <span class="o">&amp;</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">changes</span><span class="p">)</span>
-</span><span data-line="269">        <span class="k">if</span> <span class="n">shared</span><span class="p">:</span>
-</span><span data-line="270">            <span class="n">same_head</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
-</span><span data-line="271">                <span class="n">heads</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">failure</span><span class="o">.</span><span class="n">heads</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">heads</span><span class="p">[</span><span class="n">c</span><span class="p">])</span>
-</span><span data-line="272">                <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">shared</span>
-</span><span data-line="273">            <span class="p">)</span>
-</span><span data-line="274">            <span class="n">boost</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">change_affinity</span>
-</span><span data-line="275">            <span class="n">weight</span> <span class="o">*=</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="p">(</span><span class="n">boost</span> <span class="k">if</span> <span class="n">same_head</span> <span class="k">else</span> <span class="n">boost</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">stale_head</span><span class="p">)</span>
-</span><span data-line="276">        <span class="k">return</span> <span class="n">weight</span>
-</span><span data-line="277">
-</span><span data-line="278">    <span class="c1"># ---------------------------------------------------------------- predictions</span>
-</span><span data-line="279">
+</span><span data-line="253">
+</span><span data-line="254">    <span class="c1"># ---------------------------------------------------------------- weights</span>
+</span><span data-line="255">
+</span><span data-line="256">    <span class="k">def</span><span class="w"> </span><span class="nf">_decay</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">at</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">datetime</span><span class="p">],</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span data-line="257">        <span class="k">if</span> <span class="n">at</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="258">            <span class="k">return</span> <span class="mf">1.0</span>
+</span><span data-line="259">        <span class="n">days</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="p">(</span><span class="n">now</span> <span class="o">-</span> <span class="n">at</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">/</span> <span class="mf">86400.0</span><span class="p">)</span>
+</span><span data-line="260">        <span class="k">return</span> <span class="mf">0.5</span> <span class="o">**</span> <span class="p">(</span><span class="n">days</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">half_life_days</span><span class="p">)</span>
+</span><span data-line="261">
+</span><span data-line="262">    <span class="k">def</span><span class="w"> </span><span class="nf">_weight</span><span class="p">(</span>
+</span><span data-line="263">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="264">        <span class="n">failure</span><span class="p">:</span> <span class="n">Failure</span><span class="p">,</span>
+</span><span data-line="265">        <span class="o">*</span><span class="p">,</span>
+</span><span data-line="266">        <span class="n">changes</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">],</span>
+</span><span data-line="267">        <span class="n">heads</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+</span><span data-line="268">        <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+</span><span data-line="269">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span data-line="270">        <span class="n">weight</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decay</span><span class="p">(</span><span class="n">failure</span><span class="o">.</span><span class="n">at</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
+</span><span data-line="271">        <span class="n">shared</span> <span class="o">=</span> <span class="n">failure</span><span class="o">.</span><span class="n">subset</span> <span class="o">&amp;</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">changes</span><span class="p">)</span>
+</span><span data-line="272">        <span class="k">if</span> <span class="n">shared</span><span class="p">:</span>
+</span><span data-line="273">            <span class="n">same_head</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
+</span><span data-line="274">                <span class="n">heads</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">failure</span><span class="o">.</span><span class="n">heads</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">heads</span><span class="p">[</span><span class="n">c</span><span class="p">])</span>
+</span><span data-line="275">                <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">shared</span>
+</span><span data-line="276">            <span class="p">)</span>
+</span><span data-line="277">            <span class="n">boost</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">change_affinity</span>
+</span><span data-line="278">            <span class="n">weight</span> <span class="o">*=</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="p">(</span><span class="n">boost</span> <span class="k">if</span> <span class="n">same_head</span> <span class="k">else</span> <span class="n">boost</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">stale_head</span><span class="p">)</span>
+</span><span data-line="279">        <span class="k">return</span> <span class="n">weight</span>
+</span><span data-line="280">
+</span><span data-line="281">    <span class="c1"># ---------------------------------------------------------------- predictions</span>
+</span><span data-line="282">
 <div class="viewcode-block" id="FailureHistory.scores">
 <a class="viewcode-back" href="../../_autosummary/mergeset.history.html#mergeset.history.FailureHistory.scores">[docs]</a>
-</span><span data-line="280">    <span class="k">def</span><span class="w"> </span><span class="nf">scores</span><span class="p">(</span>
-</span><span data-line="281">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="282">        <span class="o">*</span><span class="p">,</span>
-</span><span data-line="283">        <span class="n">changes</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span data-line="284">        <span class="n">files</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span data-line="285">        <span class="n">heads</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{},</span>
-</span><span data-line="286">        <span class="n">now</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">datetime</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="287">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">float</span><span class="p">]:</span>
-</span><span data-line="288"><span class="w">        </span><span class="sd">"""``{(kind, stage, name): score}`` for every test (``kind='test'``) and file (``'file'``).</span>
-</span><span data-line="289">
-</span><span data-line="290"><span class="sd">        ``changes`` are the changes being judged, ``files`` the files they touch,</span>
-</span><span data-line="291"><span class="sd">        ``heads`` their current heads (a failure that held an older head counts less).</span>
-</span><span data-line="292"><span class="sd">        """</span>
-</span><span data-line="293">        <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span data-line="294">        <span class="n">out</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
-</span><span data-line="295">        <span class="n">stems</span> <span class="o">=</span> <span class="p">{</span><span class="n">_stem</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">files</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">is_test_file</span><span class="p">(</span><span class="n">f</span><span class="p">)}</span>
-</span><span data-line="296">        <span class="k">for</span> <span class="n">failure</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="p">:</span>
-</span><span data-line="297">            <span class="n">weight</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_weight</span><span class="p">(</span><span class="n">failure</span><span class="p">,</span> <span class="n">changes</span><span class="o">=</span><span class="n">changes</span><span class="p">,</span> <span class="n">heads</span><span class="o">=</span><span class="n">heads</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
-</span><span data-line="298">            <span class="k">for</span> <span class="n">stage</span><span class="p">,</span> <span class="n">test</span> <span class="ow">in</span> <span class="n">failure</span><span class="o">.</span><span class="n">tests</span><span class="p">:</span>
-</span><span data-line="299">                <span class="n">out</span><span class="p">[(</span><span class="s2">"test"</span><span class="p">,</span> <span class="n">stage</span><span class="p">,</span> <span class="n">test</span><span class="p">)]</span> <span class="o">+=</span> <span class="n">weight</span>
-</span><span data-line="300">            <span class="k">for</span> <span class="n">stage</span><span class="p">,</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">failure</span><span class="o">.</span><span class="n">files</span><span class="p">:</span>
-</span><span data-line="301">                <span class="n">out</span><span class="p">[(</span><span class="s2">"file"</span><span class="p">,</span> <span class="n">stage</span><span class="p">,</span> <span class="n">path</span><span class="p">)]</span> <span class="o">+=</span> <span class="n">weight</span>
-</span><span data-line="302">        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">out</span><span class="p">):</span>
-</span><span data-line="303">            <span class="n">kind</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">key</span>
-</span><span data-line="304">            <span class="n">path</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"::"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"test"</span> <span class="k">else</span> <span class="n">name</span>
-</span><span data-line="305">            <span class="k">if</span> <span class="n">_stem</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="ow">in</span> <span class="n">stems</span><span class="p">:</span>
-</span><span data-line="306">                <span class="n">out</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">*=</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">file_affinity</span>
-</span><span data-line="307">        <span class="n">stages_of_files</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages_of_files</span><span class="p">()</span>
-</span><span data-line="308">        <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">files</span><span class="p">:</span>
-</span><span data-line="309">            <span class="k">if</span> <span class="n">is_test_file</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
-</span><span data-line="310">                <span class="k">for</span> <span class="n">stage</span> <span class="ow">in</span> <span class="n">stages_of_files</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="p">(</span><span class="s2">""</span><span class="p">,)):</span>
-</span><span data-line="311">                    <span class="n">out</span><span class="p">[(</span><span class="s2">"file"</span><span class="p">,</span> <span class="n">stage</span><span class="p">,</span> <span class="n">path</span><span class="p">)]</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">touched_weight</span>
-</span><span data-line="312">        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">out</span><span class="p">)</span></div>
+</span><span data-line="283">    <span class="k">def</span><span class="w"> </span><span class="nf">scores</span><span class="p">(</span>
+</span><span data-line="284">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="285">        <span class="o">*</span><span class="p">,</span>
+</span><span data-line="286">        <span class="n">changes</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span data-line="287">        <span class="n">files</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span data-line="288">        <span class="n">heads</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{},</span>
+</span><span data-line="289">        <span class="n">now</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">datetime</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="290">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">float</span><span class="p">]:</span>
+</span><span data-line="291"><span class="w">        </span><span class="sd">"""``{(kind, stage, name): score}`` for every test (``kind='test'``) and file (``'file'``).</span>
+</span><span data-line="292">
+</span><span data-line="293"><span class="sd">        ``changes`` are the changes being judged, ``files`` the files they touch,</span>
+</span><span data-line="294"><span class="sd">        ``heads`` their current heads (a failure that held an older head counts less).</span>
+</span><span data-line="295"><span class="sd">        """</span>
+</span><span data-line="296">        <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="297">        <span class="n">out</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+</span><span data-line="298">        <span class="n">stems</span> <span class="o">=</span> <span class="p">{</span><span class="n">_stem</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">files</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">is_test_file</span><span class="p">(</span><span class="n">f</span><span class="p">)}</span>
+</span><span data-line="299">        <span class="k">for</span> <span class="n">failure</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="p">:</span>
+</span><span data-line="300">            <span class="n">weight</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_weight</span><span class="p">(</span><span class="n">failure</span><span class="p">,</span> <span class="n">changes</span><span class="o">=</span><span class="n">changes</span><span class="p">,</span> <span class="n">heads</span><span class="o">=</span><span class="n">heads</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
+</span><span data-line="301">            <span class="k">for</span> <span class="n">stage</span><span class="p">,</span> <span class="n">test</span> <span class="ow">in</span> <span class="n">failure</span><span class="o">.</span><span class="n">tests</span><span class="p">:</span>
+</span><span data-line="302">                <span class="n">out</span><span class="p">[(</span><span class="s2">"test"</span><span class="p">,</span> <span class="n">stage</span><span class="p">,</span> <span class="n">test</span><span class="p">)]</span> <span class="o">+=</span> <span class="n">weight</span>
+</span><span data-line="303">            <span class="k">for</span> <span class="n">stage</span><span class="p">,</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">failure</span><span class="o">.</span><span class="n">files</span><span class="p">:</span>
+</span><span data-line="304">                <span class="n">out</span><span class="p">[(</span><span class="s2">"file"</span><span class="p">,</span> <span class="n">stage</span><span class="p">,</span> <span class="n">path</span><span class="p">)]</span> <span class="o">+=</span> <span class="n">weight</span>
+</span><span data-line="305">        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">out</span><span class="p">):</span>
+</span><span data-line="306">            <span class="n">kind</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">key</span>
+</span><span data-line="307">            <span class="n">path</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"::"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"test"</span> <span class="k">else</span> <span class="n">name</span>
+</span><span data-line="308">            <span class="k">if</span> <span class="n">_stem</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="ow">in</span> <span class="n">stems</span><span class="p">:</span>
+</span><span data-line="309">                <span class="n">out</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">*=</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">file_affinity</span>
+</span><span data-line="310">        <span class="n">stages_of_files</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stages_of_files</span><span class="p">()</span>
+</span><span data-line="311">        <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">files</span><span class="p">:</span>
+</span><span data-line="312">            <span class="k">if</span> <span class="n">is_test_file</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+</span><span data-line="313">                <span class="k">for</span> <span class="n">stage</span> <span class="ow">in</span> <span class="n">stages_of_files</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="p">(</span><span class="s2">""</span><span class="p">,)):</span>
+</span><span data-line="314">                    <span class="n">out</span><span class="p">[(</span><span class="s2">"file"</span><span class="p">,</span> <span class="n">stage</span><span class="p">,</span> <span class="n">path</span><span class="p">)]</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">touched_weight</span>
+</span><span data-line="315">        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">out</span><span class="p">)</span></div>
 
-</span><span data-line="313">
-</span><span data-line="314">    <span class="k">def</span><span class="w"> </span><span class="nf">_stages_of_files</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]:</span>
-</span><span data-line="315">        <span class="n">seen</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">dict</span><span class="p">)</span>
-</span><span data-line="316">        <span class="k">for</span> <span class="n">failure</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="p">:</span>
-</span><span data-line="317">            <span class="k">for</span> <span class="n">stage</span><span class="p">,</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">failure</span><span class="o">.</span><span class="n">files</span><span class="p">:</span>
-</span><span data-line="318">                <span class="n">seen</span><span class="p">[</span><span class="n">path</span><span class="p">][</span><span class="n">stage</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="319">        <span class="k">return</span> <span class="p">{</span><span class="n">path</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">stages</span><span class="p">)</span> <span class="k">for</span> <span class="n">path</span><span class="p">,</span> <span class="n">stages</span> <span class="ow">in</span> <span class="n">seen</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
-</span><span data-line="320">
+</span><span data-line="316">
+</span><span data-line="317">    <span class="k">def</span><span class="w"> </span><span class="nf">_stages_of_files</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]:</span>
+</span><span data-line="318">        <span class="n">seen</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">dict</span><span class="p">)</span>
+</span><span data-line="319">        <span class="k">for</span> <span class="n">failure</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="p">:</span>
+</span><span data-line="320">            <span class="k">for</span> <span class="n">stage</span><span class="p">,</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">failure</span><span class="o">.</span><span class="n">files</span><span class="p">:</span>
+</span><span data-line="321">                <span class="n">seen</span><span class="p">[</span><span class="n">path</span><span class="p">][</span><span class="n">stage</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="322">        <span class="k">return</span> <span class="p">{</span><span class="n">path</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">stages</span><span class="p">)</span> <span class="k">for</span> <span class="n">path</span><span class="p">,</span> <span class="n">stages</span> <span class="ow">in</span> <span class="n">seen</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+</span><span data-line="323">
 <div class="viewcode-block" id="FailureHistory.predict">
 <a class="viewcode-back" href="../../_autosummary/mergeset.history.html#mergeset.history.FailureHistory.predict">[docs]</a>
-</span><span data-line="321">    <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span>
-</span><span data-line="322">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="323">        <span class="o">*</span><span class="p">,</span>
-</span><span data-line="324">        <span class="n">changes</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span data-line="325">        <span class="n">files</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span data-line="326">        <span class="n">heads</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{},</span>
-</span><span data-line="327">        <span class="n">now</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">datetime</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="328">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Prediction</span><span class="p">:</span>
-</span><span data-line="329"><span class="w">        </span><span class="sd">"""The tests and files likeliest to fail for ``changes``, best first.</span>
-</span><span data-line="330">
-</span><span data-line="331"><span class="sd">        A test named by id is preferred to its file (it is the narrower run); a file is</span>
-</span><span data-line="332"><span class="sd">        kept when no test of it scored. At most ``settings.max_tests`` in all.</span>
+</span><span data-line="324">    <span class="k">def</span><span class="w"> </span><span class="nf">predict</span><span class="p">(</span>
+</span><span data-line="325">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="326">        <span class="o">*</span><span class="p">,</span>
+</span><span data-line="327">        <span class="n">changes</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span data-line="328">        <span class="n">files</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span data-line="329">        <span class="n">heads</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{},</span>
+</span><span data-line="330">        <span class="n">now</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">datetime</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="331">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Prediction</span><span class="p">:</span>
+</span><span data-line="332"><span class="w">        </span><span class="sd">"""The tests and files likeliest to fail for ``changes``, best first.</span>
 </span><span data-line="333">
-</span><span data-line="334"><span class="sd">        &gt;&gt;&gt; FailureHistory().predict(files=['src/a.ts', 'src/a.test.ts']).files</span>
-</span><span data-line="335"><span class="sd">        ('src/a.test.ts',)</span>
-</span><span data-line="336"><span class="sd">        """</span>
-</span><span data-line="337">        <span class="n">scored</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">scores</span><span class="p">(</span><span class="n">changes</span><span class="o">=</span><span class="n">changes</span><span class="p">,</span> <span class="n">files</span><span class="o">=</span><span class="n">files</span><span class="p">,</span> <span class="n">heads</span><span class="o">=</span><span class="n">heads</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
-</span><span data-line="338">        <span class="n">ranked</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
-</span><span data-line="339">            <span class="p">(</span>
-</span><span data-line="340">                <span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
-</span><span data-line="341">                <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">score</span> <span class="ow">in</span> <span class="n">scored</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-</span><span data-line="342">                <span class="k">if</span> <span class="n">score</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">min_score</span>
-</span><span data-line="343">            <span class="p">),</span>
-</span><span data-line="344">            <span class="c1"># a test before its file on a tie: the narrower run covers the file</span>
-</span><span data-line="345">            <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"test"</span><span class="p">,</span> <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span>
-</span><span data-line="346">        <span class="p">)</span>
-</span><span data-line="347">        <span class="n">tests</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="348">        <span class="n">paths</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="349">        <span class="n">by_stage</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="kc">None</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span>
-</span><span data-line="350">            <span class="k">lambda</span><span class="p">:</span> <span class="p">{</span><span class="s2">"tests"</span><span class="p">:</span> <span class="p">{},</span> <span class="s2">"files"</span><span class="p">:</span> <span class="p">{}}</span>
-</span><span data-line="351">        <span class="p">)</span>
-</span><span data-line="352">        <span class="n">scores</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="353">        <span class="n">covered</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-</span><span data-line="354">        <span class="k">for</span> <span class="n">score</span><span class="p">,</span> <span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">stage</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="ow">in</span> <span class="n">ranked</span><span class="p">:</span>
-</span><span data-line="355">            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">tests</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">paths</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">max_tests</span><span class="p">:</span>
-</span><span data-line="356">                <span class="k">break</span>
-</span><span data-line="357">            <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"test"</span><span class="p">:</span>
-</span><span data-line="358">                <span class="n">tests</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="359">                <span class="n">by_stage</span><span class="p">[</span><span class="n">stage</span><span class="p">][</span><span class="s2">"tests"</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="360">                <span class="n">covered</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">stage</span><span class="p">,</span> <span class="n">name</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"::"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]))</span>
-</span><span data-line="361">            <span class="k">else</span><span class="p">:</span>
-</span><span data-line="362">                <span class="k">if</span> <span class="p">(</span><span class="n">stage</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="ow">in</span> <span class="n">covered</span><span class="p">:</span>
-</span><span data-line="363">                    <span class="k">continue</span>
-</span><span data-line="364">                <span class="n">paths</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="365">                <span class="n">by_stage</span><span class="p">[</span><span class="n">stage</span><span class="p">][</span><span class="s2">"files"</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="366">            <span class="n">scores</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">scores</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
-</span><span data-line="367">        <span class="k">return</span> <span class="n">Prediction</span><span class="p">(</span>
-</span><span data-line="368">            <span class="n">tests</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">tests</span><span class="p">),</span>
-</span><span data-line="369">            <span class="n">files</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">paths</span><span class="p">),</span>
-</span><span data-line="370">            <span class="n">by_stage</span><span class="o">=</span><span class="p">{</span>
-</span><span data-line="371">                <span class="n">stage</span><span class="p">:</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">kinds</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
-</span><span data-line="372">                <span class="k">for</span> <span class="n">stage</span><span class="p">,</span> <span class="n">kinds</span> <span class="ow">in</span> <span class="n">by_stage</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-</span><span data-line="373">            <span class="p">},</span>
-</span><span data-line="374">            <span class="n">stages</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">cheap_failing_stages</span><span class="p">(),</span>
-</span><span data-line="375">            <span class="n">scores</span><span class="o">=</span><span class="n">scores</span><span class="p">,</span>
-</span><span data-line="376">        <span class="p">)</span></div>
+</span><span data-line="334"><span class="sd">        A test named by id is preferred to its file (it is the narrower run); a file is</span>
+</span><span data-line="335"><span class="sd">        kept when no test of it scored. At most ``settings.max_tests`` in all.</span>
+</span><span data-line="336">
+</span><span data-line="337"><span class="sd">        &gt;&gt;&gt; FailureHistory().predict(files=['src/a.ts', 'src/a.test.ts']).files</span>
+</span><span data-line="338"><span class="sd">        ('src/a.test.ts',)</span>
+</span><span data-line="339"><span class="sd">        """</span>
+</span><span data-line="340">        <span class="n">scored</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">scores</span><span class="p">(</span><span class="n">changes</span><span class="o">=</span><span class="n">changes</span><span class="p">,</span> <span class="n">files</span><span class="o">=</span><span class="n">files</span><span class="p">,</span> <span class="n">heads</span><span class="o">=</span><span class="n">heads</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
+</span><span data-line="341">        <span class="n">ranked</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+</span><span data-line="342">            <span class="p">(</span>
+</span><span data-line="343">                <span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
+</span><span data-line="344">                <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">score</span> <span class="ow">in</span> <span class="n">scored</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+</span><span data-line="345">                <span class="k">if</span> <span class="n">score</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">min_score</span>
+</span><span data-line="346">            <span class="p">),</span>
+</span><span data-line="347">            <span class="c1"># a test before its file on a tie: the narrower run covers the file</span>
+</span><span data-line="348">            <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"test"</span><span class="p">,</span> <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span>
+</span><span data-line="349">        <span class="p">)</span>
+</span><span data-line="350">        <span class="n">tests</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="351">        <span class="n">paths</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="352">        <span class="n">by_stage</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="kc">None</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span>
+</span><span data-line="353">            <span class="k">lambda</span><span class="p">:</span> <span class="p">{</span><span class="s2">"tests"</span><span class="p">:</span> <span class="p">{},</span> <span class="s2">"files"</span><span class="p">:</span> <span class="p">{}}</span>
+</span><span data-line="354">        <span class="p">)</span>
+</span><span data-line="355">        <span class="n">scores</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="356">        <span class="n">covered</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+</span><span data-line="357">        <span class="k">for</span> <span class="n">score</span><span class="p">,</span> <span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">stage</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="ow">in</span> <span class="n">ranked</span><span class="p">:</span>
+</span><span data-line="358">            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">tests</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">paths</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">max_tests</span><span class="p">:</span>
+</span><span data-line="359">                <span class="k">break</span>
+</span><span data-line="360">            <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"test"</span><span class="p">:</span>
+</span><span data-line="361">                <span class="n">tests</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="362">                <span class="n">by_stage</span><span class="p">[</span><span class="n">stage</span><span class="p">][</span><span class="s2">"tests"</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="363">                <span class="n">covered</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">stage</span><span class="p">,</span> <span class="n">name</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"::"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]))</span>
+</span><span data-line="364">            <span class="k">else</span><span class="p">:</span>
+</span><span data-line="365">                <span class="k">if</span> <span class="p">(</span><span class="n">stage</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="ow">in</span> <span class="n">covered</span><span class="p">:</span>
+</span><span data-line="366">                    <span class="k">continue</span>
+</span><span data-line="367">                <span class="n">paths</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="368">                <span class="n">by_stage</span><span class="p">[</span><span class="n">stage</span><span class="p">][</span><span class="s2">"files"</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="369">            <span class="n">scores</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">scores</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">score</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+</span><span data-line="370">        <span class="k">return</span> <span class="n">Prediction</span><span class="p">(</span>
+</span><span data-line="371">            <span class="n">tests</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">tests</span><span class="p">),</span>
+</span><span data-line="372">            <span class="n">files</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">paths</span><span class="p">),</span>
+</span><span data-line="373">            <span class="n">by_stage</span><span class="o">=</span><span class="p">{</span>
+</span><span data-line="374">                <span class="n">stage</span><span class="p">:</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">kinds</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+</span><span data-line="375">                <span class="k">for</span> <span class="n">stage</span><span class="p">,</span> <span class="n">kinds</span> <span class="ow">in</span> <span class="n">by_stage</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+</span><span data-line="376">            <span class="p">},</span>
+</span><span data-line="377">            <span class="n">stages</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">cheap_failing_stages</span><span class="p">(),</span>
+</span><span data-line="378">            <span class="n">scores</span><span class="o">=</span><span class="n">scores</span><span class="p">,</span>
+</span><span data-line="379">        <span class="p">)</span></div>
 
-</span><span data-line="377">
+</span><span data-line="380">
 <div class="viewcode-block" id="FailureHistory.cheap_failing_stages">
 <a class="viewcode-back" href="../../_autosummary/mergeset.history.html#mergeset.history.FailureHistory.cheap_failing_stages">[docs]</a>
-</span><span data-line="378">    <span class="k">def</span><span class="w"> </span><span class="nf">cheap_failing_stages</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-</span><span data-line="379"><span class="w">        </span><span class="sd">"""Stages that failed before and whose median run is short, most failures first.</span>
-</span><span data-line="380">
-</span><span data-line="381"><span class="sd">        &gt;&gt;&gt; h = FailureHistory(stage_failures=Counter(lint=2, build=1),</span>
-</span><span data-line="382"><span class="sd">        ...                    stage_seconds={'lint': [20.0], 'build': [900.0]})</span>
-</span><span data-line="383"><span class="sd">        &gt;&gt;&gt; h.cheap_failing_stages()</span>
-</span><span data-line="384"><span class="sd">        ('lint',)</span>
-</span><span data-line="385"><span class="sd">        """</span>
-</span><span data-line="386">        <span class="n">limit</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">max_stage_seconds</span>
-</span><span data-line="387">        <span class="k">if</span> <span class="ow">not</span> <span class="n">limit</span><span class="p">:</span>
-</span><span data-line="388">            <span class="k">return</span> <span class="p">()</span>
-</span><span data-line="389">        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span>
-</span><span data-line="390">            <span class="n">name</span>
-</span><span data-line="391">            <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span>
-</span><span data-line="392">                <span class="bp">self</span><span class="o">.</span><span class="n">stage_failures</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">kv</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">kv</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">kv</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-</span><span data-line="393">            <span class="p">)</span>
-</span><span data-line="394">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">stage_seconds</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="395">            <span class="ow">and</span> <span class="n">median</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">stage_seconds</span><span class="p">[</span><span class="n">name</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="n">limit</span>
-</span><span data-line="396">        <span class="p">)</span></div>
+</span><span data-line="381">    <span class="k">def</span><span class="w"> </span><span class="nf">cheap_failing_stages</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+</span><span data-line="382"><span class="w">        </span><span class="sd">"""Stages that failed before and whose median completed run is short, most failures first.</span>
+</span><span data-line="383">
+</span><span data-line="384"><span class="sd">        &gt;&gt;&gt; h = FailureHistory(stage_failures=Counter(lint=2, build=1),</span>
+</span><span data-line="385"><span class="sd">        ...                    stage_seconds={'lint': [20.0], 'build': [900.0]})</span>
+</span><span data-line="386"><span class="sd">        &gt;&gt;&gt; h.cheap_failing_stages()</span>
+</span><span data-line="387"><span class="sd">        ('lint',)</span>
+</span><span data-line="388"><span class="sd">        """</span>
+</span><span data-line="389">        <span class="n">limit</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">max_stage_seconds</span>
+</span><span data-line="390">        <span class="k">if</span> <span class="ow">not</span> <span class="n">limit</span><span class="p">:</span>
+</span><span data-line="391">            <span class="k">return</span> <span class="p">()</span>
+</span><span data-line="392">        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span>
+</span><span data-line="393">            <span class="n">name</span>
+</span><span data-line="394">            <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span>
+</span><span data-line="395">                <span class="bp">self</span><span class="o">.</span><span class="n">stage_failures</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">kv</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">kv</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">kv</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+</span><span data-line="396">            <span class="p">)</span>
+</span><span data-line="397">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">stage_seconds</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="398">            <span class="ow">and</span> <span class="n">median</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">stage_seconds</span><span class="p">[</span><span class="n">name</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="n">limit</span>
+</span><span data-line="399">        <span class="p">)</span></div>
 
-</span><span data-line="397">
-</span><span data-line="398">    <span class="c1"># ---------------------------------------------------------------- per change</span>
-</span><span data-line="399">
+</span><span data-line="400">
+</span><span data-line="401">    <span class="c1"># ---------------------------------------------------------------- per change</span>
+</span><span data-line="402">
 <div class="viewcode-block" id="FailureHistory.base_rate">
 <a class="viewcode-back" href="../../_autosummary/mergeset.history.html#mergeset.history.FailureHistory.base_rate">[docs]</a>
-</span><span data-line="400">    <span class="k">def</span><span class="w"> </span><span class="nf">base_rate</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span data-line="401"><span class="w">        </span><span class="sd">"""The share of judged non-empty sets that failed, per change, smoothed.</span>
-</span><span data-line="402">
-</span><span data-line="403"><span class="sd">        &gt;&gt;&gt; FailureHistory().base_rate()</span>
-</span><span data-line="404"><span class="sd">        0.1</span>
-</span><span data-line="405"><span class="sd">        """</span>
-</span><span data-line="406">        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">judged</span><span class="p">:</span>
-</span><span data-line="407">            <span class="k">return</span> <span class="mf">0.1</span>
-</span><span data-line="408">        <span class="n">failing</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="p">)</span>
-</span><span data-line="409">        <span class="n">sizes</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="410">            <span class="n">size</span> <span class="k">for</span> <span class="n">rows</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">exposure</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">for</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">size</span><span class="p">)</span> <span class="ow">in</span> <span class="n">rows</span>
-</span><span data-line="411">        <span class="p">]</span> <span class="ow">or</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-</span><span data-line="412">        <span class="n">mean_size</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">sizes</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">sizes</span><span class="p">)</span>
-</span><span data-line="413">        <span class="n">per_set</span> <span class="o">=</span> <span class="p">(</span><span class="n">failing</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">judged</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span>
-</span><span data-line="414">        <span class="c1"># A set of k changes fails with 1-(1-p)^k: solve for p.</span>
-</span><span data-line="415">        <span class="k">return</span> <span class="mi">1</span> <span class="o">-</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">per_set</span><span class="p">)</span> <span class="o">**</span> <span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">mean_size</span><span class="p">))</span></div>
+</span><span data-line="403">    <span class="k">def</span><span class="w"> </span><span class="nf">base_rate</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span data-line="404"><span class="w">        </span><span class="sd">"""The share of judged non-empty sets that failed, per change, smoothed.</span>
+</span><span data-line="405">
+</span><span data-line="406"><span class="sd">        &gt;&gt;&gt; FailureHistory().base_rate()</span>
+</span><span data-line="407"><span class="sd">        0.1</span>
+</span><span data-line="408"><span class="sd">        """</span>
+</span><span data-line="409">        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">judged</span><span class="p">:</span>
+</span><span data-line="410">            <span class="k">return</span> <span class="mf">0.1</span>
+</span><span data-line="411">        <span class="n">failing</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="p">)</span>
+</span><span data-line="412">        <span class="n">sizes</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="413">            <span class="n">size</span> <span class="k">for</span> <span class="n">rows</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">exposure</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">for</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">size</span><span class="p">)</span> <span class="ow">in</span> <span class="n">rows</span>
+</span><span data-line="414">        <span class="p">]</span> <span class="ow">or</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+</span><span data-line="415">        <span class="n">mean_size</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">sizes</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">sizes</span><span class="p">)</span>
+</span><span data-line="416">        <span class="n">per_set</span> <span class="o">=</span> <span class="p">(</span><span class="n">failing</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">judged</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span>
+</span><span data-line="417">        <span class="c1"># A set of k changes fails with 1-(1-p)^k: solve for p.</span>
+</span><span data-line="418">        <span class="k">return</span> <span class="mi">1</span> <span class="o">-</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">per_set</span><span class="p">)</span> <span class="o">**</span> <span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">mean_size</span><span class="p">))</span></div>
 
-</span><span data-line="416">
+</span><span data-line="419">
 <div class="viewcode-block" id="FailureHistory.change_risk">
 <a class="viewcode-back" href="../../_autosummary/mergeset.history.html#mergeset.history.FailureHistory.change_risk">[docs]</a>
-</span><span data-line="417">    <span class="k">def</span><span class="w"> </span><span class="nf">change_risk</span><span class="p">(</span>
-</span><span data-line="418">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="419">        <span class="n">change</span><span class="p">:</span> <span class="n">ChangeId</span><span class="p">,</span>
-</span><span data-line="420">        <span class="o">*</span><span class="p">,</span>
-</span><span data-line="421">        <span class="n">head</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="422">        <span class="n">now</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">datetime</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="423">        <span class="n">strength</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">2.0</span><span class="p">,</span>
-</span><span data-line="424">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span data-line="425"><span class="w">        </span><span class="sd">"""A failure prior for ``change``: its share of the blame, against the base rate.</span>
-</span><span data-line="426">
-</span><span data-line="427"><span class="sd">        Each judged set that held it is one exposure (recency-weighted); each failing</span>
-</span><span data-line="428"><span class="sd">        one adds ``1/size`` of blame, so a change that failed alone carries it all.</span>
-</span><span data-line="429"><span class="sd">        Rows about another head of the change count ``settings.stale_head`` as much.</span>
-</span><span data-line="430"><span class="sd">        ``strength`` is how many exposures the base rate is worth.</span>
-</span><span data-line="431"><span class="sd">        """</span>
-</span><span data-line="432">        <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span data-line="433">        <span class="n">prior</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">base_rate</span><span class="p">()</span>
-</span><span data-line="434">        <span class="n">blame</span> <span class="o">=</span> <span class="n">exposure</span> <span class="o">=</span> <span class="mf">0.0</span>
-</span><span data-line="435">        <span class="k">for</span> <span class="n">at</span><span class="p">,</span> <span class="n">row_head</span><span class="p">,</span> <span class="n">failed</span><span class="p">,</span> <span class="n">size</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">exposure</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="p">()):</span>
-</span><span data-line="436">            <span class="n">weight</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decay</span><span class="p">(</span><span class="n">at</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
-</span><span data-line="437">            <span class="k">if</span> <span class="n">head</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">row_head</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">head</span><span class="p">):</span>
-</span><span data-line="438">                <span class="n">weight</span> <span class="o">*=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">stale_head</span>
-</span><span data-line="439">            <span class="n">exposure</span> <span class="o">+=</span> <span class="n">weight</span>
-</span><span data-line="440">            <span class="k">if</span> <span class="n">failed</span><span class="p">:</span>
-</span><span data-line="441">                <span class="n">blame</span> <span class="o">+=</span> <span class="n">weight</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">size</span><span class="p">)</span>
-</span><span data-line="442">        <span class="k">return</span> <span class="p">(</span><span class="n">prior</span> <span class="o">*</span> <span class="n">strength</span> <span class="o">+</span> <span class="n">blame</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">strength</span> <span class="o">+</span> <span class="n">exposure</span><span class="p">)</span> <span class="k">if</span> <span class="n">exposure</span> <span class="k">else</span> <span class="n">prior</span></div>
+</span><span data-line="420">    <span class="k">def</span><span class="w"> </span><span class="nf">change_risk</span><span class="p">(</span>
+</span><span data-line="421">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="422">        <span class="n">change</span><span class="p">:</span> <span class="n">ChangeId</span><span class="p">,</span>
+</span><span data-line="423">        <span class="o">*</span><span class="p">,</span>
+</span><span data-line="424">        <span class="n">head</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="425">        <span class="n">now</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">datetime</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="426">        <span class="n">strength</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">2.0</span><span class="p">,</span>
+</span><span data-line="427">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span data-line="428"><span class="w">        </span><span class="sd">"""A failure prior for ``change``: its share of the blame, against the base rate.</span>
+</span><span data-line="429">
+</span><span data-line="430"><span class="sd">        Each judged set that held it is one exposure (recency-weighted); each failing</span>
+</span><span data-line="431"><span class="sd">        one adds ``1/size`` of blame, so a change that failed alone carries it all.</span>
+</span><span data-line="432"><span class="sd">        Rows about another head of the change count ``settings.stale_head`` as much.</span>
+</span><span data-line="433"><span class="sd">        ``strength`` is how many exposures the base rate is worth.</span>
+</span><span data-line="434"><span class="sd">        """</span>
+</span><span data-line="435">        <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="436">        <span class="n">prior</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">base_rate</span><span class="p">()</span>
+</span><span data-line="437">        <span class="n">blame</span> <span class="o">=</span> <span class="n">exposure</span> <span class="o">=</span> <span class="mf">0.0</span>
+</span><span data-line="438">        <span class="k">for</span> <span class="n">at</span><span class="p">,</span> <span class="n">row_head</span><span class="p">,</span> <span class="n">failed</span><span class="p">,</span> <span class="n">size</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">exposure</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="p">()):</span>
+</span><span data-line="439">            <span class="n">weight</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decay</span><span class="p">(</span><span class="n">at</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
+</span><span data-line="440">            <span class="k">if</span> <span class="n">head</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">row_head</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">head</span><span class="p">):</span>
+</span><span data-line="441">                <span class="n">weight</span> <span class="o">*=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">stale_head</span>
+</span><span data-line="442">            <span class="n">exposure</span> <span class="o">+=</span> <span class="n">weight</span>
+</span><span data-line="443">            <span class="k">if</span> <span class="n">failed</span><span class="p">:</span>
+</span><span data-line="444">                <span class="n">blame</span> <span class="o">+=</span> <span class="n">weight</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">size</span><span class="p">)</span>
+</span><span data-line="445">        <span class="k">return</span> <span class="p">(</span><span class="n">prior</span> <span class="o">*</span> <span class="n">strength</span> <span class="o">+</span> <span class="n">blame</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">strength</span> <span class="o">+</span> <span class="n">exposure</span><span class="p">)</span> <span class="k">if</span> <span class="n">exposure</span> <span class="k">else</span> <span class="n">prior</span></div>
 
-</span><span data-line="443">
+</span><span data-line="446">
 <div class="viewcode-block" id="FailureHistory.risk">
 <a class="viewcode-back" href="../../_autosummary/mergeset.history.html#mergeset.history.FailureHistory.risk">[docs]</a>
-</span><span data-line="444">    <span class="k">def</span><span class="w"> </span><span class="nf">risk</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">heads</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}):</span>
-</span><span data-line="445"><span class="w">        </span><span class="sd">"""``change -&gt; prior``, the shape ``analyze(risk=...)`` takes."""</span>
-</span><span data-line="446">
-</span><span data-line="447">        <span class="k">def</span><span class="w"> </span><span class="nf">risk_of</span><span class="p">(</span><span class="n">change</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span data-line="448">            <span class="n">cid</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">,</span> <span class="n">change</span><span class="p">)</span>
-</span><span data-line="449">            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">change_risk</span><span class="p">(</span><span class="n">cid</span><span class="p">,</span> <span class="n">head</span><span class="o">=</span><span class="n">heads</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cid</span><span class="p">))</span>
-</span><span data-line="450">
-</span><span data-line="451">        <span class="k">return</span> <span class="n">risk_of</span></div>
+</span><span data-line="447">    <span class="k">def</span><span class="w"> </span><span class="nf">risk</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">heads</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}):</span>
+</span><span data-line="448"><span class="w">        </span><span class="sd">"""``change -&gt; prior``, the shape ``analyze(risk=...)`` takes."""</span>
+</span><span data-line="449">
+</span><span data-line="450">        <span class="k">def</span><span class="w"> </span><span class="nf">risk_of</span><span class="p">(</span><span class="n">change</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span data-line="451">            <span class="n">cid</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">,</span> <span class="n">change</span><span class="p">)</span>
+</span><span data-line="452">            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">change_risk</span><span class="p">(</span><span class="n">cid</span><span class="p">,</span> <span class="n">head</span><span class="o">=</span><span class="n">heads</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">cid</span><span class="p">))</span>
+</span><span data-line="453">
+</span><span data-line="454">        <span class="k">return</span> <span class="n">risk_of</span></div>
 </div>
 
-</span><span data-line="452">
-</span><span data-line="453">
-</span><span data-line="454"><span class="k">def</span><span class="w"> </span><span class="nf">_failure_of</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Evaluation</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Failure</span><span class="p">:</span>
-</span><span data-line="455">    <span class="n">outcome</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">validation</span>
-</span><span data-line="456">    <span class="n">stage</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="457">    <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stages</span><span class="p">:</span>
-</span><span data-line="458">        <span class="n">stage</span> <span class="o">=</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stages</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">name</span>
-</span><span data-line="459">    <span class="n">tests</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="460">    <span class="k">for</span> <span class="n">test</span> <span class="ow">in</span> <span class="n">outcome</span><span class="o">.</span><span class="n">failing_tests</span><span class="p">:</span>
-</span><span data-line="461">        <span class="n">match</span> <span class="o">=</span> <span class="n">_STAGE_PREFIX</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">test</span><span class="p">)</span>
-</span><span data-line="462">        <span class="k">if</span> <span class="n">match</span> <span class="ow">and</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stages</span><span class="p">:</span>
-</span><span data-line="463">            <span class="n">which</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">groups</span><span class="p">()</span>
-</span><span data-line="464">            <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"&lt;"</span><span class="p">):</span>
-</span><span data-line="465">                <span class="k">continue</span>  <span class="c1"># "&lt;build failed&gt;": a whole stage, counted apart</span>
-</span><span data-line="466">            <span class="n">tests</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">which</span><span class="p">,</span> <span class="n">name</span><span class="p">))</span>
-</span><span data-line="467">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="468">            <span class="n">tests</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">""</span><span class="p">,</span> <span class="n">test</span><span class="p">))</span>
-</span><span data-line="469">    <span class="n">per_stage</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="470">        <span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span> <span class="k">for</span> <span class="n">run</span> <span class="ow">in</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stages</span> <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">run</span><span class="o">.</span><span class="n">failing_files</span>
-</span><span data-line="471">    <span class="p">]</span>
-</span><span data-line="472">    <span class="n">files</span> <span class="o">=</span> <span class="n">per_stage</span> <span class="ow">or</span> <span class="p">[(</span><span class="n">stage</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span> <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">outcome</span><span class="o">.</span><span class="n">failing_files</span><span class="p">]</span>
-</span><span data-line="473">    <span class="k">return</span> <span class="n">Failure</span><span class="p">(</span>
-</span><span data-line="474">        <span class="n">subset</span><span class="o">=</span><span class="n">row</span><span class="o">.</span><span class="n">subset</span><span class="p">,</span>
-</span><span data-line="475">        <span class="n">at</span><span class="o">=</span><span class="n">_moment</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">at</span><span class="p">),</span>
-</span><span data-line="476">        <span class="n">heads</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">heads</span><span class="p">),</span>
-</span><span data-line="477">        <span class="n">tests</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">tests</span><span class="p">)),</span>
-</span><span data-line="478">        <span class="n">files</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">files</span><span class="p">)),</span>
-</span><span data-line="479">        <span class="n">stage</span><span class="o">=</span><span class="n">stage</span><span class="p">,</span>
-</span><span data-line="480">    <span class="p">)</span>
-</span><span data-line="481">
-</span><span data-line="482">
+</span><span data-line="455">
+</span><span data-line="456">
+</span><span data-line="457"><span class="k">def</span><span class="w"> </span><span class="nf">_failure_of</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Evaluation</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Failure</span><span class="p">:</span>
+</span><span data-line="458">    <span class="n">outcome</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">validation</span>
+</span><span data-line="459">    <span class="n">stage</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="460">    <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stages</span><span class="p">:</span>
+</span><span data-line="461">        <span class="n">stage</span> <span class="o">=</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stages</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">name</span>
+</span><span data-line="462">    <span class="n">tests</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="463">    <span class="k">for</span> <span class="n">test</span> <span class="ow">in</span> <span class="n">outcome</span><span class="o">.</span><span class="n">failing_tests</span><span class="p">:</span>
+</span><span data-line="464">        <span class="n">match</span> <span class="o">=</span> <span class="n">_STAGE_PREFIX</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">test</span><span class="p">)</span>
+</span><span data-line="465">        <span class="k">if</span> <span class="n">match</span> <span class="ow">and</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stages</span><span class="p">:</span>
+</span><span data-line="466">            <span class="n">which</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">groups</span><span class="p">()</span>
+</span><span data-line="467">            <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"&lt;"</span><span class="p">):</span>
+</span><span data-line="468">                <span class="k">continue</span>  <span class="c1"># "&lt;build failed&gt;": a whole stage, counted apart</span>
+</span><span data-line="469">            <span class="n">tests</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">which</span><span class="p">,</span> <span class="n">name</span><span class="p">))</span>
+</span><span data-line="470">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="471">            <span class="n">tests</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">""</span><span class="p">,</span> <span class="n">test</span><span class="p">))</span>
+</span><span data-line="472">    <span class="n">per_stage</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="473">        <span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span> <span class="k">for</span> <span class="n">run</span> <span class="ow">in</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stages</span> <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">run</span><span class="o">.</span><span class="n">failing_files</span>
+</span><span data-line="474">    <span class="p">]</span>
+</span><span data-line="475">    <span class="n">files</span> <span class="o">=</span> <span class="n">per_stage</span> <span class="ow">or</span> <span class="p">[(</span><span class="n">stage</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span> <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">outcome</span><span class="o">.</span><span class="n">failing_files</span><span class="p">]</span>
+</span><span data-line="476">    <span class="k">return</span> <span class="n">Failure</span><span class="p">(</span>
+</span><span data-line="477">        <span class="n">subset</span><span class="o">=</span><span class="n">row</span><span class="o">.</span><span class="n">subset</span><span class="p">,</span>
+</span><span data-line="478">        <span class="n">at</span><span class="o">=</span><span class="n">_moment</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">at</span><span class="p">),</span>
+</span><span data-line="479">        <span class="n">heads</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">heads</span><span class="p">),</span>
+</span><span data-line="480">        <span class="n">tests</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">tests</span><span class="p">)),</span>
+</span><span data-line="481">        <span class="n">files</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">files</span><span class="p">)),</span>
+</span><span data-line="482">        <span class="n">stage</span><span class="o">=</span><span class="n">stage</span><span class="p">,</span>
+</span><span data-line="483">    <span class="p">)</span>
+</span><span data-line="484">
+</span><span data-line="485">
 <div class="viewcode-block" id="order_by_risk">
 <a class="viewcode-back" href="../../_autosummary/mergeset.history.html#mergeset.history.order_by_risk">[docs]</a>
-</span><span data-line="483"><span class="k">def</span><span class="w"> </span><span class="nf">order_by_risk</span><span class="p">(</span><span class="n">changes</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">],</span> <span class="n">risk_of</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">]:</span>
-</span><span data-line="484"><span class="w">    </span><span class="sd">"""``changes`` riskiest first (ties by id), the order a halving search splits in.</span>
-</span><span data-line="485">
-</span><span data-line="486"><span class="sd">    &gt;&gt;&gt; order_by_risk(['a', 'b', 'c'], {'b': 0.5, 'a': 0.1, 'c': 0.5}.get)</span>
-</span><span data-line="487"><span class="sd">    ['b', 'c', 'a']</span>
-</span><span data-line="488"><span class="sd">    """</span>
-</span><span data-line="489">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">changes</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="p">(</span><span class="n">risk_of</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="ow">or</span> <span class="mf">0.0</span><span class="p">),</span> <span class="n">c</span><span class="p">))</span></div>
+</span><span data-line="486"><span class="k">def</span><span class="w"> </span><span class="nf">order_by_risk</span><span class="p">(</span><span class="n">changes</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">],</span> <span class="n">risk_of</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">]:</span>
+</span><span data-line="487"><span class="w">    </span><span class="sd">"""``changes`` riskiest first (ties by id), the order a halving search splits in.</span>
+</span><span data-line="488">
+</span><span data-line="489"><span class="sd">    &gt;&gt;&gt; order_by_risk(['a', 'b', 'c'], {'b': 0.5, 'a': 0.1, 'c': 0.5}.get)</span>
+</span><span data-line="490"><span class="sd">    ['b', 'c', 'a']</span>
+</span><span data-line="491"><span class="sd">    """</span>
+</span><span data-line="492">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">changes</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="p">(</span><span class="n">risk_of</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="ow">or</span> <span class="mf">0.0</span><span class="p">),</span> <span class="n">c</span><span class="p">))</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -695,7 +698,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=1e158f99"></script>
+      <script src="../../_static/documentation_options.js?v=d59c1f54"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -125,6 +125,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.history.FailureHistory.predict"><code class="docutils literal notranslate"><span class="pre">FailureHistory.predict()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.history.FailureHistory.risk"><code class="docutils literal notranslate"><span class="pre">FailureHistory.risk()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.history.FailureHistory.scores"><code class="docutils literal notranslate"><span class="pre">FailureHistory.scores()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.history.FailureHistory.stage_seconds"><code class="docutils literal notranslate"><span class="pre">FailureHistory.stage_seconds</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#mergeset.history.Prediction"><code class="docutils literal notranslate"><span class="pre">Prediction</span></code></a></li>
@@ -260,8 +261,10 @@ or not.</p></li>
 <li><p><strong>stale_head</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span>) – Weight of a failure that held an <em>older</em> head of a judged change
 (it may since have been fixed).</p></li>
 <li><p><strong>max_stage_seconds</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span>) – A whole stage of a staged validator joins the probe when it
-failed before and its median run is at most this many seconds; <code class="docutils literal notranslate"><span class="pre">0</span></code>
-keeps whole stages out.</p></li>
+failed before and its median <em>completed</em> run (exit 0) is at most this many
+seconds; <code class="docutils literal notranslate"><span class="pre">0</span></code> keeps whole stages out. Failing runs are not counted: a
+stage that stops at its first failure looks short when it fails and costs
+its whole length when it passes, which a probe on the base always does.</p></li>
 <li><p><strong>min_score</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span>) – Tests scoring at most this are not probed.</p></li>
 </ul>
 </dd>
@@ -363,7 +366,7 @@ Rows about another head of the change count <code class="docutils literal notran
 <dl class="py method">
 <dt class="sig sig-object py" id="mergeset.history.FailureHistory.cheap_failing_stages">
 <span class="sig-name descname"><span class="pre">cheap_failing_stages</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/history.html#FailureHistory.cheap_failing_stages"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.history.FailureHistory.cheap_failing_stages" title="Link to this definition">#</a></dt>
-<dd><p>Stages that failed before and whose median run is short, most failures first.</p>
+<dd><p>Stages that failed before and whose median completed run is short, most failures first.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">h</span> <span class="o">=</span> <span class="n">FailureHistory</span><span class="p">(</span><span class="n">stage_failures</span><span class="o">=</span><span class="n">Counter</span><span class="p">(</span><span class="n">lint</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">build</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
 </span><span data-line="2"><span class="gp">... </span>                   <span class="n">stage_seconds</span><span class="o">=</span><span class="p">{</span><span class="s1">'lint'</span><span class="p">:</span> <span class="p">[</span><span class="mf">20.0</span><span class="p">],</span> <span class="s1">'build'</span><span class="p">:</span> <span class="p">[</span><span class="mf">900.0</span><span class="p">]})</span>
 </span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">h</span><span class="o">.</span><span class="n">cheap_failing_stages</span><span class="p">()</span>
@@ -441,6 +444,17 @@ kept when no test of it scored. At most <code class="docutils literal notranslat
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.history.FailureHistory.stage_seconds">
+<span class="sig-name descname"><span class="pre">stage_seconds</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><span class="pre">Dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#mergeset.history.FailureHistory.stage_seconds" title="Link to this definition">#</a></dt>
+<dd><p>what a stage costs.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">{stage:</span> <span class="pre">[seconds,</span> <span class="pre">...]}</span></code> of runs that completed (exit 0)</p>
 </dd>
 </dl>
 </dd></dl>
@@ -531,7 +545,7 @@ the same per stage (<code class="docutils literal notranslate"><span class="pre"
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=1e158f99"></script>
+      <script src="../_static/documentation_options.js?v=d59c1f54"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

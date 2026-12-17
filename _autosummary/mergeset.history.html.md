@@ -74,8 +74,10 @@ How to choose and run the checks likeliest to fail (`analyze(fail_first=...)`).
   * **stale_head** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Weight of a failure that held an *older* head of a judged change
     (it may since have been fixed).
   * **max_stage_seconds** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – A whole stage of a staged validator joins the probe when it
-    failed before and its median run is at most this many seconds; `0`
-    keeps whole stages out.
+    failed before and its median *completed* run (exit 0) is at most this many
+    seconds; `0` keeps whole stages out. Failing runs are not counted: a
+    stage that stops at its first failure looks short when it fails and costs
+    its whole length when it passes, which a probe on the base always does.
   * **min_score** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Tests scoring at most this are not probed.
 
 ```pycon
@@ -156,7 +158,7 @@ Rows about another head of the change count `settings.stale_head` as much.
 
 #### cheap_failing_stages()
 
-Stages that failed before and whose median run is short, most failures first.
+Stages that failed before and whose median completed run is short, most failures first.
 
 ```pycon
 >>> h = FailureHistory(stage_failures=Counter(lint=2, build=1),
@@ -217,6 +219,13 @@ kept when no test of it scored. At most `settings.max_tests` in all.
 
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]
+
+#### stage_seconds *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [List](https://docs.python.org/3/library/typing.html#typing.List)[[float](https://docs.python.org/3/builtins/functions.html#float)]]*
+
+what a stage costs.
+
+* **Type:**
+  `{stage: [seconds, ...]}` of runs that completed (exit 0)
 
 ### *class* mergeset.history.Prediction(tests=(), files=(), by_stage=dict(), stages=(), scores=dict())
 
