@@ -140,6 +140,15 @@ def test_a_cheap_stage_that_failed_joins_the_probe_and_a_slow_one_does_not():
     rows = [
         _fail({"a"}, tests=["lint: <lint failed>"], stages=[StageRun("lint", 20.0, 1)]),
         _fail({"b"}, tests=["build: <build failed>"], stages=[StageRun("build", 900.0, 1)]),
+        # what each stage costs when it runs to the end (the base passes them)
+        Evaluation(
+            frozenset(),
+            Verdict.PASS,
+            stage=Stage.VALIDATE,
+            validation=ValidationOutcome(
+                True, stages=[StageRun("lint", 20.0, 0), StageRun("build", 900.0, 0)]
+            ),
+        ),
     ]
     history = FailureHistory.from_rows(rows)
     assert history.predict(now=NOW).stages == ("lint",)
@@ -561,3 +570,33 @@ def test_a_failure_the_full_check_finds_is_probed_from_then_on():
     assert probing(frozenset("bc")).verdict is Verdict.FAIL
     assert calls["full"] == [frozenset("abc")] and frozenset("bc") in probing.caught
     assert any("found during the search" in n for n in probing.notes())
+
+
+def test_a_stage_is_cheap_by_its_completed_runs_not_its_failures():
+    """A gate that stops at its first failure is short when it fails, long when it passes.
+
+    Probing it whole cost a full gate on every set that passes, and on the base.
+    """
+
+    def row(subset, seconds, code):
+        return Evaluation(
+            frozenset(subset),
+            Verdict.FAIL if code else Verdict.PASS,
+            stage=Stage.VALIDATE,
+            validation=ValidationOutcome(
+                not code,
+                failing_tests=["gate: <gate failed>"] if code else [],
+                stages=[StageRun("setup", 30.0, 0), StageRun("gate", seconds, code)],
+            ),
+        )
+
+    rows = [row("a", 480.0, 1), row("b", 470.0, 1), row("c", 500.0, 1), row("", 4800.0, 0)]
+    history = FailureHistory.from_rows(rows)
+    assert history.stage_seconds["gate"] == [4800.0]
+    assert history.cheap_failing_stages() == ()
+    assert "gate" not in history.predict(changes="a").stages
+    # A stage that is short when it passes still joins the probe.
+    lint = FailureHistory.from_rows([row("a", 20.0, 1), row("", 25.0, 0)])
+    assert lint.cheap_failing_stages() == ("gate",)
+    # Never seen to complete: its cost is unknown, so it is not probed whole.
+    assert FailureHistory.from_rows([row("a", 20.0, 1)]).cheap_failing_stages() == ()
