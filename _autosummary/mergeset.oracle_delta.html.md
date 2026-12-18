@@ -160,15 +160,19 @@ keeps its test settings there passes a classifier that says so.
 
 The cheapest run that judges `paths`: only those test files, or everything.
 
-When every path is a test file and the validator can narrow itself to
-*files* ([`mergeset.validation.narrowed_validation()`](mergeset.validation.html.md#mergeset.validation.narrowed_validation)), only they run.
-The files are offered as files, never as test ids: a template such as
-`go test -run {tests}` given file paths would run nothing and pass. The
-one exception is pytest, whose test ids are file paths. A configuration or
-fixture file affects tests it does not name, so the full validator runs;
-so it does when the validator cannot narrow. Both are sound here: the trees
-this runs on passed the full validator without the overlay, so any new
-failure is the overlaid paths’.
+When every path is a test file and the validator can run only some files
+(its `rerun`, [`mergeset.validation.rerun_validation()`](mergeset.validation.html.md#mergeset.validation.rerun_validation), the seam the
+fail-first probe uses), only they run, after any stage they need (a staged
+validator’s install); else, when it can narrow itself to failing *files*
+([`mergeset.validation.narrowed_validation()`](mergeset.validation.html.md#mergeset.validation.narrowed_validation)), that. A staged validator
+is reached only through `rerun`: its `narrow` needs a real failure that
+names the stage. The files are offered as files, never as test ids: a
+template such as `go test -run {tests}` given file paths would run nothing
+and pass. The one exception is pytest, whose test ids are file paths. A
+configuration or fixture file affects tests it does not name, so the full
+validator runs; so it does when the validator cannot narrow. Both are sound
+here: the trees this runs on passed the full validator without the overlay,
+so any new failure is the overlaid paths’.
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]

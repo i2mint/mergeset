@@ -392,15 +392,19 @@ keeps its test settings there passes a classifier that says so.</p>
 <dt class="sig sig-object py" id="mergeset.oracle_delta.focused">
 <span class="sig-prename descclassname"><span class="pre">mergeset.oracle_delta.</span></span><span class="sig-name descname"><span class="pre">focused</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">validate</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paths</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kinds</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/oracle_delta.html#focused"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.oracle_delta.focused" title="Link to this definition">#</a></dt>
 <dd><p>The cheapest run that judges <code class="docutils literal notranslate"><span class="pre">paths</span></code>: only those test files, or everything.</p>
-<p>When every path is a test file and the validator can narrow itself to
-<em>files</em> (<a class="reference internal" href="mergeset.validation.html#mergeset.validation.narrowed_validation" title="mergeset.validation.narrowed_validation"><code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.validation.narrowed_validation()</span></code></a>), only they run.
-The files are offered as files, never as test ids: a template such as
-<code class="docutils literal notranslate"><span class="pre">go</span> <span class="pre">test</span> <span class="pre">-run</span> <span class="pre">{tests}</span></code> given file paths would run nothing and pass. The
-one exception is pytest, whose test ids are file paths. A configuration or
-fixture file affects tests it does not name, so the full validator runs;
-so it does when the validator cannot narrow. Both are sound here: the trees
-this runs on passed the full validator without the overlay, so any new
-failure is the overlaid paths’.</p>
+<p>When every path is a test file and the validator can run only some files
+(its <code class="docutils literal notranslate"><span class="pre">rerun</span></code>, <a class="reference internal" href="mergeset.validation.html#mergeset.validation.rerun_validation" title="mergeset.validation.rerun_validation"><code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.validation.rerun_validation()</span></code></a>, the seam the
+fail-first probe uses), only they run, after any stage they need (a staged
+validator’s install); else, when it can narrow itself to failing <em>files</em>
+(<a class="reference internal" href="mergeset.validation.html#mergeset.validation.narrowed_validation" title="mergeset.validation.narrowed_validation"><code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.validation.narrowed_validation()</span></code></a>), that. A staged validator
+is reached only through <code class="docutils literal notranslate"><span class="pre">rerun</span></code>: its <code class="docutils literal notranslate"><span class="pre">narrow</span></code> needs a real failure that
+names the stage. The files are offered as files, never as test ids: a
+template such as <code class="docutils literal notranslate"><span class="pre">go</span> <span class="pre">test</span> <span class="pre">-run</span> <span class="pre">{tests}</span></code> given file paths would run nothing
+and pass. The one exception is pytest, whose test ids are file paths. A
+configuration or fixture file affects tests it does not name, so the full
+validator runs; so it does when the validator cannot narrow. Both are sound
+here: the trees this runs on passed the full validator without the overlay,
+so any new failure is the overlaid paths’.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <a class="reference internal" href="mergeset.base.html#mergeset.base.ValidationOutcome" title="mergeset.base.ValidationOutcome"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValidationOutcome</span></code></a>]</span></p>
@@ -561,7 +565,7 @@ restored raises: a guard run on an unrestored tree would pass for nothing.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=d59c1f54"></script>
+      <script src="../_static/documentation_options.js?v=461c1127"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

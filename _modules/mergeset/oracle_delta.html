@@ -454,122 +454,133 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="280"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">ValidationOutcome</span><span class="p">]:</span>
 </span><span data-line="281"><span class="w">    </span><span class="sd">"""The cheapest run that judges ``paths``: only those test files, or everything.</span>
 </span><span data-line="282">
-</span><span data-line="283"><span class="sd">    When every path is a test file and the validator can narrow itself to</span>
-</span><span data-line="284"><span class="sd">    *files* (:func:`mergeset.validation.narrowed_validation`), only they run.</span>
-</span><span data-line="285"><span class="sd">    The files are offered as files, never as test ids: a template such as</span>
-</span><span data-line="286"><span class="sd">    ``go test -run {tests}`` given file paths would run nothing and pass. The</span>
-</span><span data-line="287"><span class="sd">    one exception is pytest, whose test ids are file paths. A configuration or</span>
-</span><span data-line="288"><span class="sd">    fixture file affects tests it does not name, so the full validator runs;</span>
-</span><span data-line="289"><span class="sd">    so it does when the validator cannot narrow. Both are sound here: the trees</span>
-</span><span data-line="290"><span class="sd">    this runs on passed the full validator without the overlay, so any new</span>
-</span><span data-line="291"><span class="sd">    failure is the overlaid paths'.</span>
-</span><span data-line="292"><span class="sd">    """</span>
-</span><span data-line="293">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">fingerprint_of</span><span class="p">,</span> <span class="n">narrowed_validation</span>
-</span><span data-line="294">
-</span><span data-line="295">    <span class="n">tests</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">paths</span> <span class="k">if</span> <span class="n">kinds</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="o">==</span> <span class="n">TEST</span><span class="p">]</span>
-</span><span data-line="296">    <span class="k">if</span> <span class="n">tests</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">tests</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">paths</span><span class="p">)):</span>
-</span><span data-line="297">        <span class="n">as_ids</span> <span class="o">=</span> <span class="p">(</span><span class="n">fingerprint_of</span><span class="p">(</span><span class="n">validate</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"pytest:"</span><span class="p">)</span>
-</span><span data-line="298">        <span class="n">narrowed</span> <span class="o">=</span> <span class="n">narrowed_validation</span><span class="p">(</span>
-</span><span data-line="299">            <span class="n">validate</span><span class="p">,</span>
-</span><span data-line="300">            <span class="n">ValidationOutcome</span><span class="p">(</span>
-</span><span data-line="301">                <span class="kc">False</span><span class="p">,</span> <span class="n">failing_tests</span><span class="o">=</span><span class="n">tests</span> <span class="k">if</span> <span class="n">as_ids</span> <span class="k">else</span> <span class="p">(),</span> <span class="n">failing_files</span><span class="o">=</span><span class="n">tests</span>
-</span><span data-line="302">            <span class="p">),</span>
-</span><span data-line="303">        <span class="p">)</span>
-</span><span data-line="304">        <span class="k">if</span> <span class="n">narrowed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="305">            <span class="k">return</span> <span class="n">narrowed</span>
-</span><span data-line="306">    <span class="k">return</span> <span class="n">validate</span></div>
+</span><span data-line="283"><span class="sd">    When every path is a test file and the validator can run only some files</span>
+</span><span data-line="284"><span class="sd">    (its ``rerun``, :func:`mergeset.validation.rerun_validation`, the seam the</span>
+</span><span data-line="285"><span class="sd">    fail-first probe uses), only they run, after any stage they need (a staged</span>
+</span><span data-line="286"><span class="sd">    validator's install); else, when it can narrow itself to failing *files*</span>
+</span><span data-line="287"><span class="sd">    (:func:`mergeset.validation.narrowed_validation`), that. A staged validator</span>
+</span><span data-line="288"><span class="sd">    is reached only through ``rerun``: its ``narrow`` needs a real failure that</span>
+</span><span data-line="289"><span class="sd">    names the stage. The files are offered as files, never as test ids: a</span>
+</span><span data-line="290"><span class="sd">    template such as ``go test -run {tests}`` given file paths would run nothing</span>
+</span><span data-line="291"><span class="sd">    and pass. The one exception is pytest, whose test ids are file paths. A</span>
+</span><span data-line="292"><span class="sd">    configuration or fixture file affects tests it does not name, so the full</span>
+</span><span data-line="293"><span class="sd">    validator runs; so it does when the validator cannot narrow. Both are sound</span>
+</span><span data-line="294"><span class="sd">    here: the trees this runs on passed the full validator without the overlay,</span>
+</span><span data-line="295"><span class="sd">    so any new failure is the overlaid paths'.</span>
+</span><span data-line="296"><span class="sd">    """</span>
+</span><span data-line="297">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.validation</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+</span><span data-line="298">        <span class="n">fingerprint_of</span><span class="p">,</span>
+</span><span data-line="299">        <span class="n">narrowed_validation</span><span class="p">,</span>
+</span><span data-line="300">        <span class="n">rerun_validation</span><span class="p">,</span>
+</span><span data-line="301">    <span class="p">)</span>
+</span><span data-line="302">
+</span><span data-line="303">    <span class="n">tests</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">paths</span> <span class="k">if</span> <span class="n">kinds</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="o">==</span> <span class="n">TEST</span><span class="p">]</span>
+</span><span data-line="304">    <span class="k">if</span> <span class="n">tests</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">tests</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">paths</span><span class="p">)):</span>
+</span><span data-line="305">        <span class="n">some</span> <span class="o">=</span> <span class="n">rerun_validation</span><span class="p">(</span><span class="n">validate</span><span class="p">,</span> <span class="n">files</span><span class="o">=</span><span class="n">tests</span><span class="p">)</span>
+</span><span data-line="306">        <span class="k">if</span> <span class="n">some</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="307">            <span class="k">return</span> <span class="n">some</span>
+</span><span data-line="308">        <span class="n">as_ids</span> <span class="o">=</span> <span class="p">(</span><span class="n">fingerprint_of</span><span class="p">(</span><span class="n">validate</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"pytest:"</span><span class="p">)</span>
+</span><span data-line="309">        <span class="n">narrowed</span> <span class="o">=</span> <span class="n">narrowed_validation</span><span class="p">(</span>
+</span><span data-line="310">            <span class="n">validate</span><span class="p">,</span>
+</span><span data-line="311">            <span class="n">ValidationOutcome</span><span class="p">(</span>
+</span><span data-line="312">                <span class="kc">False</span><span class="p">,</span> <span class="n">failing_tests</span><span class="o">=</span><span class="n">tests</span> <span class="k">if</span> <span class="n">as_ids</span> <span class="k">else</span> <span class="p">(),</span> <span class="n">failing_files</span><span class="o">=</span><span class="n">tests</span>
+</span><span data-line="313">            <span class="p">),</span>
+</span><span data-line="314">        <span class="p">)</span>
+</span><span data-line="315">        <span class="k">if</span> <span class="n">narrowed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="316">            <span class="k">return</span> <span class="n">narrowed</span>
+</span><span data-line="317">    <span class="k">return</span> <span class="n">validate</span></div>
 
-</span><span data-line="307">
-</span><span data-line="308">
+</span><span data-line="318">
+</span><span data-line="319">
 <div class="viewcode-block" id="blamed_paths">
 <a class="viewcode-back" href="../../_autosummary/mergeset.oracle_delta.html#mergeset.oracle_delta.blamed_paths">[docs]</a>
-</span><span data-line="309"><span class="k">def</span><span class="w"> </span><span class="nf">blamed_paths</span><span class="p">(</span><span class="n">outcome</span><span class="p">:</span> <span class="n">ValidationOutcome</span><span class="p">,</span> <span class="n">paths</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="310"><span class="w">    </span><span class="sd">"""Which of ``paths`` the failure names.</span>
-</span><span data-line="311">
-</span><span data-line="312"><span class="sd">    &gt;&gt;&gt; blamed_paths(ValidationOutcome(False, failing_tests=['tests/test_x.py::t']),</span>
-</span><span data-line="313"><span class="sd">    ...              ['tests/test_x.py', 'tests/test_y.py'])</span>
-</span><span data-line="314"><span class="sd">    ['tests/test_x.py']</span>
-</span><span data-line="315"><span class="sd">    """</span>
-</span><span data-line="316">    <span class="n">named</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="317">        <span class="o">*</span><span class="n">outcome</span><span class="o">.</span><span class="n">failing_files</span><span class="p">,</span>
-</span><span data-line="318">        <span class="o">*</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"::"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">outcome</span><span class="o">.</span><span class="n">failing_tests</span><span class="p">),</span>
-</span><span data-line="319">    <span class="p">]</span>
-</span><span data-line="320">    <span class="k">return</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">paths</span> <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">_same_path</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">named</span><span class="p">)]</span></div>
-
-</span><span data-line="321">
+</span><span data-line="320"><span class="k">def</span><span class="w"> </span><span class="nf">blamed_paths</span><span class="p">(</span><span class="n">outcome</span><span class="p">:</span> <span class="n">ValidationOutcome</span><span class="p">,</span> <span class="n">paths</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="321"><span class="w">    </span><span class="sd">"""Which of ``paths`` the failure names.</span>
 </span><span data-line="322">
+</span><span data-line="323"><span class="sd">    &gt;&gt;&gt; blamed_paths(ValidationOutcome(False, failing_tests=['tests/test_x.py::t']),</span>
+</span><span data-line="324"><span class="sd">    ...              ['tests/test_x.py', 'tests/test_y.py'])</span>
+</span><span data-line="325"><span class="sd">    ['tests/test_x.py']</span>
+</span><span data-line="326"><span class="sd">    """</span>
+</span><span data-line="327">    <span class="n">named</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="328">        <span class="o">*</span><span class="n">outcome</span><span class="o">.</span><span class="n">failing_files</span><span class="p">,</span>
+</span><span data-line="329">        <span class="o">*</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"::"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">outcome</span><span class="o">.</span><span class="n">failing_tests</span><span class="p">),</span>
+</span><span data-line="330">    <span class="p">]</span>
+</span><span data-line="331">    <span class="k">return</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">paths</span> <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">_same_path</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">named</span><span class="p">)]</span></div>
+
+</span><span data-line="332">
+</span><span data-line="333">
 <div class="viewcode-block" id="run_overlaid">
 <a class="viewcode-back" href="../../_autosummary/mergeset.oracle_delta.html#mergeset.oracle_delta.run_overlaid">[docs]</a>
-</span><span data-line="323"><span class="k">def</span><span class="w"> </span><span class="nf">run_overlaid</span><span class="p">(</span>
-</span><span data-line="324">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="325">    <span class="n">base</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="326">    <span class="n">heads</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span>
-</span><span data-line="327">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="328">    <span class="n">overlay_from</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="329">    <span class="n">paths</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
-</span><span data-line="330">    <span class="n">validate</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">ValidationOutcome</span><span class="p">],</span>
-</span><span data-line="331">    <span class="n">kinds</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
-</span><span data-line="332">    <span class="n">worktree_root</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="333">    <span class="n">reuse_worktree</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="334"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ValidationOutcome</span><span class="p">]:</span>
-</span><span data-line="335"><span class="w">    </span><span class="sd">"""Merge ``heads`` onto ``base``, take ``paths`` from ``overlay_from``, judge them.</span>
-</span><span data-line="336">
-</span><span data-line="337"><span class="sd">    ``None`` when the heads do not merge (nothing was run).</span>
-</span><span data-line="338"><span class="sd">    """</span>
-</span><span data-line="339">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.gitops</span><span class="w"> </span><span class="kn">import</span> <span class="n">merged_worktree</span>
-</span><span data-line="340">
-</span><span data-line="341">    <span class="k">with</span> <span class="n">merged_worktree</span><span class="p">(</span>
-</span><span data-line="342">        <span class="n">repo</span><span class="p">,</span> <span class="n">base</span><span class="p">,</span> <span class="n">heads</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">worktree_root</span><span class="p">,</span> <span class="n">reuse</span><span class="o">=</span><span class="n">reuse_worktree</span>
-</span><span data-line="343">    <span class="p">)</span> <span class="k">as</span> <span class="p">(</span><span class="n">worktree</span><span class="p">,</span> <span class="n">_</span><span class="p">):</span>
-</span><span data-line="344">        <span class="k">if</span> <span class="n">worktree</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="345">            <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="346">        <span class="n">overlay</span><span class="p">(</span><span class="n">worktree</span><span class="p">,</span> <span class="n">overlay_from</span><span class="p">,</span> <span class="n">paths</span><span class="p">)</span>
-</span><span data-line="347">        <span class="k">return</span> <span class="n">focused</span><span class="p">(</span><span class="n">validate</span><span class="p">,</span> <span class="n">paths</span><span class="p">,</span> <span class="n">kinds</span><span class="p">)(</span><span class="n">worktree</span><span class="p">)</span></div>
+</span><span data-line="334"><span class="k">def</span><span class="w"> </span><span class="nf">run_overlaid</span><span class="p">(</span>
+</span><span data-line="335">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="336">    <span class="n">base</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="337">    <span class="n">heads</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span>
+</span><span data-line="338">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="339">    <span class="n">overlay_from</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="340">    <span class="n">paths</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+</span><span data-line="341">    <span class="n">validate</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">ValidationOutcome</span><span class="p">],</span>
+</span><span data-line="342">    <span class="n">kinds</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+</span><span data-line="343">    <span class="n">worktree_root</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="344">    <span class="n">reuse_worktree</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="345"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ValidationOutcome</span><span class="p">]:</span>
+</span><span data-line="346"><span class="w">    </span><span class="sd">"""Merge ``heads`` onto ``base``, take ``paths`` from ``overlay_from``, judge them.</span>
+</span><span data-line="347">
+</span><span data-line="348"><span class="sd">    ``None`` when the heads do not merge (nothing was run).</span>
+</span><span data-line="349"><span class="sd">    """</span>
+</span><span data-line="350">    <span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.gitops</span><span class="w"> </span><span class="kn">import</span> <span class="n">merged_worktree</span>
+</span><span data-line="351">
+</span><span data-line="352">    <span class="k">with</span> <span class="n">merged_worktree</span><span class="p">(</span>
+</span><span data-line="353">        <span class="n">repo</span><span class="p">,</span> <span class="n">base</span><span class="p">,</span> <span class="n">heads</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">worktree_root</span><span class="p">,</span> <span class="n">reuse</span><span class="o">=</span><span class="n">reuse_worktree</span>
+</span><span data-line="354">    <span class="p">)</span> <span class="k">as</span> <span class="p">(</span><span class="n">worktree</span><span class="p">,</span> <span class="n">_</span><span class="p">):</span>
+</span><span data-line="355">        <span class="k">if</span> <span class="n">worktree</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="356">            <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="357">        <span class="n">overlay</span><span class="p">(</span><span class="n">worktree</span><span class="p">,</span> <span class="n">overlay_from</span><span class="p">,</span> <span class="n">paths</span><span class="p">)</span>
+</span><span data-line="358">        <span class="k">return</span> <span class="n">focused</span><span class="p">(</span><span class="n">validate</span><span class="p">,</span> <span class="n">paths</span><span class="p">,</span> <span class="n">kinds</span><span class="p">)(</span><span class="n">worktree</span><span class="p">)</span></div>
 
-</span><span data-line="348">
-</span><span data-line="349">
+</span><span data-line="359">
+</span><span data-line="360">
 <div class="viewcode-block" id="guard_paths">
 <a class="viewcode-back" href="../../_autosummary/mergeset.oracle_delta.html#mergeset.oracle_delta.guard_paths">[docs]</a>
-</span><span data-line="350"><span class="k">def</span><span class="w"> </span><span class="nf">guard_paths</span><span class="p">(</span>
-</span><span data-line="351">    <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ValidationOutcome</span><span class="p">]],</span>
-</span><span data-line="352">    <span class="n">candidates</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
-</span><span data-line="353">    <span class="n">kinds</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
-</span><span data-line="354"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]:</span>
-</span><span data-line="355"><span class="w">    </span><span class="sd">"""Split a change's rewritten paths into ``(guardable, skipped)``.</span>
-</span><span data-line="356">
-</span><span data-line="357"><span class="sd">    ``run(paths)`` judges the base's version of ``paths`` on the change's own</span>
-</span><span data-line="358"><span class="sd">    code (base + the change). A path whose base version fails there is a</span>
-</span><span data-line="359"><span class="sd">    deliberate change of contract: the change meant its test to check</span>
-</span><span data-line="360"><span class="sd">    something else, and the base's version cannot guard any set holding it.</span>
-</span><span data-line="361"><span class="sd">    The rest pass there, so a failure of theirs on a larger set is the larger</span>
-</span><span data-line="362"><span class="sd">    set's doing.</span>
-</span><span data-line="363">
-</span><span data-line="364"><span class="sd">    Paths are dropped as the failures name them; a failure that names none of</span>
-</span><span data-line="365"><span class="sd">    them drops the non-test paths first (a restored fixture or config breaking</span>
-</span><span data-line="366"><span class="sd">    the change's own new tests), then everything. At most one run per path.</span>
+</span><span data-line="361"><span class="k">def</span><span class="w"> </span><span class="nf">guard_paths</span><span class="p">(</span>
+</span><span data-line="362">    <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ValidationOutcome</span><span class="p">]],</span>
+</span><span data-line="363">    <span class="n">candidates</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+</span><span data-line="364">    <span class="n">kinds</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+</span><span data-line="365"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]:</span>
+</span><span data-line="366"><span class="w">    </span><span class="sd">"""Split a change's rewritten paths into ``(guardable, skipped)``.</span>
 </span><span data-line="367">
-</span><span data-line="368"><span class="sd">    &gt;&gt;&gt; def run(paths):  # the base's test_b fails on this change's code</span>
-</span><span data-line="369"><span class="sd">    ...     bad = [p for p in paths if p == 'tests/test_b.py']</span>
-</span><span data-line="370"><span class="sd">    ...     return ValidationOutcome(not bad, failing_files=bad)</span>
-</span><span data-line="371"><span class="sd">    &gt;&gt;&gt; guard_paths(run, ['tests/test_a.py', 'tests/test_b.py'],</span>
-</span><span data-line="372"><span class="sd">    ...             {'tests/test_a.py': 'test', 'tests/test_b.py': 'test'})</span>
-</span><span data-line="373"><span class="sd">    (('tests/test_a.py',), ('tests/test_b.py',))</span>
-</span><span data-line="374"><span class="sd">    """</span>
-</span><span data-line="375">    <span class="n">keep</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span>
-</span><span data-line="376">    <span class="n">skipped</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="377">    <span class="k">while</span> <span class="n">keep</span><span class="p">:</span>
-</span><span data-line="378">        <span class="n">outcome</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span><span class="n">keep</span><span class="p">)</span>
-</span><span data-line="379">        <span class="k">if</span> <span class="n">outcome</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">outcome</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
-</span><span data-line="380">            <span class="k">if</span> <span class="n">outcome</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="381">                <span class="n">skipped</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">keep</span><span class="p">)</span>
-</span><span data-line="382">                <span class="n">keep</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="383">            <span class="k">break</span>
-</span><span data-line="384">        <span class="n">blamed</span> <span class="o">=</span> <span class="n">blamed_paths</span><span class="p">(</span><span class="n">outcome</span><span class="p">,</span> <span class="n">keep</span><span class="p">)</span>
-</span><span data-line="385">        <span class="k">if</span> <span class="ow">not</span> <span class="n">blamed</span><span class="p">:</span>
-</span><span data-line="386">            <span class="n">blamed</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">keep</span> <span class="k">if</span> <span class="n">kinds</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="o">!=</span> <span class="n">TEST</span><span class="p">]</span> <span class="ow">or</span> <span class="nb">list</span><span class="p">(</span><span class="n">keep</span><span class="p">)</span>
-</span><span data-line="387">        <span class="n">skipped</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">blamed</span><span class="p">)</span>
-</span><span data-line="388">        <span class="n">keep</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">keep</span> <span class="k">if</span> <span class="n">p</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">blamed</span><span class="p">]</span>
-</span><span data-line="389">    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">keep</span><span class="p">),</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">skipped</span><span class="p">)</span></div>
+</span><span data-line="368"><span class="sd">    ``run(paths)`` judges the base's version of ``paths`` on the change's own</span>
+</span><span data-line="369"><span class="sd">    code (base + the change). A path whose base version fails there is a</span>
+</span><span data-line="370"><span class="sd">    deliberate change of contract: the change meant its test to check</span>
+</span><span data-line="371"><span class="sd">    something else, and the base's version cannot guard any set holding it.</span>
+</span><span data-line="372"><span class="sd">    The rest pass there, so a failure of theirs on a larger set is the larger</span>
+</span><span data-line="373"><span class="sd">    set's doing.</span>
+</span><span data-line="374">
+</span><span data-line="375"><span class="sd">    Paths are dropped as the failures name them; a failure that names none of</span>
+</span><span data-line="376"><span class="sd">    them drops the non-test paths first (a restored fixture or config breaking</span>
+</span><span data-line="377"><span class="sd">    the change's own new tests), then everything. At most one run per path.</span>
+</span><span data-line="378">
+</span><span data-line="379"><span class="sd">    &gt;&gt;&gt; def run(paths):  # the base's test_b fails on this change's code</span>
+</span><span data-line="380"><span class="sd">    ...     bad = [p for p in paths if p == 'tests/test_b.py']</span>
+</span><span data-line="381"><span class="sd">    ...     return ValidationOutcome(not bad, failing_files=bad)</span>
+</span><span data-line="382"><span class="sd">    &gt;&gt;&gt; guard_paths(run, ['tests/test_a.py', 'tests/test_b.py'],</span>
+</span><span data-line="383"><span class="sd">    ...             {'tests/test_a.py': 'test', 'tests/test_b.py': 'test'})</span>
+</span><span data-line="384"><span class="sd">    (('tests/test_a.py',), ('tests/test_b.py',))</span>
+</span><span data-line="385"><span class="sd">    """</span>
+</span><span data-line="386">    <span class="n">keep</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span>
+</span><span data-line="387">    <span class="n">skipped</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="388">    <span class="k">while</span> <span class="n">keep</span><span class="p">:</span>
+</span><span data-line="389">        <span class="n">outcome</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span><span class="n">keep</span><span class="p">)</span>
+</span><span data-line="390">        <span class="k">if</span> <span class="n">outcome</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">outcome</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
+</span><span data-line="391">            <span class="k">if</span> <span class="n">outcome</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="392">                <span class="n">skipped</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">keep</span><span class="p">)</span>
+</span><span data-line="393">                <span class="n">keep</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="394">            <span class="k">break</span>
+</span><span data-line="395">        <span class="n">blamed</span> <span class="o">=</span> <span class="n">blamed_paths</span><span class="p">(</span><span class="n">outcome</span><span class="p">,</span> <span class="n">keep</span><span class="p">)</span>
+</span><span data-line="396">        <span class="k">if</span> <span class="ow">not</span> <span class="n">blamed</span><span class="p">:</span>
+</span><span data-line="397">            <span class="n">blamed</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">keep</span> <span class="k">if</span> <span class="n">kinds</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="o">!=</span> <span class="n">TEST</span><span class="p">]</span> <span class="ow">or</span> <span class="nb">list</span><span class="p">(</span><span class="n">keep</span><span class="p">)</span>
+</span><span data-line="398">        <span class="n">skipped</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">blamed</span><span class="p">)</span>
+</span><span data-line="399">        <span class="n">keep</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">keep</span> <span class="k">if</span> <span class="n">p</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">blamed</span><span class="p">]</span>
+</span><span data-line="400">    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">keep</span><span class="p">),</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">skipped</span><span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -598,7 +609,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=d59c1f54"></script>
+      <script src="../../_static/documentation_options.js?v=461c1127"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

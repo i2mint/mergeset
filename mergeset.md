@@ -1,4 +1,4 @@
-> built 2026-12-17 16:28 UTC from 0345af5 (main) · mergeset 0.0.74. Details: build_info.json
+> built 2026-12-18 14:14 UTC from 349acfc (main) · mergeset 0.0.76. Details: build_info.json
 
 # index.html.md
 
@@ -7267,15 +7267,19 @@ keeps its test settings there passes a classifier that says so.
 
 The cheapest run that judges `paths`: only those test files, or everything.
 
-When every path is a test file and the validator can narrow itself to
-*files* ([`mergeset.validation.narrowed_validation()`](_autosummary/mergeset.validation.html.md#mergeset.validation.narrowed_validation)), only they run.
-The files are offered as files, never as test ids: a template such as
-`go test -run {tests}` given file paths would run nothing and pass. The
-one exception is pytest, whose test ids are file paths. A configuration or
-fixture file affects tests it does not name, so the full validator runs;
-so it does when the validator cannot narrow. Both are sound here: the trees
-this runs on passed the full validator without the overlay, so any new
-failure is the overlaid paths’.
+When every path is a test file and the validator can run only some files
+(its `rerun`, [`mergeset.validation.rerun_validation()`](_autosummary/mergeset.validation.html.md#mergeset.validation.rerun_validation), the seam the
+fail-first probe uses), only they run, after any stage they need (a staged
+validator’s install); else, when it can narrow itself to failing *files*
+([`mergeset.validation.narrowed_validation()`](_autosummary/mergeset.validation.html.md#mergeset.validation.narrowed_validation)), that. A staged validator
+is reached only through `rerun`: its `narrow` needs a real failure that
+names the stage. The files are offered as files, never as test ids: a
+template such as `go test -run {tests}` given file paths would run nothing
+and pass. The one exception is pytest, whose test ids are file paths. A
+configuration or fixture file affects tests it does not name, so the full
+validator runs; so it does when the validator cannot narrow. Both are sound
+here: the trees this runs on passed the full validator without the overlay,
+so any new failure is the overlaid paths’.
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.ValidationOutcome)]
@@ -9891,7 +9895,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-17 16:28 UTC** from commit 0345af5 on branch main, for **mergeset 0.0.74** (from pyproject.toml).
+This documentation was built on **2026-12-18 14:14 UTC** from commit 349acfc on branch main, for **mergeset 0.0.76** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9900,9 +9904,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 0345af54f79f030af0f5ed9b8f74512fc30c1003 |
+| Commit              | 349acfc6a0cfc002efc49ec2ee255952668efa56 |
 | Branch              | main                                     |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.0.76                                   |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/i2mint/mergeset       |
 
@@ -9911,9 +9915,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 50100670317                                                                   |
+| Run          | 50312573856                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 0345af54f79f030af0f5ed9b8f74512fc30c1003 (in the history of the built commit) |
+| Event commit | a29dff37af4f5a71dbdb4180d016f8ac6d8d9b83 (in the history of the built commit) |
 
 ## Tools
 
@@ -9938,13 +9942,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.74, the same as the documented version.
+Latest release: 0.0.76, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 0345af54f79f030af0f5ed9b8f74512fc30c1003
+git checkout 349acfc6a0cfc002efc49ec2ee255952668efa56
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
