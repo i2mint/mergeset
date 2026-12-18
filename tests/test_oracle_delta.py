@@ -444,7 +444,8 @@ def test_a_staged_validator_guards_only_the_overlaid_test_files(tmp_path):
     check = focused(gate, paths, {p: "test" for p in paths})
     assert check is not gate
     assert check(str(tmp_path)).ok
-    assert ran.read_text().split("\n")[:2] == [
+    # cmd's `echo x >> f` keeps the space before `>>`: compare stripped lines
+    assert [line.strip() for line in ran.read_text().splitlines()][:2] == [
         "setup",
         "only test/a.test.ts test/b.test.ts",
     ]
