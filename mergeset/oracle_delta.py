@@ -280,20 +280,31 @@ def focused(
 ) -> Callable[[str], ValidationOutcome]:
     """The cheapest run that judges ``paths``: only those test files, or everything.
 
-    When every path is a test file and the validator can narrow itself to
-    *files* (:func:`mergeset.validation.narrowed_validation`), only they run.
-    The files are offered as files, never as test ids: a template such as
-    ``go test -run {tests}`` given file paths would run nothing and pass. The
-    one exception is pytest, whose test ids are file paths. A configuration or
-    fixture file affects tests it does not name, so the full validator runs;
-    so it does when the validator cannot narrow. Both are sound here: the trees
-    this runs on passed the full validator without the overlay, so any new
-    failure is the overlaid paths'.
+    When every path is a test file and the validator can run only some files
+    (its ``rerun``, :func:`mergeset.validation.rerun_validation`, the seam the
+    fail-first probe uses), only they run, after any stage they need (a staged
+    validator's install); else, when it can narrow itself to failing *files*
+    (:func:`mergeset.validation.narrowed_validation`), that. A staged validator
+    is reached only through ``rerun``: its ``narrow`` needs a real failure that
+    names the stage. The files are offered as files, never as test ids: a
+    template such as ``go test -run {tests}`` given file paths would run nothing
+    and pass. The one exception is pytest, whose test ids are file paths. A
+    configuration or fixture file affects tests it does not name, so the full
+    validator runs; so it does when the validator cannot narrow. Both are sound
+    here: the trees this runs on passed the full validator without the overlay,
+    so any new failure is the overlaid paths'.
     """
-    from mergeset.validation import fingerprint_of, narrowed_validation
+    from mergeset.validation import (
+        fingerprint_of,
+        narrowed_validation,
+        rerun_validation,
+    )
 
     tests = [p for p in paths if kinds.get(p) == TEST]
     if tests and len(tests) == len(list(paths)):
+        some = rerun_validation(validate, files=tests)
+        if some is not None:
+            return some
         as_ids = (fingerprint_of(validate) or "").startswith("pytest:")
         narrowed = narrowed_validation(
             validate,

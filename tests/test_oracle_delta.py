@@ -416,6 +416,42 @@ def test_files_are_never_offered_as_test_ids_to_a_template():
     assert focused(by_file, ["tests/test_a.py"], kinds) is not by_file
 
 
+def test_a_staged_validator_guards_only_the_overlaid_test_files(tmp_path):
+    """The guard's run of a staged gate is its setup, then only the files it guards.
+
+    A staged validator's ``narrow`` needs a real failure naming its stage, so a
+    guard that asked only ``narrow`` ran the whole gate once per rewriting
+    change and once more for the guard itself (hours on a slow gate). Shown to
+    gate: drop the ``rerun`` branch from ``focused``.
+    """
+    from mergeset.validation import ValidationStage, flake_tolerant, staged_validation
+
+    ran = tmp_path / "ran.txt"
+    gate = flake_tolerant(
+        staged_validation(
+            [
+                ValidationStage("setup", f"echo setup >> {ran}"),
+                ValidationStage(
+                    "gate",
+                    f"echo whole-gate >> {ran}",
+                    narrow=f"echo only {{files}} >> {ran}",
+                ),
+            ]
+        ),
+        retries=1,
+    )
+    paths = ["test/a.test.ts", "test/b.test.ts"]
+    check = focused(gate, paths, {p: "test" for p in paths})
+    assert check is not gate
+    assert check(str(tmp_path)).ok
+    assert ran.read_text().split("\n")[:2] == [
+        "setup",
+        "only test/a.test.ts test/b.test.ts",
+    ]
+    # a fixture among the paths affects tests it does not name: the whole gate
+    assert focused(gate, [*paths, "test/helpers/h.ts"], {p: "test" for p in paths}) is gate
+
+
 def test_a_classifier_answering_outside_the_vocabulary_is_refused():
     with pytest.raises(ValueError, match="returned 'tests'"):
         oracle_delta([("M", "t.py")], classify=lambda path: "tests")
