@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-18T14:14:49Z",
+  "built_at": "2026-12-20T17:59:22Z",
   "package": {
     "name": "mergeset",
     "version": "0.0.76",
@@ -9,26 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "349acfc6a0cfc002efc49ec2ee255952668efa56",
-    "short_commit": "349acfc",
+    "commit": "0b9a4458211166ac252c5042dddb445135ee5cba",
+    "short_commit": "0b9a445",
     "branch": "main",
-    "tags": [
-      "0.0.76"
-    ],
+    "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/mergeset",
-    "commit_url": "https://github.com/i2mint/mergeset/commit/349acfc6a0cfc002efc49ec2ee255952668efa56",
+    "commit_url": "https://github.com/i2mint/mergeset/commit/0b9a4458211166ac252c5042dddb445135ee5cba",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/mergeset",
-    "sha": "a29dff37af4f5a71dbdb4180d016f8ac6d8d9b83",
+    "sha": "0b9a4458211166ac252c5042dddb445135ee5cba",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50312573856",
-    "run_url": "https://github.com/i2mint/mergeset/actions/runs/50312573856",
+    "run_id": "50659814775",
+    "run_url": "https://github.com/i2mint/mergeset/actions/runs/50659814775",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -58,7 +56,7 @@
   },
   "site": {
     "modules_documented": 25,
-    "objects_documented": 635
+    "objects_documented": 634
   },
   "pypi": {
     "checked": true,
@@ -66,7 +64,7 @@
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/mergeset && cd mergeset\ngit checkout 349acfc6a0cfc002efc49ec2ee255952668efa56\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/mergeset && cd mergeset\ngit checkout 0b9a4458211166ac252c5042dddb445135ee5cba\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

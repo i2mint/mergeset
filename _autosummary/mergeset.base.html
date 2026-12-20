@@ -124,6 +124,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.base.Evaluation.oracle_guard"><code class="docutils literal notranslate"><span class="pre">Evaluation.oracle_guard</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.base.Evaluation.pinned"><code class="docutils literal notranslate"><span class="pre">Evaluation.pinned</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.base.Evaluation.resolver"><code class="docutils literal notranslate"><span class="pre">Evaluation.resolver</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.base.Evaluation.suspects"><code class="docutils literal notranslate"><span class="pre">Evaluation.suspects</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.base.Evaluation.to_jdict"><code class="docutils literal notranslate"><span class="pre">Evaluation.to_jdict()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.base.Evaluation.unresolved_conflict"><code class="docutils literal notranslate"><span class="pre">Evaluation.unresolved_conflict</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.base.Evaluation.validator"><code class="docutils literal notranslate"><span class="pre">Evaluation.validator</span></code></a></li>
@@ -222,16 +223,19 @@ and diffable.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.base.UNKNOWN_FINGERPRINT" title="mergeset.base.UNKNOWN_FINGERPRINT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNKNOWN_FINGERPRINT</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.base.Verdict" title="mergeset.base.Verdict"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Verdict</span></code></a>(*values)</p></td>
+<td><p>Outcome of evaluating a change set: <code class="docutils literal notranslate"><span class="pre">PASS</span></code>, <code class="docutils literal notranslate"><span class="pre">FAIL</span></code>, <code class="docutils literal notranslate"><span class="pre">ERROR</span></code> (the evaluation itself broke; carries no monotone information), <code class="docutils literal notranslate"><span class="pre">SKIPPED</span></code> (budget exhausted).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.base.UNKNOWN_FINGERPRINT" title="mergeset.base.UNKNOWN_FINGERPRINT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNKNOWN_FINGERPRINT</span></code></a></p></td>
 <td><p>that is what rows written before fingerprints existed read back as, and the migration switch (<code class="docutils literal notranslate"><span class="pre">trust_unpinned</span></code>) must not adopt today's rows from an unknown validator as if they were old rows from a known one (#32).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.base.NO_RESOLVER" title="mergeset.base.NO_RESOLVER"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NO_RESOLVER</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.base.NO_RESOLVER" title="mergeset.base.NO_RESOLVER"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NO_RESOLVER</span></code></a></p></td>
 <td><p>What a row records as its resolver when conflicts were left unresolved (i2mint/mergeset#34).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.base.MergeFn" title="mergeset.base.MergeFn"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MergeFn</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.base.MergeFn" title="mergeset.base.MergeFn"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MergeFn</span></code></a></p></td>
 <td><p>(changes to merge, in order) -&gt; outcome + a tree to validate.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.base.ValidateFn" title="mergeset.base.ValidateFn"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ValidateFn</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.base.ValidateFn" title="mergeset.base.ValidateFn"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ValidateFn</span></code></a></p></td>
 <td><p>(path to a merged worktree) -&gt; outcome.</p></td>
 </tr>
 </tbody>
@@ -277,9 +281,6 @@ and diffable.</p>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#mergeset.base.ValidationOutcome" title="mergeset.base.ValidationOutcome"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ValidationOutcome</span></code></a>(ok[, failing_tests, ...])</p></td>
 <td><p>Result of validating a merged tree.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.base.Verdict" title="mergeset.base.Verdict"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Verdict</span></code></a>(*values)</p></td>
-<td><p>Outcome of evaluating a change set.</p></td>
 </tr>
 </tbody>
 </table>
@@ -459,6 +460,15 @@ rewritten, the set failed, or the row predates the guard.</p>
 (<a class="reference internal" href="#mergeset.base.NO_RESOLVER" title="mergeset.base.NO_RESOLVER"><code class="xref py py-data docutils literal notranslate"><span class="pre">NO_RESOLVER</span></code></a>, or <a class="reference internal" href="mergeset.oracle.html#mergeset.oracle.resolver_fingerprint_of" title="mergeset.oracle.resolver_fingerprint_of"><code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.oracle.resolver_fingerprint_of()</span></code></a>).
 <code class="docutils literal notranslate"><span class="pre">None</span></code> on rows written before i2mint/mergeset#34. It matters only on a
 row whose outcome the resolver decided: see <a class="reference internal" href="#mergeset.base.Evaluation.merge_dependent" title="mergeset.base.Evaluation.merge_dependent"><code class="xref py py-attr docutils literal notranslate"><span class="pre">merge_dependent</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="mergeset.base.Evaluation.suspects">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">suspects</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><span class="pre">Optional</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><span class="pre">frozenset</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#mergeset.base.Evaluation.suspects" title="Link to this definition">#</a></dt>
+<dd><p>The changes a failed merge names, which the search shrinks within first.</p>
+<p>A textual merge failure stops at the change it choked on: <code class="docutils literal notranslate"><span class="pre">merge.order</span></code>
+holds the changes merged up to it. The generic search (<code class="docutils literal notranslate"><span class="pre">culpa</span></code>) reads this
+attribute from any outcome that has it.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -765,7 +775,7 @@ still loads here instead of failing on its first new field.</p>
 <dt class="sig sig-object py" id="mergeset.base.ValidationOutcome.stage_seconds">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">stage_seconds</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><span class="pre">Dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#mergeset.base.ValidationOutcome.stage_seconds" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">{stage</span> <span class="pre">name:</span> <span class="pre">seconds}</span></code> for the stages that ran (skips excluded).</p>
-<p>The shape <a class="reference internal" href="mergeset.cost.html#mergeset.cost.Seconds" title="mergeset.cost.Seconds"><code class="xref py py-data docutils literal notranslate"><span class="pre">mergeset.cost.Seconds</span></code></a> accepts as a breakdown. Two
+<p>The shape <code class="xref py py-data docutils literal notranslate"><span class="pre">mergeset.cost.Seconds</span></code> accepts as a breakdown. Two
 stages sharing a name are summed, never overwritten.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">ValidationOutcome</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="n">stages</span><span class="o">=</span><span class="p">[</span><span class="n">StageRun</span><span class="p">(</span><span class="s1">'setup'</span><span class="p">,</span> <span class="n">skipped</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
 </span><span data-line="2"><span class="gp">... </span>                                <span class="n">StageRun</span><span class="p">(</span><span class="s1">'test'</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)])</span><span class="o">.</span><span class="n">stage_seconds</span>
@@ -796,9 +806,11 @@ single-command one and on rows written before stages were recorded.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="mergeset.base.Verdict">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.base.</span></span><span class="sig-name descname"><span class="pre">Verdict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">values</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/base.html#Verdict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.base.Verdict" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.base.</span></span><span class="sig-name descname"><span class="pre">Verdict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">values</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/base.html#Verdict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.base.Verdict" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/enum.html#enum.Enum" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Enum</span></code></a></p>
-<p>Outcome of evaluating a change set.</p>
+<p>Outcome of evaluating a change set: <code class="docutils literal notranslate"><span class="pre">PASS</span></code>, <code class="docutils literal notranslate"><span class="pre">FAIL</span></code>, <code class="docutils literal notranslate"><span class="pre">ERROR</span></code> (the evaluation
+itself broke; carries no monotone information), <code class="docutils literal notranslate"><span class="pre">SKIPPED</span></code> (budget exhausted).
+The same enum as <code class="docutils literal notranslate"><span class="pre">culpa.Verdict</span></code>, so the generic search compares by identity.</p>
 </dd></dl>
 
 <dl class="py function">

@@ -4,14 +4,6 @@ mergeset.batching
 .. automodule:: mergeset.batching
 
    
-   .. rubric:: Module Attributes
-
-   .. autosummary::
-   
-      AUTO
-      ONE_BY_ONE_RATE
-      MIN_CHANGES_MEASURED
-   
    .. rubric:: Functions
 
    .. autosummary::

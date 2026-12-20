@@ -50,11 +50,7 @@ noise. Nine points on one repository is not enough to drop it (a validator that
 selects tests per change would genuinely have a slope), but it is enough to say
 that the reserve is load-bearing and the fit is not yet demonstrated to be.
 
-### Module Attributes
-
-| [`UNMEASURED_TIER_SECONDS`](#mergeset.cost.UNMEASURED_TIER_SECONDS)   | What one evaluation of a tier is assumed to cost when nothing is known about it — nothing measured, nothing declared.   |
-|----------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
-| [`Seconds`](#mergeset.cost.Seconds)                   | total seconds, or a per-stage breakdown that is summed.                                                                 |
+The cost model lives in `culpa.cost` and is re-exported here.
 
 ### Functions
 
@@ -118,13 +114,13 @@ A per-tier cost model fitted to observations, backed by declarations.
   * **declared** ([`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]) – `tier -> seconds`, used until that tier has been observed.
     This is how a tier nobody has ever run gets a sane price: the person
     adding it usually knows roughly what it costs.
-  * **per_change** ([`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]) – `change id -> extra seconds` this change adds to any
+  * **per_change** ([`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]) – `change id -> extra seconds` this change adds to any
     evaluation containing it. The per-change half of the model, for the
     case where one candidate is known to be much heavier than the rest.
     Default: nothing, and the fitted slope carries the average
     per-change cost instead.
   * **unmeasured_seconds** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Price of a tier with neither observations nor a
-    declaration. See [`UNMEASURED_TIER_SECONDS`](#mergeset.cost.UNMEASURED_TIER_SECONDS).
+    declaration. See `UNMEASURED_TIER_SECONDS`.
 
 ```pycon
 >>> cost = MeasuredCost(declared={'e2e': 300.0})
@@ -257,30 +253,6 @@ private, so its shape can change without breaking callers.
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### mergeset.cost.Seconds
-
-total seconds, or a per-stage breakdown that is
-summed. The mapping form exists so that recording per-stage durations
-(i2mint/mergeset#17) lands as *data* rather than as a change to a published
-signature — the regime this module infers today is one a breakdown states.
-
-* **Type:**
-  What one evaluation cost
-
-alias of [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]
-
-### mergeset.cost.UNMEASURED_TIER_SECONDS *= 60.0*
-
-What one evaluation of a tier is assumed to cost when nothing is known about
-it — nothing measured, nothing declared. It is the first run of a brand new
-tier, and the honest answer is “we do not know yet”.
-
-One minute is chosen to be *wrong in the safe direction*: large enough that a
-cost-ordered scheduler puts an unknown tier after every tier it has actually
-timed, small enough that a first run still gets scheduled at all. `inf`
-would be safer still and would mean no new tier ever runs a first time, which
-is not a cost model but a refusal. Override it with one keyword argument.
-
 ### mergeset.cost.cost_from_log(log, `*`, tier, declared=None, per_change=None, unmeasured_seconds=60.0)
 
 Seed a cost model from an existing evaluation log — the real default.
@@ -292,12 +264,12 @@ back.
 
 `tier` names which tier those rows belong to, because the log itself does
 not say — one log holds one tier’s rows by construction
-(see [`mergeset.tiers`](mergeset.tiers.html.md#module-mergeset.tiers)).
+(see mergeset’s `tiers` module).
 
 ```pycon
->>> from mergeset.base import Evaluation, Verdict
->>> rows = [Evaluation(frozenset({'a'}), Verdict.PASS, duration=40.0),
-...         Evaluation(frozenset({'a', 'b', 'c'}), Verdict.FAIL, duration=60.0)]
+>>> from culpa.base import Outcome, Verdict
+>>> rows = [Outcome(frozenset({'a'}), Verdict.PASS, duration=40.0),
+...         Outcome(frozenset({'a', 'b', 'c'}), Verdict.FAIL, duration=60.0)]
 >>> cost = cost_from_log(rows, tier='unit')
 >>> cost.estimate('unit', frozenset({'a', 'b'}))
 50.0

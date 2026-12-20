@@ -4,12 +4,6 @@ mergeset.solve
 .. automodule:: mergeset.solve
 
    
-   .. rubric:: Module Attributes
-
-   .. autosummary::
-   
-      SHRINKS
-   
    .. rubric:: Functions
 
    .. autosummary::

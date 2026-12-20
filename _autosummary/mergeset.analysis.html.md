@@ -323,12 +323,12 @@ Find the maximal sets of `changes` that merge and validate on `base`.
   * **failure_rate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – How often one change breaks the integration, for
     `batch_size='auto'`. Default: what the log has measured
     for this validator ([`mergeset.stats.log_statistics()`](mergeset.stats.html.md#mergeset.stats.log_statistics)); under
-    [`mergeset.batching.MIN_CHANGES_MEASURED`](mergeset.batching.html.md#mergeset.batching.MIN_CHANGES_MEASURED) changes, no split.
+    `mergeset.batching.MIN_CHANGES_MEASURED` changes, no split.
     When split, `max_evaluations` and `max_seconds` are shared by
     the batches and the final check.
   * **shrink** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]) – `(evaluate, candidates) -> a minimal conflict`: how a
     failing set is narrowed, or the name of one in
-    [`mergeset.solve.SHRINKS`](mergeset.solve.html.md#mergeset.solve.SHRINKS). Default
+    `mergeset.solve.SHRINKS`. Default
     [`quickxplain()`](mergeset.solve.html.md#mergeset.solve.quickxplain); `'halve'`
     ([`halve_first()`](mergeset.solve.html.md#mergeset.solve.halve_first)) bisects the failing set as a
     merge queue does, and leaves QuickXplain only the failures that need

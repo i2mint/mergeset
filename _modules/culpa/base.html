@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="lime" data-content_root="../../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>mergeset.batching - mergeset</title><link rel="index" title="Index" href="../../genindex.html" /><link rel="search" title="Search" href="../../search.html" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>culpa.base - mergeset</title><link rel="index" title="Index" href="../../genindex.html" /><link rel="search" title="Search" href="../../search.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d88b86f9" />
@@ -20,7 +20,7 @@
 }
 </style>
     
-  <meta property="og:type" content="website"/><meta property="og:title" content="mergeset.batching"/>
+  <meta property="og:type" content="website"/><meta property="og:title" content="culpa.base"/>
     <meta name="twitter:card" content="summary"/>
   </head>
 <body><div class="sy-head">
@@ -123,7 +123,7 @@ data-aria-dark="Switch to auto color mode">
         <span>/</span>
         <meta itemprop="position" content="2" />
       </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
-        <strong itemprop="name">mergeset.batching</strong>
+        <strong itemprop="name">culpa.base</strong>
         <meta itemprop="position" content="3" />
       </li></ol>
     <div class="xl:hidden ml-1">
@@ -136,131 +136,126 @@ data-aria-dark="Switch to auto color mode">
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
   <article class="yue dark-code" role="main">
-          <h1>Source code for mergeset.batching</h1><div class="highlight"><pre>
-<span></span><span data-line="1"><span class="sd">"""How many changes to search together, given how often integration fails.</span>
+          <h1>Source code for culpa.base</h1><div class="highlight"><pre>
+<span></span><span data-line="1"><span class="sd">"""The vocabulary: items, sets of items, verdicts, and what an oracle returns.</span>
 </span><span data-line="2">
-</span><span data-line="3"><span class="sd">Searching a large candidate set in one go is cheap while failures are rare. As</span>
-</span><span data-line="4"><span class="sd">the failure rate *p* grows, most runs of a large set fail and have to be split,</span>
-</span><span data-line="5"><span class="sd">so smaller batches cost less: about ``1/sqrt(p)`` changes each (Dorfman</span>
-</span><span data-line="6"><span class="sd">pooling), and one at a time past the break-even (i2mint/mergeset#73).</span>
+</span><span data-line="3"><span class="sd">An **item** is anything that can be included in, or left out of, what gets tested:</span>
+</span><span data-line="4"><span class="sd">a code change, a pull request, a migrated module, a configuration flag. A **set**</span>
+</span><span data-line="5"><span class="sd">is a ``frozenset`` of items. The **oracle** is the expensive thing: given a set, it</span>
+</span><span data-line="6"><span class="sd">integrates exactly those items and says whether the result is good.</span>
 </span><span data-line="7">
-</span><span data-line="8"><span class="sd">That arithmetic counts runs, as if a failing run cost what a passing one does. With</span>
-</span><span data-line="9"><span class="sd">``analyze(fail_first=True)`` a failing set usually stops in its first predicted tests,</span>
-</span><span data-line="10"><span class="sd">so a failed attempt at the whole set is cheap, and the whole pending set first</span>
-</span><span data-line="11"><span class="sd">(``batch_size=None``, no cap from the caller) is the better bet; split only where</span>
-</span><span data-line="12"><span class="sd">failing runs still cost about as much as passing ones.</span>
-</span><span data-line="13"><span class="sd">"""</span>
-</span><span data-line="14">
-</span><span data-line="15"><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
-</span><span data-line="16"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
-</span><span data-line="17"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">List</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
-</span><span data-line="18">
-</span><span data-line="19"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChangeId</span><span class="p">,</span> <span class="n">ChangeSet</span><span class="p">,</span> <span class="n">set_key</span>
-</span><span data-line="20">
-</span><span data-line="21"><span class="c1">#: ``batch_size`` value asking for the size to be derived from the failure rate.</span>
-</span><span data-line="22"><span class="n">AUTO</span> <span class="o">=</span> <span class="s2">"auto"</span>
-</span><span data-line="23">
-</span><span data-line="24"><span class="c1">#: From this failure rate on, a batch of one is the cheapest (simulation of</span>
-</span><span data-line="25"><span class="c1">#: mergeset's own search, i2mint/mergeset#70).</span>
-</span><span data-line="26"><span class="n">ONE_BY_ONE_RATE</span> <span class="o">=</span> <span class="mf">0.3</span>
-</span><span data-line="27">
-</span><span data-line="28"><span class="c1">#: Changes the log must have searched before ``'auto'`` believes its rate: a few</span>
-</span><span data-line="29"><span class="c1">#: rows give any rate at all, and a high one means the costliest batch size.</span>
-</span><span data-line="30"><span class="n">MIN_CHANGES_MEASURED</span> <span class="o">=</span> <span class="mi">20</span>
+</span><span data-line="8"><span class="sd">The search only ever reads ``outcome.verdict``. Everything else an oracle may know</span>
+</span><span data-line="9"><span class="sd">is optional and read with ``getattr``, so any record with a ``verdict`` attribute is</span>
+</span><span data-line="10"><span class="sd">an outcome, including richer records of a host package (mergeset's ``Evaluation``</span>
+</span><span data-line="11"><span class="sd">is one):</span>
+</span><span data-line="12">
+</span><span data-line="13"><span class="sd">- ``cached``: ``True`` when the answer came from a log, not a real run (costs nothing);</span>
+</span><span data-line="14"><span class="sd">- ``note``: why an ``ERROR`` happened;</span>
+</span><span data-line="15"><span class="sd">- ``suspects``: the items the failure itself implicates (a stack trace naming a</span>
+</span><span data-line="16"><span class="sd">  module, a merge conflict naming a change), searched first;</span>
+</span><span data-line="17"><span class="sd">- ``duration``: seconds the run took, read by :mod:`culpa.cost`.</span>
+</span><span data-line="18"><span class="sd">"""</span>
+</span><span data-line="19">
+</span><span data-line="20"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span data-line="21">
+</span><span data-line="22"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+</span><span data-line="23"><span class="kn">from</span><span class="w"> </span><span class="nn">enum</span><span class="w"> </span><span class="kn">import</span> <span class="n">Enum</span>
+</span><span data-line="24"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Protocol</span><span class="p">,</span> <span class="n">runtime_checkable</span>
+</span><span data-line="25">
+</span><span data-line="26"><span class="c1">#: One thing that can be in or out of a tested set. Strings in practice: ids sort.</span>
+</span><span data-line="27"><span class="n">Item</span> <span class="o">=</span> <span class="n">Hashable</span>
+</span><span data-line="28"><span class="c1">#: A set of items. Always a ``frozenset``, so it can key a cache.</span>
+</span><span data-line="29"><span class="n">ItemSet</span> <span class="o">=</span> <span class="nb">frozenset</span>
+</span><span data-line="30">
 </span><span data-line="31">
-</span><span data-line="32"><span class="n">BatchSize</span> <span class="o">=</span> <span class="n">Union</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
-</span><span data-line="33">
+</span><span data-line="32"><span class="k">def</span><span class="w"> </span><span class="nf">item_set</span><span class="p">(</span><span class="n">items</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ItemSet</span><span class="p">:</span>
+</span><span data-line="33"><span class="w">    </span><span class="sd">"""Normalize any iterable of items into a ``frozenset``.</span>
 </span><span data-line="34">
-<div class="viewcode-block" id="batch_size_for">
-<a class="viewcode-back" href="../../_autosummary/mergeset.batching.html#mergeset.batching.batch_size_for">[docs]</a>
-</span><span data-line="35"><span class="k">def</span><span class="w"> </span><span class="nf">batch_size_for</span><span class="p">(</span><span class="n">failure_rate</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
-</span><span data-line="36"><span class="w">    </span><span class="sd">"""The batch size for a failure rate; ``None`` means do not split.</span>
-</span><span data-line="37">
-</span><span data-line="38"><span class="sd">    &gt;&gt;&gt; [batch_size_for(p) for p in (0, 0.01, 0.1, 0.2, 0.3, 0.9)]</span>
-</span><span data-line="39"><span class="sd">    [None, 10, 3, 2, 1, 1]</span>
-</span><span data-line="40"><span class="sd">    """</span>
-</span><span data-line="41">    <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">failure_rate</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
-</span><span data-line="42">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"A failure rate is between 0 and 1, not </span><span class="si">{</span><span class="n">failure_rate</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
-</span><span data-line="43">    <span class="k">if</span> <span class="n">failure_rate</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-</span><span data-line="44">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="45">    <span class="k">if</span> <span class="n">failure_rate</span> <span class="o">&gt;=</span> <span class="n">ONE_BY_ONE_RATE</span><span class="p">:</span>
-</span><span data-line="46">        <span class="k">return</span> <span class="mi">1</span>
-</span><span data-line="47">    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">failure_rate</span><span class="p">)))</span></div>
-
+</span><span data-line="35"><span class="sd">    &gt;&gt;&gt; item_set(['b', 'a', 'b']) == frozenset({'a', 'b'})</span>
+</span><span data-line="36"><span class="sd">    True</span>
+</span><span data-line="37"><span class="sd">    """</span>
+</span><span data-line="38">    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">items</span><span class="p">)</span>
+</span><span data-line="39">
+</span><span data-line="40">
+</span><span data-line="41"><span class="k">def</span><span class="w"> </span><span class="nf">set_key</span><span class="p">(</span><span class="n">items</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
+</span><span data-line="42"><span class="w">    </span><span class="sd">"""A stable, hashable, JSON-friendly key for a set.</span>
+</span><span data-line="43">
+</span><span data-line="44"><span class="sd">    &gt;&gt;&gt; set_key({'b', 'a'})</span>
+</span><span data-line="45"><span class="sd">    ('a', 'b')</span>
+</span><span data-line="46">
+</span><span data-line="47"><span class="sd">    Ids of mixed types, which do not compare, are ordered by their ``str``:</span>
 </span><span data-line="48">
-</span><span data-line="49">
-<div class="viewcode-block" id="check_batch_size">
-<a class="viewcode-back" href="../../_autosummary/mergeset.batching.html#mergeset.batching.check_batch_size">[docs]</a>
-</span><span data-line="50"><span class="k">def</span><span class="w"> </span><span class="nf">check_batch_size</span><span class="p">(</span>
-</span><span data-line="51">    <span class="n">batch_size</span><span class="p">:</span> <span class="n">BatchSize</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">failure_rate</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="52"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="53"><span class="w">    </span><span class="sd">"""Refuse a bad ``batch_size`` or ``failure_rate`` before anything runs.</span>
-</span><span data-line="54">
-</span><span data-line="55"><span class="sd">    &gt;&gt;&gt; check_batch_size(0)</span>
-</span><span data-line="56"><span class="sd">    Traceback (most recent call last):</span>
-</span><span data-line="57"><span class="sd">    ...</span>
-</span><span data-line="58"><span class="sd">    ValueError: batch_size is None, 'auto' or a positive integer, not 0.</span>
-</span><span data-line="59"><span class="sd">    """</span>
-</span><span data-line="60">    <span class="k">if</span> <span class="n">failure_rate</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="61">        <span class="k">if</span> <span class="n">batch_size</span> <span class="o">!=</span> <span class="n">AUTO</span><span class="p">:</span>
-</span><span data-line="62">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"failure_rate is only read with batch_size='auto'."</span><span class="p">)</span>
-</span><span data-line="63">        <span class="n">batch_size_for</span><span class="p">(</span><span class="n">failure_rate</span><span class="p">)</span>
-</span><span data-line="64">    <span class="k">if</span> <span class="n">batch_size</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">batch_size</span> <span class="o">==</span> <span class="n">AUTO</span><span class="p">:</span>
-</span><span data-line="65">        <span class="k">return</span>
-</span><span data-line="66">    <span class="k">if</span> <span class="p">(</span>
-</span><span data-line="67">        <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">batch_size</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span>
-</span><span data-line="68">        <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">batch_size</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
-</span><span data-line="69">        <span class="ow">or</span> <span class="n">batch_size</span> <span class="o">&lt;</span> <span class="mi">1</span>
-</span><span data-line="70">    <span class="p">):</span>
-</span><span data-line="71">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="72">            <span class="sa">f</span><span class="s2">"batch_size is None, 'auto' or a positive integer, not </span><span class="si">{</span><span class="n">batch_size</span><span class="si">!r}</span><span class="s2">."</span>
-</span><span data-line="73">        <span class="p">)</span></div>
+</span><span data-line="49"><span class="sd">    &gt;&gt;&gt; set_key({2, 'a'})</span>
+</span><span data-line="50"><span class="sd">    (2, 'a')</span>
+</span><span data-line="51"><span class="sd">    """</span>
+</span><span data-line="52">    <span class="n">items</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">items</span><span class="p">)</span>
+</span><span data-line="53">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="54">        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">items</span><span class="p">))</span>
+</span><span data-line="55">    <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
+</span><span data-line="56">        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="p">),</span> <span class="nb">type</span><span class="p">(</span><span class="n">item</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)))</span>
+</span><span data-line="57">
+</span><span data-line="58">
+<div class="viewcode-block" id="Verdict">
+<a class="viewcode-back" href="../../_autosummary/mergeset.base.html#mergeset.Verdict">[docs]</a>
+</span><span data-line="59"><span class="k">class</span><span class="w"> </span><span class="nc">Verdict</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+</span><span data-line="60"><span class="w">    </span><span class="sd">"""Outcome of evaluating a set."""</span>
+</span><span data-line="61">
+</span><span data-line="62">    <span class="n">PASS</span> <span class="o">=</span> <span class="s2">"pass"</span>
+</span><span data-line="63">    <span class="n">FAIL</span> <span class="o">=</span> <span class="s2">"fail"</span>
+</span><span data-line="64">    <span class="n">ERROR</span> <span class="o">=</span> <span class="s2">"error"</span>  <span class="c1"># the evaluation itself broke; carries no information on the items</span>
+</span><span data-line="65">    <span class="n">SKIPPED</span> <span class="o">=</span> <span class="s2">"skipped"</span>  <span class="c1"># budget exhausted</span></div>
 
+</span><span data-line="66">
+</span><span data-line="67">
+</span><span data-line="68"><span class="nd">@runtime_checkable</span>
+</span><span data-line="69"><span class="k">class</span><span class="w"> </span><span class="nc">OutcomeLike</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
+</span><span data-line="70"><span class="w">    </span><span class="sd">"""Anything with a ``verdict``: the one attribute the search requires."""</span>
+</span><span data-line="71">
+</span><span data-line="72">    <span class="n">verdict</span><span class="p">:</span> <span class="n">Verdict</span>
+</span><span data-line="73">
 </span><span data-line="74">
-</span><span data-line="75">
-<div class="viewcode-block" id="split_into_batches">
-<a class="viewcode-back" href="../../_autosummary/mergeset.batching.html#mergeset.batching.split_into_batches">[docs]</a>
-</span><span data-line="76"><span class="k">def</span><span class="w"> </span><span class="nf">split_into_batches</span><span class="p">(</span>
-</span><span data-line="77">    <span class="n">groups</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">ChangeSet</span><span class="p">],</span>
-</span><span data-line="78">    <span class="n">size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-</span><span data-line="79">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="80">    <span class="n">depends_on</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="n">ChangeId</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="81"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">ChangeSet</span><span class="p">]:</span>
-</span><span data-line="82"><span class="w">    </span><span class="sd">"""Cut each group into batches of at most ``size`` changes.</span>
-</span><span data-line="83">
-</span><span data-line="84"><span class="sd">    A stack (``depends_on`` maps a change to the one it sits on) is never cut,</span>
-</span><span data-line="85"><span class="sd">    so a stack longer than ``size`` makes one larger batch.</span>
-</span><span data-line="86">
-</span><span data-line="87"><span class="sd">    &gt;&gt;&gt; [set_key(b) for b in split_into_batches([frozenset('abcde')], 2)]</span>
-</span><span data-line="88"><span class="sd">    [('a', 'b'), ('c', 'd'), ('e',)]</span>
-</span><span data-line="89"><span class="sd">    &gt;&gt;&gt; stack = {'c': 'b', 'b': 'a'}</span>
-</span><span data-line="90"><span class="sd">    &gt;&gt;&gt; [set_key(b) for b in split_into_batches([frozenset('abcd')], 2, depends_on=stack)]</span>
-</span><span data-line="91"><span class="sd">    [('a', 'b', 'c'), ('d',)]</span>
-</span><span data-line="92"><span class="sd">    """</span>
-</span><span data-line="93">    <span class="n">parents</span> <span class="o">=</span> <span class="n">depends_on</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span data-line="75"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="76"><span class="k">class</span><span class="w"> </span><span class="nc">Outcome</span><span class="p">:</span>
+</span><span data-line="77"><span class="w">    </span><span class="sd">"""A plain outcome record, for oracles that have nothing richer to return.</span>
+</span><span data-line="78">
+</span><span data-line="79"><span class="sd">    &gt;&gt;&gt; Outcome(frozenset('ab'), Verdict.FAIL).ok</span>
+</span><span data-line="80"><span class="sd">    False</span>
+</span><span data-line="81"><span class="sd">    """</span>
+</span><span data-line="82">
+</span><span data-line="83">    <span class="n">subset</span><span class="p">:</span> <span class="n">ItemSet</span>
+</span><span data-line="84">    <span class="n">verdict</span><span class="p">:</span> <span class="n">Verdict</span>
+</span><span data-line="85">    <span class="n">duration</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span>
+</span><span data-line="86">    <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="87">    <span class="n">suspects</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="88">    <span class="n">cached</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="89">
+</span><span data-line="90">    <span class="nd">@property</span>
+</span><span data-line="91">    <span class="k">def</span><span class="w"> </span><span class="nf">ok</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="92"><span class="w">        </span><span class="sd">"""True iff the set evaluated as good."""</span>
+</span><span data-line="93">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span>
 </span><span data-line="94">
-</span><span data-line="95">    <span class="k">def</span><span class="w"> </span><span class="nf">root</span><span class="p">(</span><span class="n">change</span><span class="p">:</span> <span class="n">ChangeId</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ChangeId</span><span class="p">:</span>
-</span><span data-line="96">        <span class="n">seen</span> <span class="o">=</span> <span class="p">{</span><span class="n">change</span><span class="p">}</span>
-</span><span data-line="97">        <span class="k">while</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">parents</span> <span class="ow">and</span> <span class="n">parents</span><span class="p">[</span><span class="n">change</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
-</span><span data-line="98">            <span class="n">change</span> <span class="o">=</span> <span class="n">parents</span><span class="p">[</span><span class="n">change</span><span class="p">]</span>
-</span><span data-line="99">            <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">change</span><span class="p">)</span>
-</span><span data-line="100">        <span class="k">return</span> <span class="n">change</span>
-</span><span data-line="101">
-</span><span data-line="102">    <span class="n">batches</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">ChangeSet</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="103">    <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">groups</span><span class="p">:</span>
-</span><span data-line="104">        <span class="n">stacks</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="105">        <span class="k">for</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">set_key</span><span class="p">(</span><span class="n">group</span><span class="p">):</span>
-</span><span data-line="106">            <span class="n">stacks</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">root</span><span class="p">(</span><span class="n">change</span><span class="p">),</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">change</span><span class="p">)</span>
-</span><span data-line="107">        <span class="n">batch</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="108">        <span class="k">for</span> <span class="n">stack</span> <span class="ow">in</span> <span class="n">stacks</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
-</span><span data-line="109">            <span class="k">if</span> <span class="n">batch</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">stack</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">size</span><span class="p">:</span>
-</span><span data-line="110">                <span class="n">batches</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">batch</span><span class="p">))</span>
-</span><span data-line="111">                <span class="n">batch</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="112">            <span class="n">batch</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">stack</span><span class="p">)</span>
-</span><span data-line="113">        <span class="k">if</span> <span class="n">batch</span><span class="p">:</span>
-</span><span data-line="114">            <span class="n">batches</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">batch</span><span class="p">))</span>
-</span><span data-line="115">    <span class="k">return</span> <span class="n">batches</span></div>
-
+</span><span data-line="95">
+</span><span data-line="96"><span class="c1">#: The oracle: a set in, an outcome out.</span>
+</span><span data-line="97"><span class="n">Evaluate</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ItemSet</span><span class="p">],</span> <span class="n">OutcomeLike</span><span class="p">]</span>
+</span><span data-line="98">
+</span><span data-line="99">
+</span><span data-line="100"><span class="k">def</span><span class="w"> </span><span class="nf">as_oracle</span><span class="p">(</span><span class="n">predicate</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ItemSet</span><span class="p">],</span> <span class="nb">bool</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Evaluate</span><span class="p">:</span>
+</span><span data-line="101"><span class="w">    </span><span class="sd">"""Turn a plain ``set -&gt; bool`` (True means good) into an oracle.</span>
+</span><span data-line="102">
+</span><span data-line="103"><span class="sd">    &gt;&gt;&gt; ev = as_oracle(lambda s: 'x' not in s)</span>
+</span><span data-line="104"><span class="sd">    &gt;&gt;&gt; ev(frozenset('ab')).verdict, ev(frozenset('ax')).verdict</span>
+</span><span data-line="105"><span class="sd">    (&lt;Verdict.PASS: 'pass'&gt;, &lt;Verdict.FAIL: 'fail'&gt;)</span>
+</span><span data-line="106"><span class="sd">    """</span>
+</span><span data-line="107">
+</span><span data-line="108">    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Outcome</span><span class="p">:</span>
+</span><span data-line="109">        <span class="n">subset</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
+</span><span data-line="110">        <span class="k">return</span> <span class="n">Outcome</span><span class="p">(</span><span class="n">subset</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span> <span class="k">if</span> <span class="n">predicate</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span> <span class="k">else</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">)</span>
+</span><span data-line="111">
+</span><span data-line="112">    <span class="k">return</span> <span class="n">evaluate</span>
+</span><span data-line="113">
+</span><span data-line="114">
+</span><span data-line="115"><span class="k">class</span><span class="w"> </span><span class="nc">CulpaError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+</span><span data-line="116"><span class="w">    </span><span class="sd">"""Base class for errors this package raises deliberately."""</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">

@@ -2,26 +2,17 @@
 
 The search: from expensive yes/no evaluations to maximal good sets.
 
-Vocabulary (standard in the MUS/MSS literature):
+The search now lives in [culpa](https://github.com/i2mint/culpa) (`culpa.search`),
+extracted from this module so that other tools (localising breakages after a bulk
+code migration, for one) can use it without mergeset. This module re-exports it
+under the names mergeset has always used; nothing in it knows about git, and the
+one mergeset-specific hint it used to read (the changes a failed merge names) is
+now [`mergeset.base.Evaluation.suspects`](mergeset.base.html.md#mergeset.base.Evaluation.suspects), which the generic search reads.
 
-- a **conflict** is a minimal *bad* set (an MUS): remove any member and it stops
-  being bad;
-- a **maximal good set** is a good set that cannot be grown (an MSS);
-- by Reiter’s hitting-set duality, the complement of a maximal good set is
-  exactly a minimal hitting set of the conflicts.
-
-So the loop is: propose the complement of the cheapest minimal hitting set of
-the conflicts known so far; evaluate it; if it fails, shrink the failure to a
-new conflict (QuickXplain) and propose again; if it passes, it is a maximal good
-set — record it and ask for the next-cheapest hitting set.
-
-Nothing here knows about git. The only thing it needs is `evaluate(subset) ->
-Evaluation`, which is why the whole package is testable without a repository.
-
-### Module Attributes
-
-| [`SHRINKS`](#mergeset.solve.SHRINKS)   | The conflict-shrinking strategies, by the name a CLI or a config gives them.   |
-|------------------------------------------------------------|--------------------------------------------------------------------------------|
+Vocabulary (standard in the MUS/MSS literature): a **conflict** is a minimal bad
+set (an MUS); a **maximal good set** cannot be grown (an MSS); by Reiter’s
+hitting-set duality, the complement of a maximal good set is a minimal hitting
+set of the conflicts.
 
 ### Functions
 
@@ -40,10 +31,6 @@ Evaluation`, which is why the whole package is testable without a repository.
 
 | [`SearchState`](#mergeset.solve.SearchState)([conflicts, maximal_good_sets, ...])   | Everything the search accumulated.   |
 |-----------------------------------------------------------------------------------------------------|--------------------------------------|
-
-### mergeset.solve.SHRINKS *= {'halve': <function halve_first>, 'linear': <function shrink_linear>, 'quickxplain': <function quickxplain>}*
-
-The conflict-shrinking strategies, by the name a CLI or a config gives them.
 
 ### *class* mergeset.solve.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, stopped_because='', error='', suspected_flakes=list())
 
@@ -108,7 +95,7 @@ cannot be re-run, `None` would call an unrun set good, so the `candidate` itself
 (it failed once, and is a conflict, if not a minimal one) is returned.
 
 ```pycon
->>> passes = lambda s: Evaluation(s, Verdict.PASS)  # neither run reproduces a failure
+>>> passes = lambda s: Outcome(s, Verdict.PASS)  # neither run reproduces a failure
 >>> run = passes
 >>> confirm_conflict(frozenset('a'), frozenset('ab'), run=run, shrink=None) is None
 True
@@ -122,16 +109,16 @@ True
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
 * **Parameters:**
-  * **changes** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – The change ids in play.
-  * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Evaluation`](mergeset.base.html.md#mergeset.base.Evaluation)]) – The (cached, log-backed) oracle.
+  * **changes** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – The change ids in play.
+  * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], `OutcomeLike`]) – The (cached, log-backed) oracle.
   * **known_conflicts** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – Conflicts already known for free — e.g. textual
     `git merge-tree` conflicts and singletons whose own CI is red.
     These cost zero evaluations and prune enormously.
-  * **depends_on** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – `child -> parent` for stacked changes. When given, only
+  * **depends_on** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – `child -> parent` for stacked changes. When given, only
     downward-closed sets are ever proposed (a change is never evaluated
     without the changes it is built on) and dropping a change implicitly
-    drops everything stacked on it. See [`mergeset.stacks`](mergeset.stacks.html.md#module-mergeset.stacks).
-  * **weight** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `id -> cost of dropping it`. Higher means “keep me”.
+    drops everything stacked on it. See `culpa.prereq`.
+  * **weight** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `id -> cost of dropping it`. Higher means “keep me”.
   * **max_evaluations** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets. Whichever trips first
     stops the search; partial results are always returned.
   * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets. Whichever trips first
@@ -139,11 +126,12 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
   * **max_sets** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets. Whichever trips first
     stops the search; partial results are always returned.
   * **shrink** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – Conflict-minimization strategy ([`quickxplain()`](#mergeset.solve.quickxplain) by default).
-  * **suspects** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Evaluation`](mergeset.base.html.md#mergeset.base.Evaluation), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]) – `(failed evaluation, the set) -> the changes it implicates`.
+  * **suspects** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`Outcome`, [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]) – `(failed evaluation, the set) -> the changes it implicates`.
     Lets the search shrink within the implicated changes instead of
     halving the whole set. A wrong hint costs one wasted check and then
-    falls back; see [`mergeset.attribution`](mergeset.attribution.html.md#module-mergeset.attribution).
-  * **narrow** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Evaluation`](mergeset.base.html.md#mergeset.base.Evaluation), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Evaluation`](mergeset.base.html.md#mergeset.base.Evaluation)]]]]) – `(failed evaluation, the set) -> a cheaper oracle, or None`.
+    falls back. An outcome’s own `suspects` attribute, when
+    present, is tried first.
+  * **narrow** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`Outcome`, [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], `OutcomeLike`]]]]) – `(failed evaluation, the set) -> a cheaper oracle, or None`.
     The cheaper oracle checks only what reproduces that failure (the
     failing tests); the failure is shrunk with it, and the conflict it
     finds is recorded only once `evaluate` confirms it is a minimal
@@ -152,7 +140,7 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     the base; otherwise, or if the confirmation fails, the failure is
     shrunk with `evaluate` (i2mint/mergeset#72). Sets of two changes
     or fewer are never narrowed: there is nothing to save.
-  * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Evaluation`](mergeset.base.html.md#mergeset.base.Evaluation)]]) – An oracle that really runs the set (never answered from the
+  * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], `OutcomeLike`]]) – An oracle that really runs the set (never answered from the
     log), used to confirm each minimal conflict once before it is
     recorded (i2mint/mergeset#76). Only a FAIL can be a flake under
     monotone validation, and only a conflict decides anything, so one
@@ -174,7 +162,7 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 >>> bad = [{'a', 'c'}]
 >>> def ev(s):
 ...     ok = not any(p <= set(s) for p in bad)
-...     return Evaluation(s, Verdict.PASS if ok else Verdict.FAIL)
+...     return Outcome(s, Verdict.PASS if ok else Verdict.FAIL)
 >>> state = find_maximal_good_sets(['a', 'b', 'c'], ev)
 >>> [set_key(s) for s in state.maximal_good_sets]
 [('a', 'b'), ('b', 'c')]
@@ -205,12 +193,12 @@ is the order of the split ([`ordered()`](#mergeset.solve.ordered)).
 >>> runs = []
 >>> def ev(s):
 ...     runs.append(set_key(s))
-...     return Evaluation(s, Verdict.FAIL if bad & set(s) else Verdict.PASS)
+...     return Outcome(s, Verdict.FAIL if bad & set(s) else Verdict.PASS)
 >>> sorted(halve_first(ev, 'abcdefgh')), len(runs)
 (['c'], 4)
 >>> bad_pair = [{'a', 'h'}]
 >>> def ev2(s):
-...     return Evaluation(s, Verdict.FAIL if any(p <= set(s) for p in bad_pair) else Verdict.PASS)
+...     return Outcome(s, Verdict.FAIL if any(p <= set(s) for p in bad_pair) else Verdict.PASS)
 >>> sorted(halve_first(ev2, 'abcdefgh'))
 ['a', 'h']
 ```
@@ -259,7 +247,7 @@ the solver proposes dropping the *least valuable* changes first.
 `shrink` with its candidates sorted by `key` first: the order seam.
 
 Every shrink here splits its candidates in the order given, so the order decides
-which changes share a half. Riskiest first ([`mergeset.history.order_by_risk()`](mergeset.history.html.md#mergeset.history.order_by_risk))
+which changes share a half. Riskiest first (a per-item risk score)
 keeps the likely culprits together, and the half that holds them is usually the
 one that fails: measured on random worlds, about a third fewer runs when the
 risks are informative, whichever shrink is used (i2mint/mergeset#75).
@@ -268,7 +256,7 @@ risks are informative, whichever shrink is used (i2mint/mergeset#75).
 >>> runs = []
 >>> def ev(s):
 ...     runs.append(set_key(s))
-...     return Evaluation(s, Verdict.FAIL if 'p' in s else Verdict.PASS)
+...     return Outcome(s, Verdict.FAIL if 'p' in s else Verdict.PASS)
 >>> sorted(ordered(quickxplain, key=lambda c: (c != 'p', c))(ev, 'abcdefghijklmnop'))
 ['p']
 >>> 'p' in runs[0]  # the first half tried holds the risky change
@@ -287,8 +275,8 @@ evaluations for a conflict of size `k` among `n` candidates, rather than
 the `O(n)` of naive one-at-a-time removal.
 
 * **Parameters:**
-  * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Evaluation`](mergeset.base.html.md#mergeset.base.Evaluation)]) – The (cached) oracle.
-  * **candidates** ([`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Members that may be part of the conflict.
+  * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], `OutcomeLike`]) – The (cached) oracle.
+  * **candidates** ([`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – Members that may be part of the conflict.
   * **background** ([`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)) – Members always present and assumed not, on their own, bad.
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
@@ -299,7 +287,7 @@ the `O(n)` of naive one-at-a-time removal.
 >>> bad_pairs = [{'a', 'c'}]
 >>> def ev(s):
 ...     ok = not any(p <= set(s) for p in bad_pairs)
-...     return Evaluation(s, Verdict.PASS if ok else Verdict.FAIL)
+...     return Outcome(s, Verdict.PASS if ok else Verdict.FAIL)
 >>> sorted(quickxplain(ev, ['a', 'b', 'c', 'd']))
 ['a', 'c']
 ```

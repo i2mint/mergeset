@@ -4,12 +4,6 @@ mergeset.stacks
 .. automodule:: mergeset.stacks
 
    
-   .. rubric:: Module Attributes
-
-   .. autosummary::
-   
-      Dependencies
-   
    .. rubric:: Functions
 
    .. autosummary::

@@ -20,10 +20,8 @@ a meaningful thing to evaluate, and it breaks it in three places at once:
 Discovering the relation is [`mergeset.sources.detect_stacks()`](mergeset.sources.html.md#mergeset.sources.detect_stacks); acting on it
 is here. The dependency map is always `child -> parent`.
 
-### Module Attributes
-
-| [`Dependencies`](#mergeset.stacks.Dependencies)   | `child -> parent`.   |
-|-----------------------------------------------------------------|----------------------|
+The functions live in `culpa.prereq` (prerequisites between items, in general)
+and are re-exported here.
 
 ### Functions
 
@@ -37,12 +35,6 @@ is here. The dependency map is always `child -> parent`.
 | [`largest_closed_subset`](#mergeset.stacks.largest_closed_subset)(subset, parents) | Drop members whose ancestors are missing — the set you can actually merge.  |
 | [`stack_roots`](#mergeset.stacks.stack_roots)(parents, changes)          | Group changes into stacks (connected components of the parent relation).    |
 | [`tips`](#mergeset.stacks.tips)(subset, parents)                  | The members of `subset` that nothing else in `subset` is stacked on.        |
-
-### mergeset.stacks.Dependencies
-
-`child -> parent`. A change absent from the mapping has no parent.
-
-alias of [`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### mergeset.stacks.ancestors(change, parents)
 
@@ -93,7 +85,7 @@ or it will pick the “cheapest” change and take eight thousand lines with it.
 ```
 
 * **Return type:**
-  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
 ### mergeset.stacks.count_closed_subsets(parents, changes)
 

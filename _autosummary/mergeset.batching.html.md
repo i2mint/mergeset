@@ -13,12 +13,7 @@ so a failed attempt at the whole set is cheap, and the whole pending set first
 (`batch_size=None`, no cap from the caller) is the better bet; split only where
 failing runs still cost about as much as passing ones.
 
-### Module Attributes
-
-| [`AUTO`](#mergeset.batching.AUTO)                 | `batch_size` value asking for the size to be derived from the failure rate.                                          |
-|-----------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
-| [`ONE_BY_ONE_RATE`](#mergeset.batching.ONE_BY_ONE_RATE)      | From this failure rate on, a batch of one is the cheapest (simulation of mergeset's own search, i2mint/mergeset#70). |
-| [`MIN_CHANGES_MEASURED`](#mergeset.batching.MIN_CHANGES_MEASURED) | a few rows give any rate at all, and a high one means the costliest batch size.                                      |
+The rule lives in `culpa.batching` and is re-exported here.
 
 ### Functions
 
@@ -26,23 +21,6 @@ failing runs still cost about as much as passing ones.
 |-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------|
 | [`check_batch_size`](#mergeset.batching.check_batch_size)(batch_size, \*[, failure_rate])   | Refuse a bad `batch_size` or `failure_rate` before anything runs. |
 | [`split_into_batches`](#mergeset.batching.split_into_batches)(groups, size, \*[, depends_on]) | Cut each group into batches of at most `size` changes.            |
-
-### mergeset.batching.AUTO *= 'auto'*
-
-`batch_size` value asking for the size to be derived from the failure rate.
-
-### mergeset.batching.MIN_CHANGES_MEASURED *= 20*
-
-a few
-rows give any rate at all, and a high one means the costliest batch size.
-
-* **Type:**
-  Changes the log must have searched before `'auto'` believes its rate
-
-### mergeset.batching.ONE_BY_ONE_RATE *= 0.3*
-
-From this failure rate on, a batch of one is the cheapest (simulation of
-mergeset’s own search, i2mint/mergeset#70).
 
 ### mergeset.batching.batch_size_for(failure_rate)
 

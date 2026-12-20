@@ -13,11 +13,12 @@ and diffable.
 
 ### Module Attributes
 
-| [`UNKNOWN_FINGERPRINT`](#mergeset.base.UNKNOWN_FINGERPRINT)   | that is what rows written before fingerprints existed read back as, and the migration switch (`trust_unpinned`) must not adopt today's rows from an unknown validator as if they were old rows from a known one (#32).   |
-|------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`NO_RESOLVER`](#mergeset.base.NO_RESOLVER)           | What a row records as its resolver when conflicts were left unresolved (i2mint/mergeset#34).                                                                                                                             |
-| [`MergeFn`](#mergeset.base.MergeFn)               | (changes to merge, in order) -> outcome + a tree to validate.                                                                                                                                                            |
-| [`ValidateFn`](#mergeset.base.ValidateFn)            | (path to a merged worktree) -> outcome.                                                                                                                                                                                  |
+| [`Verdict`](#mergeset.base.Verdict)(\*values)   | Outcome of evaluating a change set: `PASS`, `FAIL`, `ERROR` (the evaluation itself broke; carries no monotone information), `SKIPPED` (budget exhausted).                                                              |
+|----------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`UNKNOWN_FINGERPRINT`](#mergeset.base.UNKNOWN_FINGERPRINT) | that is what rows written before fingerprints existed read back as, and the migration switch (`trust_unpinned`) must not adopt today's rows from an unknown validator as if they were old rows from a known one (#32). |
+| [`NO_RESOLVER`](#mergeset.base.NO_RESOLVER)         | What a row records as its resolver when conflicts were left unresolved (i2mint/mergeset#34).                                                                                                                           |
+| [`MergeFn`](#mergeset.base.MergeFn)             | (changes to merge, in order) -> outcome + a tree to validate.                                                                                                                                                          |
+| [`ValidateFn`](#mergeset.base.ValidateFn)          | (path to a merged worktree) -> outcome.                                                                                                                                                                                |
 
 ### Functions
 
@@ -36,7 +37,6 @@ and diffable.
 | [`Stage`](#mergeset.base.Stage)(\*values)                                  | Where an evaluation ended.                                               |
 | [`StageRun`](#mergeset.base.StageRun)(name[, duration, returncode, ...])      | What one stage of a staged validation did, and what it cost.             |
 | [`ValidationOutcome`](#mergeset.base.ValidationOutcome)(ok[, failing_tests, ...])      | Result of validating a merged tree.                                      |
-| [`Verdict`](#mergeset.base.Verdict)(\*values)                                | Outcome of evaluating a change set.                                      |
 
 ### Exceptions
 
@@ -171,6 +171,14 @@ Fingerprint of how conflicts were resolved when the set was merged
 ([`NO_RESOLVER`](#mergeset.base.NO_RESOLVER), or [`mergeset.oracle.resolver_fingerprint_of()`](mergeset.oracle.html.md#mergeset.oracle.resolver_fingerprint_of)).
 `None` on rows written before i2mint/mergeset#34. It matters only on a
 row whose outcome the resolver decided: see [`merge_dependent`](#mergeset.base.Evaluation.merge_dependent).
+
+#### *property* suspects *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
+
+The changes a failed merge names, which the search shrinks within first.
+
+A textual merge failure stops at the change it choked on: `merge.order`
+holds the changes merged up to it. The generic search (`culpa`) reads this
+attribute from any outcome that has it.
 
 #### to_jdict()
 
@@ -405,7 +413,7 @@ still loads here instead of failing on its first new field.
 
 `{stage name: seconds}` for the stages that ran (skips excluded).
 
-The shape [`mergeset.cost.Seconds`](mergeset.cost.html.md#mergeset.cost.Seconds) accepts as a breakdown. Two
+The shape `mergeset.cost.Seconds` accepts as a breakdown. Two
 stages sharing a name are summed, never overwritten.
 
 ```pycon
@@ -430,7 +438,9 @@ JSON-able view.
 
 Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Enum`](https://docs.python.org/3/library/enum.html#enum.Enum)
 
-Outcome of evaluating a change set.
+Outcome of evaluating a change set: `PASS`, `FAIL`, `ERROR` (the evaluation
+itself broke; carries no monotone information), `SKIPPED` (budget exhausted).
+The same enum as `culpa.Verdict`, so the generic search compares by identity.
 
 ### mergeset.base.change_set(ids)
 

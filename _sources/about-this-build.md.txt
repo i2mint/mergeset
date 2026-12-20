@@ -5,7 +5,7 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-18 14:14 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/349acfc6a0cfc002efc49ec2ee255952668efa56"><code>349acfc</code></a> on branch <code>main</code>, for **mergeset 0.0.76** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-20 17:59 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/0b9a4458211166ac252c5042dddb445135ee5cba"><code>0b9a445</code></a> on branch <code>main</code>, for **mergeset 0.0.76** (from <code>pyproject.toml</code>).
 
 :::{note}
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -15,9 +15,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/i2mint/mergeset/commit/349acfc6a0cfc002efc49ec2ee255952668efa56"><code>349acfc6a0cfc002efc49ec2ee255952668efa56</code></a> |
+| Commit | <a href="https://github.com/i2mint/mergeset/commit/0b9a4458211166ac252c5042dddb445135ee5cba"><code>0b9a4458211166ac252c5042dddb445135ee5cba</code></a> |
 | Branch | <code>main</code> |
-| Tags at this commit | <code>0.0.76</code> |
+| Tags at this commit | none |
 | Working tree | clean |
 | Remote | <code>https://github.com/i2mint/mergeset</code> |
 
@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>i2mint/mergeset</code> |
-| Run | <a href="https://github.com/i2mint/mergeset/actions/runs/50312573856">50312573856</a> |
+| Run | <a href="https://github.com/i2mint/mergeset/actions/runs/50659814775">50659814775</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>a29dff37af4f5a71dbdb4180d016f8ac6d8d9b83</code> (in the history of the built commit) |
+| Event commit | <code>0b9a4458211166ac252c5042dddb445135ee5cba</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -59,7 +59,7 @@ Latest release: <a href="https://pypi.org/project/mergeset/0.0.76/">0.0.76</a>, 
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 349acfc6a0cfc002efc49ec2ee255952668efa56
+git checkout 0b9a4458211166ac252c5042dddb445135ee5cba
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

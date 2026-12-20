@@ -8,6 +8,7 @@ mergeset.base
 
    .. autosummary::
    
+      Verdict
       UNKNOWN_FINGERPRINT
       NO_RESOLVER
       MergeFn
@@ -32,7 +33,6 @@ mergeset.base
       Stage
       StageRun
       ValidationOutcome
-      Verdict
    
    .. rubric:: Exceptions
 
