@@ -26,6 +26,8 @@ from typing import (
     runtime_checkable,
 )
 
+from culpa.base import Verdict as _CulpaVerdict  # noqa: E402
+
 ChangeId = str
 ChangeSet = frozenset  # frozenset[ChangeId]; aliased for readability
 
@@ -102,13 +104,10 @@ class Change:
         )
 
 
-class Verdict(str, Enum):
-    """Outcome of evaluating a change set."""
-
-    PASS = "pass"
-    FAIL = "fail"
-    ERROR = "error"  # the evaluation itself broke; carries no monotone information
-    SKIPPED = "skipped"  # budget exhausted
+#: Outcome of evaluating a change set: ``PASS``, ``FAIL``, ``ERROR`` (the evaluation
+#: itself broke; carries no monotone information), ``SKIPPED`` (budget exhausted).
+#: The same enum as ``culpa.Verdict``, so the generic search compares by identity.
+Verdict = _CulpaVerdict
 
 
 class Stage(str, Enum):
@@ -424,6 +423,18 @@ class Evaluation:
     def ok(self) -> bool:
         """True iff the set evaluated as good."""
         return self.verdict is Verdict.PASS
+
+    @property
+    def suspects(self) -> Optional[ChangeSet]:
+        """The changes a failed merge names, which the search shrinks within first.
+
+        A textual merge failure stops at the change it choked on: ``merge.order``
+        holds the changes merged up to it. The generic search (``culpa``) reads this
+        attribute from any outcome that has it.
+        """
+        if self.merge is not None and not self.merge.ok and self.merge.order:
+            return frozenset(self.merge.order)
+        return None
 
     def to_jdict(self) -> dict:
         """JSON-able view; ``subset`` becomes a sorted list."""
