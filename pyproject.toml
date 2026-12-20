@@ -66,6 +66,8 @@ authors = [
     { name = "Thor Whalen" },
 ]
 dependencies = [
+    # The generic search (conflicts, hitting sets, splitting, cost model) lives there.
+    "culpa>=0.0.2",
     "cw",
     "dol",
 ]
