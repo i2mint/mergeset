@@ -86,6 +86,8 @@ from mergeset.probe import Probing
 from mergeset.solve import (
     SHRINKS,
     SearchState,
+    SplitFailures,
+    as_split,
     combine_components,
     find_maximal_good_sets,
     independent_components,
@@ -390,6 +392,7 @@ def analyze(
     base_failure: str = "raise",
     narrow_to_failing: bool = False,
     shrink: Union[str, Callable[..., ChangeSet]] = quickxplain,
+    split_failures: SplitFailures = True,
     risk: Union[None, str, Callable[[Change], float]] = None,
     risk_threshold: float = DFLT_RISK_THRESHOLD,
     fail_first: Union[None, bool, FailFirst] = None,
@@ -500,6 +503,15 @@ def analyze(
             both halves (i2mint/mergeset#74). With a ``risk``, any shrink splits
             the riskiest changes into the first half
             (:func:`~mergeset.solve.ordered`). With tiers, it is the screen's.
+        split_failures: Once one change was found failing on its own, look for the
+            others all at once, by group testing the next failing set
+            (:func:`~mergeset.solve.split_culprits`), instead of one conflict at a
+            time (i2mint/mergeset#127). About 30% fewer runs with 30 changes of which
+            a fifth are broken, and at most half a run more when nearly none are. A
+            failure whose output names suspects, or that ``narrow_to_failing`` can
+            narrow, is not split: following the clue is cheaper. ``False`` turns it
+            off; a callable replaces ``split_culprits``. With tiers, it is every
+            tier's.
         risk: ``change -> probability that it breaks the integration`` (not
             ``weight``, which is the cost of dropping it). Changes at or above
             ``risk_threshold`` are run alone before the search, riskiest first,
@@ -1049,6 +1061,7 @@ def analyze(
             narrow=narrow_failure,
             confirm=confirm,
             shrink=shrink,
+            split=as_split(split_failures),
             on_event=on_event,
         )
         analysis.searches.append(state)
@@ -1103,6 +1116,7 @@ def analyze(
                 narrow=narrow_failure,
                 confirm=confirm,
                 shrink=shrink,
+                split=as_split(split_failures),
                 on_event=on_event,
             )
             analysis.searches.append(global_state)

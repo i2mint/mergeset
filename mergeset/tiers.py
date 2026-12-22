@@ -102,6 +102,7 @@ from mergeset.oracle import git_oracle, resolver_fingerprint_of
 from mergeset.solve import (
     confirm_conflict,
     SearchState,
+    as_split,
     find_maximal_good_sets,
     minimal_hitting_sets,
     quickxplain,
@@ -1241,6 +1242,7 @@ def analyze_tiered(
                 ),
                 max_sets=confirm_max_sets,
                 confirm=confirm,
+                split=as_split(analyze_kwargs.get("split_failures", True)),
                 on_event=on_event,
             )
             analysis.searches.append(state)

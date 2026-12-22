@@ -13,6 +13,8 @@ hitting-set duality, the complement of a maximal good set is a minimal hitting
 set of the conflicts.
 """
 
+from typing import Callable, Optional, Union
+
 from culpa.search import (
     SHRINKS,
     Evaluate,
@@ -27,11 +29,29 @@ from culpa.search import (
     quickxplain,
     shrink_linear,
 )
+from culpa.split import Split, split_culprits
+
+#: How ``split_failures=`` names a strategy: on, off, or a function.
+SplitFailures = Union[bool, Callable[..., Split]]
+
+
+def as_split(split_failures: SplitFailures) -> Optional[Callable[..., Split]]:
+    """The strategy ``split_failures`` asks for, or ``None`` for no splitting.
+
+    >>> as_split(True) is split_culprits, as_split(False)
+    (True, None)
+    """
+    if split_failures is True:
+        return split_culprits
+    return split_failures or None
+
 
 __all__ = [
     "SHRINKS",
     "Evaluate",
     "SearchState",
+    "SplitFailures",
+    "as_split",
     "combine_components",
     "confirm_conflict",
     "find_maximal_good_sets",
@@ -41,4 +61,5 @@ __all__ = [
     "ordered",
     "quickxplain",
     "shrink_linear",
+    "split_culprits",
 ]
