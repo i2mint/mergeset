@@ -321,7 +321,9 @@ Screen with the cheap tier, confirm the frontier with the expensive ones.
   * **confirm_budget_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Wall-clock a deep tier may spend. Admission uses
     the model’s *pessimistic* estimate, because overrunning a budget is
     worse than deferring one evaluation.
-  * **confirm_max_runs** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Hard cap on evaluations per deep tier. Takes
+  * **confirm_max_runs** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Cap on evaluations per deep tier, narrowed ones
+    (`narrow_to_failing`) included. Checked between candidates, so
+    shrinking a failure can pass it by some runs. Takes
     precedence over the budget when both are given.
   * **confirm_max_sets** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Stop a deep tier after this many confirmed maximal
     sets. `1` is “just tell me the single best plan, cheaply”.

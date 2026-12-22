@@ -22,6 +22,8 @@ mergeset.analysis
       direct_conflicts
       green_ci_changes
       guard_unguarded
+      narrowing
+      note_narrowing
       note_oracle_rewrites
       unmatched_log_notes
    

@@ -292,7 +292,8 @@ old version gave; without it, only the command’s text counts. Files
 inside the repository need no flag: the commits pin them. Applies
 to every tier.</p></li>
 <li><p><strong>validate_narrow</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a></span>) – Repeatable. With –validate-stage, <code class="docutils literal notranslate"><span class="pre">'stage:template'</span></code>;
-with –validate-command, one template. The template reruns only
+with –validate-command, one template; for a <code class="docutils literal notranslate"><span class="pre">--tier</span>
+<span class="pre">'name:command'</span></code>, <code class="docutils literal notranslate"><span class="pre">'name:template'</span></code>. The template reruns only
 what failed, with <code class="docutils literal notranslate"><span class="pre">{tests}</span></code> and/or <code class="docutils literal notranslate"><span class="pre">{files}</span></code>, e.g.
 <code class="docutils literal notranslate"><span class="pre">'test:pnpm</span> <span class="pre">vitest</span> <span class="pre">run</span> <span class="pre">{files}'</span></code>. Used by –narrow-to-failing; the
 default pytest validator needs none.</p></li>
@@ -494,7 +495,8 @@ that file changed (a lockfile, typically).</p></li>
 validation runs; its contents join the fingerprint. See
 <code class="docutils literal notranslate"><span class="pre">mergeset</span> <span class="pre">branches</span> <span class="pre">--help</span></code>.</p></li>
 <li><p><strong>validate_narrow</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a></span>) – Repeatable. With –validate-stage, <code class="docutils literal notranslate"><span class="pre">'stage:template'</span></code>;
-with –validate-command, one template. The template reruns only
+with –validate-command, one template; for a <code class="docutils literal notranslate"><span class="pre">--tier</span>
+<span class="pre">'name:command'</span></code>, <code class="docutils literal notranslate"><span class="pre">'name:template'</span></code>. The template reruns only
 what failed, with <code class="docutils literal notranslate"><span class="pre">{tests}</span></code> and/or <code class="docutils literal notranslate"><span class="pre">{files}</span></code>, e.g.
 <code class="docutils literal notranslate"><span class="pre">'test:pnpm</span> <span class="pre">vitest</span> <span class="pre">run</span> <span class="pre">{files}'</span></code>. Used by –narrow-to-failing; the
 default pytest validator needs none.</p></li>

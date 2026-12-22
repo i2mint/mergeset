@@ -136,7 +136,7 @@ changes.
 | [`EvaluationAborted`](#mergeset.EvaluationAborted)(why[, conflicts, best_so_far]) | An evaluation could not be performed (`Verdict.ERROR`, ADR 0017).          |
 | [`CapabilityError`](#mergeset.CapabilityError)                                  | A required external capability is missing; the message says how to fix it. |
 
-### *class* mergeset.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, probing=None, probe_log=None, searches=list(), notes=list(), pre_existing=None)
+### *class* mergeset.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, uncounted_narrowed=0, probing=None, probe_log=None, searches=list(), notes=list(), pre_existing=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -244,6 +244,7 @@ Not part of [`evaluations`](#mergeset.Analysis.evaluations), which counts full v
 The narrowed checks’ own log, when the search narrowed failures to the
 failing tests (`analyze(narrow_to_failing=True)`, i2mint/mergeset#72).
 Kept apart from `log`: a narrowed PASS is no answer to the full check.
+With tiers, one log for all of them, each row pinned to its own check.
 
 #### oracle_deltas *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [OracleDelta](mergeset.oracle_delta.html.md#mergeset.oracle_delta.OracleDelta)]*
 
@@ -304,6 +305,10 @@ Each tier’s log, cheapest first, when validation was tiered
 ([`mergeset.analyze_tiered()`](#mergeset.analyze_tiered)); `log` is then the first of them.
 Empty otherwise. What reports read to show every tier’s work, not only
 the screen’s (i2mint/mergeset#29).
+
+#### uncounted_narrowed *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+Narrowed runs that a deeper tier’s search did not count against its budget.
 
 #### unverified_sets *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
 
@@ -1436,7 +1441,7 @@ A validator that runs the repository’s GitHub Actions locally with `act`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, shrink=<function quickxplain>, split_failures=None, risk=None, risk_threshold=0.3, fail_first=None, history=None, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, narrowed_log=None, shrink=<function quickxplain>, split_failures=None, risk=None, risk_threshold=0.3, fail_first=None, history=None, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -1515,6 +1520,8 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     ([`Analysis.narrowed_log`](#mergeset.Analysis.narrowed_log)). A narrowed run that fails with
     *other* tests is a failure, never a pass, and is noted
     (i2mint/mergeset#72).
+  * **narrowed_log** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`EvaluationLog`](mergeset.log.html.md#mergeset.log.EvaluationLog)]) – Where narrowed verdicts are kept. Default: beside the
+    evaluation log, or in memory when `log` is given.
   * **batch_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Search at most this many changes together, then validate
     the batches’ answers as a whole (i2mint/mergeset#73). `None`
     (default) does not split. `'auto'` takes about
@@ -1635,7 +1642,9 @@ Screen with the cheap tier, confirm the frontier with the expensive ones.
   * **confirm_budget_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Wall-clock a deep tier may spend. Admission uses
     the model’s *pessimistic* estimate, because overrunning a budget is
     worse than deferring one evaluation.
-  * **confirm_max_runs** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Hard cap on evaluations per deep tier. Takes
+  * **confirm_max_runs** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Cap on evaluations per deep tier, narrowed ones
+    (`narrow_to_failing`) included. Checked between candidates, so
+    shrinking a failure can pass it by some runs. Takes
     precedence over the budget when both are given.
   * **confirm_max_sets** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Stop a deep tier after this many confirmed maximal
     sets. `1` is “just tell me the single best plan, cheaply”.

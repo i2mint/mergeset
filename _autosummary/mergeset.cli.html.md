@@ -94,7 +94,8 @@ Find maximal mergeable sets among the given branches.
     inside the repository need no flag: the commits pin them. Applies
     to every tier.
   * **validate_narrow** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)) – Repeatable. With –validate-stage, `'stage:template'`;
-    with –validate-command, one template. The template reruns only
+    with –validate-command, one template; for a `--tier
+    'name:command'`, `'name:template'`. The template reruns only
     what failed, with `{tests}` and/or `{files}`, e.g.
     `'test:pnpm vitest run {files}'`. Used by –narrow-to-failing; the
     default pytest validator needs none.
@@ -271,7 +272,8 @@ Find maximal mergeable sets among a repository’s open pull requests.
     validation runs; its contents join the fingerprint. See
     `mergeset branches --help`.
   * **validate_narrow** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)) – Repeatable. With –validate-stage, `'stage:template'`;
-    with –validate-command, one template. The template reruns only
+    with –validate-command, one template; for a `--tier
+    'name:command'`, `'name:template'`. The template reruns only
     what failed, with `{tests}` and/or `{files}`, e.g.
     `'test:pnpm vitest run {files}'`. Used by –narrow-to-failing; the
     default pytest validator needs none.

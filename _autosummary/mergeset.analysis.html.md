@@ -24,21 +24,23 @@ The order of operations is the whole point, because it is the order of *cost*:
 
 ### Functions
 
-| [`analyze`](#mergeset.analysis.analyze)(repo, changes, \*[, base, validate, ...])   | Find the maximal sets of `changes` that merge and validate on `base`.       |
-|------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
-| [`base_failure_of`](#mergeset.analysis.base_failure_of)(evaluate)                           | Run `evaluate` on the base alone (the empty change set).                    |
-| [`direct_conflicts`](#mergeset.analysis.direct_conflicts)(analysis, log, validate, \*)       | Give each conflict found by `log`'s validator its direction (ADR 0046).     |
-| [`green_ci_changes`](#mergeset.analysis.green_ci_changes)(repo, changes, \*, base, ...)      | The changes whose green forge CI judged the tree this analysis would build. |
-| [`guard_unguarded`](#mergeset.analysis.guard_unguarded)(analysis, log, oracle)              | Run once more, guarded, each recommended set whose PASS carries no guard.   |
-| [`note_oracle_rewrites`](#mergeset.analysis.note_oracle_rewrites)(analysis, log)                 | Say where a recommended set passes only under tests its changes rewrote.    |
-| [`unmatched_log_notes`](#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.           |
+| [`analyze`](#mergeset.analysis.analyze)(repo, changes, \*[, base, validate, ...])   | Find the maximal sets of `changes` that merge and validate on `base`.                    |
+|------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| [`base_failure_of`](#mergeset.analysis.base_failure_of)(evaluate)                           | Run `evaluate` on the base alone (the empty change set).                                 |
+| [`direct_conflicts`](#mergeset.analysis.direct_conflicts)(analysis, log, validate, \*)       | Give each conflict found by `log`'s validator its direction (ADR 0046).                  |
+| [`green_ci_changes`](#mergeset.analysis.green_ci_changes)(repo, changes, \*, base, ...)      | The changes whose green forge CI judged the tree this analysis would build.              |
+| [`guard_unguarded`](#mergeset.analysis.guard_unguarded)(analysis, log, oracle)              | Run once more, guarded, each recommended set whose PASS carries no guard.                |
+| [`narrowing`](#mergeset.analysis.narrowing)(analysis, validate, \*, log, ...[, ...])  | `(failed evaluation, set) -> a cached oracle running only the failing check`, or `None`. |
+| [`note_narrowing`](#mergeset.analysis.note_narrowing)(analysis, \*narrowings)              | Say how many runs checked only the failing tests, replacing what was said before.        |
+| [`note_oracle_rewrites`](#mergeset.analysis.note_oracle_rewrites)(analysis, log)                 | Say where a recommended set passes only under tests its changes rewrote.                 |
+| [`unmatched_log_notes`](#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.                        |
 
 ### Classes
 
 | [`Analysis`](#mergeset.analysis.Analysis)(repo, base, base_sha, changes[, ...])   | Everything a run learned.   |
 |---------------------------------------------------------------------------------------------------|-----------------------------|
 
-### *class* mergeset.analysis.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, probing=None, probe_log=None, searches=list(), notes=list(), pre_existing=None)
+### *class* mergeset.analysis.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, uncounted_narrowed=0, probing=None, probe_log=None, searches=list(), notes=list(), pre_existing=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -146,6 +148,7 @@ Not part of [`evaluations`](#mergeset.analysis.Analysis.evaluations), which coun
 The narrowed checks’ own log, when the search narrowed failures to the
 failing tests (`analyze(narrow_to_failing=True)`, i2mint/mergeset#72).
 Kept apart from `log`: a narrowed PASS is no answer to the full check.
+With tiers, one log for all of them, each row pinned to its own check.
 
 #### oracle_deltas *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [OracleDelta](mergeset.oracle_delta.html.md#mergeset.oracle_delta.OracleDelta)]*
 
@@ -207,6 +210,10 @@ Each tier’s log, cheapest first, when validation was tiered
 Empty otherwise. What reports read to show every tier’s work, not only
 the screen’s (i2mint/mergeset#29).
 
+#### uncounted_narrowed *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+Narrowed runs that a deeper tier’s search did not count against its budget.
+
 #### unverified_sets *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
 
 Sets reported without ever having been evaluated as a whole. Empty is the
@@ -236,7 +243,7 @@ The artifact-store key of the narrowed checks’ log. Not a valid tier name
 
 The artifact-store key of the fail-first probes’ log (`analyze(fail_first=...)`).
 
-### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, shrink=<function quickxplain>, split_failures=None, risk=None, risk_threshold=0.3, fail_first=None, history=None, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, narrowed_log=None, shrink=<function quickxplain>, split_failures=None, risk=None, risk_threshold=0.3, fail_first=None, history=None, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -315,6 +322,8 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     ([`Analysis.narrowed_log`](#mergeset.analysis.Analysis.narrowed_log)). A narrowed run that fails with
     *other* tests is a failure, never a pass, and is noted
     (i2mint/mergeset#72).
+  * **narrowed_log** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`EvaluationLog`](mergeset.log.html.md#mergeset.log.EvaluationLog)]) – Where narrowed verdicts are kept. Default: beside the
+    evaluation log, or in memory when `log` is given.
   * **batch_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Search at most this many changes together, then validate
     the batches’ answers as a whole (i2mint/mergeset#73). `None`
     (default) does not split. `'auto'` takes about
@@ -470,6 +479,31 @@ One run per such plan, once. Returns the sets re-run.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+### mergeset.analysis.narrowing(analysis, validate, `*`, log, oracle, pins, checker='the validator')
+
+`(failed evaluation, set) -> a cached oracle running only the failing check`, or `None`.
+
+One cached oracle per distinct narrowed check, answered from its own
+pinned view of `log`; `checker` names the validator in notes. The search decides whether
+to use it (it must fail on the set and pass on the base, both counted
+against the budget) and confirms what it finds with the full check; see
+[`mergeset.solve.find_maximal_good_sets()`](mergeset.solve.html.md#mergeset.solve.find_maximal_good_sets).
+
+A narrowed check with no fingerprint is never used: its verdicts could not
+be told apart from another narrowed check’s in the log.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Evaluation`](mergeset.base.html.md#mergeset.base.Evaluation), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)]]
+
+### mergeset.analysis.note_narrowing(analysis, \*narrowings)
+
+Say how many runs checked only the failing tests, replacing what was said before.
+
+`narrowings`: what [`narrowing()`](#mergeset.analysis.narrowing) made, for the failures it left uncounted.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### mergeset.analysis.note_oracle_rewrites(analysis, log)
 
