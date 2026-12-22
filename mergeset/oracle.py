@@ -192,6 +192,7 @@ def git_oracle(
     # change id -> (guardable paths, skipped paths): judged once per change,
     # on the change's own code, and reused by every set that holds it.
     guardable: Dict[ChangeId, Tuple[Tuple[str, ...], Tuple[str, ...]]] = {}
+    unjudged: set = set()  # paths kept though their change does not pass alone
 
     reused = (
         os.path.abspath(os.path.expanduser(reuse_worktree)) if reuse_worktree else None
@@ -222,7 +223,18 @@ def git_oracle(
                     reuse_worktree=None if reused == holding else reuse_worktree,
                 )
 
-            guardable[cid] = guard_paths(run, delta.rewritten, delta.kinds)
+            fails_alone = []
+
+            def passes_alone() -> bool:
+                if not run(()).ok:
+                    fails_alone.append(cid)
+                return not fails_alone
+
+            guardable[cid] = guard_paths(
+                run, delta.rewritten, delta.kinds, passes_alone=passes_alone
+            )
+            if fails_alone:
+                unjudged.update(guardable[cid][0])
         return guardable[cid]
 
     def guard(worktree: str, rewriting) -> OracleGuard:
@@ -254,6 +266,7 @@ def git_oracle(
             failing_files=result.failing_files,
             detail="" if result.ok else (result.stdout_tail or "")[-1500:],
             shown=True,  # `focused` answers with nothing else
+            unjudged=[p for p in paths if p in unjudged],
         )
 
     def evaluate(subset: ChangeSet) -> Evaluation:

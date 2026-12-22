@@ -136,16 +136,19 @@ def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:
             guard = plan["oracle_guard"] or {}
             who = plan["oracle_weakened"]
             names = ", ".join(f"`{c}`" for c in who)
-            paths = ", ".join(
-                f"`{shown_name(p)}`"
-                for c in who
-                for p in guard.get("restored", {}).get(c, [])
+            restored = [p for c in who for p in guard.get("restored", {}).get(c, [])]
+            paths = ", ".join(f"`{shown_name(p)}`" for p in restored)
+            alone = (
+                "could not be judged on the rewriting change's own code (which fails "
+                "by itself)"
+                if set(restored) & set(guard.get("unjudged", ()))
+                else "passes on the rewriting change's own code"
             )
             yield (
                 f"> This set passes only under the tests {names} rewrote"
                 + (" (one of them)" if len(who) > 1 else "")
-                + f". The base's version of {paths} passes on the rewriting "
-                "change's own code and fails on this set. Decide whether the edit "
+                + f". The base's version of {paths} {alone} "
+                "and fails on this set. Decide whether the edit "
                 "is the intended contract, or weakens a test the other changes "
                 "need, before merging."
             )
@@ -153,7 +156,8 @@ def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:
         if plan.get("oracle_unguarded"):
             yield (
                 "> This set holds a change that edits or removes tests, and its "
-                "PASS comes from a row recorded without the oracle guard. Whether "
+                "PASS comes from a row recorded without the oracle guard, or with "
+                "one that did not show that it ran those tests. Whether "
                 "the base's version of those tests still passes was not checked."
             )
             yield ""

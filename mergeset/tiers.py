@@ -1463,7 +1463,7 @@ def analyze_tiered(
     analysis.notes[:] = [
         n
         for n in analysis.notes
-        if not n.startswith(("ORACLE WEAKENED", "ORACLE REWRITE"))
+        if not n.startswith(("ORACLE WEAKENED", "ORACLE REWRITE", "ORACLE NOT GUARDED"))
     ]
     note_oracle_rewrites(analysis, logs[names[-1]])
     if analysis.oracle_deltas and not analysis.aborted:

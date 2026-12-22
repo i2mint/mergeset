@@ -68,7 +68,7 @@ DEFAULT_PYTEST_ARGS = ("-x", "-q", "--tb=short", "-p", "no:cacheprovider")
 #: pytest's summary line. A test id (``path::name``) may hold spaces, in a parameter's
 #: name, and ends at the `` - `` before the message.
 _FAILED_LINE = re.compile(
-    r"^(?:FAILED|ERROR)\s+([^:\n]+::.+?(?= - |\s*$)|\S+)", re.MULTILINE
+    r"^(?:FAILED|ERROR)\s+((?:(?! - )[^:\n])+::.+?(?= - |\s*$)|\S+)", re.MULTILINE
 )
 
 #: A JavaScript test runner's failing-file line (vitest, jest): ``FAIL  path``.
@@ -87,6 +87,10 @@ NARROW_ATTR = "narrow"
 #: stage); ``stages`` names whole stages of a staged validator to run. The fail-first
 #: probe (``analyze(fail_first=True)``) is built with it.
 RERUN_ATTR = "rerun"
+
+#: Set on a check that fails when it cannot run a file it was given, so that its PASS
+#: needs no other sign that it ran them (:func:`mergeset.oracle_delta.focused`).
+RUNS_WHAT_IT_NAMES = "runs_what_it_names"
 
 
 #: Files that *identify* an ecosystem, in decreasing order of how much they
@@ -1030,6 +1034,8 @@ def pytest_validation(
         def validate_some(worktree: str) -> ValidationOutcome:
             return _run(["pytest", *args, *targets], worktree, timeout=timeout, env=env)
 
+        # pytest fails on a file it does not find, or finds no test in.
+        setattr(validate_some, RUNS_WHAT_IT_NAMES, True)
         return _fingerprinted(
             validate_some,
             kind,
@@ -1252,6 +1258,12 @@ def flake_tolerant(
 
         setattr(validate_with_retries, RERUN_ATTR, rerun_with_retries)
 
+    if hasattr(validate, RUNS_WHAT_IT_NAMES):
+        setattr(
+            validate_with_retries,
+            RUNS_WHAT_IT_NAMES,
+            getattr(validate, RUNS_WHAT_IT_NAMES),
+        )
     inner = fingerprint_of(validate)
     if inner is None:
         return validate_with_retries

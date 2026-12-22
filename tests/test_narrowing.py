@@ -20,7 +20,7 @@ from types import SimpleNamespace
 import pytest
 
 from mergeset import validation
-from mergeset.analysis import analyze
+from mergeset.analysis import analyze, note_narrowing
 from mergeset.base import (
     Evaluation,
     MergeOutcome,
@@ -336,30 +336,57 @@ def test_analyze_narrows_confirms_and_keeps_the_logs_apart(repo, tmp_path, monke
     assert any(n.startswith("Narrowing:") for n in analysis.notes)
 
 
+@pytest.mark.parametrize("world", ["plain", "namesake", "advisory", "tiers"])
 def test_a_failure_in_a_file_that_a_change_adds_is_not_narrowed(
-    repo, tmp_path, monkeypatch
+    repo, tmp_path, monkeypatch, world
 ):
-    """The base lacks the file: the narrowed check would fail there, and tell nothing."""
+    """The base lacks the file: the narrowed check would fail there, and tell nothing.
+
+    So it is when the base has a file of that name elsewhere, when an advisory stage
+    fails on a file of the base, and at a deeper tier.
+    """
     runs = tmp_path / "runs.txt"
     monkeypatch.setenv("NARROW_LOG", str(runs))
     check = py_command(tmp_path, "check", _CHECK.replace('"t.py::test_bd"', '"new-d.txt::t"'))
-    analysis = analyze(
-        repo,
-        list(branch_changes(repo, ["feat-a", "feat-b", "feat-d"], base="main")),
-        base="main",
-        validate=command_validation(check, narrow=check + " {tests}"),
-        log=EvaluationLog(MemoryLines()),
-        decompose=False,
-        narrow_to_failing=True,
-    )
+    validate = command_validation(check, narrow=check + " {tests}")
+    if world == "namesake":
+        (Path(repo) / "pkg").mkdir()
+        (Path(repo) / "pkg" / "new-d.txt").write_text("")
+        run(repo, "add", "-A")
+        run(repo, "commit", "-qm", "another file of that name")
+    if world == "advisory":
+        old = "import sys; print('FAILED f.txt::t - old'); sys.exit(1)"
+        validate = staged_validation(
+            [
+                ValidationStage("old", py_command(tmp_path, "old", old), required=False),
+                ValidationStage("test", check, narrow=check + " {tests}"),
+            ]
+        )
+    changes = list(branch_changes(repo, ["feat-a", "feat-b", "feat-d"], base="main"))
+    options = dict(base="main", decompose=False, narrow_to_failing=True)
+    if world == "tiers":
+        tiers = [Tier("unit", merge_only_validation()), Tier("deep", validate)]
+        store = artifact_mall(rootdir=str(tmp_path / "store"))
+        analysis = analyze_tiered(
+            repo, changes, tiers=tiers, artifacts=store, **options
+        ).analysis
+    else:
+        analysis = analyze(
+            repo,
+            changes,
+            validate=validate,
+            log=EvaluationLog(MemoryLines()),
+            **options,
+        )
     assert [set(c) for c in analysis.conflicts] == [{"feat-b", "feat-d"}]
     assert not runs.read_text().strip()
     assert any("Narrowing skipped" in n and "new-d.txt" in n for n in analysis.notes)
 
 
+@pytest.mark.parametrize("narrows", [True, False])
 @pytest.mark.parametrize("budget", [2, None])
 def test_a_conflict_the_full_check_never_saw_is_not_called_confirmed(
-    repo, tmp_path, budget
+    repo, tmp_path, budget, narrows
 ):
     """Probes find the conflict; with a budget of 2, the full check never runs on it."""
     (Path(repo) / "t.py").write_text("")
@@ -371,25 +398,75 @@ def test_a_conflict_the_full_check_never_saw_is_not_called_confirmed(
         validation=ValidationOutcome(False, failing_tests=["t.py::test_bd"]),
     )
     check = py_command(tmp_path, "check", _CHECK)
-    analysis = analyze(
-        repo,
-        list(branch_changes(repo, ["feat-a", "feat-b", "feat-d"], base="main")),
-        base="main",
-        validate=command_validation(check, narrow=check + " {tests}"),
-        log=EvaluationLog(MemoryLines()),
-        decompose=False,
-        narrow_to_failing=True,
-        fail_first=True,
-        history=FailureHistory.from_rows([before] * 3),
-        max_evaluations=budget,
-    )
+    log = str(tmp_path / "log.jsonl")
+    analysis = None
+    for _ in range(2):  # the second run answers from the first one's logs
+        analysis = analyze(
+            repo,
+            list(branch_changes(repo, ["feat-a", "feat-b", "feat-d"], base="main")),
+            base="main",
+            validate=command_validation(check, narrow=check + " {tests}"),
+            log_path=log,
+            decompose=False,
+            narrow_to_failing=narrows,
+            fail_first=True,
+            history=FailureHistory.from_rows([before] * 3),
+            max_evaluations=budget,
+            confirm_conflicts=budget is None,
+        )
     assert [set(c) for c in analysis.conflicts] == [{"feat-b", "feat-d"}]
     row = analysis.log.exact(frozenset({"feat-b", "feat-d"}))
     confirmed = row is not None and row.verdict is Verdict.FAIL
     assert confirmed is (budget is None)
-    assert any(n.startswith("NOT CONFIRMED") for n in analysis.notes) is not confirmed
+    said = [n for n in analysis.notes if n.startswith("NOT CONFIRMED")]
+    assert len(said) == (0 if confirmed else 1)
+    note_narrowing(analysis, logs=[analysis.log])  # a tiered run says it again
+    assert [n for n in analysis.notes if n.startswith("NOT CONFIRMED")] == said
     # Nothing else in the report says it was.
     assert confirmed or "every conflict" not in " ".join(analysis.notes)
+
+
+def test_a_file_a_change_adds_does_not_stop_a_stage_from_narrowing(repo, tmp_path):
+    """With no template, narrowing is stopping after the stage: the base passes that."""
+    fails = "import os, sys\nif os.path.exists('b.txt') and os.path.exists('d.txt'):\n"
+    fails += "    print('FAILED tests/test_new.py::t - x'); sys.exit(1)\n"
+    for name, also in [("new-b", "b.txt"), ("new-d", "d.txt")]:
+        run(repo, "checkout", "-q", "-b", name, "main")
+        (Path(repo) / also).write_text("1")
+        if name == "new-b":
+            (Path(repo) / "tests").mkdir(exist_ok=True)
+            (Path(repo) / "tests" / "test_new.py").write_text("")
+        run(repo, "add", "-A")
+        run(repo, "commit", "-qm", name)
+    run(repo, "checkout", "-q", "main")
+    analysis = analyze(
+        repo,
+        list(branch_changes(repo, ["feat-a", "new-b", "new-d"], base="main")),
+        base="main",
+        validate=staged_validation(
+            [
+                ValidationStage("test", py_command(tmp_path, "test", fails)),
+                ValidationStage("slow", py_command(tmp_path, "slow", "")),
+            ]
+        ),
+        log=EvaluationLog(MemoryLines()),
+        decompose=False,
+        narrow_to_failing=True,
+    )
+    assert [set(c) for c in analysis.conflicts] == [{"new-b", "new-d"}]
+    assert analysis.narrowed_evaluations > 0, analysis.notes
+
+
+@pytest.mark.parametrize(
+    "line, test_id",
+    [
+        ("FAILED t/my dir/test_a.py::t[a b] - assert 1", "t/my dir/test_a.py::t[a b]"),
+        ("ERROR t/test_a.py - lib::Error", "t/test_a.py"),
+        ("ERROR t/test_a.py - ImportError: no foo::bar", "t/test_a.py"),
+    ],
+)
+def test_the_message_is_no_part_of_the_failing_tests_name(line, test_id):
+    assert validation._failing_test_ids(line + "\n") == [test_id]
 
 
 def test_too_many_failing_tests_for_the_shell_is_no_narrowing_and_no_stop(
@@ -581,6 +658,8 @@ def test_the_deep_tier_narrows_its_own_failures(repo, tmp_path, monkeypatch):
     assert narrowed and set(narrowed) == {"t.py::test_bd"}
     notes = [n for n in result.analysis.notes if n.startswith("Narrowing:")]
     assert len(notes) == 1 and f"{len(narrowed)} runs" in notes[0]
+    # The deep tier's own full check confirmed it.
+    assert not any("NOT CONFIRMED" in n for n in result.analysis.notes)
     # Two logs: the tier's own holds nothing a narrowed check said.
     deep_log = result.logs["deep"]
     (deep_check,) = {r.validator for r in deep_log.rows}

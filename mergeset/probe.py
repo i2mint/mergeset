@@ -17,7 +17,7 @@ The probe only **steers the search**; it never decides a conflict:
   failure the base shares: all are inconclusive, and the full check answers.
 - Every conflict the search records is confirmed by a real run of the **full** check
   (``confirm_conflicts``), so a probe that fails a good set costs runs, never a wrong
-  plan. A PASS always comes from the full check.
+  plan. One the budget left no run for is named in a ``NOT CONFIRMED`` note. A PASS always comes from the full check.
 
 Only paths that exist on the base and that no change in the set deletes are probed (a
 probe of a deleted test fails for want of the file), and a test the base fails in a
