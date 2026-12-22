@@ -131,6 +131,7 @@
    oracle
    oracle_delta
    probe
+   releases
    report
    skills
    solve

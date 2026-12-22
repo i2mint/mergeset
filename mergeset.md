@@ -1,4 +1,4 @@
-> built 2026-12-22 08:41 UTC from b0edb3b (main) · mergeset 0.0.82. Details: build_info.json
+> built 2026-12-22 16:32 UTC from c4d6f17 (main) · mergeset 0.0.83. Details: build_info.json
 
 # index.html.md
 
@@ -91,7 +91,25 @@ order = landing_order(
 )  # each change after what it needs
 ```
 
-Each dependency is **ready**, **waiting** (open, or landed and not yet released: time fixes it), **blocked** (closed without landing: a person re-points or removes the line) or **unknown** (its state could not be read, never taken as ready). Where the state and the release come from are two keyword arguments: `state_of=` (default: `gh pr view`) and `released=` (default: `registry_release`: for a repository that publishes a Python package that PyPI knows and whose project links point back to it, the first release (no pre-releases, no yanked files) uploaded after the merge and, where the repository marks which commit made it (a tag named after the version, else its `Updated version to X` bump commit), containing it, so a release built before the merge but uploaded after it is skipped; where nothing marks it, the upload time decides. Any other repository, or one whose package stopped publishing long before the merge, falls back to `tag_release`: its newest tag, by commit date, contains the merge commit, and no tags means the repository makes no releases). Only the root package is asked, so a change to a subpackage or an npm component of the same repository reads as released with the root package: write `(landed)` or `(released)` there. Two cases a tag cannot tell, which `tag_release` says rather than guesses: a repository whose newest tag is much older than the merge makes the dependency unknown, and a repository of several packages tagged per package (`name@1.2.3`) reads any package’s later release as this one’s. An unreadable registry makes the dependency unknown, never ready. A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a `Depends-On` line that cannot be read is never taken as no line.
+Each dependency is **ready**, **waiting** (open, or landed and not yet released: time fixes it), **blocked** (closed without landing: a person re-points or removes the line) or **unknown** (its state could not be read, never taken as ready). A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a `Depends-On` line that cannot be read is never taken as no line.
+
+**Released** means that every package the change touched is out:
+
+| The change touched                                                        | Judged by                                                                                                                                                      |
+|---------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| an npm package that the repository publishes                              | npm: the first version since the merge that was built from a commit containing it (the commit npm recorded, else the version’s tag, else the publication time) |
+| the Python package at the root                                            | PyPI, the same way (a tag, else the `Updated version to X` commit, else the upload time)                                                                       |
+| an app that npm does not know, or a private package                       | the package that holds it. With `(released)` in the line, or a `publishConfig`, a package npm does not know waits for its first release                        |
+| a package in another language (`Cargo.toml`, `go.mod`…), or anything else | the repository’s newest tag; no tags means it makes no releases, and landing is enough                                                                         |
+
+A file outside any package (a lock file, a workflow) holds nothing back when the change also touched a package; with a package at the root there is no such file, since everything belongs to it. What this cannot tell, so check by hand and write `(landed)` after the reference once it is out:
+
+- a change to a Python subpackage reads as released with the root package;
+- a private npm package is not followed to the published one that bundles it;
+- an npm package whose record on npm names another repository (an old address of this one), or none and has no scope, is judged as the package that holds it; with a `publishConfig` it is **unknown** instead;
+- a repository whose newest tag is much older than the merge is **unknown**, and one that tags each package (`name@1.2.3`) reads any package’s later tag as this one’s.
+
+Two keyword arguments say where the answers come from: `state_of=` (default: GitHub, through `gh`) and `released=` (default: `mergeset.releases.package_release`, on top of `registry_release` for PyPI and `tag_release` for tags).
 
 Nothing here merges anything: a lander (a hook before a merge, a merge queue, a sweep of open changes) asks and refuses or waits. Validating the set together, each consumer installed against the others’ heads before any of them lands, is the next step ([crowsnest#314](https://github.com/thorwhalen/crowsnest/issues/314)).
 
@@ -418,7 +436,7 @@ changes.
 | [`claude_code_resolver`](_autosummary/mergeset.html.md#mergeset.claude_code_resolver)(\*[, timeout, command])        | Resolve conflicts with a Claude Code subagent, under a strict policy.                                                      |
 | [`find_maximal_good_sets`](_autosummary/mergeset.html.md#mergeset.find_maximal_good_sets)(changes, evaluate, \*)       | Enumerate maximal good subsets of `changes`, cheapest-dropped first.                                                       |
 | [`quickxplain`](_autosummary/mergeset.html.md#mergeset.quickxplain)(evaluate, candidates, \*[, ...])        | Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.                                                 |
-| [`minimal_hitting_sets`](_autosummary/mergeset.html.md#mergeset.minimal_hitting_sets)(conflicts, \*[, weight, ...])  | Yield minimal hitting sets of `conflicts`, cheapest total weight first.                                                    |
+| [`minimal_hitting_sets`](_autosummary/mergeset.html.md#mergeset.minimal_hitting_sets)(conflicts, \*[, weight, ...])  | Yield each minimal hitting set of `conflicts`, cheapest total weight first.                                                |
 | [`independent_components`](_autosummary/mergeset.html.md#mergeset.independent_components)(changes, files_of)           | Split changes into groups that cannot possibly interact via files.                                                         |
 | [`combine_components`](_autosummary/mergeset.html.md#mergeset.combine_components)(per_component)                   | Cartesian-combine per-component maximal sets into global ones.                                                             |
 | [`textual_conflict`](_autosummary/mergeset.html.md#mergeset.textual_conflict)(repo, base, head_a, head_b)        | Conflicting files if merging both heads onto `base` clashes textually.                                                     |
@@ -2568,7 +2586,7 @@ The canonical use is a lockfile: install dependencies again only when
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
+### mergeset.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
 
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
@@ -2584,11 +2602,17 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     drops everything stacked on it. See `culpa.prereq`.
   * **weight** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `id -> cost of dropping it`. Higher means “keep me”.
   * **max_evaluations** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets. Whichever trips first
-    stops the search; partial results are always returned.
+    stops the search; partial results are always returned. Seconds are also
+    looked at while choosing the next set to run, never during a run.
   * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets. Whichever trips first
-    stops the search; partial results are always returned.
+    stops the search; partial results are always returned. Seconds are also
+    looked at while choosing the next set to run, never during a run.
   * **max_sets** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets. Whichever trips first
-    stops the search; partial results are always returned.
+    stops the search; partial results are always returned. Seconds are also
+    looked at while choosing the next set to run, never during a run.
+  * **max_checks** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Work the whole search may spend on comparing ways to resolve the
+    conflicts, to try the cheapest first (`culpa.hitting`); past it, a cheap
+    one is tried and `cheapest_proven` is `False`. `None`: no limit.
   * **shrink** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – Conflict-minimization strategy ([`quickxplain()`](_autosummary/mergeset.html.md#mergeset.quickxplain) by default).
   * **suspects** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`Outcome`, [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]) – `(failed evaluation, the set) -> the changes it implicates`.
     Lets the search shrink within the implicated changes instead of
@@ -2625,7 +2649,8 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     `on_event` by name, and returns a `culpa.split.Split`. The first failure after
     `split_after` changes were found failing on their own is split, once, and
     what is left is searched as usual. A failure that `suspects` or `narrow`
-    has a clue for is not: following the clue is cheaper. `None` (default): one
+    has a clue for is not: following the clue is cheaper (unless a narrowed
+    check could not be run). `None` (default): one
     conflict at a time.
   * **split_after** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many changes the search must have found failing on their own
     before it splits (default 1, so one broken change costs what it did).
@@ -2939,22 +2964,29 @@ to the suspects instead of halving blindly.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`MergeOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.MergeOutcome)]]
 
-### mergeset.minimal_hitting_sets(conflicts, `*`, weight=None, limit=None)
+### mergeset.minimal_hitting_sets(conflicts, `*`, weight=None, limit=None, max_checks=None)
 
-Yield minimal hitting sets of `conflicts`, cheapest total weight first.
+Yield each minimal hitting set of `conflicts`, cheapest total weight first.
 
 A hitting set touches every conflict; its complement is therefore a set with
 no known conflict inside it. Enumerating hitting sets cheapest-first means
 the solver proposes dropping the *least valuable* changes first.
+
+* **Parameters:**
+  * **conflicts** ([`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – The sets to hit.
+  * **weight** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> cost of having it in the hitting set`, 0 or more (default 1).
+  * **limit** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Stop after this many.
+  * **max_checks** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Work allowed before the order is given up. `None` (default) never gives it up, however long it takes: the
+    first answer is the cheapest. With a limit, use `HittingSets`, which
+    says whether the order still holds.
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
 ```pycon
 >>> hs = minimal_hitting_sets([frozenset({'a', 'b'}), frozenset({'b', 'c'})])
 >>> [sorted(h) for h in itertools.islice(hs, 3)]
 [['b'], ['a', 'c']]
 ```
-
-* **Return type:**
-  [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
 ### mergeset.narrowed_validation(validate, outcome)
 
@@ -3266,6 +3298,7 @@ Merging these brings the rest along for free.
 | [`oracle`](_autosummary/mergeset.oracle.html.md#module-mergeset.oracle)             | The oracle: turn a change set into a verdict by merging, then validating.                                     |
 | [`oracle_delta`](_autosummary/mergeset.oracle_delta.html.md#module-mergeset.oracle_delta) | The oracle is part of each change: the tests a change adds, edits or removes.                                 |
 | [`probe`](_autosummary/mergeset.probe.html.md#module-mergeset.probe)               | The fail-first probe: run the checks likeliest to fail before a set's full validation.                        |
+| [`releases`](_autosummary/mergeset.releases.html.md#module-mergeset.releases)         | Whether a merged change is released, judged by the packages it touched.                                       |
 | [`report`](_autosummary/mergeset.report.html.md#module-mergeset.report)             | Rendering an [`Analysis`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis) for humans. |
 | [`skills`](_autosummary/mergeset.skills.html.md#module-mergeset.skills)             | The agent skill that ships inside the package, and how to install it.                                         |
 | [`solve`](_autosummary/mergeset.solve.html.md#module-mergeset.solve)               | The search: from expensive yes/no evaluations to maximal good sets.                                           |
@@ -4508,8 +4541,8 @@ The rule lives in `culpa.batching` and is re-exported here.
 The batch size for a failure rate; `None` means do not split.
 
 ```pycon
->>> [batch_size_for(p) for p in (0, 0.01, 0.1, 0.2, 0.3, 0.9)]
-[None, 10, 3, 2, 1, 1]
+>>> [batch_size_for(p) for p in (0, 0.01, 0.05, 0.1, 0.2, 0.3, 0.9)]
+[None, None, 4, 3, 2, 1, 1]
 ```
 
 * **Return type:**
@@ -5556,30 +5589,35 @@ that *explains* `Depends-On` does not depend on its example.
 
 ### Functions
 
-| [`check`](_autosummary/mergeset.depends.html.md#mergeset.depends.check)(refs, \*[, change, state_of, released, ...])   | Whether a change that declares `refs` may land now.                                                                                                                             |
-|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`check_change`](_autosummary/mergeset.depends.html.md#mergeset.depends.check_change)(ref, \*[, body, state_of, released])    | Read change `ref`'s description (or take `body`) and check what it declares: the one entry point a lander asks.                                                                 |
-| [`declared`](_autosummary/mergeset.depends.html.md#mergeset.depends.declared)(text, \*[, repo])                           | The changes a description declares it depends on, in order, without repeats.                                                                                                    |
-| [`dependency_state`](_autosummary/mergeset.depends.html.md#mergeset.depends.dependency_state)(ref, \*[, state_of, released])      | Where one dependency stands.                                                                                                                                                    |
-| [`describe`](_autosummary/mergeset.depends.html.md#mergeset.depends.describe)(report)                                     | The report in a few lines, for a person or a model.                                                                                                                             |
-| [`gh_commit_time`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_commit_time)(repo, sha)                            | When the commit was committed, from the GitHub API.                                                                                                                             |
-| [`gh_read_file`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_read_file)(repo, path)                             | `path` at the default branch of `repo`, or `None` when there is none.                                                                                                           |
-| [`gh_release_contains`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_release_contains)(ref, merge_commit, version)      | Whether release `version` contains the merge, from the repository's own marks of that release, strongest first.                                                                 |
-| [`gh_state`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_state)(ref)                                        | The default `state_of`: the pull request and its repository's default branch, in one GraphQL call.                                                                              |
-| [`landing_order`](_autosummary/mergeset.depends.html.md#mergeset.depends.landing_order)(needs)                                 | Every change in `needs` (and every change they need), each after what it needs.                                                                                                 |
-| [`parse_ref`](_autosummary/mergeset.depends.html.md#mergeset.depends.parse_ref)(text, \*[, repo])                          | One reference: a PR url, `owner/name#N`, or `#N` in `repo`.                                                                                                                     |
-| [`pypi_registry`](_autosummary/mergeset.depends.html.md#mergeset.depends.pypi_registry)(name, \*[, timeout])                   | PyPI's record of `name`: released versions with upload times (yanked files and pre-releases left out, which a plain `pip install` would not take) and the project's home links. |
-| [`registry_release`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_release)(ref, merge_commit, \*[, ...])       | The default `released`: the registry's first release that holds the merge.                                                                                                      |
-| [`tag_release`](_autosummary/mergeset.depends.html.md#mergeset.depends.tag_release)(ref, merge_commit)                       | The newest tag (by commit date) contains the merge: the fallback of [`registry_release()`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_release).                                        |
-| [`wait_until_ready`](_autosummary/mergeset.depends.html.md#mergeset.depends.wait_until_ready)(ask, \*, timeout[, ...])            | Ask again every `interval` seconds until ready, blocked, or `timeout`.                                                                                                          |
+| [`check`](_autosummary/mergeset.depends.html.md#mergeset.depends.check)(refs, \*[, change, state_of, released, ...])   | Whether a change that declares `refs` may land now.                                                                                                                                                                                             |
+|-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`check_change`](_autosummary/mergeset.depends.html.md#mergeset.depends.check_change)(ref, \*[, body, state_of, released])    | Read change `ref`'s description (or take `body`) and check what it declares: the one entry point a lander asks.                                                                                                                                 |
+| [`declared`](_autosummary/mergeset.depends.html.md#mergeset.depends.declared)(text, \*[, repo])                           | The changes a description declares it depends on, in order, without repeats.                                                                                                                                                                    |
+| [`default_released`](_autosummary/mergeset.depends.html.md#mergeset.depends.default_released)(ref, merge_commit)                  | The default `released`: [`mergeset.releases.package_release()`](_autosummary/mergeset.releases.html.md#mergeset.releases.package_release), which judges each package the change touched (imported when asked: it is built on this module). |
+| [`dependency_state`](_autosummary/mergeset.depends.html.md#mergeset.depends.dependency_state)(ref, \*[, state_of, released])      | Where one dependency stands.                                                                                                                                                                                                                    |
+| [`describe`](_autosummary/mergeset.depends.html.md#mergeset.depends.describe)(report)                                     | The report in a few lines, for a person or a model.                                                                                                                                                                                             |
+| [`first_release_since`](_autosummary/mergeset.depends.html.md#mergeset.depends.first_release_since)(merged_at, uploads, contains)    | The first version uploaded at or after `merged_at` that `contains` does not deny; `False` when there is none.                                                                                                                                   |
+| [`gh_commit_time`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_commit_time)(repo, sha)                            | When the commit was committed, from the GitHub API.                                                                                                                                                                                             |
+| [`gh_read_file`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_read_file)(repo, path, \*[, at])                   | `path` of `repo` at a commit or tag (default: its default branch), or `None` when there is none.                                                                                                                                                |
+| [`gh_release_contains`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_release_contains)(ref, merge_commit, version)      | Whether release `version` contains the merge, from the repository's own marks of that release, strongest first.                                                                                                                                 |
+| [`gh_state`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_state)(ref)                                        | The default `state_of`: the pull request and its repository's default branch, in one GraphQL call.                                                                                                                                              |
+| [`is_home_of`](_autosummary/mergeset.depends.html.md#mergeset.depends.is_home_of)(registry, repo)                           | Whether the package's own links point at `repo` (a name PyPI gives to a stranger is not this repository's release).                                                                                                                             |
+| [`landing_order`](_autosummary/mergeset.depends.html.md#mergeset.depends.landing_order)(needs)                                 | Every change in `needs` (and every change they need), each after what it needs.                                                                                                                                                                 |
+| [`parse_ref`](_autosummary/mergeset.depends.html.md#mergeset.depends.parse_ref)(text, \*[, repo])                          | One reference: a PR url, `owner/name#N`, or `#N` in `repo`.                                                                                                                                                                                     |
+| [`pypi_registry`](_autosummary/mergeset.depends.html.md#mergeset.depends.pypi_registry)(name, \*[, timeout])                   | PyPI's record of `name`: released versions with upload times (yanked files and pre-releases left out, which a plain `pip install` would not take) and the project's home links.                                                                 |
+| [`registry_json`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_json)(registry, url, \*[, timeout])          | The JSON object a package registry serves at `url`, `None` for a 404.                                                                                                                                                                           |
+| [`registry_release`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_release)(ref, merge_commit, \*[, ...])       | The registry's first release of the root Python package that holds the merge.                                                                                                                                                                   |
+| [`tag_release`](_autosummary/mergeset.depends.html.md#mergeset.depends.tag_release)(ref, merge_commit)                       | The newest tag (by commit date) contains the merge: the fallback of [`registry_release()`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_release).                                                                                                        |
+| [`wait_until_ready`](_autosummary/mergeset.depends.html.md#mergeset.depends.wait_until_ready)(ask, \*, timeout[, ...])            | Ask again every `interval` seconds until ready, blocked, or `timeout`.                                                                                                                                                                          |
 
 ### Classes
 
-| [`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef)(repo, number[, needs])              | A change in a repository on the forge, as a dependency names it.           |
-|------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
-| [`DependencyState`](_autosummary/mergeset.depends.html.md#mergeset.depends.DependencyState)(ref, status, reason[, ...])   | One declared dependency, and whether the change that declares it may land. |
-| [`DependsReport`](_autosummary/mergeset.depends.html.md#mergeset.depends.DependsReport)(change[, dependencies, errors]) | Every declared dependency of one change, and whether it may land now.      |
-| [`Registry`](_autosummary/mergeset.depends.html.md#mergeset.depends.Registry)([uploads, homes])                    | What a package index says of one package.                                  |
+| [`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef)(repo, number[, needs])              | A change in a repository on the forge, as a dependency names it.                |
+|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| [`DependencyState`](_autosummary/mergeset.depends.html.md#mergeset.depends.DependencyState)(ref, status, reason[, ...])   | One declared dependency, and whether the change that declares it may land.      |
+| [`DependsReport`](_autosummary/mergeset.depends.html.md#mergeset.depends.DependsReport)(change[, dependencies, errors]) | Every declared dependency of one change, and whether it may land now.           |
+| [`Registry`](_autosummary/mergeset.depends.html.md#mergeset.depends.Registry)([uploads, homes])                    | What a package index says of one package.                                       |
+| [`Unreleased`](_autosummary/mergeset.depends.html.md#mergeset.depends.Unreleased)(what)                              | Falsy: landed, and `what` (the packages, for a person) is not yet in a release. |
 
 ### mergeset.depends.CALL_TIMEOUT *= 30.0*
 
@@ -5691,14 +5729,16 @@ alias of `Callable`[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#st
 ### mergeset.depends.Released
 
 `(ref, merge_commit) -> str | bool | None`.
-A release name (a tag or a version) or `True`: released. `False` or `''`: the repository
+A release name (a tag, a version, `name@version`, or several joined by commas) or
+`True`: released. `False` or `''`: the repository
 makes releases and none contains it yet. `None`: the repository makes no
-releases, so landing is all a consumer can wait for.
+releases, so landing is all a consumer can wait for. An [`Unreleased`](_autosummary/mergeset.depends.html.md#mergeset.depends.Unreleased) is a
+`False` that says what is still to be released.
 
 * **Type:**
   Whether a landed change is released
 
-alias of `Callable`[[[`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+alias of `Callable`[[[`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`None`](https://docs.python.org/3/builtins/constants.html#None) | [`Unreleased`](_autosummary/mergeset.depends.html.md#mergeset.depends.Unreleased)]
 
 ### mergeset.depends.STALE_TAG_DAYS *= 30*
 
@@ -5727,7 +5767,18 @@ alias of `Callable`[[[`ChangeRef`](_autosummary/mergeset.depends.html.md#mergese
 
 The trailer a description declares a dependency with (Zuul’s word).
 
-### mergeset.depends.check(refs, \*, change='', state_of=<function gh_state>, released=<function registry_release>, workers=8)
+### *class* mergeset.depends.Unreleased(what)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Falsy: landed, and `what` (the packages, for a person) is not yet in a release.
+
+```pycon
+>>> bool(Unreleased('lib-js'))
+False
+```
+
+### mergeset.depends.check(refs, \*, change='', state_of=<function gh_state>, released=<function default_released>, workers=8)
 
 Whether a change that declares `refs` may land now. The dependencies are read
 in parallel (`workers` at a time), and reported in the order given.
@@ -5744,7 +5795,7 @@ in parallel (`workers` at a time), and reported in the order given.
 * **Return type:**
   [`DependsReport`](_autosummary/mergeset.depends.html.md#mergeset.depends.DependsReport)
 
-### mergeset.depends.check_change(ref, \*, body=None, state_of=<function gh_state>, released=<function registry_release>)
+### mergeset.depends.check_change(ref, \*, body=None, state_of=<function gh_state>, released=<function default_released>)
 
 Read change `ref`’s description (or take `body`) and check what it declares:
 the one entry point a lander asks.
@@ -5800,7 +5851,15 @@ ValueError: cannot read '(follows a/b#0)' in a Depends-On line: write a pull req
 * **Return type:**
   [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### mergeset.depends.dependency_state(ref, \*, state_of=<function gh_state>, released=<function registry_release>)
+### mergeset.depends.default_released(ref, merge_commit)
+
+The default `released`: [`mergeset.releases.package_release()`](_autosummary/mergeset.releases.html.md#mergeset.releases.package_release), which judges
+each package the change touched (imported when asked: it is built on this module).
+
+* **Return type:**
+  [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`None`](https://docs.python.org/3/builtins/constants.html#None), [`Unreleased`](_autosummary/mergeset.depends.html.md#mergeset.depends.Unreleased)]
+
+### mergeset.depends.dependency_state(ref, \*, state_of=<function gh_state>, released=<function default_released>)
 
 Where one dependency stands. Never raises for a dependency it cannot read:
 that is `UNKNOWN`, which is not ready.
@@ -5830,6 +5889,19 @@ me/app#5 declares no dependency (no Depends-On line): nothing to wait for.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### mergeset.depends.first_release_since(merged_at, uploads, contains)
+
+The first version uploaded at or after `merged_at` that `contains` does not
+deny; `False` when there is none.
+
+```pycon
+>>> first_release_since(3, [('1.2', 5), ('1.1', 4), ('1.0', 1)], {'1.1': False}.get)
+'1.2'
+```
+
+* **Return type:**
+  [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
+
 ### mergeset.depends.gh_commit_time(repo, sha)
 
 When the commit was committed, from the GitHub API.
@@ -5837,9 +5909,10 @@ When the commit was committed, from the GitHub API.
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
 
-### mergeset.depends.gh_read_file(repo, path)
+### mergeset.depends.gh_read_file(repo, path, `*`, at=None)
 
-`path` at the default branch of `repo`, or `None` when there is none.
+`path` of `repo` at a commit or tag (default: its default branch), or `None`
+when there is none.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
@@ -5867,6 +5940,14 @@ in one GraphQL call.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### mergeset.depends.is_home_of(registry, repo)
+
+Whether the package’s own links point at `repo` (a name PyPI gives to a stranger
+is not this repository’s release). A package that names no home at all is taken.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### mergeset.depends.landing_order(needs)
 
@@ -5916,9 +5997,17 @@ cannot be read or answers in a shape this does not know.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Registry`](_autosummary/mergeset.depends.html.md#mergeset.depends.Registry)]
 
-### mergeset.depends.registry_release(ref, merge_commit, \*, read_file=<function gh_read_file>, commit_time=<function gh_commit_time>, registry_of=<function pypi_registry>, contains=<function gh_release_contains>, fallback=None)
+### mergeset.depends.registry_json(registry, url, `*`, timeout=30.0)
 
-The default `released`: the registry’s first release that holds the merge.
+The JSON object a package registry serves at `url`, `None` for a 404.
+`CapabilityError`, naming `registry`, when it cannot be read.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### mergeset.depends.registry_release(ref, merge_commit, \*, read_file=<function gh_read_file>, commit_time=<functools._lru_cache_wrapper object>, registry_of=<function pypi_registry>, contains=<function gh_release_contains>, fallback=None)
+
+The registry’s first release of the root Python package that holds the merge.
 
 For a repository that publishes a Python package (a `[project].name` in its default
 branch’s `pyproject.toml`, that PyPI knows and whose project links point back to the
@@ -5937,8 +6026,9 @@ more than [`STALE_TAG_DAYS`](_autosummary/mergeset.depends.html.md#mergeset.depe
 A registry that cannot be read raises `CapabilityError` (the dependency is then
 unknown, never ready).
 
-Only the root package is asked: a change to a subpackage or an npm component of the same
-repository is not told apart; write `(landed)` or `(released)` where that matters.
+Only the root package is asked: [`mergeset.releases.package_release()`](_autosummary/mergeset.releases.html.md#mergeset.releases.package_release) is built on
+this one and tells a change to an npm package of the same repository apart. A Python
+subpackage is not told apart; write `(landed)` or `(released)` where that matters.
 
 * **Return type:**
   [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`None`](https://docs.python.org/3/builtins/constants.html#None)]
@@ -7574,6 +7664,230 @@ the base failed them in a probe.
   Tests and files set aside
 
 
+# _autosummary/mergeset.releases.html.md
+
+# mergeset.releases
+
+Whether a merged change is released, judged by the packages it touched.
+
+A repository can publish more than one package: a Python one at its root and an npm one
+in a folder, or several npm packages. [`mergeset.depends.registry_release()`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_release) asks about
+the Python package at the root only, so a change to the npm side read as released with the
+next Python release. [`package_release()`](_autosummary/mergeset.releases.html.md#mergeset.releases.package_release), the default `released=` of
+[`mergeset.depends`](_autosummary/mergeset.depends.html.md#module-mergeset.depends), starts from the files the change touched instead:
+
+1. each file belongs to the nearest folder above it that holds a *published* npm package
+   (its `package.json` names a package npm knows and that points back to this
+   repository; or it waits for its first release, which a `publishConfig` or a line that
+   asks for a release, `(released)`, says) or a Python one; a package that is neither
+   (an app npm does not know, a crate) is passed over when a published npm package holds
+   it, and else judged as in 3;
+2. an npm package is judged by npm: the first version, published since the merge, that was
+   built from a commit containing it. The commit is what the provenance attestation and
+   `gitHead` name, else the version’s tag; when none can be read, the publication time
+   decides;
+3. everything else is judged as before, by `elsewhere` (`registry_release()`).
+
+The change is released when every package it touched is. Files outside any package (a
+workspace’s lock file, its workflows) hold nothing back when the change touched a package;
+a package is known by its manifest (`MANIFESTS`).
+
+Not told apart yet: a Python subpackage, a private npm package that a published one
+bundles, and an npm package without a `publishConfig` whose record on npm names another
+repository (an old address of this one), or none and has no scope. Those are judged as the
+package that holds them.
+
+Every source is a keyword argument with a default that reads GitHub or npm, so the rules
+are tested without either. What is read at a merged commit never changes and is remembered
+for the life of the process: a wait that asks every few seconds reads it once.
+
+### Module Attributes
+
+| [`OTHER_MANIFESTS`](_autosummary/mergeset.releases.html.md#mergeset.releases.OTHER_MANIFESTS)   | their repository's tags judge them.                                                                            |
+|--------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
+| [`MAX_LISTED_FILES`](_autosummary/mergeset.releases.html.md#mergeset.releases.MAX_LISTED_FILES)  | GitHub lists no more files of one pull request than this.                                                      |
+| [`FilesOf`](_autosummary/mergeset.releases.html.md#mergeset.releases.FilesOf)           | `ref -> paths`, or `None` when there are too many to list (the change then counts as touching every package).  |
+| [`ManifestsOf`](_autosummary/mergeset.releases.html.md#mergeset.releases.ManifestsOf)       | `(repo, commit, files) -> paths`.                                                                              |
+| [`ReadFileAt`](_autosummary/mergeset.releases.html.md#mergeset.releases.ReadFileAt)        | `(repo, path, at)`.                                                                                            |
+| [`NpmContains`](_autosummary/mergeset.releases.html.md#mergeset.releases.NpmContains)       | `(ref, merge_commit, package, version) -> True | False | None`; `None` when nothing says which commit made it. |
+
+### Functions
+
+| [`gh_files`](_autosummary/mergeset.releases.html.md#mergeset.releases.gh_files)(ref)                                    | The files of a merged pull request, a renamed one under both its names; `None` when GitHub does not list them all.                 |
+|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| [`gh_manifests`](_autosummary/mergeset.releases.html.md#mergeset.releases.gh_manifests)(repo, commit[, files])              | The `MANIFESTS` of `repo` at `commit`.                                                                                             |
+| [`gh_npm_contains`](_autosummary/mergeset.releases.html.md#mergeset.releases.gh_npm_contains)(ref, merge_commit, package, ...) | Whether `version` of `package` was built from a commit that contains the merge.                                                    |
+| [`gh_read_file_at`](_autosummary/mergeset.releases.html.md#mergeset.releases.gh_read_file_at)(repo, path, at)                  | `path` of `repo` at the commit or tag `at`; `None` when it has none.                                                               |
+| [`npm_built_from`](_autosummary/mergeset.releases.html.md#mergeset.releases.npm_built_from)(name, version)                    | The commits npm says `version` was built from: the provenance attestation's, and `gitHead` (what the publisher's checkout was on). |
+| [`npm_name`](_autosummary/mergeset.releases.html.md#mergeset.releases.npm_name)(package_json)                           | The name a `package.json` publishes under; `None` when it is private, has no name, or cannot be read.                              |
+| [`npm_registry`](_autosummary/mergeset.releases.html.md#mergeset.releases.npm_registry)(name)                               | npm's record of `name`: its versions with their publication times, and the repository it names.                                    |
+| [`package_release`](_autosummary/mergeset.releases.html.md#mergeset.releases.package_release)(ref, merge_commit, \*[, ...])    | The release of every package the change touched (see the module's docstring).                                                      |
+
+### Classes
+
+| [`NpmPackage`](_autosummary/mergeset.releases.html.md#mergeset.releases.NpmPackage)(name, folder, registry)   | An npm package of a repository: its name, its folder ('' at the root), and what npm says of it.   |
+|---------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
+
+### mergeset.releases.FilesOf
+
+`ref -> paths`, or `None` when
+there are too many to list (the change then counts as touching every package).
+
+* **Type:**
+  The files a merged change touched, new and old names
+
+alias of `Callable`[[[`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef)], [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### mergeset.releases.MAX_LISTED_FILES *= 3000*
+
+GitHub lists no more files of one pull request than this.
+
+### mergeset.releases.ManifestsOf
+
+`(repo, commit, files) -> paths`. Only
+those in the folders above `files` are needed; all of them when `files` is `None`.
+
+* **Type:**
+  The paths of the `MANIFESTS` at a commit
+
+alias of `Callable`[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)], [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### mergeset.releases.NpmContains
+
+`(ref, merge_commit, package,
+version) -> True | False | None`; `None` when nothing says which commit made it.
+
+* **Type:**
+  Whether a version of an npm package contains the merge
+
+alias of `Callable`[[[`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`NpmPackage`](_autosummary/mergeset.releases.html.md#mergeset.releases.NpmPackage), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### *class* mergeset.releases.NpmPackage(name, folder, registry)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+An npm package of a repository: its name, its folder (’’ at the root), and what
+npm says of it.
+
+### mergeset.releases.OTHER_MANIFESTS *= ('Cargo.toml', 'go.mod', 'pom.xml', 'composer.json', 'mix.exs')*
+
+their repository’s tags judge them.
+
+* **Type:**
+  Packages released neither on npm nor on PyPI
+
+### mergeset.releases.ReadFileAt
+
+`(repo, path, at)`.
+
+* **Type:**
+  The text of a file at a commit or tag, `None` when absent
+
+alias of `Callable`[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### mergeset.releases.gh_files(ref)
+
+The files of a merged pull request, a renamed one under both its names; `None`
+when GitHub does not list them all.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]]
+
+### mergeset.releases.gh_manifests(repo, commit, files=None)
+
+The `MANIFESTS` of `repo` at `commit`. For a repository too large for
+GitHub to list whole, those in the folders above `files`, a call for each folder.
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### mergeset.releases.gh_npm_contains(ref, merge_commit, package, version)
+
+Whether `version` of `package` was built from a commit that contains the merge.
+
+The commits npm recorded ([`npm_built_from()`](_autosummary/mergeset.releases.html.md#mergeset.releases.npm_built_from)) decide when the repository has them;
+all must contain the merge, since a workflow can attest the branch it ran for and
+build another commit. Failing those, a tag of the version. A tag that does not name
+the package (`v1.2.0`) may be another package’s: it counts when the package’s own
+`package.json` there says `version`, or says none or a placeholder (`0.0.0`: the
+version is set when publishing) and the tag does not contain the merge.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
+
+### mergeset.releases.gh_read_file_at(repo, path, at)
+
+`path` of `repo` at the commit or tag `at`; `None` when it has none. Read
+once at a commit; each time at a tag, which may not be there yet.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.releases.npm_built_from(name, version)
+
+The commits npm says `version` was built from: the provenance attestation’s, and
+`gitHead` (what the publisher’s checkout was on). A version npm lists but does not
+serve yet raises `CapabilityError`: not knowing is not the same as no evidence.
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### mergeset.releases.npm_name(package_json)
+
+The name a `package.json` publishes under; `None` when it is private, has no
+name, or cannot be read.
+
+```pycon
+>>> npm_name('{"name": "@o/lib", "version": "1.0.0"}')
+'@o/lib'
+>>> npm_name('{"name": "site", "private": true}'), npm_name('{'), npm_name('[]')
+(None, None, None)
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.releases.npm_registry(name)
+
+npm’s record of `name`: its versions with their publication times, and the
+repository it names. `None` when npm has no such package. Pre-releases are left out,
+unless there is nothing else: npm then installs the latest of them.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Registry`](_autosummary/mergeset.depends.html.md#mergeset.depends.Registry)]
+
+### mergeset.releases.package_release(ref, merge_commit, \*, files_of=<functools._lru_cache_wrapper object>, manifests_of=<functools._lru_cache_wrapper object>, read_file_at=<function gh_read_file_at>, npm_registry_of=<function npm_registry>, npm_contains=<function gh_npm_contains>, commit_time=<functools._lru_cache_wrapper object>, elsewhere=<function registry_release>, now=<function <lambda>>)
+
+The release of every package the change touched (see the module’s docstring).
+
+Returns the release (`'@scope/lib@1.2.0'`; several are joined by commas), an
+[`Unreleased`](_autosummary/mergeset.depends.html.md#mergeset.depends.Unreleased) naming the packages still to be released, or
+`None` when nothing the change touched is ever released.
+
+`elsewhere` answers for what is not an npm package. A repository without a
+`package.json` is asked nothing else.
+
+```pycon
+>>> day = lambda n: datetime(2026, 1, n, tzinfo=timezone.utc)
+>>> texts = {'js/package.json': '{"name": "lib-js"}', 'pyproject.toml': ''}
+>>> npm = Registry((('1.0.0', day(1)), ('1.1.0', day(9))), ('https://github.com/o/lib',))
+>>> ask = lambda files: package_release(
+...     ChangeRef('o/lib', 1), 'sha',
+...     files_of=lambda ref: files, manifests_of=lambda repo, at, files: list(texts),
+...     read_file_at=lambda repo, path, at: texts.get(path),
+...     npm_registry_of=lambda name: npm, npm_contains=lambda *a: None,
+...     commit_time=lambda repo, sha: day(5), elsewhere=lambda ref, sha: False,
+...     now=lambda: day(10))
+>>> ask(['js/src/index.ts'])
+'lib-js@1.1.0'
+>>> ask(['js/src/index.ts', 'lib/core.py']).what
+'the rest of the repository'
+```
+
+* **Return type:**
+  [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`None`](https://docs.python.org/3/builtins/constants.html#None), [`Unreleased`](_autosummary/mergeset.depends.html.md#mergeset.depends.Unreleased)]
+
+
 # _autosummary/mergeset.report.html.md
 
 # mergeset.report
@@ -7831,8 +8145,8 @@ set of the conflicts.
 | [`find_maximal_good_sets`](_autosummary/mergeset.solve.html.md#mergeset.solve.find_maximal_good_sets)(changes, evaluate, \*)        | Enumerate maximal good subsets of `changes`, cheapest-dropped first.                 |
 | [`halve_first`](_autosummary/mergeset.solve.html.md#mergeset.solve.halve_first)(evaluate, candidates, \*[, ...])         | Shrink a known-bad set by halving; QuickXplain only for a failure across the halves. |
 | [`independent_components`](_autosummary/mergeset.solve.html.md#mergeset.solve.independent_components)(changes, files_of)            | Split changes into groups that cannot possibly interact via files.                   |
-| [`minimal_hitting_sets`](_autosummary/mergeset.solve.html.md#mergeset.solve.minimal_hitting_sets)(conflicts, \*[, weight, ...])   | Yield minimal hitting sets of `conflicts`, cheapest total weight first.              |
-| [`ordered`](_autosummary/mergeset.solve.html.md#mergeset.solve.ordered)(shrink, key)                                 | `shrink` with its candidates sorted by `key` first: the order seam.                  |
+| [`minimal_hitting_sets`](_autosummary/mergeset.solve.html.md#mergeset.solve.minimal_hitting_sets)(conflicts, \*[, weight, ...])   | Yield each minimal hitting set of `conflicts`, cheapest total weight first.          |
+| [`ordered`](_autosummary/mergeset.solve.html.md#mergeset.solve.ordered)(shrink, key, \*[, depends_on])               | `shrink` with its candidates sorted by `key` first: the order seam.                  |
 | [`quickxplain`](_autosummary/mergeset.solve.html.md#mergeset.solve.quickxplain)(evaluate, candidates, \*[, ...])         | Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.           |
 | [`shrink_linear`](_autosummary/mergeset.solve.html.md#mergeset.solve.shrink_linear)(evaluate, candidates, \*[, ...])       | One-at-a-time conflict shrinking: `n` evaluations, dead simple.                      |
 | [`split_culprits`](_autosummary/mergeset.solve.html.md#mergeset.solve.split_culprits)(items, evaluate, \*[, p, ...])        | Find the items of `items` that fail on their own, by generalised binary splitting.   |
@@ -7848,7 +8162,7 @@ How many changes a search must have found failing alone before it splits. One br
 change says little about the others; after two, splitting costs no more runs than going
 one at a time when few are broken, and drops fewer changes that need another (#127).
 
-### *class* mergeset.solve.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, maximality_proven=True, stopped_because='', error='', suspected_flakes=list())
+### *class* mergeset.solve.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, maximality_proven=True, cheapest_proven=True, stopped_because='', error='', suspected_flakes=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -7860,6 +8174,14 @@ Add `conflict`, keeping the list free of non-minimal members.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### cheapest_proven *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+Whether no other good set can drop less than the cheapest one found. False when so
+many conflicts overlap that the ways to resolve them were no longer tried cheapest
+first (`max_checks`), or when prerequisites (`depends_on`) made the last set
+found drop more than its conflicts ask for. True once every way was tried
+(`exhausted`).
 
 #### error *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
 
@@ -7956,7 +8278,7 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.solve.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
+### mergeset.solve.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
 
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
@@ -7972,11 +8294,17 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     drops everything stacked on it. See `culpa.prereq`.
   * **weight** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `id -> cost of dropping it`. Higher means “keep me”.
   * **max_evaluations** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets. Whichever trips first
-    stops the search; partial results are always returned.
+    stops the search; partial results are always returned. Seconds are also
+    looked at while choosing the next set to run, never during a run.
   * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets. Whichever trips first
-    stops the search; partial results are always returned.
+    stops the search; partial results are always returned. Seconds are also
+    looked at while choosing the next set to run, never during a run.
   * **max_sets** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets. Whichever trips first
-    stops the search; partial results are always returned.
+    stops the search; partial results are always returned. Seconds are also
+    looked at while choosing the next set to run, never during a run.
+  * **max_checks** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Work the whole search may spend on comparing ways to resolve the
+    conflicts, to try the cheapest first (`culpa.hitting`); past it, a cheap
+    one is tried and `cheapest_proven` is `False`. `None`: no limit.
   * **shrink** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – Conflict-minimization strategy ([`quickxplain()`](_autosummary/mergeset.solve.html.md#mergeset.solve.quickxplain) by default).
   * **suspects** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`Outcome`, [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]) – `(failed evaluation, the set) -> the changes it implicates`.
     Lets the search shrink within the implicated changes instead of
@@ -8013,7 +8341,8 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     `on_event` by name, and returns a `culpa.split.Split`. The first failure after
     `split_after` changes were found failing on their own is split, once, and
     what is left is searched as usual. A failure that `suspects` or `narrow`
-    has a clue for is not: following the clue is cheaper. `None` (default): one
+    has a clue for is not: following the clue is cheaper (unless a narrowed
+    check could not be run). `None` (default): one
     conflict at a time.
   * **split_after** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many changes the search must have found failing on their own
     before it splits (default 1, so one broken change costs what it did).
@@ -8091,13 +8420,23 @@ turns one `2**n` search into several much smaller ones.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.solve.minimal_hitting_sets(conflicts, `*`, weight=None, limit=None)
+### mergeset.solve.minimal_hitting_sets(conflicts, `*`, weight=None, limit=None, max_checks=None)
 
-Yield minimal hitting sets of `conflicts`, cheapest total weight first.
+Yield each minimal hitting set of `conflicts`, cheapest total weight first.
 
 A hitting set touches every conflict; its complement is therefore a set with
 no known conflict inside it. Enumerating hitting sets cheapest-first means
 the solver proposes dropping the *least valuable* changes first.
+
+* **Parameters:**
+  * **conflicts** ([`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – The sets to hit.
+  * **weight** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> cost of having it in the hitting set`, 0 or more (default 1).
+  * **limit** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Stop after this many.
+  * **max_checks** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Work allowed before the order is given up. `None` (default) never gives it up, however long it takes: the
+    first answer is the cheapest. With a limit, use `HittingSets`, which
+    says whether the order still holds.
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
 ```pycon
 >>> hs = minimal_hitting_sets([frozenset({'a', 'b'}), frozenset({'b', 'c'})])
@@ -8105,10 +8444,7 @@ the solver proposes dropping the *least valuable* changes first.
 [['b'], ['a', 'c']]
 ```
 
-* **Return type:**
-  [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
-
-### mergeset.solve.ordered(shrink, key)
+### mergeset.solve.ordered(shrink, key, `*`, depends_on=None)
 
 `shrink` with its candidates sorted by `key` first: the order seam.
 
@@ -8117,6 +8453,9 @@ which changes share a half. Riskiest first (a per-item risk score)
 keeps the likely culprits together, and the half that holds them is usually the
 one that fails: measured on random worlds, about a third fewer runs when the
 risks are informative, whichever shrink is used (i2mint/mergeset#75).
+
+With `depends_on` (`child -> parent`) an item still comes after the ones it needs:
+before them, [`quickxplain()`](_autosummary/mergeset.solve.html.md#mergeset.solve.quickxplain) would blame it for one that fails alone.
 
 ```pycon
 >>> runs = []
@@ -10132,7 +10471,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 08:41 UTC** from commit b0edb3b on branch main, for **mergeset 0.0.82** (from pyproject.toml).
+This documentation was built on **2026-12-22 16:32 UTC** from commit c4d6f17 on branch main, for **mergeset 0.0.83** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -10141,7 +10480,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | b0edb3b325326797bef1a36de6034c208e53b9c2 |
+| Commit              | c4d6f1761685c630e8f48f2d0714ad0ddc5b6daa |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10152,9 +10491,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51012623238                                                                   |
+| Run          | 51108541136                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | b0edb3b325326797bef1a36de6034c208e53b9c2 (in the history of the built commit) |
+| Event commit | c4d6f1761685c630e8f48f2d0714ad0ddc5b6daa (in the history of the built commit) |
 
 ## Tools
 
@@ -10179,13 +10518,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.82, the same as the documented version.
+Latest release: 0.0.83, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout b0edb3b325326797bef1a36de6034c208e53b9c2
+git checkout c4d6f1761685c630e8f48f2d0714ad0ddc5b6daa
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

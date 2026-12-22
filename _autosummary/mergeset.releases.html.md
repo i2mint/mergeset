@@ -1,0 +1,220 @@
+# mergeset.releases
+
+Whether a merged change is released, judged by the packages it touched.
+
+A repository can publish more than one package: a Python one at its root and an npm one
+in a folder, or several npm packages. [`mergeset.depends.registry_release()`](mergeset.depends.html.md#mergeset.depends.registry_release) asks about
+the Python package at the root only, so a change to the npm side read as released with the
+next Python release. [`package_release()`](#mergeset.releases.package_release), the default `released=` of
+[`mergeset.depends`](mergeset.depends.html.md#module-mergeset.depends), starts from the files the change touched instead:
+
+1. each file belongs to the nearest folder above it that holds a *published* npm package
+   (its `package.json` names a package npm knows and that points back to this
+   repository; or it waits for its first release, which a `publishConfig` or a line that
+   asks for a release, `(released)`, says) or a Python one; a package that is neither
+   (an app npm does not know, a crate) is passed over when a published npm package holds
+   it, and else judged as in 3;
+2. an npm package is judged by npm: the first version, published since the merge, that was
+   built from a commit containing it. The commit is what the provenance attestation and
+   `gitHead` name, else the version’s tag; when none can be read, the publication time
+   decides;
+3. everything else is judged as before, by `elsewhere` (`registry_release()`).
+
+The change is released when every package it touched is. Files outside any package (a
+workspace’s lock file, its workflows) hold nothing back when the change touched a package;
+a package is known by its manifest (`MANIFESTS`).
+
+Not told apart yet: a Python subpackage, a private npm package that a published one
+bundles, and an npm package without a `publishConfig` whose record on npm names another
+repository (an old address of this one), or none and has no scope. Those are judged as the
+package that holds them.
+
+Every source is a keyword argument with a default that reads GitHub or npm, so the rules
+are tested without either. What is read at a merged commit never changes and is remembered
+for the life of the process: a wait that asks every few seconds reads it once.
+
+### Module Attributes
+
+| [`OTHER_MANIFESTS`](#mergeset.releases.OTHER_MANIFESTS)   | their repository's tags judge them.                                                                            |
+|--------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
+| [`MAX_LISTED_FILES`](#mergeset.releases.MAX_LISTED_FILES)  | GitHub lists no more files of one pull request than this.                                                      |
+| [`FilesOf`](#mergeset.releases.FilesOf)           | `ref -> paths`, or `None` when there are too many to list (the change then counts as touching every package).  |
+| [`ManifestsOf`](#mergeset.releases.ManifestsOf)       | `(repo, commit, files) -> paths`.                                                                              |
+| [`ReadFileAt`](#mergeset.releases.ReadFileAt)        | `(repo, path, at)`.                                                                                            |
+| [`NpmContains`](#mergeset.releases.NpmContains)       | `(ref, merge_commit, package, version) -> True | False | None`; `None` when nothing says which commit made it. |
+
+### Functions
+
+| [`gh_files`](#mergeset.releases.gh_files)(ref)                                    | The files of a merged pull request, a renamed one under both its names; `None` when GitHub does not list them all.                 |
+|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| [`gh_manifests`](#mergeset.releases.gh_manifests)(repo, commit[, files])              | The `MANIFESTS` of `repo` at `commit`.                                                                                             |
+| [`gh_npm_contains`](#mergeset.releases.gh_npm_contains)(ref, merge_commit, package, ...) | Whether `version` of `package` was built from a commit that contains the merge.                                                    |
+| [`gh_read_file_at`](#mergeset.releases.gh_read_file_at)(repo, path, at)                  | `path` of `repo` at the commit or tag `at`; `None` when it has none.                                                               |
+| [`npm_built_from`](#mergeset.releases.npm_built_from)(name, version)                    | The commits npm says `version` was built from: the provenance attestation's, and `gitHead` (what the publisher's checkout was on). |
+| [`npm_name`](#mergeset.releases.npm_name)(package_json)                           | The name a `package.json` publishes under; `None` when it is private, has no name, or cannot be read.                              |
+| [`npm_registry`](#mergeset.releases.npm_registry)(name)                               | npm's record of `name`: its versions with their publication times, and the repository it names.                                    |
+| [`package_release`](#mergeset.releases.package_release)(ref, merge_commit, \*[, ...])    | The release of every package the change touched (see the module's docstring).                                                      |
+
+### Classes
+
+| [`NpmPackage`](#mergeset.releases.NpmPackage)(name, folder, registry)   | An npm package of a repository: its name, its folder ('' at the root), and what npm says of it.   |
+|---------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
+
+### mergeset.releases.FilesOf
+
+`ref -> paths`, or `None` when
+there are too many to list (the change then counts as touching every package).
+
+* **Type:**
+  The files a merged change touched, new and old names
+
+alias of `Callable`[[[`ChangeRef`](mergeset.depends.html.md#mergeset.depends.ChangeRef)], [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### mergeset.releases.MAX_LISTED_FILES *= 3000*
+
+GitHub lists no more files of one pull request than this.
+
+### mergeset.releases.ManifestsOf
+
+`(repo, commit, files) -> paths`. Only
+those in the folders above `files` are needed; all of them when `files` is `None`.
+
+* **Type:**
+  The paths of the `MANIFESTS` at a commit
+
+alias of `Callable`[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)], [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### mergeset.releases.NpmContains
+
+`(ref, merge_commit, package,
+version) -> True | False | None`; `None` when nothing says which commit made it.
+
+* **Type:**
+  Whether a version of an npm package contains the merge
+
+alias of `Callable`[[[`ChangeRef`](mergeset.depends.html.md#mergeset.depends.ChangeRef), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`NpmPackage`](#mergeset.releases.NpmPackage), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### *class* mergeset.releases.NpmPackage(name, folder, registry)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+An npm package of a repository: its name, its folder (’’ at the root), and what
+npm says of it.
+
+### mergeset.releases.OTHER_MANIFESTS *= ('Cargo.toml', 'go.mod', 'pom.xml', 'composer.json', 'mix.exs')*
+
+their repository’s tags judge them.
+
+* **Type:**
+  Packages released neither on npm nor on PyPI
+
+### mergeset.releases.ReadFileAt
+
+`(repo, path, at)`.
+
+* **Type:**
+  The text of a file at a commit or tag, `None` when absent
+
+alias of `Callable`[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### mergeset.releases.gh_files(ref)
+
+The files of a merged pull request, a renamed one under both its names; `None`
+when GitHub does not list them all.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]]
+
+### mergeset.releases.gh_manifests(repo, commit, files=None)
+
+The `MANIFESTS` of `repo` at `commit`. For a repository too large for
+GitHub to list whole, those in the folders above `files`, a call for each folder.
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### mergeset.releases.gh_npm_contains(ref, merge_commit, package, version)
+
+Whether `version` of `package` was built from a commit that contains the merge.
+
+The commits npm recorded ([`npm_built_from()`](#mergeset.releases.npm_built_from)) decide when the repository has them;
+all must contain the merge, since a workflow can attest the branch it ran for and
+build another commit. Failing those, a tag of the version. A tag that does not name
+the package (`v1.2.0`) may be another package’s: it counts when the package’s own
+`package.json` there says `version`, or says none or a placeholder (`0.0.0`: the
+version is set when publishing) and the tag does not contain the merge.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
+
+### mergeset.releases.gh_read_file_at(repo, path, at)
+
+`path` of `repo` at the commit or tag `at`; `None` when it has none. Read
+once at a commit; each time at a tag, which may not be there yet.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.releases.npm_built_from(name, version)
+
+The commits npm says `version` was built from: the provenance attestation’s, and
+`gitHead` (what the publisher’s checkout was on). A version npm lists but does not
+serve yet raises `CapabilityError`: not knowing is not the same as no evidence.
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### mergeset.releases.npm_name(package_json)
+
+The name a `package.json` publishes under; `None` when it is private, has no
+name, or cannot be read.
+
+```pycon
+>>> npm_name('{"name": "@o/lib", "version": "1.0.0"}')
+'@o/lib'
+>>> npm_name('{"name": "site", "private": true}'), npm_name('{'), npm_name('[]')
+(None, None, None)
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.releases.npm_registry(name)
+
+npm’s record of `name`: its versions with their publication times, and the
+repository it names. `None` when npm has no such package. Pre-releases are left out,
+unless there is nothing else: npm then installs the latest of them.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Registry`](mergeset.depends.html.md#mergeset.depends.Registry)]
+
+### mergeset.releases.package_release(ref, merge_commit, \*, files_of=<functools._lru_cache_wrapper object>, manifests_of=<functools._lru_cache_wrapper object>, read_file_at=<function gh_read_file_at>, npm_registry_of=<function npm_registry>, npm_contains=<function gh_npm_contains>, commit_time=<functools._lru_cache_wrapper object>, elsewhere=<function registry_release>, now=<function <lambda>>)
+
+The release of every package the change touched (see the module’s docstring).
+
+Returns the release (`'@scope/lib@1.2.0'`; several are joined by commas), an
+[`Unreleased`](mergeset.depends.html.md#mergeset.depends.Unreleased) naming the packages still to be released, or
+`None` when nothing the change touched is ever released.
+
+`elsewhere` answers for what is not an npm package. A repository without a
+`package.json` is asked nothing else.
+
+```pycon
+>>> day = lambda n: datetime(2026, 1, n, tzinfo=timezone.utc)
+>>> texts = {'js/package.json': '{"name": "lib-js"}', 'pyproject.toml': ''}
+>>> npm = Registry((('1.0.0', day(1)), ('1.1.0', day(9))), ('https://github.com/o/lib',))
+>>> ask = lambda files: package_release(
+...     ChangeRef('o/lib', 1), 'sha',
+...     files_of=lambda ref: files, manifests_of=lambda repo, at, files: list(texts),
+...     read_file_at=lambda repo, path, at: texts.get(path),
+...     npm_registry_of=lambda name: npm, npm_contains=lambda *a: None,
+...     commit_time=lambda repo, sha: day(5), elsewhere=lambda ref, sha: False,
+...     now=lambda: day(10))
+>>> ask(['js/src/index.ts'])
+'lib-js@1.1.0'
+>>> ask(['js/src/index.ts', 'lib/core.py']).what
+'the rest of the repository'
+```
+
+* **Return type:**
+  [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`None`](https://docs.python.org/3/builtins/constants.html#None), [`Unreleased`](mergeset.depends.html.md#mergeset.depends.Unreleased)]

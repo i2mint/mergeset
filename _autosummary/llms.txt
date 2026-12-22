@@ -20,6 +20,7 @@
 - [mergeset.oracle](mergeset.oracle.html.md): The oracle: turn a change set into a verdict by merging, then validating.
 - [mergeset.oracle_delta](mergeset.oracle_delta.html.md): The oracle is part of each change: the tests a change adds, edits or removes.
 - [mergeset.probe](mergeset.probe.html.md): The fail-first probe: run the checks likeliest to fail before a set’s full validation.
+- [mergeset.releases](mergeset.releases.html.md): Whether a merged change is released, judged by the packages it touched.
 - [mergeset.report](mergeset.report.html.md): Rendering an Analysis for humans.
 - [mergeset.skills](mergeset.skills.html.md): The agent skill that ships inside the package, and how to install it.
 - [mergeset.solve](mergeset.solve.html.md): The search: from expensive yes/no evaluations to maximal good sets.

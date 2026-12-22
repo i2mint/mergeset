@@ -27,8 +27,8 @@ The rule lives in `culpa.batching` and is re-exported here.
 The batch size for a failure rate; `None` means do not split.
 
 ```pycon
->>> [batch_size_for(p) for p in (0, 0.01, 0.1, 0.2, 0.3, 0.9)]
-[None, 10, 3, 2, 1, 1]
+>>> [batch_size_for(p) for p in (0, 0.01, 0.05, 0.1, 0.2, 0.3, 0.9)]
+[None, None, 4, 3, 2, 1, 1]
 ```
 
 * **Return type:**

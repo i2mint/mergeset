@@ -81,6 +81,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.oracle.html">mergeset.oracle</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.oracle_delta.html">mergeset.oracle_delta</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.probe.html">mergeset.probe</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.releases.html">mergeset.releases</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.report.html">mergeset.report</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.skills.html">mergeset.skills</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/mergeset.solve.html">mergeset.solve</a></li>
@@ -245,7 +246,39 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="7"><span class="p">)</span>  <span class="c1"># each change after what it needs</span>
 </span></pre></div>
 </div>
-<p>Each dependency is <strong>ready</strong>, <strong>waiting</strong> (open, or landed and not yet released: time fixes it), <strong>blocked</strong> (closed without landing: a person re-points or removes the line) or <strong>unknown</strong> (its state could not be read, never taken as ready). Where the state and the release come from are two keyword arguments: <code class="docutils literal notranslate"><span class="pre">state_of=</span></code> (default: <code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">pr</span> <span class="pre">view</span></code>) and <code class="docutils literal notranslate"><span class="pre">released=</span></code> (default: <code class="docutils literal notranslate"><span class="pre">registry_release</span></code>: for a repository that publishes a Python package that PyPI knows and whose project links point back to it, the first release (no pre-releases, no yanked files) uploaded after the merge and, where the repository marks which commit made it (a tag named after the version, else its <code class="docutils literal notranslate"><span class="pre">Updated</span> <span class="pre">version</span> <span class="pre">to</span> <span class="pre">X</span></code> bump commit), containing it, so a release built before the merge but uploaded after it is skipped; where nothing marks it, the upload time decides. Any other repository, or one whose package stopped publishing long before the merge, falls back to <code class="docutils literal notranslate"><span class="pre">tag_release</span></code>: its newest tag, by commit date, contains the merge commit, and no tags means the repository makes no releases). Only the root package is asked, so a change to a subpackage or an npm component of the same repository reads as released with the root package: write <code class="docutils literal notranslate"><span class="pre">(landed)</span></code> or <code class="docutils literal notranslate"><span class="pre">(released)</span></code> there. Two cases a tag cannot tell, which <code class="docutils literal notranslate"><span class="pre">tag_release</span></code> says rather than guesses: a repository whose newest tag is much older than the merge makes the dependency unknown, and a repository of several packages tagged per package (<code class="docutils literal notranslate"><span class="pre">name&#64;1.2.3</span></code>) reads any package’s later release as this one’s. An unreadable registry makes the dependency unknown, never ready. A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a <code class="docutils literal notranslate"><span class="pre">Depends-On</span></code> line that cannot be read is never taken as no line.</p>
+<p>Each dependency is <strong>ready</strong>, <strong>waiting</strong> (open, or landed and not yet released: time fixes it), <strong>blocked</strong> (closed without landing: a person re-points or removes the line) or <strong>unknown</strong> (its state could not be read, never taken as ready). A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a <code class="docutils literal notranslate"><span class="pre">Depends-On</span></code> line that cannot be read is never taken as no line.</p>
+<p><strong>Released</strong> means that every package the change touched is out:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>The change touched</p></th>
+<th class="head"><p>Judged by</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>an npm package that the repository publishes</p></td>
+<td><p>npm: the first version since the merge that was built from a commit containing it (the commit npm recorded, else the version’s tag, else the publication time)</p></td>
+</tr>
+<tr class="row-odd"><td><p>the Python package at the root</p></td>
+<td><p>PyPI, the same way (a tag, else the <code class="docutils literal notranslate"><span class="pre">Updated</span> <span class="pre">version</span> <span class="pre">to</span> <span class="pre">X</span></code> commit, else the upload time)</p></td>
+</tr>
+<tr class="row-even"><td><p>an app that npm does not know, or a private package</p></td>
+<td><p>the package that holds it. With <code class="docutils literal notranslate"><span class="pre">(released)</span></code> in the line, or a <code class="docutils literal notranslate"><span class="pre">publishConfig</span></code>, a package npm does not know waits for its first release</p></td>
+</tr>
+<tr class="row-odd"><td><p>a package in another language (<code class="docutils literal notranslate"><span class="pre">Cargo.toml</span></code>, <code class="docutils literal notranslate"><span class="pre">go.mod</span></code>…), or anything else</p></td>
+<td><p>the repository’s newest tag; no tags means it makes no releases, and landing is enough</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A file outside any package (a lock file, a workflow) holds nothing back when the change also touched a package; with a package at the root there is no such file, since everything belongs to it. What this cannot tell, so check by hand and write <code class="docutils literal notranslate"><span class="pre">(landed)</span></code> after the reference once it is out:</p>
+<ul class="simple">
+<li><p>a change to a Python subpackage reads as released with the root package;</p></li>
+<li><p>a private npm package is not followed to the published one that bundles it;</p></li>
+<li><p>an npm package whose record on npm names another repository (an old address of this one), or none and has no scope, is judged as the package that holds it; with a <code class="docutils literal notranslate"><span class="pre">publishConfig</span></code> it is <strong>unknown</strong> instead;</p></li>
+<li><p>a repository whose newest tag is much older than the merge is <strong>unknown</strong>, and one that tags each package (<code class="docutils literal notranslate"><span class="pre">name&#64;1.2.3</span></code>) reads any package’s later tag as this one’s.</p></li>
+</ul>
+<p>Two keyword arguments say where the answers come from: <code class="docutils literal notranslate"><span class="pre">state_of=</span></code> (default: GitHub, through <code class="docutils literal notranslate"><span class="pre">gh</span></code>) and <code class="docutils literal notranslate"><span class="pre">released=</span></code> (default: <code class="docutils literal notranslate"><span class="pre">mergeset.releases.package_release</span></code>, on top of <code class="docutils literal notranslate"><span class="pre">registry_release</span></code> for PyPI and <code class="docutils literal notranslate"><span class="pre">tag_release</span></code> for tags).</p>
 <p>Nothing here merges anything: a lander (a hook before a merge, a merge queue, a sweep of open changes) asks and refuses or waits. Validating the set together, each consumer installed against the others’ heads before any of them lands, is the next step (<a class="reference external" href="https://github.com/thorwhalen/crowsnest/issues/314">crowsnest#314</a>).</p>
 </section>
 <section id="where-the-output-goes">
@@ -515,7 +548,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 08:41 UTC from <a href="https://github.com/i2mint/mergeset/commit/b0edb3b325326797bef1a36de6034c208e53b9c2">b0edb3b</a> (main) · mergeset 0.0.82 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 16:32 UTC from <a href="https://github.com/i2mint/mergeset/commit/c4d6f1761685c630e8f48f2d0714ad0ddc5b6daa">c4d6f17</a> (main) · mergeset 0.0.83 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -550,7 +583,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=cfefb2bf"></script>
+      <script src="_static/documentation_options.js?v=6b9736a6"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

@@ -29,8 +29,8 @@ set of the conflicts.
 | [`find_maximal_good_sets`](#mergeset.solve.find_maximal_good_sets)(changes, evaluate, \*)        | Enumerate maximal good subsets of `changes`, cheapest-dropped first.                 |
 | [`halve_first`](#mergeset.solve.halve_first)(evaluate, candidates, \*[, ...])         | Shrink a known-bad set by halving; QuickXplain only for a failure across the halves. |
 | [`independent_components`](#mergeset.solve.independent_components)(changes, files_of)            | Split changes into groups that cannot possibly interact via files.                   |
-| [`minimal_hitting_sets`](#mergeset.solve.minimal_hitting_sets)(conflicts, \*[, weight, ...])   | Yield minimal hitting sets of `conflicts`, cheapest total weight first.              |
-| [`ordered`](#mergeset.solve.ordered)(shrink, key)                                 | `shrink` with its candidates sorted by `key` first: the order seam.                  |
+| [`minimal_hitting_sets`](#mergeset.solve.minimal_hitting_sets)(conflicts, \*[, weight, ...])   | Yield each minimal hitting set of `conflicts`, cheapest total weight first.          |
+| [`ordered`](#mergeset.solve.ordered)(shrink, key, \*[, depends_on])               | `shrink` with its candidates sorted by `key` first: the order seam.                  |
 | [`quickxplain`](#mergeset.solve.quickxplain)(evaluate, candidates, \*[, ...])         | Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.           |
 | [`shrink_linear`](#mergeset.solve.shrink_linear)(evaluate, candidates, \*[, ...])       | One-at-a-time conflict shrinking: `n` evaluations, dead simple.                      |
 | [`split_culprits`](#mergeset.solve.split_culprits)(items, evaluate, \*[, p, ...])        | Find the items of `items` that fail on their own, by generalised binary splitting.   |
@@ -46,7 +46,7 @@ How many changes a search must have found failing alone before it splits. One br
 change says little about the others; after two, splitting costs no more runs than going
 one at a time when few are broken, and drops fewer changes that need another (#127).
 
-### *class* mergeset.solve.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, maximality_proven=True, stopped_because='', error='', suspected_flakes=list())
+### *class* mergeset.solve.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, maximality_proven=True, cheapest_proven=True, stopped_because='', error='', suspected_flakes=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -58,6 +58,14 @@ Add `conflict`, keeping the list free of non-minimal members.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### cheapest_proven *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+Whether no other good set can drop less than the cheapest one found. False when so
+many conflicts overlap that the ways to resolve them were no longer tried cheapest
+first (`max_checks`), or when prerequisites (`depends_on`) made the last set
+found drop more than its conflicts ask for. True once every way was tried
+(`exhausted`).
 
 #### error *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
 
@@ -154,7 +162,7 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.solve.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
+### mergeset.solve.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
 
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
@@ -170,11 +178,17 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     drops everything stacked on it. See `culpa.prereq`.
   * **weight** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `id -> cost of dropping it`. Higher means “keep me”.
   * **max_evaluations** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets. Whichever trips first
-    stops the search; partial results are always returned.
+    stops the search; partial results are always returned. Seconds are also
+    looked at while choosing the next set to run, never during a run.
   * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets. Whichever trips first
-    stops the search; partial results are always returned.
+    stops the search; partial results are always returned. Seconds are also
+    looked at while choosing the next set to run, never during a run.
   * **max_sets** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets. Whichever trips first
-    stops the search; partial results are always returned.
+    stops the search; partial results are always returned. Seconds are also
+    looked at while choosing the next set to run, never during a run.
+  * **max_checks** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Work the whole search may spend on comparing ways to resolve the
+    conflicts, to try the cheapest first (`culpa.hitting`); past it, a cheap
+    one is tried and `cheapest_proven` is `False`. `None`: no limit.
   * **shrink** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – Conflict-minimization strategy ([`quickxplain()`](#mergeset.solve.quickxplain) by default).
   * **suspects** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`Outcome`, [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]) – `(failed evaluation, the set) -> the changes it implicates`.
     Lets the search shrink within the implicated changes instead of
@@ -211,7 +225,8 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     `on_event` by name, and returns a `culpa.split.Split`. The first failure after
     `split_after` changes were found failing on their own is split, once, and
     what is left is searched as usual. A failure that `suspects` or `narrow`
-    has a clue for is not: following the clue is cheaper. `None` (default): one
+    has a clue for is not: following the clue is cheaper (unless a narrowed
+    check could not be run). `None` (default): one
     conflict at a time.
   * **split_after** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many changes the search must have found failing on their own
     before it splits (default 1, so one broken change costs what it did).
@@ -289,13 +304,23 @@ turns one `2**n` search into several much smaller ones.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.solve.minimal_hitting_sets(conflicts, `*`, weight=None, limit=None)
+### mergeset.solve.minimal_hitting_sets(conflicts, `*`, weight=None, limit=None, max_checks=None)
 
-Yield minimal hitting sets of `conflicts`, cheapest total weight first.
+Yield each minimal hitting set of `conflicts`, cheapest total weight first.
 
 A hitting set touches every conflict; its complement is therefore a set with
 no known conflict inside it. Enumerating hitting sets cheapest-first means
 the solver proposes dropping the *least valuable* changes first.
+
+* **Parameters:**
+  * **conflicts** ([`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – The sets to hit.
+  * **weight** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> cost of having it in the hitting set`, 0 or more (default 1).
+  * **limit** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Stop after this many.
+  * **max_checks** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Work allowed before the order is given up. `None` (default) never gives it up, however long it takes: the
+    first answer is the cheapest. With a limit, use `HittingSets`, which
+    says whether the order still holds.
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
 ```pycon
 >>> hs = minimal_hitting_sets([frozenset({'a', 'b'}), frozenset({'b', 'c'})])
@@ -303,10 +328,7 @@ the solver proposes dropping the *least valuable* changes first.
 [['b'], ['a', 'c']]
 ```
 
-* **Return type:**
-  [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
-
-### mergeset.solve.ordered(shrink, key)
+### mergeset.solve.ordered(shrink, key, `*`, depends_on=None)
 
 `shrink` with its candidates sorted by `key` first: the order seam.
 
@@ -315,6 +337,9 @@ which changes share a half. Riskiest first (a per-item risk score)
 keeps the likely culprits together, and the half that holds them is usually the
 one that fails: measured on random worlds, about a third fewer runs when the
 risks are informative, whichever shrink is used (i2mint/mergeset#75).
+
+With `depends_on` (`child -> parent`) an item still comes after the ones it needs:
+before them, [`quickxplain()`](#mergeset.solve.quickxplain) would blame it for one that fails alone.
 
 ```pycon
 >>> runs = []

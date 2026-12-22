@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="lime" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>mergeset.releases - mergeset</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="mergeset.report" href="mergeset.report.html" /><link rel="prev" title="mergeset.probe" href="mergeset.probe.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="mergeset.releases"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="mergeset.releases.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>mergeset</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/i2mint/mergeset" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="mergeset.html">mergeset</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="mergeset.analysis.html">mergeset.analysis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.attribution.html">mergeset.attribution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.base.html">mergeset.base</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.batching.html">mergeset.batching</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.cli.html">mergeset.cli</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.collide.html">mergeset.collide</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.confirm.html">mergeset.confirm</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.cost.html">mergeset.cost</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.depends.html">mergeset.depends</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.gitops.html">mergeset.gitops</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.history.html">mergeset.history</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.log.html">mergeset.log</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.oracle.html">mergeset.oracle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.oracle_delta.html">mergeset.oracle_delta</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.probe.html">mergeset.probe</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">mergeset.releases</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.report.html">mergeset.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.skills.html">mergeset.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.solve.html">mergeset.solve</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.sources.html">mergeset.sources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.stacks.html">mergeset.stacks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.stats.html">mergeset.stats</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.storage.html">mergeset.storage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.tiers.html">mergeset.tiers</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.validation.html">mergeset.validation</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#mergeset.releases.FilesOf"><code class="docutils literal notranslate"><span class="pre">FilesOf</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.releases.MAX_LISTED_FILES"><code class="docutils literal notranslate"><span class="pre">MAX_LISTED_FILES</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.releases.ManifestsOf"><code class="docutils literal notranslate"><span class="pre">ManifestsOf</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.releases.NpmContains"><code class="docutils literal notranslate"><span class="pre">NpmContains</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.releases.NpmPackage"><code class="docutils literal notranslate"><span class="pre">NpmPackage</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.releases.OTHER_MANIFESTS"><code class="docutils literal notranslate"><span class="pre">OTHER_MANIFESTS</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.releases.ReadFileAt"><code class="docutils literal notranslate"><span class="pre">ReadFileAt</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.releases.gh_files"><code class="docutils literal notranslate"><span class="pre">gh_files()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.releases.gh_manifests"><code class="docutils literal notranslate"><span class="pre">gh_manifests()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.releases.gh_npm_contains"><code class="docutils literal notranslate"><span class="pre">gh_npm_contains()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.releases.gh_read_file_at"><code class="docutils literal notranslate"><span class="pre">gh_read_file_at()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.releases.npm_built_from"><code class="docutils literal notranslate"><span class="pre">npm_built_from()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.releases.npm_name"><code class="docutils literal notranslate"><span class="pre">npm_name()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.releases.npm_registry"><code class="docutils literal notranslate"><span class="pre">npm_registry()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.releases.package_release"><code class="docutils literal notranslate"><span class="pre">package_release()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">mergeset</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="mergeset.html"><span itemprop="name">mergeset</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">mergeset.releases</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-mergeset.releases">
+<span id="mergeset-releases"></span><h1>mergeset.releases<a class="headerlink" href="#module-mergeset.releases" title="Link to this heading">#</a></h1>
+<p>Whether a merged change is released, judged by the packages it touched.</p>
+<p>A repository can publish more than one package: a Python one at its root and an npm one
+in a folder, or several npm packages. <a class="reference internal" href="mergeset.depends.html#mergeset.depends.registry_release" title="mergeset.depends.registry_release"><code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.depends.registry_release()</span></code></a> asks about
+the Python package at the root only, so a change to the npm side read as released with the
+next Python release. <a class="reference internal" href="#mergeset.releases.package_release" title="mergeset.releases.package_release"><code class="xref py py-func docutils literal notranslate"><span class="pre">package_release()</span></code></a>, the default <code class="docutils literal notranslate"><span class="pre">released=</span></code> of
+<a class="reference internal" href="mergeset.depends.html#module-mergeset.depends" title="mergeset.depends"><code class="xref py py-mod docutils literal notranslate"><span class="pre">mergeset.depends</span></code></a>, starts from the files the change touched instead:</p>
+<ol class="arabic simple">
+<li><p>each file belongs to the nearest folder above it that holds a <em>published</em> npm package
+(its <code class="docutils literal notranslate"><span class="pre">package.json</span></code> names a package npm knows and that points back to this
+repository; or it waits for its first release, which a <code class="docutils literal notranslate"><span class="pre">publishConfig</span></code> or a line that
+asks for a release, <code class="docutils literal notranslate"><span class="pre">(released)</span></code>, says) or a Python one; a package that is neither
+(an app npm does not know, a crate) is passed over when a published npm package holds
+it, and else judged as in 3;</p></li>
+<li><p>an npm package is judged by npm: the first version, published since the merge, that was
+built from a commit containing it. The commit is what the provenance attestation and
+<code class="docutils literal notranslate"><span class="pre">gitHead</span></code> name, else the version’s tag; when none can be read, the publication time
+decides;</p></li>
+<li><p>everything else is judged as before, by <code class="docutils literal notranslate"><span class="pre">elsewhere</span></code> (<code class="xref py py-func docutils literal notranslate"><span class="pre">registry_release()</span></code>).</p></li>
+</ol>
+<p>The change is released when every package it touched is. Files outside any package (a
+workspace’s lock file, its workflows) hold nothing back when the change touched a package;
+a package is known by its manifest (<code class="xref py py-data docutils literal notranslate"><span class="pre">MANIFESTS</span></code>).</p>
+<p>Not told apart yet: a Python subpackage, a private npm package that a published one
+bundles, and an npm package without a <code class="docutils literal notranslate"><span class="pre">publishConfig</span></code> whose record on npm names another
+repository (an old address of this one), or none and has no scope. Those are judged as the
+package that holds them.</p>
+<p>Every source is a keyword argument with a default that reads GitHub or npm, so the rules
+are tested without either. What is read at a merged commit never changes and is remembered
+for the life of the process: a wait that asks every few seconds reads it once.</p>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.releases.OTHER_MANIFESTS" title="mergeset.releases.OTHER_MANIFESTS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OTHER_MANIFESTS</span></code></a></p></td>
+<td><p>their repository's tags judge them.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.releases.MAX_LISTED_FILES" title="mergeset.releases.MAX_LISTED_FILES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_LISTED_FILES</span></code></a></p></td>
+<td><p>GitHub lists no more files of one pull request than this.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.releases.FilesOf" title="mergeset.releases.FilesOf"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FilesOf</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ref</span> <span class="pre">-&gt;</span> <span class="pre">paths</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when there are too many to list (the change then counts as touching every package).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.releases.ManifestsOf" title="mergeset.releases.ManifestsOf"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ManifestsOf</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(repo,</span> <span class="pre">commit,</span> <span class="pre">files)</span> <span class="pre">-&gt;</span> <span class="pre">paths</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.releases.ReadFileAt" title="mergeset.releases.ReadFileAt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ReadFileAt</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(repo,</span> <span class="pre">path,</span> <span class="pre">at)</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.releases.NpmContains" title="mergeset.releases.NpmContains"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NpmContains</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(ref,</span> <span class="pre">merge_commit,</span> <span class="pre">package,</span> <span class="pre">version)</span> <span class="pre">-&gt;</span> <span class="pre">True</span> <span class="pre">|</span> <span class="pre">False</span> <span class="pre">|</span> <span class="pre">None</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> when nothing says which commit made it.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.releases.gh_files" title="mergeset.releases.gh_files"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_files</span></code></a>(ref)</p></td>
+<td><p>The files of a merged pull request, a renamed one under both its names; <code class="docutils literal notranslate"><span class="pre">None</span></code> when GitHub does not list them all.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.releases.gh_manifests" title="mergeset.releases.gh_manifests"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_manifests</span></code></a>(repo, commit[, files])</p></td>
+<td><p>The <code class="xref py py-data docutils literal notranslate"><span class="pre">MANIFESTS</span></code> of <code class="docutils literal notranslate"><span class="pre">repo</span></code> at <code class="docutils literal notranslate"><span class="pre">commit</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.releases.gh_npm_contains" title="mergeset.releases.gh_npm_contains"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_npm_contains</span></code></a>(ref, merge_commit, package, ...)</p></td>
+<td><p>Whether <code class="docutils literal notranslate"><span class="pre">version</span></code> of <code class="docutils literal notranslate"><span class="pre">package</span></code> was built from a commit that contains the merge.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.releases.gh_read_file_at" title="mergeset.releases.gh_read_file_at"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gh_read_file_at</span></code></a>(repo, path, at)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">path</span></code> of <code class="docutils literal notranslate"><span class="pre">repo</span></code> at the commit or tag <code class="docutils literal notranslate"><span class="pre">at</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> when it has none.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.releases.npm_built_from" title="mergeset.releases.npm_built_from"><code class="xref py py-obj docutils literal notranslate"><span class="pre">npm_built_from</span></code></a>(name, version)</p></td>
+<td><p>The commits npm says <code class="docutils literal notranslate"><span class="pre">version</span></code> was built from: the provenance attestation's, and <code class="docutils literal notranslate"><span class="pre">gitHead</span></code> (what the publisher's checkout was on).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.releases.npm_name" title="mergeset.releases.npm_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">npm_name</span></code></a>(package_json)</p></td>
+<td><p>The name a <code class="docutils literal notranslate"><span class="pre">package.json</span></code> publishes under; <code class="docutils literal notranslate"><span class="pre">None</span></code> when it is private, has no name, or cannot be read.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.releases.npm_registry" title="mergeset.releases.npm_registry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">npm_registry</span></code></a>(name)</p></td>
+<td><p>npm's record of <code class="docutils literal notranslate"><span class="pre">name</span></code>: its versions with their publication times, and the repository it names.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.releases.package_release" title="mergeset.releases.package_release"><code class="xref py py-obj docutils literal notranslate"><span class="pre">package_release</span></code></a>(ref, merge_commit, *[, ...])</p></td>
+<td><p>The release of every package the change touched (see the module's docstring).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Classes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.releases.NpmPackage" title="mergeset.releases.NpmPackage"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NpmPackage</span></code></a>(name, folder, registry)</p></td>
+<td><p>An npm package of a repository: its name, its folder ('' at the root), and what npm says of it.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.releases.FilesOf">
+<span class="sig-prename descclassname"><span class="pre">mergeset.releases.</span></span><span class="sig-name descname"><span class="pre">FilesOf</span></span><a class="headerlink" href="#mergeset.releases.FilesOf" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">ref</span> <span class="pre">-&gt;</span> <span class="pre">paths</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when
+there are too many to list (the change then counts as touching every package).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The files a merged change touched, new and old names</p>
+</dd>
+</dl>
+<p>alias of <code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code>[[<a class="reference internal" href="mergeset.depends.html#mergeset.depends.ChangeRef" title="mergeset.depends.ChangeRef"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChangeRef</span></code></a>], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>] | <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></a>]</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.releases.MAX_LISTED_FILES">
+<span class="sig-prename descclassname"><span class="pre">mergeset.releases.</span></span><span class="sig-name descname"><span class="pre">MAX_LISTED_FILES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3000</span></span><a class="headerlink" href="#mergeset.releases.MAX_LISTED_FILES" title="Link to this definition">#</a></dt>
+<dd><p>GitHub lists no more files of one pull request than this.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.releases.ManifestsOf">
+<span class="sig-prename descclassname"><span class="pre">mergeset.releases.</span></span><span class="sig-name descname"><span class="pre">ManifestsOf</span></span><a class="headerlink" href="#mergeset.releases.ManifestsOf" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(repo,</span> <span class="pre">commit,</span> <span class="pre">files)</span> <span class="pre">-&gt;</span> <span class="pre">paths</span></code>. Only
+those in the folders above <code class="docutils literal notranslate"><span class="pre">files</span></code> are needed; all of them when <code class="docutils literal notranslate"><span class="pre">files</span></code> is <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The paths of the <code class="xref py py-data docutils literal notranslate"><span class="pre">MANIFESTS</span></code> at a commit</p>
+</dd>
+</dl>
+<p>alias of <code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>] | <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></a>], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.releases.NpmContains">
+<span class="sig-prename descclassname"><span class="pre">mergeset.releases.</span></span><span class="sig-name descname"><span class="pre">NpmContains</span></span><a class="headerlink" href="#mergeset.releases.NpmContains" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(ref,</span> <span class="pre">merge_commit,</span> <span class="pre">package,</span>
+<span class="pre">version)</span> <span class="pre">-&gt;</span> <span class="pre">True</span> <span class="pre">|</span> <span class="pre">False</span> <span class="pre">|</span> <span class="pre">None</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> when nothing says which commit made it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Whether a version of an npm package contains the merge</p>
+</dd>
+</dl>
+<p>alias of <code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code>[[<a class="reference internal" href="mergeset.depends.html#mergeset.depends.ChangeRef" title="mergeset.depends.ChangeRef"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChangeRef</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference internal" href="#mergeset.releases.NpmPackage" title="mergeset.releases.NpmPackage"><code class="xref py py-class docutils literal notranslate"><span class="pre">NpmPackage</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a> | <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></a>]</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="mergeset.releases.NpmPackage">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.releases.</span></span><span class="sig-name descname"><span class="pre">NpmPackage</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">registry</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/releases.html#NpmPackage"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.releases.NpmPackage" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>An npm package of a repository: its name, its folder (’’ at the root), and what
+npm says of it.</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.releases.OTHER_MANIFESTS">
+<span class="sig-prename descclassname"><span class="pre">mergeset.releases.</span></span><span class="sig-name descname"><span class="pre">OTHER_MANIFESTS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('Cargo.toml',</span> <span class="pre">'go.mod',</span> <span class="pre">'pom.xml',</span> <span class="pre">'composer.json',</span> <span class="pre">'mix.exs')</span></span><a class="headerlink" href="#mergeset.releases.OTHER_MANIFESTS" title="Link to this definition">#</a></dt>
+<dd><p>their repository’s tags judge them.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Packages released neither on npm nor on PyPI</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.releases.ReadFileAt">
+<span class="sig-prename descclassname"><span class="pre">mergeset.releases.</span></span><span class="sig-name descname"><span class="pre">ReadFileAt</span></span><a class="headerlink" href="#mergeset.releases.ReadFileAt" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(repo,</span> <span class="pre">path,</span> <span class="pre">at)</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The text of a file at a commit or tag, <code class="docutils literal notranslate"><span class="pre">None</span></code> when absent</p>
+</dd>
+</dl>
+<p>alias of <code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></a>]</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.releases.gh_files">
+<span class="sig-prename descclassname"><span class="pre">mergeset.releases.</span></span><span class="sig-name descname"><span class="pre">gh_files</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/releases.html#gh_files"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.releases.gh_files" title="Link to this definition">#</a></dt>
+<dd><p>The files of a merged pull request, a renamed one under both its names; <code class="docutils literal notranslate"><span class="pre">None</span></code>
+when GitHub does not list them all.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.releases.gh_manifests">
+<span class="sig-prename descclassname"><span class="pre">mergeset.releases.</span></span><span class="sig-name descname"><span class="pre">gh_manifests</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">commit</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">files</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/releases.html#gh_manifests"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.releases.gh_manifests" title="Link to this definition">#</a></dt>
+<dd><p>The <code class="xref py py-data docutils literal notranslate"><span class="pre">MANIFESTS</span></code> of <code class="docutils literal notranslate"><span class="pre">repo</span></code> at <code class="docutils literal notranslate"><span class="pre">commit</span></code>. For a repository too large for
+GitHub to list whole, those in the folders above <code class="docutils literal notranslate"><span class="pre">files</span></code>, a call for each folder.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.releases.gh_npm_contains">
+<span class="sig-prename descclassname"><span class="pre">mergeset.releases.</span></span><span class="sig-name descname"><span class="pre">gh_npm_contains</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">merge_commit</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">package</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/releases.html#gh_npm_contains"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.releases.gh_npm_contains" title="Link to this definition">#</a></dt>
+<dd><p>Whether <code class="docutils literal notranslate"><span class="pre">version</span></code> of <code class="docutils literal notranslate"><span class="pre">package</span></code> was built from a commit that contains the merge.</p>
+<p>The commits npm recorded (<a class="reference internal" href="#mergeset.releases.npm_built_from" title="mergeset.releases.npm_built_from"><code class="xref py py-func docutils literal notranslate"><span class="pre">npm_built_from()</span></code></a>) decide when the repository has them;
+all must contain the merge, since a workflow can attest the branch it ran for and
+build another commit. Failing those, a tag of the version. A tag that does not name
+the package (<code class="docutils literal notranslate"><span class="pre">v1.2.0</span></code>) may be another package’s: it counts when the package’s own
+<code class="docutils literal notranslate"><span class="pre">package.json</span></code> there says <code class="docutils literal notranslate"><span class="pre">version</span></code>, or says none or a placeholder (<code class="docutils literal notranslate"><span class="pre">0.0.0</span></code>: the
+version is set when publishing) and the tag does not contain the merge.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.releases.gh_read_file_at">
+<span class="sig-prename descclassname"><span class="pre">mergeset.releases.</span></span><span class="sig-name descname"><span class="pre">gh_read_file_at</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/releases.html#gh_read_file_at"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.releases.gh_read_file_at" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">path</span></code> of <code class="docutils literal notranslate"><span class="pre">repo</span></code> at the commit or tag <code class="docutils literal notranslate"><span class="pre">at</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> when it has none. Read
+once at a commit; each time at a tag, which may not be there yet.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.releases.npm_built_from">
+<span class="sig-prename descclassname"><span class="pre">mergeset.releases.</span></span><span class="sig-name descname"><span class="pre">npm_built_from</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/releases.html#npm_built_from"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.releases.npm_built_from" title="Link to this definition">#</a></dt>
+<dd><p>The commits npm says <code class="docutils literal notranslate"><span class="pre">version</span></code> was built from: the provenance attestation’s, and
+<code class="docutils literal notranslate"><span class="pre">gitHead</span></code> (what the publisher’s checkout was on). A version npm lists but does not
+serve yet raises <code class="docutils literal notranslate"><span class="pre">CapabilityError</span></code>: not knowing is not the same as no evidence.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.releases.npm_name">
+<span class="sig-prename descclassname"><span class="pre">mergeset.releases.</span></span><span class="sig-name descname"><span class="pre">npm_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">package_json</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/releases.html#npm_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.releases.npm_name" title="Link to this definition">#</a></dt>
+<dd><p>The name a <code class="docutils literal notranslate"><span class="pre">package.json</span></code> publishes under; <code class="docutils literal notranslate"><span class="pre">None</span></code> when it is private, has no
+name, or cannot be read.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">npm_name</span><span class="p">(</span><span class="s1">'{"name": "@o/lib", "version": "1.0.0"}'</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">'@o/lib'</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">npm_name</span><span class="p">(</span><span class="s1">'{"name": "site", "private": true}'</span><span class="p">),</span> <span class="n">npm_name</span><span class="p">(</span><span class="s1">'{'</span><span class="p">),</span> <span class="n">npm_name</span><span class="p">(</span><span class="s1">'[]'</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">(None, None, None)</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.releases.npm_registry">
+<span class="sig-prename descclassname"><span class="pre">mergeset.releases.</span></span><span class="sig-name descname"><span class="pre">npm_registry</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/releases.html#npm_registry"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.releases.npm_registry" title="Link to this definition">#</a></dt>
+<dd><p>npm’s record of <code class="docutils literal notranslate"><span class="pre">name</span></code>: its versions with their publication times, and the
+repository it names. <code class="docutils literal notranslate"><span class="pre">None</span></code> when npm has no such package. Pre-releases are left out,
+unless there is nothing else: npm then installs the latest of them.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference internal" href="mergeset.depends.html#mergeset.depends.Registry" title="mergeset.depends.Registry"><code class="xref py py-class docutils literal notranslate"><span class="pre">Registry</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.releases.package_release">
+<span class="sig-prename descclassname"><span class="pre">mergeset.releases.</span></span><span class="sig-name descname"><span class="pre">package_release</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">merge_commit</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">files_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;functools._lru_cache_wrapper</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">manifests_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;functools._lru_cache_wrapper</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">read_file_at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_read_file_at&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">npm_registry_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">npm_registry&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">npm_contains</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_npm_contains&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">commit_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;functools._lru_cache_wrapper</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">elsewhere</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">registry_release&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">&lt;lambda&gt;&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/releases.html#package_release"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.releases.package_release" title="Link to this definition">#</a></dt>
+<dd><p>The release of every package the change touched (see the module’s docstring).</p>
+<p>Returns the release (<code class="docutils literal notranslate"><span class="pre">'&#64;scope/lib&#64;1.2.0'</span></code>; several are joined by commas), an
+<a class="reference internal" href="mergeset.depends.html#mergeset.depends.Unreleased" title="mergeset.depends.Unreleased"><code class="xref py py-class docutils literal notranslate"><span class="pre">Unreleased</span></code></a> naming the packages still to be released, or
+<code class="docutils literal notranslate"><span class="pre">None</span></code> when nothing the change touched is ever released.</p>
+<p><code class="docutils literal notranslate"><span class="pre">elsewhere</span></code> answers for what is not an npm package. A repository without a
+<code class="docutils literal notranslate"><span class="pre">package.json</span></code> is asked nothing else.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">day</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">n</span><span class="p">:</span> <span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">texts</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'js/package.json'</span><span class="p">:</span> <span class="s1">'{"name": "lib-js"}'</span><span class="p">,</span> <span class="s1">'pyproject.toml'</span><span class="p">:</span> <span class="s1">''</span><span class="p">}</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">npm</span> <span class="o">=</span> <span class="n">Registry</span><span class="p">(((</span><span class="s1">'1.0.0'</span><span class="p">,</span> <span class="n">day</span><span class="p">(</span><span class="mi">1</span><span class="p">)),</span> <span class="p">(</span><span class="s1">'1.1.0'</span><span class="p">,</span> <span class="n">day</span><span class="p">(</span><span class="mi">9</span><span class="p">))),</span> <span class="p">(</span><span class="s1">'https://github.com/o/lib'</span><span class="p">,))</span>
+</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">ask</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">files</span><span class="p">:</span> <span class="n">package_release</span><span class="p">(</span>
+</span><span data-line="5"><span class="gp">... </span>    <span class="n">ChangeRef</span><span class="p">(</span><span class="s1">'o/lib'</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="s1">'sha'</span><span class="p">,</span>
+</span><span data-line="6"><span class="gp">... </span>    <span class="n">files_of</span><span class="o">=</span><span class="k">lambda</span> <span class="n">ref</span><span class="p">:</span> <span class="n">files</span><span class="p">,</span> <span class="n">manifests_of</span><span class="o">=</span><span class="k">lambda</span> <span class="n">repo</span><span class="p">,</span> <span class="n">at</span><span class="p">,</span> <span class="n">files</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">texts</span><span class="p">),</span>
+</span><span data-line="7"><span class="gp">... </span>    <span class="n">read_file_at</span><span class="o">=</span><span class="k">lambda</span> <span class="n">repo</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">at</span><span class="p">:</span> <span class="n">texts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">path</span><span class="p">),</span>
+</span><span data-line="8"><span class="gp">... </span>    <span class="n">npm_registry_of</span><span class="o">=</span><span class="k">lambda</span> <span class="n">name</span><span class="p">:</span> <span class="n">npm</span><span class="p">,</span> <span class="n">npm_contains</span><span class="o">=</span><span class="k">lambda</span> <span class="o">*</span><span class="n">a</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="9"><span class="gp">... </span>    <span class="n">commit_time</span><span class="o">=</span><span class="k">lambda</span> <span class="n">repo</span><span class="p">,</span> <span class="n">sha</span><span class="p">:</span> <span class="n">day</span><span class="p">(</span><span class="mi">5</span><span class="p">),</span> <span class="n">elsewhere</span><span class="o">=</span><span class="k">lambda</span> <span class="n">ref</span><span class="p">,</span> <span class="n">sha</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="10"><span class="gp">... </span>    <span class="n">now</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">day</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
+</span><span data-line="11"><span class="gp">&gt;&gt;&gt; </span><span class="n">ask</span><span class="p">([</span><span class="s1">'js/src/index.ts'</span><span class="p">])</span>
+</span><span data-line="12"><span class="go">'lib-js@1.1.0'</span>
+</span><span data-line="13"><span class="gp">&gt;&gt;&gt; </span><span class="n">ask</span><span class="p">([</span><span class="s1">'js/src/index.ts'</span><span class="p">,</span> <span class="s1">'lib/core.py'</span><span class="p">])</span><span class="o">.</span><span class="n">what</span>
+</span><span data-line="14"><span class="go">'the rest of the repository'</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Union" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Union</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a>, <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>, <a class="reference internal" href="mergeset.depends.html#mergeset.depends.Unreleased" title="mergeset.depends.Unreleased"><code class="xref py py-class docutils literal notranslate"><span class="pre">Unreleased</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="mergeset.probe.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">mergeset.probe</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="mergeset.report.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">mergeset.report</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/i2mint/mergeset" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=6b9736a6"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

@@ -28,15 +28,19 @@ mergeset.depends
       check
       check_change
       declared
+      default_released
       dependency_state
       describe
+      first_release_since
       gh_commit_time
       gh_read_file
       gh_release_contains
       gh_state
+      is_home_of
       landing_order
       parse_ref
       pypi_registry
+      registry_json
       registry_release
       tag_release
       wait_until_ready
@@ -49,4 +53,5 @@ mergeset.depends
       DependencyState
       DependsReport
       Registry
+      Unreleased
    

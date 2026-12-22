@@ -1,0 +1,36 @@
+mergeset.releases
+=================
+
+.. automodule:: mergeset.releases
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      OTHER_MANIFESTS
+      MAX_LISTED_FILES
+      FilesOf
+      ManifestsOf
+      ReadFileAt
+      NpmContains
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      gh_files
+      gh_manifests
+      gh_npm_contains
+      gh_read_file_at
+      npm_built_from
+      npm_name
+      npm_registry
+      package_release
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      NpmPackage
+   

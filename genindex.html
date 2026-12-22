@@ -356,6 +356,8 @@ data-aria-dark="Switch to auto color mode">
 </li>
       <li><a href="_autosummary/mergeset.history.html#mergeset.history.FailureHistory.cheap_failing_stages">cheap_failing_stages() (mergeset.history.FailureHistory method)</a>
 </li>
+      <li><a href="_autosummary/mergeset.solve.html#mergeset.solve.SearchState.cheapest_proven">cheapest_proven (mergeset.solve.SearchState attribute)</a>
+</li>
       <li><a href="_autosummary/mergeset.depends.html#mergeset.depends.check">check() (in module mergeset.depends)</a>
 </li>
       <li><a href="_autosummary/mergeset.batching.html#mergeset.batching.check_batch_size">check_batch_size() (in module mergeset.batching)</a>
@@ -520,6 +522,8 @@ data-aria-dark="Switch to auto color mode">
 </li>
       <li><a href="_autosummary/mergeset.validation.html#mergeset.validation.DEFAULT_PYTEST_ARGS">DEFAULT_PYTEST_ARGS (in module mergeset.validation)</a>
 </li>
+      <li><a href="_autosummary/mergeset.depends.html#mergeset.depends.default_released">default_released() (in module mergeset.depends)</a>
+</li>
       <li><a href="_autosummary/mergeset.skills.html#mergeset.skills.DEFAULT_TARGET">DEFAULT_TARGET (in module mergeset.skills)</a>
 </li>
       <li><a href="_autosummary/mergeset.depends.html#mergeset.depends.dependency_state">dependency_state() (in module mergeset.depends)</a>
@@ -536,14 +540,14 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="_autosummary/mergeset.tiers.html#mergeset.tiers.TieredAnalysis.depth_reached">(mergeset.tiers.TieredAnalysis attribute)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/mergeset.html#mergeset.descendants">descendants() (in module mergeset)</a>
 
       <ul>
         <li><a href="_autosummary/mergeset.stacks.html#mergeset.stacks.descendants">(in module mergeset.stacks)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/mergeset.collide.html#mergeset.collide.describe">describe() (in module mergeset.collide)</a>
 
       <ul>
@@ -713,7 +717,11 @@ data-aria-dark="Switch to auto color mode">
       <li><a href="_autosummary/mergeset.history.html#mergeset.history.Failure.files">files (mergeset.history.Failure attribute)</a>
 </li>
       <li><a href="_autosummary/mergeset.collide.html#mergeset.collide.FilesOf">FilesOf (in module mergeset.collide)</a>
+
+      <ul>
+        <li><a href="_autosummary/mergeset.releases.html#mergeset.releases.FilesOf">(in module mergeset.releases)</a>
 </li>
+      </ul></li>
       <li><a href="_autosummary/mergeset.html#mergeset.find_maximal_good_sets">find_maximal_good_sets() (in module mergeset)</a>
 
       <ul>
@@ -727,6 +735,8 @@ data-aria-dark="Switch to auto color mode">
       <li><a href="_autosummary/mergeset.validation.html#mergeset.validation.FINGERPRINT_ATTR">FINGERPRINT_ATTR (in module mergeset.validation)</a>
 </li>
       <li><a href="_autosummary/mergeset.validation.html#mergeset.validation.fingerprint_of">fingerprint_of() (in module mergeset.validation)</a>
+</li>
+      <li><a href="_autosummary/mergeset.depends.html#mergeset.depends.first_release_since">first_release_since() (in module mergeset.depends)</a>
 </li>
       <li><a href="_autosummary/mergeset.html#mergeset.flake_tolerant">flake_tolerant() (in module mergeset)</a>
 
@@ -788,18 +798,26 @@ data-aria-dark="Switch to auto color mode">
       </ul></li>
       <li><a href="_autosummary/mergeset.depends.html#mergeset.depends.gh_commit_time">gh_commit_time() (in module mergeset.depends)</a>
 </li>
+      <li><a href="_autosummary/mergeset.releases.html#mergeset.releases.gh_files">gh_files() (in module mergeset.releases)</a>
+</li>
+      <li><a href="_autosummary/mergeset.releases.html#mergeset.releases.gh_manifests">gh_manifests() (in module mergeset.releases)</a>
+</li>
+      <li><a href="_autosummary/mergeset.releases.html#mergeset.releases.gh_npm_contains">gh_npm_contains() (in module mergeset.releases)</a>
+</li>
       <li><a href="_autosummary/mergeset.depends.html#mergeset.depends.gh_read_file">gh_read_file() (in module mergeset.depends)</a>
+</li>
+      <li><a href="_autosummary/mergeset.releases.html#mergeset.releases.gh_read_file_at">gh_read_file_at() (in module mergeset.releases)</a>
 </li>
       <li><a href="_autosummary/mergeset.depends.html#mergeset.depends.gh_release_contains">gh_release_contains() (in module mergeset.depends)</a>
 </li>
       <li><a href="_autosummary/mergeset.depends.html#mergeset.depends.gh_state">gh_state() (in module mergeset.depends)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/mergeset.gitops.html#mergeset.gitops.git">git() (in module mergeset.gitops)</a>
 </li>
       <li><a href="_autosummary/mergeset.attribution.html#mergeset.attribution.git_diff_reader">git_diff_reader() (in module mergeset.attribution)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/mergeset.gitops.html#mergeset.gitops.git_names">git_names() (in module mergeset.gitops)</a>
 </li>
       <li><a href="_autosummary/mergeset.html#mergeset.git_oracle">git_oracle() (in module mergeset)</a>
@@ -892,6 +910,8 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="_autosummary/mergeset.tiers.html#mergeset.tiers.Tier.is_available">(mergeset.tiers.Tier method)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/mergeset.depends.html#mergeset.depends.is_home_of">is_home_of() (in module mergeset.depends)</a>
+</li>
       <li><a href="_autosummary/mergeset.cost.html#mergeset.cost.CostModel.is_measured">is_measured() (mergeset.cost.CostModel method)</a>
 
       <ul>
@@ -982,6 +1002,8 @@ data-aria-dark="Switch to auto color mode">
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/mergeset.cli.html#mergeset.cli.main">main() (in module mergeset.cli)</a>
 </li>
+      <li><a href="_autosummary/mergeset.releases.html#mergeset.releases.ManifestsOf">ManifestsOf (in module mergeset.releases)</a>
+</li>
       <li><a href="_autosummary/mergeset.html#mergeset.markdown_report">markdown_report() (in module mergeset)</a>
 
       <ul>
@@ -991,6 +1013,8 @@ data-aria-dark="Switch to auto color mode">
       <li><a href="_autosummary/mergeset.log.html#mergeset.log.Pins.matches">matches() (mergeset.log.Pins method)</a>
 </li>
       <li><a href="_autosummary/mergeset.validation.html#mergeset.validation.MAX_CACHED_DIGESTS">MAX_CACHED_DIGESTS (in module mergeset.validation)</a>
+</li>
+      <li><a href="_autosummary/mergeset.releases.html#mergeset.releases.MAX_LISTED_FILES">MAX_LISTED_FILES (in module mergeset.releases)</a>
 </li>
       <li><a href="_autosummary/mergeset.html#mergeset.EvaluationLog.maximal_passing_sets">maximal_passing_sets() (mergeset.EvaluationLog method)</a>
 
@@ -1168,8 +1192,6 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="_autosummary/mergeset.oracle.html#module-mergeset.oracle">module</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     mergeset.oracle_delta
 
@@ -1177,11 +1199,20 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="_autosummary/mergeset.oracle_delta.html#module-mergeset.oracle_delta">module</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     mergeset.probe
 
       <ul>
         <li><a href="_autosummary/mergeset.probe.html#module-mergeset.probe">module</a>
+</li>
+      </ul></li>
+      <li>
+    mergeset.releases
+
+      <ul>
+        <li><a href="_autosummary/mergeset.releases.html#module-mergeset.releases">module</a>
 </li>
       </ul></li>
       <li>
@@ -1301,6 +1332,8 @@ data-aria-dark="Switch to auto color mode">
 </li>
         <li><a href="_autosummary/mergeset.probe.html#module-mergeset.probe">mergeset.probe</a>
 </li>
+        <li><a href="_autosummary/mergeset.releases.html#module-mergeset.releases">mergeset.releases</a>
+</li>
         <li><a href="_autosummary/mergeset.report.html#module-mergeset.report">mergeset.report</a>
 </li>
         <li><a href="_autosummary/mergeset.skills.html#module-mergeset.skills">mergeset.skills</a>
@@ -1366,10 +1399,10 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="_autosummary/mergeset.validation.html#mergeset.validation.narrowed_validation">(in module mergeset.validation)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/mergeset.analysis.html#mergeset.analysis.narrowing">narrowing() (in module mergeset.analysis)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/mergeset.base.html#mergeset.base.NO_RESOLVER">NO_RESOLVER (in module mergeset.base)</a>
 </li>
       <li><a href="_autosummary/mergeset.sources.html#mergeset.sources.NOT_CODE_STEP">NOT_CODE_STEP (in module mergeset.sources)</a>
@@ -1381,6 +1414,16 @@ data-aria-dark="Switch to auto color mode">
       <li><a href="_autosummary/mergeset.probe.html#mergeset.probe.Probing.notes">notes() (mergeset.probe.Probing method)</a>
 </li>
       <li><a href="_autosummary/mergeset.cli.html#mergeset.cli.NotReadyReport">NotReadyReport (class in mergeset.cli)</a>
+</li>
+      <li><a href="_autosummary/mergeset.releases.html#mergeset.releases.npm_built_from">npm_built_from() (in module mergeset.releases)</a>
+</li>
+      <li><a href="_autosummary/mergeset.releases.html#mergeset.releases.npm_name">npm_name() (in module mergeset.releases)</a>
+</li>
+      <li><a href="_autosummary/mergeset.releases.html#mergeset.releases.npm_registry">npm_registry() (in module mergeset.releases)</a>
+</li>
+      <li><a href="_autosummary/mergeset.releases.html#mergeset.releases.NpmContains">NpmContains (in module mergeset.releases)</a>
+</li>
+      <li><a href="_autosummary/mergeset.releases.html#mergeset.releases.NpmPackage">NpmPackage (class in mergeset.releases)</a>
 </li>
   </ul></td>
 </tr></table>
@@ -1454,6 +1497,8 @@ data-aria-dark="Switch to auto color mode">
 </li>
       <li><a href="_autosummary/mergeset.solve.html#mergeset.solve.ordered">ordered() (in module mergeset.solve)</a>
 </li>
+      <li><a href="_autosummary/mergeset.releases.html#mergeset.releases.OTHER_MANIFESTS">OTHER_MANIFESTS (in module mergeset.releases)</a>
+</li>
       <li><a href="_autosummary/mergeset.html#mergeset.EvaluationLog.other_resolver">other_resolver (mergeset.EvaluationLog property)</a>
 
       <ul>
@@ -1490,6 +1535,8 @@ data-aria-dark="Switch to auto color mode">
 <h2 id="P">P</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="_autosummary/mergeset.releases.html#mergeset.releases.package_release">package_release() (in module mergeset.releases)</a>
+</li>
       <li><a href="_autosummary/mergeset.html#mergeset.pairwise_textual_conflicts">pairwise_textual_conflicts() (in module mergeset)</a>
 
       <ul>
@@ -1640,6 +1687,8 @@ data-aria-dark="Switch to auto color mode">
 </li>
       <li><a href="_autosummary/mergeset.depends.html#mergeset.depends.ReadFile">ReadFile (in module mergeset.depends)</a>
 </li>
+      <li><a href="_autosummary/mergeset.releases.html#mergeset.releases.ReadFileAt">ReadFileAt (in module mergeset.releases)</a>
+</li>
       <li><a href="_autosummary/mergeset.attribution.html#mergeset.attribution.Direction.reading">reading (mergeset.attribution.Direction property)</a>
 </li>
       <li><a href="_autosummary/mergeset.depends.html#mergeset.depends.READY">READY (in module mergeset.depends)</a>
@@ -1663,6 +1712,8 @@ data-aria-dark="Switch to auto color mode">
       <li><a href="_autosummary/mergeset.log.html#mergeset.log.Pins.refutes">refutes() (mergeset.log.Pins method)</a>
 </li>
       <li><a href="_autosummary/mergeset.depends.html#mergeset.depends.Registry">Registry (class in mergeset.depends)</a>
+</li>
+      <li><a href="_autosummary/mergeset.depends.html#mergeset.depends.registry_json">registry_json() (in module mergeset.depends)</a>
 </li>
       <li><a href="_autosummary/mergeset.depends.html#mergeset.depends.registry_release">registry_release() (in module mergeset.depends)</a>
 </li>
@@ -1690,10 +1741,10 @@ data-aria-dark="Switch to auto color mode">
       </ul></li>
       <li><a href="_autosummary/mergeset.oracle.html#mergeset.oracle.RESOLVED_REF_PREFIX">RESOLVED_REF_PREFIX (in module mergeset.oracle)</a>
 </li>
-      <li><a href="_autosummary/mergeset.oracle.html#mergeset.oracle.Resolver">Resolver (in module mergeset.oracle)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="_autosummary/mergeset.oracle.html#mergeset.oracle.Resolver">Resolver (in module mergeset.oracle)</a>
+</li>
       <li><a href="_autosummary/mergeset.base.html#mergeset.base.Evaluation.resolver">resolver (mergeset.base.Evaluation attribute)</a>
 
       <ul>
@@ -2060,6 +2111,8 @@ data-aria-dark="Switch to auto color mode">
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/mergeset.stats.html#mergeset.stats.LogStatistics.unpinned_rows">unpinned_rows (mergeset.stats.LogStatistics attribute)</a>
 </li>
+      <li><a href="_autosummary/mergeset.depends.html#mergeset.depends.Unreleased">Unreleased (class in mergeset.depends)</a>
+</li>
       <li><a href="_autosummary/mergeset.base.html#mergeset.base.Evaluation.unresolved_conflict">unresolved_conflict (mergeset.base.Evaluation property)</a>
 
       <ul>
@@ -2171,7 +2224,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=cfefb2bf"></script>
+      <script src="_static/documentation_options.js?v=6b9736a6"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
