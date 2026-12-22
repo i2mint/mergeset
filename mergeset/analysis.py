@@ -1957,7 +1957,9 @@ def files_on_base(repo: str, base_sha: str) -> Callable[[str, Sequence[str]], bo
 
     def on_base(path: str, changed: Sequence[str]) -> bool:
         if not listed:
-            listed.append(set(git_names(repo, "ls-tree", "-r", "--name-only", base_sha)))
+            listed.append(
+                set(git_names(repo, "ls-tree", "-r", "--name-only", base_sha))
+            )
         if path in changed:
             return path in listed[0]
         return any(_same_path(path, there) for there in listed[0])

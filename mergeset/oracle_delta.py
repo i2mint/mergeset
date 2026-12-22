@@ -350,7 +350,8 @@ def _or_in_full(
 _PYTEST_PASSED = re.compile(r"\b[1-9]\d* passed\b[^;\n]* in \d[\d.]*s\b")
 #: The line vitest and jest print for a test file that passed.
 _FILE_PASSED = re.compile(
-    r"(?:^|\s)(?:\u2713|\u2714|\u221a|PASS)[ \t]+(?:\|[^|\n]+\|[ \t]+)?(\S+)(?=\s*$|\s+\()", re.M
+    r"(?:^|\s)(?:\u2713|\u2714|\u221a|PASS)[ \t]+(?:\|[^|\n]+\|[ \t]+)?(\S+)(?=\s*$|\s+\()",
+    re.M,
 )
 _COLOUR = re.compile(r"\x1b\[[\d;]*m")
 
