@@ -87,7 +87,7 @@ order = landing_order(
 )  # each change after what it needs
 ```
 
-Each dependency is **ready**, **waiting** (open, or landed and not yet released: time fixes it), **blocked** (closed without landing, or part of a cycle, which is named: a person re-points or removes a line) or **unknown** (its state could not be read, never taken as ready). A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a `Depends-On` line that cannot be read is never taken as no line.
+Each dependency is **ready**, **waiting** (open, or landed and not yet released: time fixes it), **blocked** (closed without landing, or waiting for this change in turn, a cycle that is named: a person re-points or removes a line) or **unknown** (its state could not be read, never taken as ready). A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a `Depends-On` line that cannot be read is never taken as no line.
 
 **Released** means that every package the change touched is out:
 

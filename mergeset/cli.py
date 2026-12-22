@@ -1376,7 +1376,8 @@ def depends(
         pr: The pull request asking: ``owner/name#N``, its url, or ``N`` with ``--repo-spec``.
         repo_spec: GitHub ``owner/name``, when ``pr`` is a bare number.
         wait: Seconds to keep asking until every dependency is ready (0: ask once).
-            A dependency closed without landing ends the wait at once.
+            A dependency closed without landing, or one that waits for the change in turn,
+            ends the wait at once.
         interval: Seconds between two looks while waiting.
         json: Print the report as JSON.
     """

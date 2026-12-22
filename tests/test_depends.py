@@ -389,23 +389,92 @@ def _one_forge(bodies, **states):
 
 
 @pytest.mark.parametrize(
-    "bodies, named",
+    "bodies, status, named",
     [
-        ({5: "Depends-On: #6", 6: "Depends-On: #5"}, "o/a#5 -> o/a#6 -> o/a#5"),
-        ({5: "Depends-On: #5"}, "o/a#5 -> o/a#5"),
-        (
+        ({5: "Depends-On: #6", 6: "Depends-On: #5"}, BLOCKED, "o/a#5 -> o/a#6 -> o/a#5"),
+        ({5: "Depends-On: #5"}, BLOCKED, "o/a#5 -> o/a#5"),
+        (  # the cycle this change is in, not the other one its dependency is in
+            {5: "Depends-On: #6", 6: "Depends-On: #7, #5", 7: "Depends-On: #6"},
+            BLOCKED,
+            "o/a#5 -> o/a#6 -> o/a#5",
+        ),
+        (  # not in it: held for as long as it lasts, and free when it ends
             {5: "Depends-On: #6", 6: "Depends-On: #7", 7: "Depends-On: #6"},
-            "o/a#6 -> o/a#7 -> o/a#6",  # not in it, and held by it all the same
+            WAITING,
+            None,
         ),
     ],
 )
-def test_a_change_held_by_a_cycle_is_blocked_and_the_cycle_named(bodies, named):
+def test_a_cycle_that_holds_a_change_is_named(bodies, status, named):
     state_of, asked = _one_forge(bodies)
     report = check_change(ChangeRef("o/a", 5), state_of=state_of)
-    (dep,) = report.blocked
-    assert not report.ready and f": {named} is a cycle" in dep.reason
-    assert named in describe(report)
+    (dep,) = report.dependencies
+    assert dep.status == status and not report.ready
+    assert (named or "o/a#7 -> o/a#6") in dep.reason and "is a cycle" in dep.reason
+    assert dep.reason in describe(report)
     assert len(asked) == len(set(asked))  # each change is read once
+
+
+def test_every_dependency_a_cycle_holds_says_so():
+    bodies = {
+        5: "Depends-On: #6, #8",
+        6: "Depends-On: #7",
+        7: "Depends-On: #6",
+        8: "Depends-On: #6",
+    }
+    report = check_change(ChangeRef("o/a", 5), state_of=_one_forge(bodies)[0])
+    assert all("is a cycle" in d.reason for d in report.dependencies)
+
+
+def test_a_change_that_has_landed_holds_nothing():
+    """5 is in, so 6, which declares it, can land."""
+    bodies = {5: "Depends-On: #6", 6: "Depends-On: #5"}
+    state_of, _ = _one_forge(bodies, n5="MERGED")
+    for body in (None, bodies[5]):
+        (dep,) = check_change(
+            ChangeRef("o/a", 5), body=body, state_of=state_of
+        ).dependencies
+        assert (dep.status, dep.reason) == (WAITING, "still open")
+
+
+def test_the_description_given_is_the_one_followed():
+    """The forge may still hold the text from before an edit."""
+    state_of, _ = _one_forge({6: "Depends-On: #5"})
+    report = check_change(ChangeRef("o/a", 5), body="Depends-On: #6", state_of=state_of)
+    assert [d.status for d in report.dependencies] == [BLOCKED]
+
+
+def test_a_line_nobody_can_read_in_a_dependency_is_not_an_error_here():
+    bodies = {5: "Depends-On: #6", 6: "Depends-On: the library"}
+    report = check_change(ChangeRef("o/a", 5), state_of=_one_forge(bodies)[0])
+    assert [d.status for d in report.dependencies] == [WAITING] and not report.errors
+
+
+def test_looking_for_a_cycle_reads_a_limited_number_of_changes():
+    chain = {n: f"Depends-On: #{n + 1}" for n in range(5, 3000)}
+    state_of, asked = _one_forge(chain)
+    report = check_change(ChangeRef("o/a", 5), state_of=state_of, follow=7)
+    assert [d.status for d in report.dependencies] == [WAITING]
+    assert len(asked) == 1 + 1 + 7  # itself, its dependency, and the limit
+    # As long as a caller asks for, and no deeper in Python's stack for it
+    assert check_change(ChangeRef("o/a", 5), state_of=state_of, follow=2500).waiting
+
+
+def test_many_ways_to_the_same_changes_are_followed_once():
+    layers = {5: "Depends-On: #100, #101"}
+    for n in range(100, 160, 2):
+        layers[n] = layers[n + 1] = f"Depends-On: #{n + 2}, #{n + 3}"
+    state_of, asked = _one_forge(layers)
+    report = check_change(ChangeRef("o/a", 5), state_of=state_of, follow=1000)
+    assert len(report.waiting) == 2 and len(asked) == len(set(asked))
+
+
+def test_a_change_that_cannot_be_read_is_asked_for_once():
+    bodies = {5: "Depends-On: #6, #7", 6: "Depends-On: #7"}
+    state_of, asked = _one_forge(bodies, n7="unreadable")
+    report = check_change(ChangeRef("o/a", 5), state_of=state_of)
+    assert [d.status for d in report.dependencies] == [WAITING, UNKNOWN]
+    assert asked.count(7) == 1
 
 
 @pytest.mark.parametrize("state", ["MERGED", "CLOSED", "unreadable"])

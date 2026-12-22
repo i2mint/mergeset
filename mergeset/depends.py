@@ -26,9 +26,10 @@ Four facts are told apart, because each wants a different action:
 
 - **waiting**: open, or landed and not yet released. Time fixes it; land later
   (:func:`wait_until_ready`) or let a sweep come back.
-- **blocked**: closed without landing, or in a cycle of open changes that wait for each
-  other (:func:`check_change` names it). Time will not fix it; a person re-points or
-  removes a line.
+- **blocked**: closed without landing, or waiting in turn for the change that declares it
+  (:func:`check_change` names the cycle). Time will not fix it; a person re-points or
+  removes a line. A dependency held by a cycle of other changes is waiting, and its
+  reason names that cycle.
 - **unknown**: its state could not be read. Never taken as ready.
 - **ready**: landed (and released where that is asked).
 
@@ -92,6 +93,10 @@ UNKNOWN = "unknown"
 
 #: Seconds one ``gh`` call may take.
 CALL_TIMEOUT = 30.0
+
+#: How many changes, besides a change's own dependencies, are read to find a cycle: each is
+#: a ``gh`` call, and the answer without them is already "not yet".
+FOLLOW = 20
 
 #: Default seconds between two looks in :func:`wait_until_ready`.
 POLL_SECONDS = 30.0
@@ -1089,6 +1094,7 @@ def check_change(
     body: Optional[str] = None,
     state_of: StateOf = gh_state,
     released: Released = default_released,
+    follow: int = FOLLOW,
 ) -> DependsReport:
     """Read change ``ref``'s description (or take ``body``) and check what it declares:
     the one entry point a lander asks.
@@ -1097,14 +1103,22 @@ def check_change(
     unreadable change means. A declaration that cannot be read is in the report's
     ``errors``, and the report is not ready.
 
+    A dependency that is still open may wait for ``ref`` in turn. To see it, what the open
+    changes declare is read too, ``follow`` of them at most (0: none), each once.
+
     >>> check_change(ChangeRef('o/app', 5), body='Depends-On: the library').errors
     ("cannot read 'the library' in a Depends-On line: write a pull request url, owner/name#N or #N, optionally followed by (landed) or (released), one or more per line separated by commas",)
     """
-    read: Dict[ChangeRef, Mapping] = {}
+    read: Dict[ChangeRef, Union[Mapping, Exception]] = {}
 
     def read_once(change: ChangeRef) -> Mapping:
         if change not in read:
-            read[change] = state_of(change)
+            try:
+                read[change] = state_of(change)
+            except (CapabilityError, OSError) as exc:
+                read[change] = exc  # it may have taken half a minute to fail
+        if isinstance(read[change], Exception):
+            raise read[change]
         return read[change]
 
     if body is None:
@@ -1114,16 +1128,23 @@ def check_change(
     except ValueError as exc:
         return DependsReport(str(ref), (), (str(exc),))
     report = check(refs, change=str(ref), state_of=read_once, released=released)
-    return _with_cycles_named(ref, report, state_of=read_once)
+    return _with_cycles_named(ref, refs, report, state_of=read_once, follow=follow)
 
 
 def _with_cycles_named(
-    ref: ChangeRef, report: DependsReport, *, state_of: StateOf
+    ref: ChangeRef,
+    declares: Tuple[ChangeRef, ...],
+    report: DependsReport,
+    *,
+    state_of: StateOf,
+    follow: int,
 ) -> DependsReport:
-    """``report`` with each dependency that waits on a cycle blocked, and the cycle named.
+    """``report`` with the cycles its waiting dependencies are held by named.
 
-    Only open changes are followed: what a landed one declared holds nothing any more.
-    A change that cannot be read ends its branch of the walk; it is waited for as before.
+    A dependency that waits for ``ref`` in turn is blocked: only a person ends that. One
+    held by a cycle of others is still waiting, for them. Only open changes are followed:
+    what a landed one declared holds nothing any more. One that cannot be read ends its
+    branch, as does the limit ``follow``: nothing is named that was not seen.
     """
     from dataclasses import replace
 
@@ -1132,33 +1153,58 @@ def _with_cycles_named(
             info = state_of(change)
             if info.get("state") != "OPEN":
                 return ()
+            if change == ref:
+                return declares
             return declared(info.get("body"), repo=change.repo)
         except (CapabilityError, OSError, ValueError, KeyError):
             return ()
 
-    free: set = set()  # followed to the end, no cycle met
+    waiting = [dep.ref for dep in report.dependencies if dep.status == WAITING]
+    already_read = {dep.ref for dep in report.dependencies}
+    graph: Dict[ChangeRef, Tuple[ChangeRef, ...]] = {}
+    ahead = list(waiting)
+    for change in ahead:  # grows as it goes: the nearest first
+        if change in graph:
+            continue
+        if change not in already_read:
+            if follow <= 0:
+                continue
+            follow -= 1
+        graph[change] = needs(change)
+        ahead += graph[change]
 
-    def cycle(path: Tuple[ChangeRef, ...]) -> Tuple[ChangeRef, ...]:
-        for change in needs(path[-1]):
-            if change in path:
-                return (*path[path.index(change) :], change)
-            if change not in free and (found := cycle((*path, change))):
-                return found
-        free.add(path[-1])
+    def cycle(start: ChangeRef) -> Tuple[ChangeRef, ...]:
+        """The shortest one through ``start`` and ``ref``, else any that holds ``start``."""
+        came_from = {start: start}
+        reached = [start]
+        for change in reached:
+            for need in graph.get(change, ()):
+                if need not in came_from:
+                    came_from[need] = change
+                    reached.append(need)
+        if ref in came_from and graph.get(ref):
+            path = [ref]
+            while path[-1] != start:
+                path.append(came_from[path[-1]])
+            return (ref, *reversed(path))
+        try:
+            TopologicalSorter({c: graph.get(c, ()) for c in reached}).prepare()
+        except CycleError as exc:
+            return tuple(reversed(exc.args[1]))
         return ()
 
     def judged(dep: DependencyState) -> DependencyState:
-        if dep.status != WAITING:
-            return dep
-        found = (ref, ref) if dep.ref == ref else cycle((ref, dep.ref))
+        found = cycle(dep.ref) if dep.status == WAITING else ()
         if not found:
             return dep
-        named = " -> ".join(map(str, found))
+        if dep.ref == ref:
+            found = (ref, ref)
+        never = f"{' -> '.join(map(str, found))} is a cycle, so none of these can land"
         return replace(
             dep,
-            status=BLOCKED,
-            reason=f"{dep.reason}, and it never lands: {named} is a cycle. Remove one "
-            f"of its {TRAILER} lines",
+            status=BLOCKED if ref in found else WAITING,
+            reason=f"{dep.reason}, and {never} until one of their {TRAILER} lines is "
+            "removed",
         )
 
     return replace(report, dependencies=tuple(map(judged, report.dependencies)))
@@ -1196,7 +1242,7 @@ def wait_until_ready(
     """Ask again every ``interval`` seconds until ready, blocked, or ``timeout``.
 
     A blocked dependency ends the wait at once: no amount of time lands a change that
-    was closed. The last report is returned either way; read its ``ready``.
+    was closed, or waits for the change in turn. The last report is returned either way; read its ``ready``.
 
     >>> answers = iter([False, False, True])
     >>> ask = lambda: DependsReport('x', (DependencyState(
