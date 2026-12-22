@@ -624,26 +624,41 @@ def shell_quote(argument: str, *, windows: bool = os.name == "nt") -> str:
     return _CMD_SPECIAL.sub(r"^\1", f'"{escaped}"')
 
 
+#: The longest line ``cmd.exe`` takes, less its own ``cmd.exe /c``. A longer one is an
+#: error that exits with 1, like a failing check.
+_LONGEST_CMD_LINE = 8191 - 40
+
+
 def _fill(
-    template: str, *, tests: Sequence[str], files: Sequence[str]
+    template: str,
+    *,
+    tests: Sequence[str],
+    files: Sequence[str],
+    longest: Optional[int] = _LONGEST_CMD_LINE if os.name == "nt" else None,
 ) -> Optional[str]:
     """``template`` with ``{tests}`` and ``{files}`` filled, shell-quoted; ``None`` if one it names is empty.
+
+    ``None`` too when the command is longer than ``longest``, what the shell takes: with
+    that many failing tests there is nothing to narrow to.
 
     >>> _fill('pytest {tests}', tests=['t.py::a', 't.py::b'], files=[])
     'pytest t.py::a t.py::b'
     >>> _fill('vitest run {files}', tests=['x'], files=[]) is None
+    True
+    >>> _fill('pytest {tests}', tests=['t.py::a'] * 9, files=[], longest=70) is None
     True
     """
     values = {"tests": tests, "files": files}
     for name, items in values.items():
         if "{" + name + "}" in template and not items:
             return None
-    return template.format(
+    command = template.format(
         **{
             name: " ".join(shell_quote(i) for i in items)
             for name, items in values.items()
         }
     )
+    return command if longest is None or len(command) <= longest else None
 
 
 def narrowed_validation(
@@ -842,12 +857,8 @@ def _environment(env: Optional[dict], *, windows: bool = os.name == "nt") -> dic
 #: What Windows starts, in the order it prefers them.
 _WINDOWS_PROGRAMS = (".com", ".exe", ".bat", ".cmd")
 _WINDOWS_LAUNCHERS = (".bat", ".cmd")
-#: The longest line ``cmd.exe`` takes; a longer one is an error that exits with 1, like a
-#: failing check. A launcher puts paths of its own before its arguments: room for two.
-_LONGEST_CMD_LINE = 8191
+#: A launcher puts paths of its own before its arguments: room for two.
 _LAUNCHER_ROOM = 2 * 260
-#: The exit code of ``cmd.exe`` for a command that it did not find.
-_CMD_NOT_FOUND = 9009
 
 
 def _windows_program(program: str, *, env: dict, cwd: str) -> Optional[str]:
@@ -921,9 +932,6 @@ def _run(
         )
         if timed_out:
             output += f"\n[mergeset] timed out after {timeout}s"
-        if in_shell and not shell and returncode == _CMD_NOT_FOUND:
-            # The launcher runs, and what it launches is gone.
-            raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), cmd[0])
     except OSError as e:
         # A program that cannot be started is a refusal with a fix, not a
         # traceback (ADR 0023) -- and not a FAIL: it says nothing about the

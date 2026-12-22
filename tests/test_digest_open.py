@@ -78,10 +78,12 @@ def test_windows_programs_are_looked_up_for_the_check_not_for_mergeset(
 ):
     """Windows, and ``shutil.which`` there, would look in mergeset's own folder first."""
     mine, check, tools = (tmp_path / name for name in ("mine", "check", "tools"))
+    (tmp_path / "a folder" / "act.exe").mkdir(parents=True)
     for folder in (mine, check / "bin", tools):
         folder.mkdir(parents=True)
     for file in (
         mine / "act.exe",
+        check / "act.com",
         check / "bin" / "act.cmd",
         tools / "act.py",
         tools / "act.bat",
@@ -95,13 +97,18 @@ def test_windows_programs_are_looked_up_for_the_check_not_for_mergeset(
         return validation._windows_program(program, env=env, cwd=str(check))
 
     assert found("act") is None
-    assert found("act", "", tools) == str(tools / "act.exe")
+    # an empty entry is no folder, and a folder is no program
+    assert found("act", "", tmp_path / "a folder", tools) == str(tools / "act.exe")
+    assert found("act", f'"{tools}"') == str(tools / "act.exe")
+    (tools / "ACT.EXE").write_text("")
+    assert found("ACT.EXE", tools) == str(tools / "ACT.EXE")
     assert found("act.bat", tools) == str(tools / "act.bat")
     assert found("act.py", tools) is None, "not a program for Windows"
     # what is relative is relative to the check's folder, as on POSIX
     assert found("act", "bin", tools) == str(check / "bin" / "act.cmd")
     assert found("bin/act") == str(check / "bin" / "act.cmd")
-    assert found("./act") is None
+    assert found("./act") == str(check / "act.com")
+    assert found("./no-such-program") is None
 
 
 def test_a_line_too_long_for_cmd_is_a_refusal_not_a_failing_check(tmp_path):
@@ -109,8 +116,10 @@ def test_a_line_too_long_for_cmd_is_a_refusal_not_a_failing_check(tmp_path):
     run = dict(env={"PATH": str(tmp_path)}, cwd=str(tmp_path))
     line, in_shell = validation._windows_command(["pytest", "a.py"], **run)
     assert in_shell and line == f'"{tmp_path / "pytest.bat"}" a.py'
-    with pytest.raises(CapabilityError, match="command line has"):
-        validation._windows_command(["pytest", *["t.py::test_x"] * 700], **run)
+    # the second fits, but not with what the launcher puts before it
+    for length in (9000, 7800):
+        with pytest.raises(CapabilityError, match="command line has"):
+            validation._windows_command(["pytest", "x" * length], **run)
     # a program that needs no shell takes four times as much
     (tmp_path / "pytest.exe").write_text("")
     validation._windows_command(["pytest", *["t.py::test_x"] * 700], **run)
@@ -150,14 +159,6 @@ def test_a_cmd_file_that_hangs_is_stopped_with_what_it_started(tmp_path):
     outcome = _run_launcher(tmp_path, "import time; time.sleep(120)", timeout=5)
     assert not outcome.ok and "timed out" in outcome.stdout_tail
     assert outcome.duration < 60
-
-
-@only_windows
-def test_a_cmd_file_whose_program_is_gone_is_a_refusal(tmp_path):
-    (tmp_path / "pytest.cmd").write_text("@no-such-program-here %*\n")
-    validate = pytest_validation(env={"PATH": str(tmp_path)})
-    with pytest.raises(CapabilityError, match="found but could not be started"):
-        validate(str(tmp_path))
 
 
 @only_windows
