@@ -28,8 +28,10 @@ mergeset.gitops
       merged_worktree
       pairwise_textual_conflicts
       persistent_worktree
+      printable
       remove_if_empty
       resolve
+      shown_name
       singleton_textual_conflicts
       textual_conflict
    

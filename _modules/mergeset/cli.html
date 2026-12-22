@@ -160,7 +160,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="20">
 </span><span data-line="21"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.analysis</span><span class="w"> </span><span class="kn">import</span> <span class="n">analyze</span> <span class="k">as</span> <span class="n">_analyze</span>
 </span><span data-line="22"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">NO_RESOLVER</span><span class="p">,</span> <span class="n">CapabilityError</span><span class="p">,</span> <span class="n">MergesetError</span><span class="p">,</span> <span class="n">Verdict</span>
-</span><span data-line="23"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.gitops</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_integration_branch</span><span class="p">,</span> <span class="n">git</span>
+</span><span data-line="23"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.gitops</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_integration_branch</span><span class="p">,</span> <span class="n">git</span><span class="p">,</span> <span class="n">printable</span>
 </span><span data-line="24"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.oracle</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_code_resolver</span>
 </span><span data-line="25"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.solve</span><span class="w"> </span><span class="kn">import</span> <span class="n">SHRINKS</span>
 </span><span data-line="26"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset.log</span><span class="w"> </span><span class="kn">import</span> <span class="n">EvaluationLog</span><span class="p">,</span> <span class="n">rewriters_recorded</span>
@@ -1602,40 +1602,47 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="1438">
 </span><span data-line="1439">
 </span><span data-line="1440"><span class="k">def</span><span class="w"> </span><span class="nf">_egress</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">err</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span data-line="1441"><span class="w">    </span><span class="sd">"""cw's default egress, with the exit status an aborted or not-ready report carries."""</span>
-</span><span data-line="1442">    <span class="kn">import</span><span class="w"> </span><span class="nn">cw</span>
-</span><span data-line="1443">
-</span><span data-line="1444">    <span class="n">status</span> <span class="o">=</span> <span class="n">cw</span><span class="o">.</span><span class="n">ARGH</span><span class="o">.</span><span class="n">egress</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">out</span><span class="p">,</span> <span class="n">err</span><span class="o">=</span><span class="n">err</span><span class="p">)</span>
-</span><span data-line="1445">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">AbortedReport</span><span class="p">):</span>
-</span><span data-line="1446">        <span class="k">return</span> <span class="n">EXIT_ABORTED</span>
-</span><span data-line="1447">    <span class="k">return</span> <span class="n">EXIT_NOT_READY</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">NotReadyReport</span><span class="p">)</span> <span class="k">else</span> <span class="n">status</span>
-</span><span data-line="1448">
-</span><span data-line="1449">
-</span><span data-line="1450"><span class="c1">#: SSOT of the CLI surface. Any adapter (cw, HTTP, MCP) consumes this list.</span>
-</span><span data-line="1451"><span class="n">_dispatch_funcs</span> <span class="o">=</span> <span class="p">[</span><span class="n">branches</span><span class="p">,</span> <span class="n">prs</span><span class="p">,</span> <span class="n">collisions</span><span class="p">,</span> <span class="n">depends</span><span class="p">,</span> <span class="n">show_log</span><span class="p">,</span> <span class="n">install_skills</span><span class="p">]</span>
-</span><span data-line="1452">
-</span><span data-line="1453">
+</span><span data-line="1441"><span class="w">    </span><span class="sd">"""cw's default egress, with the exit status an aborted or not-ready report carries.</span>
+</span><span data-line="1442">
+</span><span data-line="1443"><span class="sd">    What the output's encoding cannot hold (``日`` in a Windows console) is escaped.</span>
+</span><span data-line="1444"><span class="sd">    """</span>
+</span><span data-line="1445">    <span class="kn">import</span><span class="w"> </span><span class="nn">cw</span>
+</span><span data-line="1446">
+</span><span data-line="1447">    <span class="n">shown</span> <span class="o">=</span> <span class="n">result</span>
+</span><span data-line="1448">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+</span><span data-line="1449">        <span class="n">encoding</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">out</span> <span class="ow">or</span> <span class="n">sys</span><span class="o">.</span><span class="n">stdout</span><span class="p">,</span> <span class="s2">"encoding"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"utf-8"</span>
+</span><span data-line="1450">        <span class="n">shown</span> <span class="o">=</span> <span class="n">printable</span><span class="p">(</span><span class="n">result</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">encoding</span><span class="p">,</span> <span class="s2">"backslashreplace"</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">encoding</span><span class="p">)</span>
+</span><span data-line="1451">    <span class="n">status</span> <span class="o">=</span> <span class="n">cw</span><span class="o">.</span><span class="n">ARGH</span><span class="o">.</span><span class="n">egress</span><span class="p">(</span><span class="n">shown</span><span class="p">,</span> <span class="n">out</span><span class="o">=</span><span class="n">out</span><span class="p">,</span> <span class="n">err</span><span class="o">=</span><span class="n">err</span><span class="p">)</span>
+</span><span data-line="1452">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">AbortedReport</span><span class="p">):</span>
+</span><span data-line="1453">        <span class="k">return</span> <span class="n">EXIT_ABORTED</span>
+</span><span data-line="1454">    <span class="k">return</span> <span class="n">EXIT_NOT_READY</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">NotReadyReport</span><span class="p">)</span> <span class="k">else</span> <span class="n">status</span>
+</span><span data-line="1455">
+</span><span data-line="1456">
+</span><span data-line="1457"><span class="c1">#: SSOT of the CLI surface. Any adapter (cw, HTTP, MCP) consumes this list.</span>
+</span><span data-line="1458"><span class="n">_dispatch_funcs</span> <span class="o">=</span> <span class="p">[</span><span class="n">branches</span><span class="p">,</span> <span class="n">prs</span><span class="p">,</span> <span class="n">collisions</span><span class="p">,</span> <span class="n">depends</span><span class="p">,</span> <span class="n">show_log</span><span class="p">,</span> <span class="n">install_skills</span><span class="p">]</span>
+</span><span data-line="1459">
+</span><span data-line="1460">
 <div class="viewcode-block" id="main">
 <a class="viewcode-back" href="../../_autosummary/mergeset.cli.html#mergeset.cli.main">[docs]</a>
-</span><span data-line="1454"><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">argv</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span data-line="1455"><span class="w">    </span><span class="sd">"""Entry point: project ``_dispatch_funcs`` onto a command line parser.</span>
-</span><span data-line="1456">
-</span><span data-line="1457"><span class="sd">    cw's default convention stops reading a function's annotations as soon as</span>
-</span><span data-line="1458"><span class="sd">    it declares any parameter (argh's rule), which would turn ``--max-seconds</span>
-</span><span data-line="1459"><span class="sd">    60`` into the string ``"60"``. ``hints_when_declared`` keeps the hints and</span>
-</span><span data-line="1460"><span class="sd">    merges the declarations on top.</span>
-</span><span data-line="1461"><span class="sd">    """</span>
-</span><span data-line="1462">    <span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
+</span><span data-line="1461"><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">argv</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span data-line="1462"><span class="w">    </span><span class="sd">"""Entry point: project ``_dispatch_funcs`` onto a command line parser.</span>
 </span><span data-line="1463">
-</span><span data-line="1464">    <span class="kn">import</span><span class="w"> </span><span class="nn">cw</span>
-</span><span data-line="1465">
-</span><span data-line="1466">    <span class="n">convention</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">cw</span><span class="o">.</span><span class="n">ARGH</span><span class="p">,</span> <span class="n">hints_when_declared</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">egress</span><span class="o">=</span><span class="n">_egress</span><span class="p">)</span>
-</span><span data-line="1467">    <span class="k">return</span> <span class="n">cw</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">_dispatch_funcs</span><span class="p">,</span> <span class="n">argv</span><span class="o">=</span><span class="n">argv</span><span class="p">,</span> <span class="n">convention</span><span class="o">=</span><span class="n">convention</span><span class="p">)</span></div>
+</span><span data-line="1464"><span class="sd">    cw's default convention stops reading a function's annotations as soon as</span>
+</span><span data-line="1465"><span class="sd">    it declares any parameter (argh's rule), which would turn ``--max-seconds</span>
+</span><span data-line="1466"><span class="sd">    60`` into the string ``"60"``. ``hints_when_declared`` keeps the hints and</span>
+</span><span data-line="1467"><span class="sd">    merges the declarations on top.</span>
+</span><span data-line="1468"><span class="sd">    """</span>
+</span><span data-line="1469">    <span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
+</span><span data-line="1470">
+</span><span data-line="1471">    <span class="kn">import</span><span class="w"> </span><span class="nn">cw</span>
+</span><span data-line="1472">
+</span><span data-line="1473">    <span class="n">convention</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">cw</span><span class="o">.</span><span class="n">ARGH</span><span class="p">,</span> <span class="n">hints_when_declared</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">egress</span><span class="o">=</span><span class="n">_egress</span><span class="p">)</span>
+</span><span data-line="1474">    <span class="k">return</span> <span class="n">cw</span><span class="o">.</span><span class="n">dispatch</span><span class="p">(</span><span class="n">_dispatch_funcs</span><span class="p">,</span> <span class="n">argv</span><span class="o">=</span><span class="n">argv</span><span class="p">,</span> <span class="n">convention</span><span class="o">=</span><span class="n">convention</span><span class="p">)</span></div>
 
-</span><span data-line="1468">
-</span><span data-line="1469">
-</span><span data-line="1470"><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
-</span><span data-line="1471">    <span class="k">raise</span> <span class="ne">SystemExit</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
+</span><span data-line="1475">
+</span><span data-line="1476">
+</span><span data-line="1477"><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+</span><span data-line="1478">    <span class="k">raise</span> <span class="ne">SystemExit</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -1663,7 +1670,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=6b9736a6"></script>
+      <script src="../../_static/documentation_options.js?v=a01ea66b"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

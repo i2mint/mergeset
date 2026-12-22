@@ -830,31 +830,36 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="676">
 </span><span data-line="677">    <span class="k">def</span><span class="w"> </span><span class="nf">resolve</span><span class="p">(</span><span class="n">worktree</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">files</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
 </span><span data-line="678">        <span class="n">proc</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-</span><span data-line="679">            <span class="p">[</span><span class="n">command</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="n">policy</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">files</span><span class="o">=</span><span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">files</span><span class="p">))],</span>
-</span><span data-line="680">            <span class="n">cwd</span><span class="o">=</span><span class="n">worktree</span><span class="p">,</span>
-</span><span data-line="681">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="682">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="683">            <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
-</span><span data-line="684">        <span class="p">)</span>
-</span><span data-line="685">        <span class="n">output</span> <span class="o">=</span> <span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">stdout</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="686">        <span class="k">if</span> <span class="s2">"UNRESOLVED"</span> <span class="ow">in</span> <span class="n">output</span> <span class="ow">or</span> <span class="s2">"RESOLVED"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">output</span><span class="p">:</span>
-</span><span data-line="687">            <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="n">output</span><span class="p">[</span><span class="o">-</span><span class="mi">2000</span><span class="p">:]</span>
-</span><span data-line="688">        <span class="n">unmerged</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span>
-</span><span data-line="689">            <span class="n">worktree</span><span class="p">,</span> <span class="s2">"diff"</span><span class="p">,</span> <span class="s2">"--name-only"</span><span class="p">,</span> <span class="s2">"--diff-filter=U"</span>
-</span><span data-line="690">        <span class="p">)</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="691">        <span class="k">if</span> <span class="n">unmerged</span><span class="p">:</span>
-</span><span data-line="692">            <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"resolver claimed success but left conflicts: </span><span class="si">{</span><span class="n">unmerged</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="693">        <span class="n">diff</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">worktree</span><span class="p">,</span> <span class="s2">"show"</span><span class="p">,</span> <span class="s2">"--stat"</span><span class="p">,</span> <span class="s2">"--patch"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">)</span><span class="o">.</span><span class="n">stdout</span>
-</span><span data-line="694">        <span class="k">return</span> <span class="kc">True</span><span class="p">,</span> <span class="n">diff</span><span class="p">[:</span><span class="mi">20000</span><span class="p">]</span>
-</span><span data-line="695">
-</span><span data-line="696">    <span class="c1"># What decides which conflicts it resolves: the policy, the command that</span>
-</span><span data-line="697">    <span class="c1"># runs it, and how long it may take. A timeout is an ERROR now (ADR 0036) and</span>
-</span><span data-line="698">    <span class="c1"># never a recorded row, but the timeout stays in the spec: dropping it would</span>
-</span><span data-line="699">    <span class="c1"># change every existing fingerprint and orphan the logs pinned to it.</span>
-</span><span data-line="700">    <span class="n">spec</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">([</span><span class="n">policy</span><span class="p">,</span> <span class="n">command</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">timeout</span><span class="p">)])</span>
-</span><span data-line="701">    <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">16</span><span class="p">]</span>
-</span><span data-line="702">    <span class="nb">setattr</span><span class="p">(</span><span class="n">resolve</span><span class="p">,</span> <span class="n">RESOLVER_FINGERPRINT_ATTR</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"claude-code:</span><span class="si">{</span><span class="n">digest</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="703">    <span class="k">return</span> <span class="n">resolve</span></div>
+</span><span data-line="679">            <span class="c1"># As JSON: a line break in a name must not add a line to the policy.</span>
+</span><span data-line="680">            <span class="p">[</span>
+</span><span data-line="681">                <span class="n">command</span><span class="p">,</span>
+</span><span data-line="682">                <span class="s2">"-p"</span><span class="p">,</span>
+</span><span data-line="683">                <span class="n">policy</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">files</span><span class="o">=</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">files</span><span class="p">),</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)),</span>
+</span><span data-line="684">            <span class="p">],</span>
+</span><span data-line="685">            <span class="n">cwd</span><span class="o">=</span><span class="n">worktree</span><span class="p">,</span>
+</span><span data-line="686">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="687">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="688">            <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
+</span><span data-line="689">        <span class="p">)</span>
+</span><span data-line="690">        <span class="n">output</span> <span class="o">=</span> <span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">stdout</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="691">        <span class="k">if</span> <span class="s2">"UNRESOLVED"</span> <span class="ow">in</span> <span class="n">output</span> <span class="ow">or</span> <span class="s2">"RESOLVED"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">output</span><span class="p">:</span>
+</span><span data-line="692">            <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="n">output</span><span class="p">[</span><span class="o">-</span><span class="mi">2000</span><span class="p">:]</span>
+</span><span data-line="693">        <span class="n">unmerged</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span>
+</span><span data-line="694">            <span class="n">worktree</span><span class="p">,</span> <span class="s2">"diff"</span><span class="p">,</span> <span class="s2">"--name-only"</span><span class="p">,</span> <span class="s2">"--diff-filter=U"</span>
+</span><span data-line="695">        <span class="p">)</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="696">        <span class="k">if</span> <span class="n">unmerged</span><span class="p">:</span>
+</span><span data-line="697">            <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"resolver claimed success but left conflicts: </span><span class="si">{</span><span class="n">unmerged</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="698">        <span class="n">diff</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">worktree</span><span class="p">,</span> <span class="s2">"show"</span><span class="p">,</span> <span class="s2">"--stat"</span><span class="p">,</span> <span class="s2">"--patch"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">)</span><span class="o">.</span><span class="n">stdout</span>
+</span><span data-line="699">        <span class="k">return</span> <span class="kc">True</span><span class="p">,</span> <span class="n">diff</span><span class="p">[:</span><span class="mi">20000</span><span class="p">]</span>
+</span><span data-line="700">
+</span><span data-line="701">    <span class="c1"># What decides which conflicts it resolves: the policy, the command that</span>
+</span><span data-line="702">    <span class="c1"># runs it, and how long it may take. A timeout is an ERROR now (ADR 0036) and</span>
+</span><span data-line="703">    <span class="c1"># never a recorded row, but the timeout stays in the spec: dropping it would</span>
+</span><span data-line="704">    <span class="c1"># change every existing fingerprint and orphan the logs pinned to it.</span>
+</span><span data-line="705">    <span class="n">spec</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">([</span><span class="n">policy</span><span class="p">,</span> <span class="n">command</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">timeout</span><span class="p">)])</span>
+</span><span data-line="706">    <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">16</span><span class="p">]</span>
+</span><span data-line="707">    <span class="nb">setattr</span><span class="p">(</span><span class="n">resolve</span><span class="p">,</span> <span class="n">RESOLVER_FINGERPRINT_ATTR</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"claude-code:</span><span class="si">{</span><span class="n">digest</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="708">    <span class="k">return</span> <span class="n">resolve</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -883,7 +888,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=6b9736a6"></script>
+      <script src="../../_static/documentation_options.js?v=a01ea66b"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -239,91 +239,107 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="96">    <span class="n">verdict</span><span class="p">:</span> <span class="n">Verdict</span>
 </span><span data-line="97">
 </span><span data-line="98">
-</span><span data-line="99"><span class="k">def</span><span class="w"> </span><span class="nf">runs_of</span><span class="p">(</span><span class="n">outcome</span><span class="p">:</span> <span class="n">OutcomeLike</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span data-line="100"><span class="w">    </span><span class="sd">"""How many real runs ``outcome`` cost: none from a log, and one unless it says more.</span>
+</span><span data-line="99"><span class="k">def</span><span class="w"> </span><span class="nf">why_unanswered</span><span class="p">(</span><span class="n">outcome</span><span class="p">:</span> <span class="n">OutcomeLike</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="100"><span class="w">    </span><span class="sd">"""Why ``outcome`` says nothing of its set, ``None`` when it does.</span>
 </span><span data-line="101">
-</span><span data-line="102"><span class="sd">    An oracle that runs a set several times says so with a ``runs`` attribute, a whole</span>
-</span><span data-line="103"><span class="sd">    number; anything else by that name is the caller's own, and is not read.</span>
+</span><span data-line="102"><span class="sd">    Only PASS and FAIL are answers. Anything else (ERROR, SKIPPED) ends a search: read as</span>
+</span><span data-line="103"><span class="sd">    "did not fail", it would blame the wrong items.</span>
 </span><span data-line="104">
-</span><span data-line="105"><span class="sd">    &gt;&gt;&gt; runs_of(Outcome('a', Verdict.PASS)), runs_of(Outcome('a', Verdict.PASS, cached=True))</span>
-</span><span data-line="106"><span class="sd">    (1, 0)</span>
-</span><span data-line="107"><span class="sd">    """</span>
-</span><span data-line="108">    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">outcome</span><span class="p">,</span> <span class="s2">"cached"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
-</span><span data-line="109">        <span class="k">return</span> <span class="mi">0</span>
-</span><span data-line="110">    <span class="n">runs</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">outcome</span><span class="p">,</span> <span class="s2">"runs"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-</span><span data-line="111">    <span class="n">is_count</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">runs</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">runs</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">and</span> <span class="n">runs</span> <span class="o">&gt;=</span> <span class="mi">0</span>
-</span><span data-line="112">    <span class="k">return</span> <span class="n">runs</span> <span class="k">if</span> <span class="n">is_count</span> <span class="k">else</span> <span class="mi">1</span>
+</span><span data-line="105"><span class="sd">    &gt;&gt;&gt; why_unanswered(Outcome('a', Verdict.SKIPPED, note='no machine left'))</span>
+</span><span data-line="106"><span class="sd">    'no machine left'</span>
+</span><span data-line="107"><span class="sd">    &gt;&gt;&gt; why_unanswered(Outcome('a', Verdict.FAIL)) is None</span>
+</span><span data-line="108"><span class="sd">    True</span>
+</span><span data-line="109"><span class="sd">    """</span>
+</span><span data-line="110">    <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">in</span> <span class="p">(</span><span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">):</span>
+</span><span data-line="111">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="112">    <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">outcome</span><span class="p">,</span> <span class="s2">"note"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"an evaluation could not be performed"</span>
 </span><span data-line="113">
 </span><span data-line="114">
-</span><span data-line="115"><span class="k">def</span><span class="w"> </span><span class="nf">confidence_of</span><span class="p">(</span><span class="n">outcome</span><span class="p">:</span> <span class="n">OutcomeLike</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]:</span>
-</span><span data-line="116"><span class="w">    </span><span class="sd">"""The probability that a failure is real, when ``outcome`` gives one: ``confidence``.</span>
+</span><span data-line="115"><span class="k">def</span><span class="w"> </span><span class="nf">runs_of</span><span class="p">(</span><span class="n">outcome</span><span class="p">:</span> <span class="n">OutcomeLike</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span data-line="116"><span class="w">    </span><span class="sd">"""How many real runs ``outcome`` cost: none from a log, and one unless it says more.</span>
 </span><span data-line="117">
-</span><span data-line="118"><span class="sd">    &gt;&gt;&gt; confidence_of(Outcome('a', Verdict.FAIL)) is None</span>
-</span><span data-line="119"><span class="sd">    True</span>
-</span><span data-line="120"><span class="sd">    """</span>
-</span><span data-line="121">    <span class="n">chance</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">outcome</span><span class="p">,</span> <span class="s2">"confidence"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span data-line="122">    <span class="n">is_number</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">chance</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">chance</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
-</span><span data-line="123">    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">chance</span><span class="p">)</span> <span class="k">if</span> <span class="n">is_number</span> <span class="ow">and</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">chance</span> <span class="o">&lt;=</span> <span class="mi">1</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="124">
-</span><span data-line="125">
-</span><span data-line="126"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="127"><span class="k">class</span><span class="w"> </span><span class="nc">Outcome</span><span class="p">:</span>
-</span><span data-line="128"><span class="w">    </span><span class="sd">"""A plain outcome record, for oracles that have nothing richer to return.</span>
+</span><span data-line="118"><span class="sd">    An oracle that runs a set several times says so with a ``runs`` attribute, a whole</span>
+</span><span data-line="119"><span class="sd">    number; anything else by that name is the caller's own, and is not read.</span>
+</span><span data-line="120">
+</span><span data-line="121"><span class="sd">    &gt;&gt;&gt; runs_of(Outcome('a', Verdict.PASS)), runs_of(Outcome('a', Verdict.PASS, cached=True))</span>
+</span><span data-line="122"><span class="sd">    (1, 0)</span>
+</span><span data-line="123"><span class="sd">    """</span>
+</span><span data-line="124">    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">outcome</span><span class="p">,</span> <span class="s2">"cached"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+</span><span data-line="125">        <span class="k">return</span> <span class="mi">0</span>
+</span><span data-line="126">    <span class="n">runs</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">outcome</span><span class="p">,</span> <span class="s2">"runs"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+</span><span data-line="127">    <span class="n">is_count</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">runs</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">runs</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">and</span> <span class="n">runs</span> <span class="o">&gt;=</span> <span class="mi">0</span>
+</span><span data-line="128">    <span class="k">return</span> <span class="n">runs</span> <span class="k">if</span> <span class="n">is_count</span> <span class="k">else</span> <span class="mi">1</span>
 </span><span data-line="129">
-</span><span data-line="130"><span class="sd">    &gt;&gt;&gt; Outcome(frozenset('ab'), Verdict.FAIL).ok</span>
-</span><span data-line="131"><span class="sd">    False</span>
-</span><span data-line="132"><span class="sd">    """</span>
+</span><span data-line="130">
+</span><span data-line="131"><span class="k">def</span><span class="w"> </span><span class="nf">confidence_of</span><span class="p">(</span><span class="n">outcome</span><span class="p">:</span> <span class="n">OutcomeLike</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]:</span>
+</span><span data-line="132"><span class="w">    </span><span class="sd">"""The probability that a failure is real, when ``outcome`` gives one: ``confidence``.</span>
 </span><span data-line="133">
-</span><span data-line="134">    <span class="n">subset</span><span class="p">:</span> <span class="n">ItemSet</span>
-</span><span data-line="135">    <span class="n">verdict</span><span class="p">:</span> <span class="n">Verdict</span>
-</span><span data-line="136">    <span class="n">duration</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span>
-</span><span data-line="137">    <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="138">    <span class="n">suspects</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="139">    <span class="n">cached</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="134"><span class="sd">    &gt;&gt;&gt; confidence_of(Outcome('a', Verdict.FAIL)) is None</span>
+</span><span data-line="135"><span class="sd">    True</span>
+</span><span data-line="136"><span class="sd">    """</span>
+</span><span data-line="137">    <span class="n">chance</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">outcome</span><span class="p">,</span> <span class="s2">"confidence"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="138">    <span class="n">is_number</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">chance</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">chance</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
+</span><span data-line="139">    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">chance</span><span class="p">)</span> <span class="k">if</span> <span class="n">is_number</span> <span class="ow">and</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">chance</span> <span class="o">&lt;=</span> <span class="mi">1</span> <span class="k">else</span> <span class="kc">None</span>
 </span><span data-line="140">
-</span><span data-line="141">    <span class="nd">@property</span>
-</span><span data-line="142">    <span class="k">def</span><span class="w"> </span><span class="nf">ok</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="143"><span class="w">        </span><span class="sd">"""True iff the set evaluated as good."""</span>
-</span><span data-line="144">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span>
+</span><span data-line="141">
+</span><span data-line="142"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="143"><span class="k">class</span><span class="w"> </span><span class="nc">Outcome</span><span class="p">:</span>
+</span><span data-line="144"><span class="w">    </span><span class="sd">"""A plain outcome record, for oracles that have nothing richer to return.</span>
 </span><span data-line="145">
-</span><span data-line="146">
-</span><span data-line="147"><span class="c1">#: The oracle: a set in, an outcome out.</span>
-</span><span data-line="148"><span class="n">Evaluate</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ItemSet</span><span class="p">],</span> <span class="n">OutcomeLike</span><span class="p">]</span>
+</span><span data-line="146"><span class="sd">    &gt;&gt;&gt; Outcome(frozenset('ab'), Verdict.FAIL).ok</span>
+</span><span data-line="147"><span class="sd">    False</span>
+</span><span data-line="148"><span class="sd">    """</span>
 </span><span data-line="149">
-</span><span data-line="150">
-</span><span data-line="151"><span class="k">def</span><span class="w"> </span><span class="nf">as_oracle</span><span class="p">(</span><span class="n">predicate</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ItemSet</span><span class="p">],</span> <span class="nb">bool</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Evaluate</span><span class="p">:</span>
-</span><span data-line="152"><span class="w">    </span><span class="sd">"""Turn a plain ``set -&gt; bool`` (True means good) into an oracle.</span>
-</span><span data-line="153">
-</span><span data-line="154"><span class="sd">    &gt;&gt;&gt; ev = as_oracle(lambda s: 'x' not in s)</span>
-</span><span data-line="155"><span class="sd">    &gt;&gt;&gt; ev(frozenset('ab')).verdict, ev(frozenset('ax')).verdict</span>
-</span><span data-line="156"><span class="sd">    (&lt;Verdict.PASS: 'pass'&gt;, &lt;Verdict.FAIL: 'fail'&gt;)</span>
-</span><span data-line="157"><span class="sd">    """</span>
-</span><span data-line="158">
-</span><span data-line="159">    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Outcome</span><span class="p">:</span>
-</span><span data-line="160">        <span class="n">subset</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
-</span><span data-line="161">        <span class="k">return</span> <span class="n">Outcome</span><span class="p">(</span><span class="n">subset</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span> <span class="k">if</span> <span class="n">predicate</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span> <span class="k">else</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">)</span>
+</span><span data-line="150">    <span class="n">subset</span><span class="p">:</span> <span class="n">ItemSet</span>
+</span><span data-line="151">    <span class="n">verdict</span><span class="p">:</span> <span class="n">Verdict</span>
+</span><span data-line="152">    <span class="n">duration</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span>
+</span><span data-line="153">    <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="154">    <span class="n">suspects</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="155">    <span class="n">cached</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="156">
+</span><span data-line="157">    <span class="nd">@property</span>
+</span><span data-line="158">    <span class="k">def</span><span class="w"> </span><span class="nf">ok</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="159"><span class="w">        </span><span class="sd">"""True iff the set evaluated as good."""</span>
+</span><span data-line="160">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span>
+</span><span data-line="161">
 </span><span data-line="162">
-</span><span data-line="163">    <span class="k">return</span> <span class="n">evaluate</span>
-</span><span data-line="164">
+</span><span data-line="163"><span class="c1">#: The oracle: a set in, an outcome out.</span>
+</span><span data-line="164"><span class="n">Evaluate</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ItemSet</span><span class="p">],</span> <span class="n">OutcomeLike</span><span class="p">]</span>
 </span><span data-line="165">
-</span><span data-line="166"><span class="k">def</span><span class="w"> </span><span class="nf">accepting_bools</span><span class="p">(</span><span class="n">evaluate</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ItemSet</span><span class="p">],</span> <span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Evaluate</span><span class="p">:</span>
-</span><span data-line="167"><span class="w">    </span><span class="sd">"""``evaluate``, with a plain ``True``/``False`` answer read as PASS/FAIL.</span>
-</span><span data-line="168">
-</span><span data-line="169"><span class="sd">    &gt;&gt;&gt; accepting_bools(lambda s: False)(frozenset('a')).verdict</span>
-</span><span data-line="170"><span class="sd">    &lt;Verdict.FAIL: 'fail'&gt;</span>
-</span><span data-line="171"><span class="sd">    """</span>
-</span><span data-line="172">
-</span><span data-line="173">    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_any</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OutcomeLike</span><span class="p">:</span>
-</span><span data-line="174">        <span class="n">result</span> <span class="o">=</span> <span class="n">evaluate</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
-</span><span data-line="175">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
-</span><span data-line="176">            <span class="k">return</span> <span class="n">Outcome</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">subset</span><span class="p">),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span> <span class="k">if</span> <span class="n">result</span> <span class="k">else</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">)</span>
-</span><span data-line="177">        <span class="k">return</span> <span class="n">result</span>
+</span><span data-line="166">
+</span><span data-line="167"><span class="k">def</span><span class="w"> </span><span class="nf">as_oracle</span><span class="p">(</span><span class="n">predicate</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ItemSet</span><span class="p">],</span> <span class="nb">bool</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Evaluate</span><span class="p">:</span>
+</span><span data-line="168"><span class="w">    </span><span class="sd">"""Turn a plain ``set -&gt; bool`` (True means good) into an oracle.</span>
+</span><span data-line="169">
+</span><span data-line="170"><span class="sd">    &gt;&gt;&gt; ev = as_oracle(lambda s: 'x' not in s)</span>
+</span><span data-line="171"><span class="sd">    &gt;&gt;&gt; ev(frozenset('ab')).verdict, ev(frozenset('ax')).verdict</span>
+</span><span data-line="172"><span class="sd">    (&lt;Verdict.PASS: 'pass'&gt;, &lt;Verdict.FAIL: 'fail'&gt;)</span>
+</span><span data-line="173"><span class="sd">    """</span>
+</span><span data-line="174">
+</span><span data-line="175">    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Outcome</span><span class="p">:</span>
+</span><span data-line="176">        <span class="n">subset</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
+</span><span data-line="177">        <span class="k">return</span> <span class="n">Outcome</span><span class="p">(</span><span class="n">subset</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span> <span class="k">if</span> <span class="n">predicate</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span> <span class="k">else</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">)</span>
 </span><span data-line="178">
-</span><span data-line="179">    <span class="k">return</span> <span class="n">evaluate_any</span>
+</span><span data-line="179">    <span class="k">return</span> <span class="n">evaluate</span>
 </span><span data-line="180">
 </span><span data-line="181">
-</span><span data-line="182"><span class="k">class</span><span class="w"> </span><span class="nc">CulpaError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
-</span><span data-line="183"><span class="w">    </span><span class="sd">"""Base class for errors this package raises deliberately."""</span>
+</span><span data-line="182"><span class="k">def</span><span class="w"> </span><span class="nf">accepting_bools</span><span class="p">(</span><span class="n">evaluate</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ItemSet</span><span class="p">],</span> <span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Evaluate</span><span class="p">:</span>
+</span><span data-line="183"><span class="w">    </span><span class="sd">"""``evaluate``, with a plain ``True``/``False`` answer read as PASS/FAIL.</span>
+</span><span data-line="184">
+</span><span data-line="185"><span class="sd">    &gt;&gt;&gt; accepting_bools(lambda s: False)(frozenset('a')).verdict</span>
+</span><span data-line="186"><span class="sd">    &lt;Verdict.FAIL: 'fail'&gt;</span>
+</span><span data-line="187"><span class="sd">    """</span>
+</span><span data-line="188">
+</span><span data-line="189">    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_any</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OutcomeLike</span><span class="p">:</span>
+</span><span data-line="190">        <span class="n">result</span> <span class="o">=</span> <span class="n">evaluate</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
+</span><span data-line="191">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+</span><span data-line="192">            <span class="k">return</span> <span class="n">Outcome</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">subset</span><span class="p">),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span> <span class="k">if</span> <span class="n">result</span> <span class="k">else</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">)</span>
+</span><span data-line="193">        <span class="k">return</span> <span class="n">result</span>
+</span><span data-line="194">
+</span><span data-line="195">    <span class="k">return</span> <span class="n">evaluate_any</span>
+</span><span data-line="196">
+</span><span data-line="197">
+</span><span data-line="198"><span class="k">class</span><span class="w"> </span><span class="nc">CulpaError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+</span><span data-line="199"><span class="w">    </span><span class="sd">"""Base class for errors this package raises deliberately."""</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -351,7 +367,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=6b9736a6"></script>
+      <script src="../../_static/documentation_options.js?v=a01ea66b"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

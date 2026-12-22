@@ -135,7 +135,7 @@ Cartesian-combine per-component maximal sets into global ones.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.solve.confirm_conflict(conflict, candidate, \*, run, shrink, out_of_budget=<function <lambda>>, on_flake=<function <lambda>>)
+### mergeset.solve.confirm_conflict(conflict, candidate, \*, run, shrink, out_of_budget=<function <lambda>>, on_flake=<function <lambda>>, closed=<function <lambda>>)
 
 `conflict` if it fails again when run for real, else what to record.
 
@@ -152,6 +152,9 @@ first run that is the `conflict`; once its flake is suspected and the `candidate
 cannot be re-run, `None` would call an unrun set good, so the `candidate` itself
 (it failed once, and is a conflict, if not a minimal one) is returned.
 
+`closed` says what `run` really runs for a set (with its prerequisites): the
+`candidate` is not run again when that is what has just passed.
+
 ```pycon
 >>> passes = lambda s: Outcome(s, Verdict.PASS)  # neither run reproduces a failure
 >>> run = passes
@@ -162,7 +165,7 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.solve.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
+### mergeset.solve.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, finish_shrink=True, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
 
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
@@ -186,6 +189,12 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
   * **max_sets** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets. Whichever trips first
     stops the search; partial results are always returned. Seconds are also
     looked at while choosing the next set to run, never during a run.
+  * **finish_shrink** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Whether a failure being shrunk to a conflict when a budget runs
+    out is shrunk to the end (default), which takes a few runs more: about
+    `2 log2(n)` for each change in the conflict. `False` stops before the
+    next run (a set for which `evaluate.remembers(set)` is true, when it has
+    that attribute, takes none), and that failure is in no conflict: a caller must then not take
+    the set it was seen in for a good one.
   * **max_checks** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Work the whole search may spend on comparing ways to resolve the
     conflicts, to try the cheapest first (`culpa.hitting`); past it, a cheap
     one is tried and `cheapest_proven` is `False`. `None`: no limit.

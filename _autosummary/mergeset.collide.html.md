@@ -236,7 +236,8 @@ The PR number in `spec`: `12`, `'#12'`, or a PR url.
 
 ### mergeset.collide.report_json(report)
 
-The report as a JSON string.
+The report as a JSON string. A byte that is not UTF-8 in a file name is a lone
+surrogate there (`\udce9`), from which Python makes the same name again.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

@@ -132,8 +132,10 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.gitops.merged_worktree"><code class="docutils literal notranslate"><span class="pre">merged_worktree()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.gitops.pairwise_textual_conflicts"><code class="docutils literal notranslate"><span class="pre">pairwise_textual_conflicts()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.gitops.persistent_worktree"><code class="docutils literal notranslate"><span class="pre">persistent_worktree()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.gitops.printable"><code class="docutils literal notranslate"><span class="pre">printable()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.gitops.remove_if_empty"><code class="docutils literal notranslate"><span class="pre">remove_if_empty()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.gitops.resolve"><code class="docutils literal notranslate"><span class="pre">resolve()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.gitops.shown_name"><code class="docutils literal notranslate"><span class="pre">shown_name()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.gitops.singleton_textual_conflicts"><code class="docutils literal notranslate"><span class="pre">singleton_textual_conflicts()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.gitops.textual_conflict"><code class="docutils literal notranslate"><span class="pre">textual_conflict()</span></code></a></li>
 </ul>
@@ -242,11 +244,17 @@ throwaway worktree so a test suite can run on it.</p></li>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.gitops.persistent_worktree" title="mergeset.gitops.persistent_worktree"><code class="xref py py-obj docutils literal notranslate"><span class="pre">persistent_worktree</span></code></a>(repo, base, path)</p></td>
 <td><p>Create (once) a worktree meant to be reused across many evaluations.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.gitops.remove_if_empty" title="mergeset.gitops.remove_if_empty"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remove_if_empty</span></code></a>(folder)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.gitops.printable" title="mergeset.gitops.printable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">printable</span></code></a>(text)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">text</span></code> as any UTF-8 file or terminal takes it: a byte that was not UTF-8 in a file name (see <a class="reference internal" href="#mergeset.gitops.git" title="mergeset.gitops.git"><code class="xref py py-func docutils literal notranslate"><span class="pre">git()</span></code></a>) is written <code class="docutils literal notranslate"><span class="pre">\xe9</span></code>, any other half of a character <code class="docutils literal notranslate"><span class="pre">\ud83d</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.gitops.remove_if_empty" title="mergeset.gitops.remove_if_empty"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remove_if_empty</span></code></a>(folder)</p></td>
 <td><p>Remove <code class="docutils literal notranslate"><span class="pre">folder</span></code> if nothing is in it; leave it alone otherwise.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.gitops.resolve" title="mergeset.gitops.resolve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve</span></code></a>(repo, rev)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.gitops.resolve" title="mergeset.gitops.resolve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve</span></code></a>(repo, rev)</p></td>
 <td><p>Full sha of <code class="docutils literal notranslate"><span class="pre">rev</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.gitops.shown_name" title="mergeset.gitops.shown_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shown_name</span></code></a>(name)</p></td>
+<td><p>A file name for a person to read, on one line: <a class="reference internal" href="#mergeset.gitops.printable" title="mergeset.gitops.printable"><code class="xref py py-func docutils literal notranslate"><span class="pre">printable()</span></code></a>, and what a terminal or a page would obey rather than show (a newline, an escape) is escaped.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#mergeset.gitops.singleton_textual_conflicts" title="mergeset.gitops.singleton_textual_conflicts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">singleton_textual_conflicts</span></code></a>(repo, base, heads)</p></td>
 <td><p>Yield <code class="docutils literal notranslate"><span class="pre">(id,</span> <span class="pre">files)</span></code> for every change that will not even merge onto base.</p></td>
@@ -376,6 +384,9 @@ unless <code class="docutils literal notranslate"><span class="pre">force</span>
 <dt class="sig sig-object py" id="mergeset.gitops.git">
 <span class="sig-prename descclassname"><span class="pre">mergeset.gitops.</span></span><span class="sig-name descname"><span class="pre">git</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">check</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/gitops.html#git"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.gitops.git" title="Link to this definition">#</a></dt>
 <dd><p>Run <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">-C</span> <span class="pre">repo</span> <span class="pre">*args</span></code> and capture its output.</p>
+<p>The output is git’s own, line endings included. A file name can hold bytes that are not
+UTF-8: they come back as lone surrogates, and are the same bytes again in a path or an
+argument (<a class="reference internal" href="#mergeset.gitops.shown_name" title="mergeset.gitops.shown_name"><code class="xref py py-func docutils literal notranslate"><span class="pre">shown_name()</span></code></a> or <a class="reference internal" href="#mergeset.gitops.printable" title="mergeset.gitops.printable"><code class="xref py py-func docutils literal notranslate"><span class="pre">printable()</span></code></a> before writing one).</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">git</span><span class="p">(</span><span class="s1">'.'</span><span class="p">,</span> <span class="s1">'rev-parse'</span><span class="p">,</span> <span class="s1">'--git-dir'</span><span class="p">)</span><span class="o">.</span><span class="n">ok</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
 </span><span data-line="2"><span class="go">True</span>
 </span></pre></div>
@@ -512,6 +523,23 @@ directory. Returns <code class="docutils literal notranslate"><span class="pre">
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="mergeset.gitops.printable">
+<span class="sig-prename descclassname"><span class="pre">mergeset.gitops.</span></span><span class="sig-name descname"><span class="pre">printable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/gitops.html#printable"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.gitops.printable" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">text</span></code> as any UTF-8 file or terminal takes it: a byte that was not UTF-8 in a
+file name (see <a class="reference internal" href="#mergeset.gitops.git" title="mergeset.gitops.git"><code class="xref py py-func docutils literal notranslate"><span class="pre">git()</span></code></a>) is written <code class="docutils literal notranslate"><span class="pre">\xe9</span></code>, any other half of a character
+<code class="docutils literal notranslate"><span class="pre">\ud83d</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">printable</span><span class="p">(</span><span class="sa">b</span><span class="s1">'caf</span><span class="se">\xe9</span><span class="s1"> or caf</span><span class="se">\xc3\xa9</span><span class="s1">'</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s1">'utf-8'</span><span class="p">,</span> <span class="s1">'surrogateescape'</span><span class="p">)))</span>
+</span><span data-line="2"><span class="go">caf\xe9 or café</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="mergeset.gitops.remove_if_empty">
 <span class="sig-prename descclassname"><span class="pre">mergeset.gitops.</span></span><span class="sig-name descname"><span class="pre">remove_if_empty</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/gitops.html#remove_if_empty"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.gitops.remove_if_empty" title="Link to this definition">#</a></dt>
 <dd><p>Remove <code class="docutils literal notranslate"><span class="pre">folder</span></code> if nothing is in it; leave it alone otherwise.</p>
@@ -532,6 +560,22 @@ directory. Returns <code class="docutils literal notranslate"><span class="pre">
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.gitops.shown_name">
+<span class="sig-prename descclassname"><span class="pre">mergeset.gitops.</span></span><span class="sig-name descname"><span class="pre">shown_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/gitops.html#shown_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.gitops.shown_name" title="Link to this definition">#</a></dt>
+<dd><p>A file name for a person to read, on one line: <a class="reference internal" href="#mergeset.gitops.printable" title="mergeset.gitops.printable"><code class="xref py py-func docutils literal notranslate"><span class="pre">printable()</span></code></a>, and what a
+terminal or a page would obey rather than show (a newline, an escape) is escaped.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">shown_name</span><span class="p">(</span><span class="s1">'café.txt'</span><span class="p">),</span> <span class="n">shown_name</span><span class="p">(</span><span class="s1">'a</span><span class="se">\n</span><span class="s1">## b</span><span class="se">\x1b</span><span class="s1">[2J.txt'</span><span class="p">))</span>
+</span><span data-line="2"><span class="go">café.txt a\n## b\x1b[2J.txt</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -614,7 +658,7 @@ whether B then conflicts with <em>that</em>.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=6b9736a6"></script>
+      <script src="../_static/documentation_options.js?v=a01ea66b"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

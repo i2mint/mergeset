@@ -1,4 +1,4 @@
-> built 2026-12-22 16:32 UTC from c4d6f17 (main) · mergeset 0.0.83. Details: build_info.json
+> built 2026-12-22 16:48 UTC from ff65b10 (main) · mergeset 0.0.84. Details: build_info.json
 
 # index.html.md
 
@@ -2586,7 +2586,7 @@ The canonical use is a lockfile: install dependencies again only when
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
+### mergeset.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, finish_shrink=True, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
 
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
@@ -2610,6 +2610,12 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
   * **max_sets** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets. Whichever trips first
     stops the search; partial results are always returned. Seconds are also
     looked at while choosing the next set to run, never during a run.
+  * **finish_shrink** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Whether a failure being shrunk to a conflict when a budget runs
+    out is shrunk to the end (default), which takes a few runs more: about
+    `2 log2(n)` for each change in the conflict. `False` stops before the
+    next run (a set for which `evaluate.remembers(set)` is true, when it has
+    that attribute, takes none), and that failure is in no conflict: a caller must then not take
+    the set it was seen in for a good one.
   * **max_checks** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Work the whole search may spend on comparing ways to resolve the
     conflicts, to try the cheapest first (`culpa.hitting`); past it, a cheap
     one is tried and `cheapest_proven` is `False`. `None`: no limit.
@@ -5168,7 +5174,8 @@ The PR number in `spec`: `12`, `'#12'`, or a PR url.
 
 ### mergeset.collide.report_json(report)
 
-The report as a JSON string.
+The report as a JSON string. A byte that is not UTF-8 in a file name is a lone
+surrogate there (`\udce9`), from which Python makes the same name again.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -6094,24 +6101,26 @@ Two very different costs live here, and keeping them apart is the point:
 
 ### Functions
 
-| [`changed_files`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.changed_files)(repo, base, head)                  | Files a change touches, as `git diff --name-only base...head`.               |
-|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
-| [`changed_paths_status`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.changed_paths_status)(repo, base, head)           | `(status, path)` for each file a change touches: `A`, `M` or `D`.            |
-| [`check_git_capability`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.check_git_capability)()                           | Raise a fixable error if git is missing or too old for `merge-tree`.         |
-| [`create_integration_branch`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.create_integration_branch)(repo, name, base, ...) | Create a local branch holding `base` + all heads, for manual testing.        |
-| [`git`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git)(repo, \*args[, check, timeout])              | Run `git -C repo *args` and capture its output.                              |
-| [`git_names`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git_names)(repo, \*args)                          | What `git -C repo *args -z` lists, each entry as it is; empty when it fails. |
-| [`git_version`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git_version)()                                    | The installed git version as a tuple, e.g. `(2, 50, 1)`.                     |
-| [`is_ancestor`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.is_ancestor)(repo, ancestor, descendant)          | True iff `ancestor` is reachable from `descendant` (or equal to it).         |
-| [`merge_base`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.merge_base)(repo, a, b)                           | Best common ancestor of `a` and `b`.                                         |
-| [`merge_sequence`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.merge_sequence)(repo, base, heads)                | Merge every head onto `base`, one at a time, without any worktree.           |
-| [`merged_worktree`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.merged_worktree)(repo, base, heads, \*[, ...])    | Materialize `base` plus every head in a worktree, ready for validation.      |
-| [`pairwise_textual_conflicts`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.pairwise_textual_conflicts)(repo, base, heads)    | Yield `(id_a, id_b, files)` for every pair that conflicts textually.         |
-| [`persistent_worktree`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.persistent_worktree)(repo, base, path)            | Create (once) a worktree meant to be reused across many evaluations.         |
-| [`remove_if_empty`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.remove_if_empty)(folder)                          | Remove `folder` if nothing is in it; leave it alone otherwise.               |
-| [`resolve`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.resolve)(repo, rev)                               | Full sha of `rev`.                                                           |
-| [`singleton_textual_conflicts`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.singleton_textual_conflicts)(repo, base, heads)   | Yield `(id, files)` for every change that will not even merge onto base.     |
-| [`textual_conflict`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.textual_conflict)(repo, base, head_a, head_b)     | Conflicting files if merging both heads onto `base` clashes textually.       |
+| [`changed_files`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.changed_files)(repo, base, head)                  | Files a change touches, as `git diff --name-only base...head`.                                                                                                                                                  |
+|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`changed_paths_status`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.changed_paths_status)(repo, base, head)           | `(status, path)` for each file a change touches: `A`, `M` or `D`.                                                                                                                                               |
+| [`check_git_capability`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.check_git_capability)()                           | Raise a fixable error if git is missing or too old for `merge-tree`.                                                                                                                                            |
+| [`create_integration_branch`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.create_integration_branch)(repo, name, base, ...) | Create a local branch holding `base` + all heads, for manual testing.                                                                                                                                           |
+| [`git`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git)(repo, \*args[, check, timeout])              | Run `git -C repo *args` and capture its output.                                                                                                                                                                 |
+| [`git_names`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git_names)(repo, \*args)                          | What `git -C repo *args -z` lists, each entry as it is; empty when it fails.                                                                                                                                    |
+| [`git_version`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git_version)()                                    | The installed git version as a tuple, e.g. `(2, 50, 1)`.                                                                                                                                                        |
+| [`is_ancestor`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.is_ancestor)(repo, ancestor, descendant)          | True iff `ancestor` is reachable from `descendant` (or equal to it).                                                                                                                                            |
+| [`merge_base`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.merge_base)(repo, a, b)                           | Best common ancestor of `a` and `b`.                                                                                                                                                                            |
+| [`merge_sequence`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.merge_sequence)(repo, base, heads)                | Merge every head onto `base`, one at a time, without any worktree.                                                                                                                                              |
+| [`merged_worktree`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.merged_worktree)(repo, base, heads, \*[, ...])    | Materialize `base` plus every head in a worktree, ready for validation.                                                                                                                                         |
+| [`pairwise_textual_conflicts`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.pairwise_textual_conflicts)(repo, base, heads)    | Yield `(id_a, id_b, files)` for every pair that conflicts textually.                                                                                                                                            |
+| [`persistent_worktree`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.persistent_worktree)(repo, base, path)            | Create (once) a worktree meant to be reused across many evaluations.                                                                                                                                            |
+| [`printable`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.printable)(text)                                  | `text` as any UTF-8 file or terminal takes it: a byte that was not UTF-8 in a file name (see [`git()`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git)) is written `\xe9`, any other half of a character `\ud83d`. |
+| [`remove_if_empty`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.remove_if_empty)(folder)                          | Remove `folder` if nothing is in it; leave it alone otherwise.                                                                                                                                                  |
+| [`resolve`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.resolve)(repo, rev)                               | Full sha of `rev`.                                                                                                                                                                                              |
+| [`shown_name`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.shown_name)(name)                                 | A file name for a person to read, on one line: [`printable()`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.printable), and what a terminal or a page would obey rather than show (a newline, an escape) is escaped.       |
+| [`singleton_textual_conflicts`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.singleton_textual_conflicts)(repo, base, heads)   | Yield `(id, files)` for every change that will not even merge onto base.                                                                                                                                        |
+| [`textual_conflict`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.textual_conflict)(repo, base, head_a, head_b)     | Conflicting files if merging both heads onto `base` clashes textually.                                                                                                                                          |
 
 ### Classes
 
@@ -6194,6 +6203,10 @@ unless `force` is passed explicitly, and never pushes anything.
 ### mergeset.gitops.git(repo, \*args, check=False, timeout=None)
 
 Run `git -C repo *args` and capture its output.
+
+The output is git’s own, line endings included. A file name can hold bytes that are not
+UTF-8: they come back as lone surrogates, and are the same bytes again in a path or an
+argument ([`shown_name()`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.shown_name) or [`printable()`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.printable) before writing one).
 
 ```pycon
 >>> git('.', 'rev-parse', '--git-dir').ok in (True, False)
@@ -6303,6 +6316,20 @@ directory. Returns `path`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### mergeset.gitops.printable(text)
+
+`text` as any UTF-8 file or terminal takes it: a byte that was not UTF-8 in a
+file name (see [`git()`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git)) is written `\xe9`, any other half of a character
+`\ud83d`.
+
+```pycon
+>>> print(printable(b'caf\xe9 or caf\xc3\xa9'.decode('utf-8', 'surrogateescape')))
+caf\xe9 or café
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### mergeset.gitops.remove_if_empty(folder)
 
 Remove `folder` if nothing is in it; leave it alone otherwise.
@@ -6316,6 +6343,19 @@ Full sha of `rev`.
 
 * **Raises:**
   [**CapabilityError**](_autosummary/mergeset.html.md#mergeset.CapabilityError) – if the revision cannot be resolved in `repo`.
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### mergeset.gitops.shown_name(name)
+
+A file name for a person to read, on one line: [`printable()`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.printable), and what a
+terminal or a page would obey rather than show (a newline, an escape) is escaped.
+
+```pycon
+>>> print(shown_name('café.txt'), shown_name('a\n## b\x1b[2J.txt'))
+café.txt a\n## b\x1b[2J.txt
+```
+
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
@@ -8251,7 +8291,7 @@ Cartesian-combine per-component maximal sets into global ones.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.solve.confirm_conflict(conflict, candidate, \*, run, shrink, out_of_budget=<function <lambda>>, on_flake=<function <lambda>>)
+### mergeset.solve.confirm_conflict(conflict, candidate, \*, run, shrink, out_of_budget=<function <lambda>>, on_flake=<function <lambda>>, closed=<function <lambda>>)
 
 `conflict` if it fails again when run for real, else what to record.
 
@@ -8268,6 +8308,9 @@ first run that is the `conflict`; once its flake is suspected and the `candidate
 cannot be re-run, `None` would call an unrun set good, so the `candidate` itself
 (it failed once, and is a conflict, if not a minimal one) is returned.
 
+`closed` says what `run` really runs for a set (with its prerequisites): the
+`candidate` is not run again when that is what has just passed.
+
 ```pycon
 >>> passes = lambda s: Outcome(s, Verdict.PASS)  # neither run reproduces a failure
 >>> run = passes
@@ -8278,7 +8321,7 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.solve.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
+### mergeset.solve.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, finish_shrink=True, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
 
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
@@ -8302,6 +8345,12 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
   * **max_sets** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets. Whichever trips first
     stops the search; partial results are always returned. Seconds are also
     looked at while choosing the next set to run, never during a run.
+  * **finish_shrink** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Whether a failure being shrunk to a conflict when a budget runs
+    out is shrunk to the end (default), which takes a few runs more: about
+    `2 log2(n)` for each change in the conflict. `False` stops before the
+    next run (a set for which `evaluate.remembers(set)` is true, when it has
+    that attribute, takes none), and that failure is in no conflict: a caller must then not take
+    the set it was seen in for a good one.
   * **max_checks** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Work the whole search may spend on comparing ways to resolve the
     conflicts, to try the cheapest first (`culpa.hitting`); past it, a cheap
     one is tried and `cheapest_proven` is `False`. `None`: no limit.
@@ -10471,16 +10520,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 16:32 UTC** from commit c4d6f17 on branch main, for **mergeset 0.0.83** (from pyproject.toml).
+This documentation was built on **2026-12-22 16:48 UTC** from commit ff65b10 on branch main, for **mergeset 0.0.84** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.84) is behind the latest release on PyPI (0.0.85): `pip install mergeset` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | c4d6f1761685c630e8f48f2d0714ad0ddc5b6daa |
+| Commit              | ff65b1013b4d6c4af12ce0f9b437c4d6333787d7 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10491,9 +10542,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51108541136                                                                   |
+| Run          | 51113469034                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | c4d6f1761685c630e8f48f2d0714ad0ddc5b6daa (in the history of the built commit) |
+| Event commit | ff65b1013b4d6c4af12ce0f9b437c4d6333787d7 (in the history of the built commit) |
 
 ## Tools
 
@@ -10518,13 +10569,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.83, the same as the documented version.
+Latest release: 0.0.85, newer than the documented version (0.0.84).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout c4d6f1761685c630e8f48f2d0714ad0ddc5b6daa
+git checkout ff65b1013b4d6c4af12ce0f9b437c4d6333787d7
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
