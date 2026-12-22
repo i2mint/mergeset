@@ -694,6 +694,7 @@ def test_the_screens_narrowed_runs_are_kept_too(repo, tmp_path, monkeypatch):
     assert again.maximal_sets == first.maximal_sets and not full and not narrowed
 
 
+@pytest.mark.usefixtures("merges_by_copying")
 def test_a_budget_in_seconds_is_not_spent_as_full_runs_by_narrowed_ones(
     repo, tmp_path, monkeypatch
 ):

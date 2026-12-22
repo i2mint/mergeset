@@ -7,8 +7,11 @@ import os
 import subprocess
 import sys
 import textwrap
+from contextlib import contextmanager
 
 import pytest
+
+from mergeset.base import MergeOutcome
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -71,6 +74,40 @@ def repo(tmp_path):
         run(path, "commit", "-qm", f"{branch} change")
         run(path, "checkout", "-q", "main")
     return path
+
+
+@pytest.fixture
+def merges_by_copying(monkeypatch, tmp_path_factory):
+    """Merge by writing each change's files into a folder, without git.
+
+    For a test about which sets a search runs: that is dozens of merges, and each is a
+    process or more per change, slow on Windows (i2mint/mergeset#139). The check still runs,
+    on the same files. A test about merging, or about changes that share a file, needs git.
+    """
+    known = {}  # what a commit holds, or changes: ``git`` is asked once
+
+    def texts(repo, commit, *listing):
+        if (repo, commit) not in known:
+            names = run(repo, *listing).splitlines()
+            known[repo, commit] = {n: run(repo, "show", f"{commit}:{n}") for n in names}
+        return known[repo, commit]
+
+    @contextmanager
+    def merged(repo, base, heads, **_):
+        folder = tmp_path_factory.mktemp("merged")
+        files = dict(texts(repo, base, "ls-tree", "-r", "--name-only", base))
+        changed = set()
+        for _change, head in heads:
+            own = texts(repo, head, "diff", "--name-only", f"{base}...{head}")
+            assert changed.isdisjoint(own), "changes that share a file: merge with git"
+            changed.update(own)
+            files.update(own)
+        for name, text in files.items():
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (folder / name).write_text(text)
+        yield str(folder), MergeOutcome(ok=True, order=tuple(c for c, _ in heads))
+
+    monkeypatch.setattr("mergeset.oracle.merged_worktree", merged)
 
 
 def py_command(tmp_path, name: str, code: str) -> str:
