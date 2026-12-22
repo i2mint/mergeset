@@ -1,4 +1,4 @@
-> built 2026-12-22 04:38 UTC from d31e63a (main) · mergeset 0.0.78. Details: build_info.json
+> built 2026-12-22 06:35 UTC from f18c1d2 (main) · mergeset 0.0.79. Details: build_info.json
 
 # index.html.md
 
@@ -252,7 +252,7 @@ python -m mergeset prs OWNER/REPO --repo . \
     --narrow-to-failing
 ```
 
-With `--validate-command`, give one template. In the library: `analyze(..., narrow_to_failing=True)`, with the template on `ValidationStage(..., narrow=...)` or `command_validation(..., narrow=...)`; `narrowed_validation` builds the narrowed check from a failed outcome. With `--tier`, every tier that can narrow (the default pytest validator, or one with a template) shrinks its own failures that way, which pays most where a run is dearest; a tier with a command takes its template by name (`--tier unit "e2e:pnpm e2e" --validate-narrow "e2e:pnpm e2e {files}"`). `--merge-only` alone has nothing to narrow, `--validate-narrow` without `--narrow-to-failing` is refused, and with `--resolver` narrowing is off. Follow-ups: [#81](https://github.com/i2mint/mergeset/issues/81).
+With `--validate-command`, give one template. In the library: `analyze(..., narrow_to_failing=True)`, with the template on `ValidationStage(..., narrow=...)` or `command_validation(..., narrow=...)`; `narrowed_validation` builds the narrowed check from a failed outcome. With `--tier`, every tier that can narrow (the default pytest validator, or one with a template) shrinks its own failures that way, which pays most where a run is dearest; a tier with a command takes its template by name (`--tier unit "e2e:pnpm e2e" --validate-narrow "e2e:pnpm e2e {files}"`). `--merge-only` alone has nothing to narrow, `--validate-narrow` without `--narrow-to-failing` is refused, and with `--resolver` a narrowed check shares the resolver’s answers with the full check, so a run asks about each conflict once (again only when the resolver raised).
 
 ## Fail first: run the likeliest failures before the full check
 
@@ -471,7 +471,7 @@ changes.
 | [`EvaluationAborted`](_autosummary/mergeset.html.md#mergeset.EvaluationAborted)(why[, conflicts, best_so_far]) | An evaluation could not be performed (`Verdict.ERROR`, ADR 0017).          |
 | [`CapabilityError`](_autosummary/mergeset.html.md#mergeset.CapabilityError)                                  | A required external capability is missing; the message says how to fix it. |
 
-### *class* mergeset.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, uncounted_narrowed=0, probing=None, probe_log=None, searches=list(), notes=list(), pre_existing=None)
+### *class* mergeset.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, resolver_answers=dict(), uncounted_narrowed=0, probing=None, probe_log=None, searches=list(), notes=list(), pre_existing=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -625,6 +625,11 @@ check’s answer, so they are kept apart from `log`.
 #### probing *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[Probing](_autosummary/mergeset.probe.html.md#mergeset.probe.Probing)]* *= None*
 
 What the fail-first probe did (`analyze(fail_first=...)`), when it was on.
+
+#### resolver_answers *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)*
+
+What the resolver did with each conflict this run, shared by every oracle so that
+a conflict is paid for once (`git_oracle(answers=)`).
 
 #### singleton_conflicts *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [List](https://docs.python.org/3/library/typing.html#typing.List)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
@@ -2597,8 +2602,11 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     conflict (it fails, and every set one change smaller passes). The
     narrowed check is used only if it fails on the set and passes on
     the base; otherwise, or if the confirmation fails, the failure is
-    shrunk with `evaluate` (i2mint/mergeset#72). Sets of two changes
-    or fewer are never narrowed: there is nothing to save.
+    shrunk with `evaluate` (i2mint/mergeset#72). So it is after an
+    `ERROR` in any of these runs: narrowing tries sets the plain search
+    may never need, so one that cannot be run ends the shortcut, not the
+    search. Sets of two changes or fewer are never narrowed: there is
+    nothing to save.
   * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], `OutcomeLike`]]) – An oracle that really runs the set (never answered from the
     log), used to confirm each minimal conflict once before it is
     recorded (i2mint/mergeset#76). Only a FAIL can be a flake under
@@ -2654,7 +2662,7 @@ records the ones that do not reproduce); the honest report is
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.git_oracle(repo, base, changes, `*`, validate=None, resolver=None, resolution=None, depends_on=None, reuse_worktree=None, worktree_root=None, keep_worktrees=False, oracle_deltas=None, on_event=None)
+### mergeset.git_oracle(repo, base, changes, `*`, validate=None, resolver=None, resolution=None, answers=None, depends_on=None, reuse_worktree=None, worktree_root=None, keep_worktrees=False, oracle_deltas=None, on_event=None)
 
 Build the evaluator: merge the set onto `base`, then validate the tree.
 
@@ -2676,6 +2684,10 @@ Build the evaluator: merge the set onto `base`, then validate the tree.
     validates the very tree the first one did and the resolver is paid
     once. A conflict with no usable recorded resolution is an
     `ERROR`, never a guess.
+  * **answers** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]) – What `resolver` did with each conflict so far, by content.
+    Give several oracles one dict and a conflict is offered to the
+    resolver once for all of them, and resolved the same way in each
+    (i2mint/mergeset#81). Default: this oracle’s own.
   * **depends_on** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – `child -> parent` for stacked changes. Only the *tips* of
     a set are merged, because merging a tip already brings its
     ancestors; merging them explicitly is wasted work and perturbs the
@@ -3307,7 +3319,7 @@ The order of operations is the whole point, because it is the order of *cost*:
 | [`Analysis`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis)(repo, base, base_sha, changes[, ...])   | Everything a run learned.   |
 |---------------------------------------------------------------------------------------------------|-----------------------------|
 
-### *class* mergeset.analysis.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, uncounted_narrowed=0, probing=None, probe_log=None, searches=list(), notes=list(), pre_existing=None)
+### *class* mergeset.analysis.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, resolver_answers=dict(), uncounted_narrowed=0, probing=None, probe_log=None, searches=list(), notes=list(), pre_existing=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -3461,6 +3473,11 @@ check’s answer, so they are kept apart from `log`.
 #### probing *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[Probing](_autosummary/mergeset.probe.html.md#mergeset.probe.Probing)]* *= None*
 
 What the fail-first probe did (`analyze(fail_first=...)`), when it was on.
+
+#### resolver_answers *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)*
+
+What the resolver did with each conflict this run, shared by every oracle so that
+a conflict is paid for once (`git_oracle(answers=)`).
 
 #### singleton_conflicts *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [List](https://docs.python.org/3/library/typing.html#typing.List)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
@@ -5985,23 +6002,24 @@ Two very different costs live here, and keeping them apart is the point:
 
 ### Functions
 
-| [`changed_files`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.changed_files)(repo, base, head)                  | Files a change touches, as `git diff --name-only base...head`.           |
-|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
-| [`changed_paths_status`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.changed_paths_status)(repo, base, head)           | `(status, path)` for each file a change touches: `A`, `M` or `D`.        |
-| [`check_git_capability`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.check_git_capability)()                           | Raise a fixable error if git is missing or too old for `merge-tree`.     |
-| [`create_integration_branch`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.create_integration_branch)(repo, name, base, ...) | Create a local branch holding `base` + all heads, for manual testing.    |
-| [`git`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git)(repo, \*args[, check, timeout])              | Run `git -C repo *args` and capture its output.                          |
-| [`git_version`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git_version)()                                    | The installed git version as a tuple, e.g. `(2, 50, 1)`.                 |
-| [`is_ancestor`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.is_ancestor)(repo, ancestor, descendant)          | True iff `ancestor` is reachable from `descendant` (or equal to it).     |
-| [`merge_base`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.merge_base)(repo, a, b)                           | Best common ancestor of `a` and `b`.                                     |
-| [`merge_sequence`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.merge_sequence)(repo, base, heads)                | Merge every head onto `base`, one at a time, without any worktree.       |
-| [`merged_worktree`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.merged_worktree)(repo, base, heads, \*[, ...])    | Materialize `base` plus every head in a worktree, ready for validation.  |
-| [`pairwise_textual_conflicts`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.pairwise_textual_conflicts)(repo, base, heads)    | Yield `(id_a, id_b, files)` for every pair that conflicts textually.     |
-| [`persistent_worktree`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.persistent_worktree)(repo, base, path)            | Create (once) a worktree meant to be reused across many evaluations.     |
-| [`remove_if_empty`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.remove_if_empty)(folder)                          | Remove `folder` if nothing is in it; leave it alone otherwise.           |
-| [`resolve`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.resolve)(repo, rev)                               | Full sha of `rev`.                                                       |
-| [`singleton_textual_conflicts`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.singleton_textual_conflicts)(repo, base, heads)   | Yield `(id, files)` for every change that will not even merge onto base. |
-| [`textual_conflict`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.textual_conflict)(repo, base, head_a, head_b)     | Conflicting files if merging both heads onto `base` clashes textually.   |
+| [`changed_files`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.changed_files)(repo, base, head)                  | Files a change touches, as `git diff --name-only base...head`.               |
+|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
+| [`changed_paths_status`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.changed_paths_status)(repo, base, head)           | `(status, path)` for each file a change touches: `A`, `M` or `D`.            |
+| [`check_git_capability`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.check_git_capability)()                           | Raise a fixable error if git is missing or too old for `merge-tree`.         |
+| [`create_integration_branch`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.create_integration_branch)(repo, name, base, ...) | Create a local branch holding `base` + all heads, for manual testing.        |
+| [`git`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git)(repo, \*args[, check, timeout])              | Run `git -C repo *args` and capture its output.                              |
+| [`git_names`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git_names)(repo, \*args)                          | What `git -C repo *args -z` lists, each entry as it is; empty when it fails. |
+| [`git_version`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git_version)()                                    | The installed git version as a tuple, e.g. `(2, 50, 1)`.                     |
+| [`is_ancestor`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.is_ancestor)(repo, ancestor, descendant)          | True iff `ancestor` is reachable from `descendant` (or equal to it).         |
+| [`merge_base`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.merge_base)(repo, a, b)                           | Best common ancestor of `a` and `b`.                                         |
+| [`merge_sequence`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.merge_sequence)(repo, base, heads)                | Merge every head onto `base`, one at a time, without any worktree.           |
+| [`merged_worktree`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.merged_worktree)(repo, base, heads, \*[, ...])    | Materialize `base` plus every head in a worktree, ready for validation.      |
+| [`pairwise_textual_conflicts`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.pairwise_textual_conflicts)(repo, base, heads)    | Yield `(id_a, id_b, files)` for every pair that conflicts textually.         |
+| [`persistent_worktree`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.persistent_worktree)(repo, base, path)            | Create (once) a worktree meant to be reused across many evaluations.         |
+| [`remove_if_empty`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.remove_if_empty)(folder)                          | Remove `folder` if nothing is in it; leave it alone otherwise.               |
+| [`resolve`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.resolve)(repo, rev)                               | Full sha of `rev`.                                                           |
+| [`singleton_textual_conflicts`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.singleton_textual_conflicts)(repo, base, heads)   | Yield `(id, files)` for every change that will not even merge onto base.     |
+| [`textual_conflict`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.textual_conflict)(repo, base, head_a, head_b)     | Conflicting files if merging both heads onto `base` clashes textually.       |
 
 ### Classes
 
@@ -6092,6 +6110,16 @@ True
 
 * **Return type:**
   [`GitResult`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.GitResult)
+
+### mergeset.gitops.git_names(repo, \*args)
+
+What `git -C repo *args -z` lists, each entry as it is; empty when it fails.
+
+Without `-z`, git quotes a name that holds a quote or a letter outside ASCII, and
+the quoted form names no file; and a name can hold a space, or even a newline. `-z` goes before a `--`.
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### mergeset.gitops.git_version()
 
@@ -7038,6 +7066,7 @@ resolution diff saved. It is never silently reported as a clean merge.
 |-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
 | [`git_oracle`](_autosummary/mergeset.oracle.html.md#mergeset.oracle.git_oracle)(repo, base, changes, \*[, ...])     | Build the evaluator: merge the set onto `base`, then validate the tree. |
 | [`merge_order`](_autosummary/mergeset.oracle.html.md#mergeset.oracle.merge_order)(subset, changes)                   | A deterministic merge order for a change set.                           |
+| [`oracle_resolving_as`](_autosummary/mergeset.oracle.html.md#mergeset.oracle.oracle_resolving_as)(oracle, \*, resolver, ...) | An oracle that merges each set as another one did, or would.            |
 | [`resolver_fingerprint_of`](_autosummary/mergeset.oracle.html.md#mergeset.oracle.resolver_fingerprint_of)(resolver)              | How `resolver` resolves conflicts, as the string a log row records.     |
 
 ### mergeset.oracle.RESOLVED_REF_PREFIX *= 'refs/mergeset/resolved/'*
@@ -7070,7 +7099,7 @@ guessing intent. Anything it does resolve is flagged and its diff kept.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]], [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### mergeset.oracle.git_oracle(repo, base, changes, `*`, validate=None, resolver=None, resolution=None, depends_on=None, reuse_worktree=None, worktree_root=None, keep_worktrees=False, oracle_deltas=None, on_event=None)
+### mergeset.oracle.git_oracle(repo, base, changes, `*`, validate=None, resolver=None, resolution=None, answers=None, depends_on=None, reuse_worktree=None, worktree_root=None, keep_worktrees=False, oracle_deltas=None, on_event=None)
 
 Build the evaluator: merge the set onto `base`, then validate the tree.
 
@@ -7092,6 +7121,10 @@ Build the evaluator: merge the set onto `base`, then validate the tree.
     validates the very tree the first one did and the resolver is paid
     once. A conflict with no usable recorded resolution is an
     `ERROR`, never a guess.
+  * **answers** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]) – What `resolver` did with each conflict so far, by content.
+    Give several oracles one dict and a conflict is offered to the
+    resolver once for all of them, and resolved the same way in each
+    (i2mint/mergeset#81). Default: this oracle’s own.
   * **depends_on** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – `child -> parent` for stacked changes. Only the *tips* of
     a set are merged, because merging a tip already brings its
     ancestors; merging them explicitly is wasted work and perturbs the
@@ -7132,6 +7165,19 @@ surfaces the cheap conflicts early.
 
 * **Return type:**
   [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.oracle.oracle_resolving_as(oracle, `*`, resolver, answers, recorded)
+
+An oracle that merges each set as another one did, or would.
+
+`oracle(**merging)` builds it ([`git_oracle()`](_autosummary/mergeset.oracle.html.md#mergeset.oracle.git_oracle) with everything but how
+conflicts are settled); `recorded(subset)` is the other oracle’s row for that very
+set, and `answers` the resolver’s answers it shares. A set the resolver has settled
+before is checked on that same tree, or fails as it did; any other is offered to the
+resolver, whose answer the other oracle then finds in `answers`.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Evaluation`](_autosummary/mergeset.base.html.md#mergeset.base.Evaluation)]
 
 ### mergeset.oracle.resolver_fingerprint_of(resolver)
 
@@ -7942,8 +7988,11 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     conflict (it fails, and every set one change smaller passes). The
     narrowed check is used only if it fails on the set and passes on
     the base; otherwise, or if the confirmation fails, the failure is
-    shrunk with `evaluate` (i2mint/mergeset#72). Sets of two changes
-    or fewer are never narrowed: there is nothing to save.
+    shrunk with `evaluate` (i2mint/mergeset#72). So it is after an
+    `ERROR` in any of these runs: narrowing tries sets the plain search
+    may never need, so one that cannot be run ends the shortcut, not the
+    search. Sets of two changes or fewer are never narrowed: there is
+    nothing to save.
   * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], `OutcomeLike`]]) – An oracle that really runs the set (never answered from the
     log), used to confirm each minimal conflict once before it is
     recorded (i2mint/mergeset#76). Only a FAIL can be a flake under
@@ -9648,7 +9697,8 @@ about 110 MiB, room for a large virtual environment.
 
 ### mergeset.validation.NARROW_ATTR *= 'narrow'*
 
-The attribute a validator carries when it can narrow itself (#72).
+The attribute a validator carries when it can narrow itself (#72). The shipped ones
+build it from their `rerun` ([`RERUN_ATTR`](_autosummary/mergeset.validation.html.md#mergeset.validation.RERUN_ATTR)), the one thing each has to define.
 
 ### mergeset.validation.RACY_SECONDS *= 2.0*
 
@@ -10053,7 +10103,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 04:38 UTC** from commit d31e63a on branch main, for **mergeset 0.0.78** (from pyproject.toml).
+This documentation was built on **2026-12-22 06:35 UTC** from commit f18c1d2 on branch main, for **mergeset 0.0.79** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -10062,7 +10112,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | d31e63a5d8eca478b07d855d0fca9b9b3c823ab8 |
+| Commit              | f18c1d2d63406aae58d1745db91ff72734abfdd2 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10073,9 +10123,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 50973249759                                                                   |
+| Run          | 50990995930                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | d31e63a5d8eca478b07d855d0fca9b9b3c823ab8 (in the history of the built commit) |
+| Event commit | f18c1d2d63406aae58d1745db91ff72734abfdd2 (in the history of the built commit) |
 
 ## Tools
 
@@ -10100,13 +10150,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.78, the same as the documented version.
+Latest release: 0.0.79, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout d31e63a5d8eca478b07d855d0fca9b9b3c823ab8
+git checkout f18c1d2d63406aae58d1745db91ff72734abfdd2
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

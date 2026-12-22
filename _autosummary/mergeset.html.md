@@ -136,7 +136,7 @@ changes.
 | [`EvaluationAborted`](#mergeset.EvaluationAborted)(why[, conflicts, best_so_far]) | An evaluation could not be performed (`Verdict.ERROR`, ADR 0017).          |
 | [`CapabilityError`](#mergeset.CapabilityError)                                  | A required external capability is missing; the message says how to fix it. |
 
-### *class* mergeset.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, uncounted_narrowed=0, probing=None, probe_log=None, searches=list(), notes=list(), pre_existing=None)
+### *class* mergeset.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, resolver_answers=dict(), uncounted_narrowed=0, probing=None, probe_log=None, searches=list(), notes=list(), pre_existing=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -290,6 +290,11 @@ check’s answer, so they are kept apart from `log`.
 #### probing *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[Probing](mergeset.probe.html.md#mergeset.probe.Probing)]* *= None*
 
 What the fail-first probe did (`analyze(fail_first=...)`), when it was on.
+
+#### resolver_answers *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)*
+
+What the resolver did with each conflict this run, shared by every oracle so that
+a conflict is paid for once (`git_oracle(answers=)`).
 
 #### singleton_conflicts *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [List](https://docs.python.org/3/library/typing.html#typing.List)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
@@ -2262,8 +2267,11 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     conflict (it fails, and every set one change smaller passes). The
     narrowed check is used only if it fails on the set and passes on
     the base; otherwise, or if the confirmation fails, the failure is
-    shrunk with `evaluate` (i2mint/mergeset#72). Sets of two changes
-    or fewer are never narrowed: there is nothing to save.
+    shrunk with `evaluate` (i2mint/mergeset#72). So it is after an
+    `ERROR` in any of these runs: narrowing tries sets the plain search
+    may never need, so one that cannot be run ends the shortcut, not the
+    search. Sets of two changes or fewer are never narrowed: there is
+    nothing to save.
   * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], `OutcomeLike`]]) – An oracle that really runs the set (never answered from the
     log), used to confirm each minimal conflict once before it is
     recorded (i2mint/mergeset#76). Only a FAIL can be a flake under
@@ -2319,7 +2327,7 @@ records the ones that do not reproduce); the honest report is
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.git_oracle(repo, base, changes, `*`, validate=None, resolver=None, resolution=None, depends_on=None, reuse_worktree=None, worktree_root=None, keep_worktrees=False, oracle_deltas=None, on_event=None)
+### mergeset.git_oracle(repo, base, changes, `*`, validate=None, resolver=None, resolution=None, answers=None, depends_on=None, reuse_worktree=None, worktree_root=None, keep_worktrees=False, oracle_deltas=None, on_event=None)
 
 Build the evaluator: merge the set onto `base`, then validate the tree.
 
@@ -2341,6 +2349,10 @@ Build the evaluator: merge the set onto `base`, then validate the tree.
     validates the very tree the first one did and the resolver is paid
     once. A conflict with no usable recorded resolution is an
     `ERROR`, never a guess.
+  * **answers** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]) – What `resolver` did with each conflict so far, by content.
+    Give several oracles one dict and a conflict is offered to the
+    resolver once for all of them, and resolved the same way in each
+    (i2mint/mergeset#81). Default: this oracle’s own.
   * **depends_on** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – `child -> parent` for stacked changes. Only the *tips* of
     a set are merged, because merging a tip already brings its
     ancestors; merging them explicitly is wasted work and perturbs the

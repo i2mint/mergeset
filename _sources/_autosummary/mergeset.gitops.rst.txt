@@ -20,6 +20,7 @@ mergeset.gitops
       check_git_capability
       create_integration_branch
       git
+      git_names
       git_version
       is_ancestor
       merge_base

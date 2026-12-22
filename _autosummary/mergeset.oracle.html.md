@@ -27,6 +27,7 @@ resolution diff saved. It is never silently reported as a clean merge.
 |-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
 | [`git_oracle`](#mergeset.oracle.git_oracle)(repo, base, changes, \*[, ...])     | Build the evaluator: merge the set onto `base`, then validate the tree. |
 | [`merge_order`](#mergeset.oracle.merge_order)(subset, changes)                   | A deterministic merge order for a change set.                           |
+| [`oracle_resolving_as`](#mergeset.oracle.oracle_resolving_as)(oracle, \*, resolver, ...) | An oracle that merges each set as another one did, or would.            |
 | [`resolver_fingerprint_of`](#mergeset.oracle.resolver_fingerprint_of)(resolver)              | How `resolver` resolves conflicts, as the string a log row records.     |
 
 ### mergeset.oracle.RESOLVED_REF_PREFIX *= 'refs/mergeset/resolved/'*
@@ -59,7 +60,7 @@ guessing intent. Anything it does resolve is flagged and its diff kept.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]], [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### mergeset.oracle.git_oracle(repo, base, changes, `*`, validate=None, resolver=None, resolution=None, depends_on=None, reuse_worktree=None, worktree_root=None, keep_worktrees=False, oracle_deltas=None, on_event=None)
+### mergeset.oracle.git_oracle(repo, base, changes, `*`, validate=None, resolver=None, resolution=None, answers=None, depends_on=None, reuse_worktree=None, worktree_root=None, keep_worktrees=False, oracle_deltas=None, on_event=None)
 
 Build the evaluator: merge the set onto `base`, then validate the tree.
 
@@ -81,6 +82,10 @@ Build the evaluator: merge the set onto `base`, then validate the tree.
     validates the very tree the first one did and the resolver is paid
     once. A conflict with no usable recorded resolution is an
     `ERROR`, never a guess.
+  * **answers** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]) – What `resolver` did with each conflict so far, by content.
+    Give several oracles one dict and a conflict is offered to the
+    resolver once for all of them, and resolved the same way in each
+    (i2mint/mergeset#81). Default: this oracle’s own.
   * **depends_on** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – `child -> parent` for stacked changes. Only the *tips* of
     a set are merged, because merging a tip already brings its
     ancestors; merging them explicitly is wasted work and perturbs the
@@ -121,6 +126,19 @@ surfaces the cheap conflicts early.
 
 * **Return type:**
   [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.oracle.oracle_resolving_as(oracle, `*`, resolver, answers, recorded)
+
+An oracle that merges each set as another one did, or would.
+
+`oracle(**merging)` builds it ([`git_oracle()`](#mergeset.oracle.git_oracle) with everything but how
+conflicts are settled); `recorded(subset)` is the other oracle’s row for that very
+set, and `answers` the resolver’s answers it shares. A set the resolver has settled
+before is checked on that same tree, or fails as it did; any other is offered to the
+resolver, whose answer the other oracle then finds in `answers`.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Evaluation`](mergeset.base.html.md#mergeset.base.Evaluation)]
 
 ### mergeset.oracle.resolver_fingerprint_of(resolver)
 

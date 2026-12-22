@@ -420,8 +420,11 @@ finds is recorded only once <code class="docutils literal notranslate"><span cla
 conflict (it fails, and every set one change smaller passes). The
 narrowed check is used only if it fails on the set and passes on
 the base; otherwise, or if the confirmation fails, the failure is
-shrunk with <code class="docutils literal notranslate"><span class="pre">evaluate</span></code> (i2mint/mergeset#72). Sets of two changes
-or fewer are never narrowed: there is nothing to save.</p></li>
+shrunk with <code class="docutils literal notranslate"><span class="pre">evaluate</span></code> (i2mint/mergeset#72). So it is after an
+<code class="docutils literal notranslate"><span class="pre">ERROR</span></code> in any of these runs: narrowing tries sets the plain search
+may never need, so one that cannot be run ends the shortcut, not the
+search. Sets of two changes or fewer are never narrowed: there is
+nothing to save.</p></li>
 <li><p><strong>confirm</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>], <code class="xref py py-class docutils literal notranslate"><span class="pre">OutcomeLike</span></code>]]</span>) – An oracle that really runs the set (never answered from the
 log), used to confirm each minimal conflict once before it is
 recorded (i2mint/mergeset#76). Only a FAIL can be a flake under
@@ -720,7 +723,7 @@ each run, <code class="docutils literal notranslate"><span class="pre">'culprit'
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=0a7e36fc"></script>
+      <script src="../_static/documentation_options.js?v=ae06b2e5"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

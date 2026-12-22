@@ -19,5 +19,6 @@ mergeset.oracle
       claude_code_resolver
       git_oracle
       merge_order
+      oracle_resolving_as
       resolver_fingerprint_of
    

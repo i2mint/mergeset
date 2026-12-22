@@ -107,7 +107,8 @@ about 110 MiB, room for a large virtual environment.
 
 ### mergeset.validation.NARROW_ATTR *= 'narrow'*
 
-The attribute a validator carries when it can narrow itself (#72).
+The attribute a validator carries when it can narrow itself (#72). The shipped ones
+build it from their `rerun` ([`RERUN_ATTR`](#mergeset.validation.RERUN_ATTR)), the one thing each has to define.
 
 ### mergeset.validation.RACY_SECONDS *= 2.0*
 

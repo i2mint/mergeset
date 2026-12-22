@@ -19,23 +19,24 @@ Two very different costs live here, and keeping them apart is the point:
 
 ### Functions
 
-| [`changed_files`](#mergeset.gitops.changed_files)(repo, base, head)                  | Files a change touches, as `git diff --name-only base...head`.           |
-|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
-| [`changed_paths_status`](#mergeset.gitops.changed_paths_status)(repo, base, head)           | `(status, path)` for each file a change touches: `A`, `M` or `D`.        |
-| [`check_git_capability`](#mergeset.gitops.check_git_capability)()                           | Raise a fixable error if git is missing or too old for `merge-tree`.     |
-| [`create_integration_branch`](#mergeset.gitops.create_integration_branch)(repo, name, base, ...) | Create a local branch holding `base` + all heads, for manual testing.    |
-| [`git`](#mergeset.gitops.git)(repo, \*args[, check, timeout])              | Run `git -C repo *args` and capture its output.                          |
-| [`git_version`](#mergeset.gitops.git_version)()                                    | The installed git version as a tuple, e.g. `(2, 50, 1)`.                 |
-| [`is_ancestor`](#mergeset.gitops.is_ancestor)(repo, ancestor, descendant)          | True iff `ancestor` is reachable from `descendant` (or equal to it).     |
-| [`merge_base`](#mergeset.gitops.merge_base)(repo, a, b)                           | Best common ancestor of `a` and `b`.                                     |
-| [`merge_sequence`](#mergeset.gitops.merge_sequence)(repo, base, heads)                | Merge every head onto `base`, one at a time, without any worktree.       |
-| [`merged_worktree`](#mergeset.gitops.merged_worktree)(repo, base, heads, \*[, ...])    | Materialize `base` plus every head in a worktree, ready for validation.  |
-| [`pairwise_textual_conflicts`](#mergeset.gitops.pairwise_textual_conflicts)(repo, base, heads)    | Yield `(id_a, id_b, files)` for every pair that conflicts textually.     |
-| [`persistent_worktree`](#mergeset.gitops.persistent_worktree)(repo, base, path)            | Create (once) a worktree meant to be reused across many evaluations.     |
-| [`remove_if_empty`](#mergeset.gitops.remove_if_empty)(folder)                          | Remove `folder` if nothing is in it; leave it alone otherwise.           |
-| [`resolve`](#mergeset.gitops.resolve)(repo, rev)                               | Full sha of `rev`.                                                       |
-| [`singleton_textual_conflicts`](#mergeset.gitops.singleton_textual_conflicts)(repo, base, heads)   | Yield `(id, files)` for every change that will not even merge onto base. |
-| [`textual_conflict`](#mergeset.gitops.textual_conflict)(repo, base, head_a, head_b)     | Conflicting files if merging both heads onto `base` clashes textually.   |
+| [`changed_files`](#mergeset.gitops.changed_files)(repo, base, head)                  | Files a change touches, as `git diff --name-only base...head`.               |
+|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
+| [`changed_paths_status`](#mergeset.gitops.changed_paths_status)(repo, base, head)           | `(status, path)` for each file a change touches: `A`, `M` or `D`.            |
+| [`check_git_capability`](#mergeset.gitops.check_git_capability)()                           | Raise a fixable error if git is missing or too old for `merge-tree`.         |
+| [`create_integration_branch`](#mergeset.gitops.create_integration_branch)(repo, name, base, ...) | Create a local branch holding `base` + all heads, for manual testing.        |
+| [`git`](#mergeset.gitops.git)(repo, \*args[, check, timeout])              | Run `git -C repo *args` and capture its output.                              |
+| [`git_names`](#mergeset.gitops.git_names)(repo, \*args)                          | What `git -C repo *args -z` lists, each entry as it is; empty when it fails. |
+| [`git_version`](#mergeset.gitops.git_version)()                                    | The installed git version as a tuple, e.g. `(2, 50, 1)`.                     |
+| [`is_ancestor`](#mergeset.gitops.is_ancestor)(repo, ancestor, descendant)          | True iff `ancestor` is reachable from `descendant` (or equal to it).         |
+| [`merge_base`](#mergeset.gitops.merge_base)(repo, a, b)                           | Best common ancestor of `a` and `b`.                                         |
+| [`merge_sequence`](#mergeset.gitops.merge_sequence)(repo, base, heads)                | Merge every head onto `base`, one at a time, without any worktree.           |
+| [`merged_worktree`](#mergeset.gitops.merged_worktree)(repo, base, heads, \*[, ...])    | Materialize `base` plus every head in a worktree, ready for validation.      |
+| [`pairwise_textual_conflicts`](#mergeset.gitops.pairwise_textual_conflicts)(repo, base, heads)    | Yield `(id_a, id_b, files)` for every pair that conflicts textually.         |
+| [`persistent_worktree`](#mergeset.gitops.persistent_worktree)(repo, base, path)            | Create (once) a worktree meant to be reused across many evaluations.         |
+| [`remove_if_empty`](#mergeset.gitops.remove_if_empty)(folder)                          | Remove `folder` if nothing is in it; leave it alone otherwise.               |
+| [`resolve`](#mergeset.gitops.resolve)(repo, rev)                               | Full sha of `rev`.                                                           |
+| [`singleton_textual_conflicts`](#mergeset.gitops.singleton_textual_conflicts)(repo, base, heads)   | Yield `(id, files)` for every change that will not even merge onto base.     |
+| [`textual_conflict`](#mergeset.gitops.textual_conflict)(repo, base, head_a, head_b)     | Conflicting files if merging both heads onto `base` clashes textually.       |
 
 ### Classes
 
@@ -126,6 +127,16 @@ True
 
 * **Return type:**
   [`GitResult`](#mergeset.gitops.GitResult)
+
+### mergeset.gitops.git_names(repo, \*args)
+
+What `git -C repo *args -z` lists, each entry as it is; empty when it fails.
+
+Without `-z`, git quotes a name that holds a quote or a letter outside ASCII, and
+the quoted form names no file; and a name can hold a space, or even a newline. `-z` goes before a `--`.
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### mergeset.gitops.git_version()
 

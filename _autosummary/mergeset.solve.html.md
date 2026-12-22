@@ -188,8 +188,11 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     conflict (it fails, and every set one change smaller passes). The
     narrowed check is used only if it fails on the set and passes on
     the base; otherwise, or if the confirmation fails, the failure is
-    shrunk with `evaluate` (i2mint/mergeset#72). Sets of two changes
-    or fewer are never narrowed: there is nothing to save.
+    shrunk with `evaluate` (i2mint/mergeset#72). So it is after an
+    `ERROR` in any of these runs: narrowing tries sets the plain search
+    may never need, so one that cannot be run ends the shortcut, not the
+    search. Sets of two changes or fewer are never narrowed: there is
+    nothing to save.
   * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], `OutcomeLike`]]) – An oracle that really runs the set (never answered from the
     log), used to confirm each minimal conflict once before it is
     recorded (i2mint/mergeset#76). Only a FAIL can be a flake under
