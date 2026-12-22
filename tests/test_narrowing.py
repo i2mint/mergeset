@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from mergeset import validation
 from mergeset.analysis import analyze
 from mergeset.base import (
     Evaluation,
@@ -332,6 +333,25 @@ def test_analyze_narrows_confirms_and_keeps_the_logs_apart(repo, tmp_path, monke
         for e in analysis.log
     )
     assert any(n.startswith("Narrowing:") for n in analysis.notes)
+
+
+def test_too_many_failing_tests_for_the_shell_is_no_narrowing_and_no_stop(
+    repo, tmp_path, monkeypatch
+):
+    """``cmd.exe`` takes about 8,000 characters: the full check then does it all."""
+    monkeypatch.setattr(validation, "_fill", partial(validation._fill, longest=5))
+    check = py_command(tmp_path, "check", _CHECK)
+    analysis = analyze(
+        repo,
+        list(branch_changes(repo, ["feat-a", "feat-b", "feat-d"], base="main")),
+        base="main",
+        validate=command_validation(check, narrow=check + " {tests}"),
+        log=EvaluationLog(MemoryLines()),
+        decompose=False,
+        narrow_to_failing=True,
+    )
+    assert [set(c) for c in analysis.conflicts] == [{"feat-b", "feat-d"}]
+    assert analysis.narrowed_evaluations == 0
 
 
 # --------------------------------------------------------------------------
