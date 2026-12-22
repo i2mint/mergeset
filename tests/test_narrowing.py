@@ -11,11 +11,25 @@ and each has a test here:
 - narrowed verdicts live in their own log, apart from the full check's.
 """
 
+import os
+from dataclasses import replace
+from functools import partial
+from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from mergeset.analysis import analyze
-from mergeset.base import Evaluation, StageRun, ValidationOutcome, Verdict
+from mergeset.base import (
+    Evaluation,
+    MergeOutcome,
+    StageRun,
+    ValidationOutcome,
+    Verdict,
+)
+from mergeset.gitops import git
 from mergeset.log import EvaluationLog, MemoryLines
+from mergeset.oracle import git_oracle, oracle_resolving_as
 from mergeset.solve import find_maximal_good_sets
 from mergeset.sources import branch_changes
 from mergeset.storage import artifact_mall
@@ -30,7 +44,7 @@ from mergeset.validation import (
     pytest_validation,
     staged_validation,
 )
-from conftest import py_command
+from conftest import py_command, run
 
 # --------------------------------------------------------------------------
 # The search, with fake oracles
@@ -547,16 +561,93 @@ def test_tiers_do_not_narrow_unless_asked(repo, tmp_path, monkeypatch):
     assert full and not narrowed and result.analysis.narrowed_log is None
 
 
-def test_tiers_do_not_narrow_with_a_resolver(repo, tmp_path, monkeypatch):
-    result, full, narrowed = _tiered(
-        repo,
-        tmp_path,
-        monkeypatch,
-        narrow_to_failing=True,
-        resolver=lambda *args, **kwargs: False,
-    )
-    assert full and not narrowed
-    assert any("Narrowing is off" in n for n in result.analysis.notes)
+def _keeps_both(calls):
+    """A scripted resolver for the conflict of feat-a and feat-c, counting its calls."""
+
+    def resolver(worktree, files):
+        calls.append(sorted(files))
+        Path(worktree, "shared.txt").write_text("line one\nAAA\nCCC\nline three\n")
+        git(worktree, "add", "-A")
+        who = ("-c", "user.email=t@example.com", "-c", "user.name=T")
+        return git(worktree, *who, "commit", "--no-edit").ok, "kept both"
+
+    return resolver
+
+
+def _declines(calls):
+    def resolver(worktree, files):
+        calls.append(sorted(files))
+        return False, "no"
+
+    return resolver
+
+
+@pytest.mark.parametrize("make_resolver", [_keeps_both, _declines])
+@pytest.mark.parametrize("tiered", [False, True])
+def test_with_a_resolver_narrowing_pays_for_no_conflict_twice(
+    repo, tmp_path, monkeypatch, make_resolver, tiered
+):
+    """Same answer, and the resolver is asked no more than without narrowing (#81)."""
+    log = tmp_path / "runs.txt"
+    monkeypatch.setenv("NARROW_LOG", str(log))
+    check = py_command(tmp_path, "check", _CHECK)
+    calls = []
+
+    def answer(folder, narrowing):
+        calls.clear()
+        log.write_text("")
+        resolver = make_resolver(calls)
+        resolver.resolver_fingerprint = "scripted"
+        options = dict(
+            base="main",
+            resolver=resolver,
+            narrow_to_failing=narrowing,
+            decompose=False,
+            artifacts=artifact_mall(rootdir=str(tmp_path / folder)),
+        )
+        validate = command_validation(check, narrow=check + " {tests}")
+        changes = list(
+            branch_changes(repo, ["feat-a", "feat-b", "feat-c", "feat-d"], base="main")
+        )
+        if tiered:
+            tiers = [Tier("screen", merge_only_validation()), Tier("deep", validate)]
+            found = analyze_tiered(repo, changes, tiers=tiers, **options).analysis
+        else:
+            found = analyze(repo, changes, validate=validate, **options)
+        assert not any(state.error for state in found.searches)
+        kept = {tuple(sorted(s)) for s in found.maximal_sets}
+        conflicts = {tuple(sorted(c)) for c in found.conflicts}
+        narrowed = [line for line in log.read_text().splitlines() if line]
+        if narrowing:
+            assert {r.resolver for r in found.narrowed_log.rows} == {"scripted"}
+        return (kept, conflicts), len(calls), len(narrowed)
+
+    full, asked, _ = answer("full", False)
+    narrow, asked_narrowing, narrowed = answer("narrow", True)
+    assert narrow == full and ("feat-b", "feat-d") in full[1]
+    assert narrowed > 0 and asked_narrowing == asked == 1  # there is one conflict
+    assert answer("narrow", True) == (full, 0, 0)  # the logs answer everything
+
+
+def test_a_recorded_resolution_is_checked_as_it_is(repo):
+    """The very tree the full check judged, or the resolver when that commit is gone."""
+    changes = list(branch_changes(repo, ["feat-a", "feat-c"], base="main"))
+    both, calls = frozenset({"feat-a", "feat-c"}), []
+    build = partial(git_oracle, repo, "main", changes, validate=merge_only_validation())
+    row = build(resolver=_keeps_both(calls))(both)
+    assert row.merge.resolved_commit and len(calls) == 1
+
+    def alike(recorded):
+        return oracle_resolving_as(
+            build, resolver=_keeps_both(calls), answers={}, recorded=lambda s: recorded
+        )(both)
+
+    assert alike(row).merge.resolved_commit == row.merge.resolved_commit
+    assert len(calls) == 1
+    gone = replace(row, merge=replace(row.merge, resolved_commit="0" * 40))
+    assert alike(gone).verdict is Verdict.PASS and len(calls) == 2
+    declined = replace(row, merge=MergeOutcome(False, conflicting_files=["shared.txt"]))
+    assert alike(declined).verdict is Verdict.FAIL and len(calls) == 2
 
 
 def test_a_failure_is_narrowed_by_the_tier_it_came_from():
@@ -590,3 +681,198 @@ def test_a_failure_is_narrowed_by_the_tier_it_came_from():
     # A row that names no validator is taken for the deepest tier's.
     assert narrow(failed(None), subset) is not None
     assert asked == ["screen", "deep", "deep"]
+
+
+def test_a_failure_of_other_stages_is_not_narrowed():
+    names = (
+        "build",
+        "test",
+        "e2e",
+    )  # one after "test": else there is nothing to narrow
+    staged = staged_validation([ValidationStage(name, "true") for name in names])
+    foreign = ValidationOutcome(
+        False, stages=[StageRun("build", 1.0, 0), StageRun("lint", 1.0, 1)]
+    )
+    assert narrowed_validation(staged, foreign) is None
+
+
+@pytest.mark.parametrize("tiered", [False, True])
+def test_narrowed_checks_are_given_the_full_checks_rows(
+    repo, tmp_path, monkeypatch, tiered
+):
+    """The screen's, with tiers: only it asks the resolver."""
+    import mergeset.analysis as analysis_module
+    import mergeset.tiers as tiers_module
+
+    given = []
+
+    def spy(oracle, *, recorded, **settled):
+        given.append(recorded)
+        return oracle_resolving_as(oracle, recorded=recorded, **settled)
+
+    monkeypatch.setattr(analysis_module, "oracle_resolving_as", spy)
+    monkeypatch.setattr(tiers_module, "oracle_resolving_as", spy)
+    check = py_command(tmp_path, "check", _CHECK)
+    validate = command_validation(check, narrow=check + " {tests}")
+    names = ["feat-a", "feat-b", "feat-c", "feat-d"]
+    changes = list(branch_changes(repo, names, base="main"))
+    options = dict(
+        base="main",
+        resolver=_keeps_both([]),
+        narrow_to_failing=True,
+        decompose=False,
+        artifacts=artifact_mall(rootdir=str(tmp_path / "artifacts")),
+    )
+    if tiered:
+        tiers = [Tier("screen", merge_only_validation()), Tier("deep", validate)]
+        analyze_tiered(repo, changes, tiers=tiers, **options)
+    else:
+        analyze(repo, changes, validate=validate, **options)
+    assert given
+    for recorded in given:
+        assert recorded(frozenset(names)).merge.resolved_commit
+
+
+@pytest.mark.parametrize("name", ["two words.txt", "caf\u00e9.txt"])
+def test_a_conflict_in_a_file_of_any_name_is_resolved_once(repo, name):
+    """Git quotes the accent, and a space cut the name: the answer was not found again."""
+    run(repo, "checkout", "-q", "-b", "named", "main")
+    Path(repo, name).write_text("base\n", encoding="utf-8")
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "named")
+    for branch in ("one", "two", "three"):
+        run(repo, "checkout", "-q", "-b", branch, "named")
+        target = Path(repo, "third.txt" if branch == "three" else name)
+        target.write_text(branch, encoding="utf-8")
+        run(repo, "add", "-A")
+        run(repo, "commit", "-qm", branch)
+    run(repo, "checkout", "-q", "main")
+    seen = []
+
+    def resolver(worktree, files):
+        seen.append(list(files))
+        Path(worktree, name).write_text(f"merged {len(seen)}\n", encoding="utf-8")
+        git(worktree, "add", "-A")
+        who = ("-c", "user.email=t@example.com", "-c", "user.name=T")
+        return git(worktree, *who, "commit", "--no-edit").ok, "both"
+
+    evaluate = git_oracle(
+        repo,
+        "named",
+        list(branch_changes(repo, ["one", "two", "three"], base="named")),
+        validate=merge_only_validation(),
+        resolver=resolver,
+    )
+    pair = evaluate(frozenset({"one", "two"}))
+    everything = evaluate(frozenset({"one", "two", "three"}))
+    assert seen == [[name]]
+    trees = [
+        run(repo, "ls-tree", row.merge.resolved_commit).splitlines()
+        for row in (pair, everything)
+    ]
+    assert set(trees[0]) < set(trees[1])  # the same resolution, and one more file
+
+
+@pytest.mark.skipif(os.name == "nt", reason="no such file names on Windows")
+@pytest.mark.parametrize("name, keep", [(":(top)x.txt", True), ("*.txt", False)])
+def test_a_file_name_is_not_read_as_a_pattern(repo, name, keep):
+    """Replaying an answer touches that very file, kept or deleted."""
+    Path(repo, name).write_text("base\n")
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "named")
+    for branch in ("one", "two"):
+        run(repo, "checkout", "-q", "-b", branch, "main")
+        Path(repo, name).write_text(branch)
+        run(repo, "commit", "-qam", branch)
+    run(repo, "checkout", "-q", "main")
+    calls = []
+
+    def resolver(worktree, files):
+        calls.append(list(files))
+        target = Path(worktree, name)
+        target.write_text("merged\n") if keep else target.unlink()
+        git(worktree, "add", "-A")
+        who = ("-c", "user.email=t@example.com", "-c", "user.name=T")
+        return git(worktree, *who, "commit", "--no-edit").ok, "done"
+
+    changes = list(branch_changes(repo, ["one", "two"], base="main"))
+    answers = {}
+    trees = []
+    for _ in range(2):  # asked, then replayed
+        oracle = git_oracle(
+            repo,
+            "main",
+            changes,
+            validate=merge_only_validation(),
+            resolver=resolver,
+            answers=answers,
+        )
+        merge = oracle(frozenset({"one", "two"})).merge
+        trees.append(run(repo, "rev-parse", f"{merge.resolved_commit}^{{tree}}"))
+    assert calls == [[name]] and trees[0] == trees[1]
+
+
+def test_a_recorded_resolution_goes_into_a_reused_worktree_named_with_a_tilde(
+    repo, tmp_path, monkeypatch
+):
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    run(repo, "worktree", "add", "-q", "--detach", str(home / "wt"), "main")
+    calls, both = [], frozenset({"feat-a", "feat-c"})
+    build = partial(
+        git_oracle,
+        repo,
+        "main",
+        list(branch_changes(repo, sorted(both), base="main")),
+        validate=merge_only_validation(),
+        reuse_worktree="~/wt",
+    )
+    merge = build(resolver=_keeps_both(calls))(both).merge
+    again = build(resolution=lambda subset: merge)(both)
+    assert again.verdict is Verdict.PASS and len(calls) == 1
+    assert again.merge.resolved_commit == merge.resolved_commit
+
+
+def _ran(monkeypatch, validate, outcome):
+    """The commands the narrowed check runs, or ``None``."""
+    ran = []
+
+    def fake(cmd, cwd, **kwargs):
+        ran.append(cmd[0])
+        return ValidationOutcome(True, returncode=0)
+
+    monkeypatch.setattr("mergeset.validation._run", fake)
+    narrowed = narrowed_validation(validate, outcome)
+    return None if narrowed is None else (narrowed("/w"), ran)[1]
+
+
+def test_a_narrowed_check_stops_at_the_stage_that_failed(monkeypatch):
+    """Even before a stage whose template names no field, so it could always run."""
+    staged = staged_validation(
+        [
+            ValidationStage("build", "build"),
+            ValidationStage("test", "test", narrow="test {files}"),
+            ValidationStage("e2e", "e2e", narrow="smoke"),
+        ]
+    )
+    build, passed = StageRun("build", 1.0, 1), StageRun("build", 1.0, 0)
+    failed = ValidationOutcome(
+        False, failing_files=["a.ts"], stages=[passed, StageRun("test", 1.0, 1)]
+    )
+    assert _ran(monkeypatch, staged, failed) == ["build", "test a.ts"]
+    assert _ran(monkeypatch, staged, ValidationOutcome(False, stages=[build])) == [
+        "build"
+    ]
+
+
+def test_what_stands_for_no_test_is_not_rerun(monkeypatch):
+    staged = staged_validation(
+        [ValidationStage("t", "t", narrow="t {tests}"), ValidationStage("l", "l")]
+    )
+    failing = ["t: <t failed>"]
+    old_row = ValidationOutcome(False, failing_tests=failing)
+    assert _ran(monkeypatch, staged, old_row) is None  # it does not say which stage
+    failed = replace(old_row, stages=[StageRun("t", 1.0, 1)])
+    assert _ran(monkeypatch, staged, failed) == ["t"]

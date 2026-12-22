@@ -39,6 +39,7 @@ from mergeset.base import (
 from mergeset.gitops import (
     TEMP_ROOT_PREFIX,
     git,
+    git_names,
     is_ancestor,
     merged_worktree,
     remove_if_empty,
@@ -120,6 +121,7 @@ def git_oracle(
     validate: Optional[Callable[[str], ValidationOutcome]] = None,
     resolver: Optional[Resolver] = None,
     resolution: Optional[Callable[[ChangeSet], Optional[MergeOutcome]]] = None,
+    answers: Optional[dict] = None,
     depends_on: Optional[Dependencies] = None,
     reuse_worktree: Optional[str] = None,
     worktree_root: Optional[str] = None,
@@ -147,6 +149,10 @@ def git_oracle(
             validates the very tree the first one did and the resolver is paid
             once. A conflict with no usable recorded resolution is an
             ``ERROR``, never a guess.
+        answers: What ``resolver`` did with each conflict so far, by content.
+            Give several oracles one dict and a conflict is offered to the
+            resolver once for all of them, and resolved the same way in each
+            (i2mint/mergeset#81). Default: this oracle's own.
         depends_on: ``child -> parent`` for stacked changes. Only the *tips* of
             a set are merged, because merging a tip already brings its
             ancestors; merging them explicitly is wasted work and perturbs the
@@ -179,9 +185,9 @@ def git_oracle(
     parents = dict(depends_on or {})
     validate = validate or pytest_validation()
     emit = on_event or (lambda name, payload: None)
-    # The resolver's answer to a conflict, kept for the life of this oracle: a
-    # superset meets the same conflict again and must not pay for it again.
-    answers: dict = {}
+    # The resolver's answer to a conflict: a superset meets the same conflict
+    # again and must not pay for it again.
+    answers = {} if answers is None else answers
     deltas = {cid: d for cid, d in (oracle_deltas or {}).items() if d.rewrites}
     # change id -> (guardable paths, skipped paths): judged once per change,
     # on the change's own code, and reused by every set that holds it.
@@ -293,10 +299,10 @@ def git_oracle(
                         outcome,
                         resolution(subset),
                         worktree_root=worktree_root,
-                        reuse=reuse_worktree,
+                        reuse=reused,
                     )
                 # Ours to remove: `merged_worktree` only cleans up its own.
-                if worktree is not None and worktree != reuse_worktree:
+                if worktree is not None and worktree != reused:
                     assisted_tree = worktree
             if worktree is None:
                 failed = outcome.reason == "conflict"
@@ -340,9 +346,53 @@ def git_oracle(
     return evaluate
 
 
+def oracle_resolving_as(
+    oracle: Callable[..., Callable[[ChangeSet], Evaluation]],
+    *,
+    resolver: Optional[Resolver],
+    answers: dict,
+    recorded: Callable[[ChangeSet], Optional[Evaluation]],
+) -> Callable[[ChangeSet], Evaluation]:
+    """An oracle that merges each set as another one did, or would.
+
+    ``oracle(**merging)`` builds it (:func:`git_oracle` with everything but how
+    conflicts are settled); ``recorded(subset)`` is the other oracle's row for that very
+    set, and ``answers`` the resolver's answers it shares. A set the resolver has settled
+    before is checked on that same tree, or fails as it did; any other is offered to the
+    resolver, whose answer the other oracle then finds in ``answers``.
+    """
+    if resolver is None:
+        return oracle()
+    resolving = oracle(resolver=resolver, answers=answers)
+
+    def merge_of(subset: ChangeSet) -> Optional[MergeOutcome]:
+        row = recorded(subset)
+        return row.merge if row is not None else None
+
+    reusing = oracle(resolution=merge_of)
+
+    def evaluate(subset: ChangeSet) -> Evaluation:
+        merge = merge_of(subset)
+        if merge is not None and not merge.ok and merge.reason == "conflict":
+            return Evaluation(
+                subset=frozenset(subset),
+                verdict=Verdict.FAIL,
+                stage=Stage.MERGE,
+                merge=merge,
+                note="textual merge conflict",
+            )
+        if merge is not None and merge.resolved_commit:
+            result = reusing(subset)
+            if result.verdict is not Verdict.ERROR:  # else the commit is gone
+                return result
+        return resolving(subset)
+
+    return evaluate
+
+
 def _conflict_key(path) -> tuple:
     """What the resolver is shown, by content: per conflicted file its base, ours and theirs blob ids."""
-    rows = git(path, "ls-files", "-u").stdout.splitlines()
+    rows = git_names(path, "ls-files", "-u")
     stages: dict = {}
     for row in rows:
         meta, _, name = row.partition("\t")
@@ -357,8 +407,9 @@ def _resolved_blobs(path, files) -> dict:
     """``{file: (mode, blob id) | None}`` of the files in the resolver's commit (``None`` = deleted)."""
     out = {}
     for name in files:
-        row = git(path, "ls-tree", "HEAD", "--", name).stdout.split()
-        out[name] = (row[0], row[2]) if len(row) >= 3 else None
+        listed = git_names(path, "--literal-pathspecs", "ls-tree", "HEAD", "--", name)
+        mode_type_oid = listed[0].split()[:3] if listed else None
+        out[name] = (mode_type_oid[0], mode_type_oid[2]) if mode_type_oid else None
     return out
 
 
@@ -366,7 +417,7 @@ def _replay_resolution(path, blobs) -> bool:
     """Apply stored resolved files to the conflicted merge in ``path`` and commit it."""
     for name, blob in blobs.items():
         if blob is None:
-            done = git(path, "rm", "-f", "-q", "--", name).ok
+            done = git(path, "--literal-pathspecs", "rm", "-f", "-q", "--", name).ok
         else:
             mode, oid = blob
             done = (
@@ -416,7 +467,7 @@ def _try_assisted(
         before = resolve(path, "HEAD")
         if _merge_into(path, head):
             continue
-        conflicted = git(path, "diff", "--name-only", "--diff-filter=U").stdout.split()
+        conflicted = git_names(path, "diff", "--name-only", "--diff-filter=U")
         key = _conflict_key(path)
         known = answers.get(key) if key else None
         if known is not None and known[0] == "declined":
@@ -493,7 +544,7 @@ def _vouches_for(path, before, head, merged, conflicted) -> bool:
     auto = git(path, "merge-tree", "--write-tree", before, head).stdout.split()
     if not auto:
         return False
-    changed = git(path, "diff", "--name-only", auto[0], "HEAD").stdout.split()
+    changed = git_names(path, "diff", "--name-only", auto[0], "HEAD")
     if not set(changed) <= set(conflicted):
         return False
     git(path, "clean", "-fdxq")
