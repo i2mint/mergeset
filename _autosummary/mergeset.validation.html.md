@@ -304,8 +304,9 @@ refused, since it would be read one character at a time.
 
 A file whose path, inode, size, mtime and ctime match an earlier read is
 not read again: its digest comes from `cache` (default
-[`FILE_DIGESTS`](#mergeset.validation.FILE_DIGESTS)), but only once its last change (mtime or ctime,
-which no tool can set back) is [`RACY_SECONDS`](#mergeset.validation.RACY_SECONDS) older than that read.
+[`FILE_DIGESTS`](#mergeset.validation.FILE_DIGESTS)), but only once its last change (mtime, or ctime,
+which no tool can set back outside Windows) is [`RACY_SECONDS`](#mergeset.validation.RACY_SECONDS) older
+than that read.
 `cache=None` reads every file.
 
 Trusting a stat is what `make` and `git` do, with their blind spots: a
