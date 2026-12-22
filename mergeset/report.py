@@ -141,7 +141,7 @@ def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:
             alone = (
                 "could not be judged on the rewriting change's own code (which fails "
                 "by itself)"
-                if set(restored) & set(guard.get("unjudged", ()))
+                if set(who) & set(guard.get("unjudged", ()))
                 else "passes on the rewriting change's own code"
             )
             yield (

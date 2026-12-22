@@ -1234,27 +1234,27 @@ def flake_tolerant(
             outcome = validate(worktree)
         return outcome
 
+    def retrying(some: Optional[Callable]) -> Optional[Callable]:
+        """``some`` with the retries too, and what it says of itself."""
+        if some is None:
+            return None
+        retried = flake_tolerant(some, retries=retries)
+        if hasattr(some, "narrowed_stages"):
+            retried.narrowed_stages = some.narrowed_stages
+        return retried
+
     if getattr(validate, NARROW_ATTR, None) is not None:
         # The narrowed check is retried too: a flake while narrowing would
         # otherwise record a conflict the full, retried check never would.
         def narrow_with_retries(outcome: ValidationOutcome):
-            narrowed = narrowed_validation(validate, outcome)
-            return (
-                None if narrowed is None else flake_tolerant(narrowed, retries=retries)
-            )
+            return retrying(narrowed_validation(validate, outcome))
 
         setattr(validate_with_retries, NARROW_ATTR, narrow_with_retries)
 
     if getattr(validate, RERUN_ATTR, None) is not None:
         # A probe that flakes would start a culprit search on a good set.
         def rerun_with_retries(**which):
-            some = rerun_validation(validate, **which)
-            if some is None:
-                return None
-            retried = flake_tolerant(some, retries=retries)
-            if hasattr(some, "narrowed_stages"):
-                retried.narrowed_stages = some.narrowed_stages
-            return retried
+            return retrying(rerun_validation(validate, **which))
 
         setattr(validate_with_retries, RERUN_ATTR, rerun_with_retries)
 

@@ -426,7 +426,10 @@ def test_a_conflict_the_full_check_never_saw_is_not_called_confirmed(
     assert confirmed or "every conflict" not in " ".join(analysis.notes)
 
 
-def test_a_file_a_change_adds_does_not_stop_a_stage_from_narrowing(repo, tmp_path):
+@pytest.mark.parametrize("retries", [0, 1])
+def test_a_file_a_change_adds_does_not_stop_a_stage_from_narrowing(
+    repo, tmp_path, retries
+):
     """With no template, narrowing is stopping after the stage: the base passes that."""
     fails = "import os, sys\nif os.path.exists('b.txt') and os.path.exists('d.txt'):\n"
     fails += "    print('FAILED tests/test_new.py::t - x'); sys.exit(1)\n"
@@ -439,16 +442,17 @@ def test_a_file_a_change_adds_does_not_stop_a_stage_from_narrowing(repo, tmp_pat
         run(repo, "add", "-A")
         run(repo, "commit", "-qm", name)
     run(repo, "checkout", "-q", "main")
+    validate = staged_validation(
+        [
+            ValidationStage("test", py_command(tmp_path, "test", fails)),
+            ValidationStage("slow", py_command(tmp_path, "slow", "")),
+        ]
+    )
     analysis = analyze(
         repo,
         list(branch_changes(repo, ["feat-a", "new-b", "new-d"], base="main")),
         base="main",
-        validate=staged_validation(
-            [
-                ValidationStage("test", py_command(tmp_path, "test", fails)),
-                ValidationStage("slow", py_command(tmp_path, "slow", "")),
-            ]
-        ),
+        validate=flake_tolerant(validate, retries=retries) if retries else validate,
         log=EvaluationLog(MemoryLines()),
         decompose=False,
         narrow_to_failing=True,

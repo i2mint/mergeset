@@ -20,6 +20,6 @@ Every reading ends "an interaction to decide, not a verdict on who is wrong", an
 
 **Scope.** A conflict whose failure names no file, or files from several changes, has no direction: there is nothing to point with. In a tiered run, each confirming tier's conflicts are directed with that tier's validator.
 
-**Cost.** At most two runs per directed conflict, narrowed where the validator can show what it ran, after the search, outside `max_evaluations`. Not persisted: a re-run probes again.
+**Cost.** At most two checks per directed conflict, narrowed where the validator can, each followed by a full run when the narrowed one does not show what it ran; after the search, outside `max_evaluations`. Not persisted: a re-run probes again.
 
 Gated by `test_a_conflict_names_whose_test_fails_on_whose_code` (skip the probe: red) and `test_a_test_that_needs_its_own_code_is_said_to`.

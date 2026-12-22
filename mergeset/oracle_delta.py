@@ -347,10 +347,10 @@ def _or_in_full(
 
 
 #: pytest's own last line, and no other runner's count (``5 passed (3.2s)``).
-_PYTEST_PASSED = re.compile(r"\b[1-9]\d* passed\b.* in \d[\d.]*s\b")
+_PYTEST_PASSED = re.compile(r"\b[1-9]\d* passed\b[^;\n]* in \d[\d.]*s\b")
 #: The line vitest and jest print for a test file that passed.
 _FILE_PASSED = re.compile(
-    r"(?:^|\s)(?:\u2713|\u2714|\u221a|PASS)\s+(?:\|[^|]+\|\s+)?(\S+)(?=\s*$|\s+\()", re.M
+    r"(?:^|\s)(?:\u2713|\u2714|\u221a|PASS)[ \t]+(?:\|[^|\n]+\|[ \t]+)?(\S+)(?=\s*$|\s+\()", re.M
 )
 _COLOUR = re.compile(r"\x1b\[[\d;]*m")
 
@@ -476,6 +476,7 @@ def guard_paths(
     """
     keep = list(candidates)
     skipped: List[str] = []
+    alone: Optional[bool] = None
     while keep:
         outcome = run(keep)
         if outcome is None or outcome.ok:
@@ -485,7 +486,9 @@ def guard_paths(
             break
         blamed = blamed_paths(outcome, keep)
         if not blamed:
-            if not passes_alone():
+            if alone is None:
+                alone = passes_alone()
+            if not alone:
                 break
             blamed = [p for p in keep if kinds.get(p) != TEST] or list(keep)
         skipped.extend(blamed)

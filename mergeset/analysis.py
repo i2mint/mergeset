@@ -1378,7 +1378,8 @@ def note_oracle_rewrites(analysis: Analysis, log: EvaluationLog) -> None:
                 f"ORACLE NOT GUARDED: {set_key(subset)} edits or removes tests, and the "
                 f"base's version of them ({unused}) does not pass on its rewriting "
                 "change's own code. That is what a deliberate change of contract looks "
-                "like, and it leaves nothing to check the set against: read the edit."
+                "like, or a change that needs another one, and it leaves nothing to check "
+                "the set against: read the edit."
             )
         if guard is None or guard.ok:
             continue
@@ -1389,7 +1390,7 @@ def note_oracle_rewrites(analysis: Analysis, log: EvaluationLog) -> None:
         alone = (
             "could not be judged on its rewriting change's own code (which fails by "
             "itself)"
-            if set(restored) & set(guard.unjudged)
+            if set(who) & set(guard.unjudged)
             else "passes on its rewriting change's own code"
         )
         say(
@@ -1425,8 +1426,9 @@ def direct_conflicts(
     A conflict whose failing tests belong to one change's oracle delta reads
     "A's test fails on B's code". A's version of those tests is then run on
     base+B and, if it fails there, on the base, so the report can say whether
-    B breaks it, or the test needs A's own code. At most two runs, narrowed where the validator can,
-    per directed conflict; the base run is shared by conflicts with the same
+    B breaks it, or the test needs A's own code. At most two checks
+    per directed conflict, narrowed where the validator can, each followed by a full run
+    when the narrowed one does not show what it ran; the base run is shared by conflicts with the same
     owner and tests. Appended to :attr:`Analysis.directions` and returned.
     """
     by_id = {c.id: c for c in analysis.pinned_changes}

@@ -559,7 +559,7 @@ def test_a_quiet_pytest_still_guards_a_change_that_needs_another(
         validate = flake_tolerant(validate, retries=retries)
     plan, notes = _judged(tmp_path, _LIMIT, _NEEDS_THE_OTHER, validate)
     assert plan["oracle_weakened"] == ["rewrites"]
-    assert plan["oracle_guard"]["unjudged"] == []
+    assert plan["oracle_guard"]["unjudged"] == {}
     assert "NOT GUARDED" not in notes
 
 
@@ -571,8 +571,8 @@ def test_a_change_that_fails_alone_is_still_guarded_by_the_full_check(tmp_path):
         tmp_path, _LIMIT, _NEEDS_THE_OTHER, command_validation(_PYTEST)
     )
     assert plan["oracle_weakened"] == ["rewrites"]
-    if plan["oracle_guard"]["unjudged"]:
-        assert "could not be judged" in notes
+    assert plan["oracle_guard"]["unjudged"] == {"rewrites": ["tests/test_core.py"]}
+    assert "could not be judged" in notes
 
 
 def test_a_failure_that_is_not_theirs_drops_no_path():
@@ -593,7 +593,7 @@ def test_a_failure_that_is_not_theirs_drops_no_path():
             passes_alone=passes_alone,
         )
         assert keep == kept and set(keep) | set(skipped) == set(kinds)
-        assert alone or len(asked) == 1
+        assert len(asked) == 1
 
 
 @pytest.mark.parametrize(
@@ -603,6 +603,8 @@ def test_a_failure_that_is_not_theirs_drops_no_path():
         ("\x1b[32m\x1b[1m1 passed\x1b[0m\x1b[32m in 0.01s\x1b[0m", "tests/test_a.py", True),
         ("  5 passed (3.2s)", "tests/test_a.py", False),  # playwright
         ("Tests:       5 passed, 5 total", "tests/test_a.py", False),  # jest
+        ("ok. 5 passed; 0 failed; finished in 0.00s", "tests/test_a.py", False),  # cargo
+        ("types \u2713\n\nweb/src/a.test.ts\n  1:1 warning", "web/src/a.test.ts", False),
         ("PASS web/src/a.test.ts (5.2 s)", "web/src/a.test.ts", True),
         ("pkg test:  \u2713 |unit| src/a.test.ts (1 test)", "web/src/a.test.ts", True),
         (" \u2713 src/b.test.ts (1 test)", "src/b.test.ts", False),  # packages/b has one too
@@ -620,6 +622,46 @@ def test_only_a_result_shows_that_a_file_ran(tmp_path, printed, path, ran):
     repo = _repo_of(tmp_path, dict.fromkeys(files, ""), {})
     outcome = ValidationOutcome(True, stdout_tail=printed)
     assert _ran(outcome, [path], repo) is ran
+
+
+#: The whole suite, and a failure when both ``a.txt`` and ``b.txt`` are there.
+_DEEP = """
+import os, subprocess, sys
+if os.path.exists("a.txt") and os.path.exists("b.txt"):
+    print("FAILED deep::ab - x")
+    sys.exit(1)
+sys.exit(subprocess.call([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]))
+"""
+
+
+def test_what_the_screen_said_of_a_set_the_deep_tier_rejects_is_dropped(tmp_path):
+    from mergeset.storage import artifact_mall
+    from mergeset.tiers import Tier, analyze_tiered
+
+    five = {k: v.replace("10", "5") for k, v in _LIMIT.items() if k != "pytest.ini"}
+    changes = {"contract": five, "a": {"a.txt": "1"}, "b": {"b.txt": "1"}}
+    repo = _repo_of(tmp_path, _LIMIT, changes)
+    analysis = analyze_tiered(
+        repo,
+        list(branch_changes(repo, list(changes), base="main")),
+        base="main",
+        tiers=[
+            Tier("unit", command_validation(_PYTEST)),
+            Tier("deep", command_validation(py_command(tmp_path, "deep", _DEEP))),
+        ],
+        artifacts=artifact_mall(rootdir=str(tmp_path / "store")),
+        decompose=False,
+    ).analysis
+    plans = analysis.merge_plan()
+    assert {tuple(sorted(p["changes"])) for p in plans} == {
+        ("a", "contract"),
+        ("b", "contract"),
+    }
+    # Said of the two plans, and no longer of all three changes together. Nothing
+    # could be restored, which is not the same as a guard that showed nothing.
+    said = [n for n in analysis.notes if n.startswith("ORACLE NOT GUARDED")]
+    assert len(said) == 2 and not any("'a', 'b'" in n for n in said)
+    assert not any(p["oracle_unguarded"] for p in plans)
 
 
 def test_a_pass_whose_guard_showed_nothing_is_not_a_guarded_plan():
