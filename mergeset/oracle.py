@@ -299,10 +299,10 @@ def git_oracle(
                         outcome,
                         resolution(subset),
                         worktree_root=worktree_root,
-                        reuse=reuse_worktree,
+                        reuse=reused,
                     )
                 # Ours to remove: `merged_worktree` only cleans up its own.
-                if worktree is not None and worktree != reuse_worktree:
+                if worktree is not None and worktree != reused:
                     assisted_tree = worktree
             if worktree is None:
                 failed = outcome.reason == "conflict"

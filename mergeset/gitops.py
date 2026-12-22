@@ -65,8 +65,8 @@ def git(
 def git_names(repo: str, *args: str) -> List[str]:
     """What ``git -C repo *args -z`` lists, each entry as it is; empty when it fails.
 
-    Without ``-z``, git quotes a name that holds a space, a quote or a letter outside
-    ASCII, and the quoted form names no file. ``-z`` goes before a ``--``.
+    Without ``-z``, git quotes a name that holds a quote or a letter outside ASCII, and
+    the quoted form names no file; and a name can hold a space, or even a newline. ``-z`` goes before a ``--``.
     """
     cut = args.index("--") if "--" in args else len(args)
     proc = subprocess.run(

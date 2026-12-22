@@ -11,6 +11,7 @@ and each has a test here:
 - narrowed verdicts live in their own log, apart from the full check's.
 """
 
+import os
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -683,9 +684,12 @@ def test_a_failure_is_narrowed_by_the_tier_it_came_from():
 
 
 def test_a_failure_of_other_stages_is_not_narrowed():
-    staged = staged_validation(
-        [ValidationStage("build", "true"), ValidationStage("test", "true")]
-    )
+    names = (
+        "build",
+        "test",
+        "e2e",
+    )  # one after "test": else there is nothing to narrow
+    staged = staged_validation([ValidationStage(name, "true") for name in names])
     foreign = ValidationOutcome(
         False, stages=[StageRun("build", 1.0, 0), StageRun("lint", 1.0, 1)]
     )
@@ -729,9 +733,9 @@ def test_narrowed_checks_are_given_the_full_checks_rows(
         assert recorded(frozenset(names)).merge.resolved_commit
 
 
-@pytest.mark.parametrize("name", ["two words.txt", "caf\u00e9.txt", "a[b].txt"])
+@pytest.mark.parametrize("name", ["two words.txt", "caf\u00e9.txt"])
 def test_a_conflict_in_a_file_of_any_name_is_resolved_once(repo, name):
-    """Git quotes such names unless told not to, and the answer was not found again."""
+    """Git quotes the accent, and a space cut the name: the answer was not found again."""
     run(repo, "checkout", "-q", "-b", "named", "main")
     Path(repo, name).write_text("base\n", encoding="utf-8")
     run(repo, "add", "-A")
@@ -767,6 +771,68 @@ def test_a_conflict_in_a_file_of_any_name_is_resolved_once(repo, name):
         for row in (pair, everything)
     ]
     assert set(trees[0]) < set(trees[1])  # the same resolution, and one more file
+
+
+@pytest.mark.skipif(os.name == "nt", reason="no such file names on Windows")
+@pytest.mark.parametrize("name, keep", [(":(top)x.txt", True), ("*.txt", False)])
+def test_a_file_name_is_not_read_as_a_pattern(repo, name, keep):
+    """Replaying an answer touches that very file, kept or deleted."""
+    Path(repo, name).write_text("base\n")
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "named")
+    for branch in ("one", "two"):
+        run(repo, "checkout", "-q", "-b", branch, "main")
+        Path(repo, name).write_text(branch)
+        run(repo, "commit", "-qam", branch)
+    run(repo, "checkout", "-q", "main")
+    calls = []
+
+    def resolver(worktree, files):
+        calls.append(list(files))
+        target = Path(worktree, name)
+        target.write_text("merged\n") if keep else target.unlink()
+        git(worktree, "add", "-A")
+        who = ("-c", "user.email=t@example.com", "-c", "user.name=T")
+        return git(worktree, *who, "commit", "--no-edit").ok, "done"
+
+    changes = list(branch_changes(repo, ["one", "two"], base="main"))
+    answers = {}
+    trees = []
+    for _ in range(2):  # asked, then replayed
+        oracle = git_oracle(
+            repo,
+            "main",
+            changes,
+            validate=merge_only_validation(),
+            resolver=resolver,
+            answers=answers,
+        )
+        merge = oracle(frozenset({"one", "two"})).merge
+        trees.append(run(repo, "rev-parse", f"{merge.resolved_commit}^{{tree}}"))
+    assert calls == [[name]] and trees[0] == trees[1]
+
+
+def test_a_recorded_resolution_goes_into_a_reused_worktree_named_with_a_tilde(
+    repo, tmp_path, monkeypatch
+):
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    run(repo, "worktree", "add", "-q", "--detach", str(home / "wt"), "main")
+    calls, both = [], frozenset({"feat-a", "feat-c"})
+    build = partial(
+        git_oracle,
+        repo,
+        "main",
+        list(branch_changes(repo, sorted(both), base="main")),
+        validate=merge_only_validation(),
+        reuse_worktree="~/wt",
+    )
+    merge = build(resolver=_keeps_both(calls))(both).merge
+    again = build(resolution=lambda subset: merge)(both)
+    assert again.verdict is Verdict.PASS and len(calls) == 1
+    assert again.merge.resolved_commit == merge.resolved_commit
 
 
 def _ran(monkeypatch, validate, outcome):
