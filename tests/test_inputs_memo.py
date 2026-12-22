@@ -15,6 +15,15 @@ from mergeset.validation import inputs_digest
 from test_cli_tiers import _captured
 
 
+def trust_young_files(monkeypatch) -> None:
+    """Let the cache keep a file just written.
+
+    Below zero, not zero: Windows' clock moves in steps of about 16 ms, so a file written
+    in the same step as its read is not *older* than that read.
+    """
+    monkeypatch.setattr(validation, "RACY_SECONDS", -60.0)
+
+
 def _write(path, text):
     with open(path, "w") as f:
         f.write(text)
@@ -42,7 +51,7 @@ def test_a_bare_tier_still_builds_it_once(repo, monkeypatch):
 def test_an_old_file_is_read_once(tmp_path, monkeypatch):
     path = str(tmp_path / "check.py")
     _write(path, "print(1)")
-    monkeypatch.setattr(validation, "RACY_SECONDS", 0.0)
+    trust_young_files(monkeypatch)
     cache = {}
     first = inputs_digest([path], cache=cache)
     assert len(cache) == 1
@@ -72,7 +81,7 @@ def test_a_directory_reuses_its_files_digests(tmp_path, monkeypatch):
     tree.mkdir()
     _write(str(tree / "a.py"), "a")
     _write(str(tree / "b.py"), "b")
-    monkeypatch.setattr(validation, "RACY_SECONDS", 0.0)
+    trust_young_files(monkeypatch)
     cache = {}
     first = inputs_digest([str(tree)], cache=cache)
     assert len(cache) == 2
@@ -84,7 +93,7 @@ def test_a_directory_reuses_its_files_digests(tmp_path, monkeypatch):
 def test_no_cache_reads_every_file(tmp_path, monkeypatch):
     path = str(tmp_path / "check.py")
     _write(path, "print(1)")
-    monkeypatch.setattr(validation, "RACY_SECONDS", 0.0)
+    trust_young_files(monkeypatch)
     assert inputs_digest([path], cache=None) == inputs_digest([path], cache=None)
 
 
@@ -105,7 +114,7 @@ def test_a_bad_validation_flag_is_refused_before_a_worktree_is_made(repo, tmp_pa
 def test_a_default_cache_rebound_is_the_one_used(tmp_path, monkeypatch):
     path = str(tmp_path / "check.py")
     _write(path, "print(1)")
-    monkeypatch.setattr(validation, "RACY_SECONDS", 0.0)
+    trust_young_files(monkeypatch)
     mine = {}
     monkeypatch.setattr(validation, "FILE_DIGESTS", mine)
     inputs_digest([path])

@@ -200,7 +200,8 @@ def inputs_digest(
     second write through a shared ``mmap`` to an already-dirty page changes
     no timestamp, and a network filesystem may serve cached attributes (NFS,
     for up to a minute) or stamp times from a clock behind this one. For inputs
-    edited that way, pass ``cache=None``, or set
+    edited that way, or on Windows, where a file's ``ctime`` is its creation, with a tool
+    that keeps both the size and the mtime, pass ``cache=None``, or set
     ``mergeset.validation.FILE_DIGESTS = None`` to turn the cache off for every
     validator (ADR 0035).
 
