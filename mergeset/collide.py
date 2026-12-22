@@ -47,7 +47,14 @@ from dataclasses import dataclass, field, replace
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from mergeset.base import CapabilityError, Change, ChangeId
-from mergeset.gitops import changed_files, git, is_ancestor, merge_sequence, resolve
+from mergeset.gitops import (
+    changed_files,
+    git,
+    is_ancestor,
+    merge_sequence,
+    printable,
+    resolve,
+)
 from mergeset.sources import fetch_pull_requests, pr_changes
 
 #: Merging both onto the base is a textual conflict: certain.
@@ -475,7 +482,7 @@ def describe(report: CollisionReport, *, max_files: int = 5) -> str:
         )
     if not lines:
         return f"{report.change} collides with no other open change."
-    return "\n".join(lines)
+    return printable("\n".join(lines))
 
 
 def report_json(report: CollisionReport) -> str:

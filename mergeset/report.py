@@ -24,6 +24,7 @@ from mergeset.base import (
     Verdict,
     set_key,
 )
+from mergeset.gitops import printable
 
 
 def stage_breakdown(record: Evaluation) -> str:
@@ -69,7 +70,7 @@ def markdown_report(analysis: Analysis, *, title: str = "mergeset report") -> st
     Sections, in the order a reader actually wants them: what to merge, what
     stops the rest, and only then the evidence.
     """
-    return "\n".join(_markdown_lines(analysis, title))
+    return printable("\n".join(_markdown_lines(analysis, title)))
 
 
 def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:

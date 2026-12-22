@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+import sys
 import textwrap
 
 import pytest
@@ -201,3 +202,61 @@ def test_evaluation_log_makes_a_second_run_free(repo, tmp_path):
     # the answer rests on, not the work this process happened to redo, so a
     # regenerated report cannot understate it to zero.
     assert second.evaluations == first.evaluations > 0
+
+
+NAMES = [
+    "café.txt".encode(),
+    b'a "quoted" name.txt',
+    pytest.param(
+        b"caf\xe9.txt",
+        marks=pytest.mark.skipif(
+            sys.platform != "linux", reason="only Linux names a file with any bytes"
+        ),
+    ),
+]
+if os.name == "nt":  # no quote in a file name there
+    del NAMES[1]
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_conflicting_file_is_named_as_it_is(tmp_path, name):
+    """Git quotes such a name unless asked not to, and the last one is not UTF-8, which
+    stopped the run (i2mint/mergeset#133)."""
+    repo = str(tmp_path / "repo")
+    os.mkdir(repo)
+    run(repo, "init", "-q", "-b", "main")
+    path = os.path.join(repo, os.fsdecode(name))
+
+    def commit(text):
+        with open(path, "w") as f:
+            f.write(text)
+        run(repo, "add", "-A")
+        run(repo, "commit", "-q", "-m", "x")
+
+    commit("base\n")
+    for branch in "ab":
+        run(repo, "checkout", "-q", "-b", branch, "main")
+        commit(f"{branch}\n")
+    run(repo, "checkout", "-q", "main")
+
+    assert [
+        os.path.join(repo, f) for f in textual_conflict(repo, "main", "a", "b")
+    ] == [path]
+    assert [os.path.join(repo, f) for f in changed_files(repo, "main", "a")] == [path]
+    merged = merge_sequence(repo, "main", [("a", "a"), ("b", "b")])
+    assert "CONFLICT (content)" in merged.detail
+
+    log = EvaluationLog(MemoryLines())
+    for pairwise in (True, False):
+        analysis = analyze(
+            repo,
+            list(branch_changes(repo, ["a", "b"], base="main")),
+            base="main",
+            validate=merge_only_validation(),
+            pairwise_preoracle=pairwise,
+            log=log,
+        )
+        assert [sorted(c) for c in analysis.conflicts] == [["a", "b"]]
+        for report in (markdown_report(analysis), html_report(analysis)):
+            report.encode("utf-8")
+        assert name.decode("utf-8", "backslashreplace") in markdown_report(analysis)
