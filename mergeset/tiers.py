@@ -76,9 +76,12 @@ from typing import (
 )
 
 from mergeset.analysis import (
+    NARROWED_LOG_KEY,
     Analysis,
     analyze,
     direct_conflicts,
+    narrowing,
+    note_narrowing,
     note_oracle_rewrites,
     unmatched_log_notes,
 )
@@ -110,7 +113,7 @@ from mergeset.solve import (
 )
 from mergeset.stacks import close_down, largest_closed_subset
 from mergeset.storage import evaluation_log_path, slugify
-from mergeset.validation import recorded_fingerprint
+from mergeset.validation import fingerprint_of, recorded_fingerprint
 
 
 @dataclass(frozen=True)
@@ -952,12 +955,6 @@ def analyze_tiered(
     # one shared cache entry this design exists to prevent -- and since the
     # screen's log is passed explicitly below, `analyze` would ignore it in
     # silence. An argument that is quietly discarded is worse than one refused.
-    if analyze_kwargs.get("narrow_to_failing"):
-        raise MergesetError(
-            "narrow_to_failing is not supported with tiers yet: only the screen "
-            "would narrow, and the deeper tiers, where narrowing pays most, "
-            "would not. Run without tiers to narrow, or without narrowing."
-        )
     for reserved in ("validate", "log", "log_path"):
         if reserved in analyze_kwargs:
             raise MergesetError(
@@ -998,6 +995,13 @@ def analyze_tiered(
     artifacts = analyze_kwargs.get("artifacts")
     store = artifacts["evaluations"] if artifacts else None
     logs = {t.name: EvaluationLog(tier_lines(repo, t.name, store=store)) for t in tiers}
+
+    narrows = bool(analyze_kwargs.get("narrow_to_failing"))
+    if narrows and analyze_kwargs.get("narrowed_log") is None:
+        # One log for every tier's narrowed checks, the screen's too (#81).
+        analyze_kwargs["narrowed_log"] = EvaluationLog(
+            tier_lines(repo, NARROWED_LOG_KEY, store=store)
+        )
 
     # --- stage 1: screen --------------------------------------------------
     screen = tiers[0]
@@ -1123,6 +1127,31 @@ def analyze_tiered(
     # oracle by its own log and chains them.
     #: Per tier, the sets this run really evaluated (what ``confirm`` may rerun).
     ran: Dict[str, Set[ChangeSet]] = {t.name: set() for t in tiers}
+    # A failure at any tier is shrunk with that tier's failing tests alone
+    # (#81). `analyze` has said why not when a resolver is used.
+    narrowings: Dict[str, Callable] = {}
+    if narrows and "resolver" not in merging:
+        for tier in tiers:
+            narrowings[tier.name] = narrowing(
+                analysis,
+                tier.validate,
+                log=analysis.narrowed_log,
+                checker=f"tier `{tier.name}`",
+                oracle=lambda narrowed, tier=tier: _tier_oracle(
+                    repo,
+                    analysis,
+                    replace(tier, validate=narrowed),
+                    emit,
+                    guard=False,
+                    **merging,
+                ),
+                pins=dict(
+                    base=analysis.base_sha,
+                    heads=analysis.head_shas,
+                    trust_unpinned=analyze_kwargs.get("trust_unpinned"),
+                    rewrites_oracle=rewritten_paths(analysis.oracle_deltas),
+                ),
+            )
     evaluators = [
         (
             logs[screen.name],
@@ -1248,6 +1277,14 @@ def analyze_tiered(
                     whole=logs[tier.name].rewrites_oracle,
                 ),
                 split_after=SPLIT_AFTER,
+                narrow=(
+                    _narrow_at_its_tier(
+                        [(t, narrowings[t.name]) for t in tiers[: len(evaluators)]],
+                        analysis,
+                    )
+                    if narrowings
+                    else None
+                ),
                 on_event=on_event,
             )
             analysis.searches.append(state)
@@ -1381,6 +1418,7 @@ def analyze_tiered(
         sync_every_tier()
 
     sync_every_tier()  # a skipped tier's base check ran too
+    note_narrowing(analysis, *narrowings.values())
     # A cheaper tier runs, on the way to a deeper one, sets it had only
     # inferred from a passing superset (`_confirming_chain`); when one fails,
     # the monotone prior broke at that tier, and the reader must hear it.
@@ -1483,6 +1521,41 @@ def _confirming_chain(
     return evaluate
 
 
+def _narrow_at_its_tier(
+    narrowings: Sequence[Tuple[Tier, Callable]],
+    analysis: Analysis,
+) -> Callable[[Evaluation, ChangeSet], Optional[Callable]]:
+    """``narrow`` for a chain of tiers: a failure is narrowed by the tier it came from.
+
+    ``narrowings`` holds ``(tier, its narrow)`` for the tiers entered, deepest last. A
+    row says which validator judged it, which is how its tier is known; one that does not
+    say (no fingerprint) is taken for the deepest's. A wrong guess costs a run or two,
+    since a narrowed check is used only if it fails on the set and passes on the base.
+    """
+    by_validator = {
+        fingerprint: (tier, narrow)
+        for tier, narrow in narrowings
+        if (fingerprint := fingerprint_of(tier.validate)) is not None
+    }
+    deepest = narrowings[-1][0].name
+
+    def narrow(failed: Evaluation, subset: ChangeSet) -> Optional[Callable]:
+        tier, narrow_there = by_validator.get(failed.validator, narrowings[-1])
+        narrowed = narrow_there(failed, subset)
+        if narrowed is None or tier.name == deepest:
+            return narrowed
+
+        def uncounted(asked: ChangeSet) -> Evaluation:
+            # As in `_confirming_chain`: a cheaper tier's run uses up no deep run.
+            found = narrowed(asked)
+            analysis.uncounted_narrowed += not found.cached
+            return replace(found, cached=True)
+
+        return uncounted
+
+    return narrow
+
+
 def _recording(
     seen: Set[ChangeSet], oracle: Callable[[ChangeSet], Evaluation]
 ) -> Callable[[ChangeSet], Evaluation]:
@@ -1509,13 +1582,17 @@ def _tier_oracle(
     analysis: Analysis,
     tier: Tier,
     emit: Callable[[str, dict], None],
+    *,
+    guard: bool = True,
     **merging,
 ):
     """The uncached evaluator for one tier: merge onto the base, then run the tier.
 
     ``merging`` is how sets are merged (``resolver`` for the screen,
     ``resolution`` for the tiers after it, ``reuse_worktree``,
-    ``worktree_root``). Cached by :func:`_confirming_chain`.
+    ``worktree_root``). Cached by :func:`_confirming_chain`. ``guard=False`` leaves
+    out the second run that judges a set by the base's version of rewritten tests: a
+    narrowed check only steers the search, so nothing would read it.
     """
     return git_oracle(
         repo,
@@ -1523,7 +1600,7 @@ def _tier_oracle(
         analysis.pinned_changes,
         validate=tier.validate,
         depends_on=analysis.merged_through,
-        oracle_deltas=analysis.oracle_deltas,
+        oracle_deltas=analysis.oracle_deltas if guard else None,
         on_event=lambda event, payload: emit(event, {**payload, "tier": tier.name}),
         **merging,
     )

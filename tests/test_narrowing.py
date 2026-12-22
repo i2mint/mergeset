@@ -11,16 +11,21 @@ and each has a test here:
 - narrowed verdicts live in their own log, apart from the full check's.
 """
 
+from types import SimpleNamespace
+
 from mergeset.analysis import analyze
 from mergeset.base import Evaluation, StageRun, ValidationOutcome, Verdict
 from mergeset.log import EvaluationLog, MemoryLines
 from mergeset.solve import find_maximal_good_sets
 from mergeset.sources import branch_changes
+from mergeset.storage import artifact_mall
+from mergeset.tiers import Tier, _narrow_at_its_tier, analyze_tiered
 from mergeset.validation import (
     ValidationStage,
     command_validation,
     fingerprint_of,
     flake_tolerant,
+    merge_only_validation,
     narrowed_validation,
     pytest_validation,
     staged_validation,
@@ -407,18 +412,133 @@ def test_pytest_narrowed_runs_tests_in_fingerprint_order():
     assert fingerprint_of(a) == fingerprint_of(b)
 
 
-def test_tiers_refuse_narrowing(repo):
-    import pytest
+def _tiered(repo, tmp_path, monkeypatch, *, screen=None, **kwargs):
+    """A cheap screen that passes everything, and a deep tier that sees b + d clash."""
+    runs = tmp_path / "runs.txt"
+    runs.write_text("")
+    monkeypatch.setenv("NARROW_LOG", str(runs))
+    check = py_command(tmp_path, "check", _CHECK)
+    deep = command_validation(check, narrow=check + " {tests}")
+    result = analyze_tiered(
+        repo,
+        list(branch_changes(repo, ["feat-a", "feat-b", "feat-d"], base="main")),
+        tiers=[Tier("screen", screen or merge_only_validation()), Tier("deep", deep)],
+        base="main",
+        decompose=False,
+        artifacts=artifact_mall(rootdir=str(tmp_path / "artifacts")),
+        **kwargs,
+    )
+    full, narrowed = [], []
+    for line in runs.read_text().splitlines():
+        (narrowed if line else full).append(line)
+    return result, full, narrowed
 
-    from mergeset.base import MergesetError
-    from mergeset.tiers import Tier, analyze_tiered
 
-    changes = list(branch_changes(repo, ["feat-a", "feat-b"], base="main"))
-    with pytest.raises(MergesetError, match="narrow_to_failing"):
-        analyze_tiered(
-            repo,
-            changes,
-            tiers=[Tier("unit", pytest_validation())],
-            base="main",
-            narrow_to_failing=True,
-        )
+def test_the_deep_tier_narrows_its_own_failures(repo, tmp_path, monkeypatch):
+    result, full, narrowed = _tiered(
+        repo, tmp_path, monkeypatch, narrow_to_failing=True
+    )
+    assert [set(c) for c in result.analysis.conflicts] == [{"feat-b", "feat-d"}]
+    sets = {tuple(sorted(s)) for s in result.maximal_sets}
+    assert sets == {("feat-a", "feat-b"), ("feat-a", "feat-d")}
+    assert narrowed and set(narrowed) == {"t.py::test_bd"}
+    notes = [n for n in result.analysis.notes if n.startswith("Narrowing:")]
+    assert len(notes) == 1 and f"{len(narrowed)} runs" in notes[0]
+    # Two logs: the tier's own holds nothing a narrowed check said.
+    deep_log = result.logs["deep"]
+    (deep_check,) = {r.validator for r in deep_log.rows}
+    kept = [r.validator for r in result.analysis.narrowed_log.rows]
+    assert len(kept) == len(narrowed) and deep_check not in kept
+    assert deep_log.exact(frozenset({"feat-b", "feat-d"})).verdict is Verdict.FAIL
+
+    # Asked again, everything is answered from the logs, the narrowed one too.
+    again, full, narrowed = _tiered(repo, tmp_path, monkeypatch, narrow_to_failing=True)
+    assert again.maximal_sets == result.maximal_sets and not full and not narrowed
+
+
+def test_the_screens_narrowed_runs_are_kept_too(repo, tmp_path, monkeypatch):
+    """A second run repeats none of them, and the note is given once."""
+    screen = command_validation(
+        py_command(tmp_path, "check", _CHECK),
+        narrow=py_command(tmp_path, "check", _CHECK) + " {tests}",
+    )
+    first, _, narrowed = _tiered(
+        repo, tmp_path, monkeypatch, screen=screen, narrow_to_failing=True
+    )
+    assert narrowed and len(first.analysis.narrowed_log.rows) == len(narrowed)
+    assert first.analysis.narrowed_evaluations == len(narrowed)
+    assert sum(n.startswith("Narrowing:") for n in first.analysis.notes) == 1
+    again, full, narrowed = _tiered(
+        repo, tmp_path, monkeypatch, screen=screen, narrow_to_failing=True
+    )
+    assert again.maximal_sets == first.maximal_sets and not full and not narrowed
+
+
+def test_a_narrowed_check_is_not_run_again_with_the_bases_tests(
+    repo, tmp_path, monkeypatch
+):
+    """Only a full check is guarded against a change that rewrites tests."""
+    import mergeset.tiers as tiers_module
+
+    guarded = []
+    real = tiers_module.git_oracle
+
+    def spy(*args, validate, oracle_deltas=None, **kwargs):
+        guarded.append((fingerprint_of(validate), oracle_deltas is not None))
+        return real(*args, validate=validate, oracle_deltas=oracle_deltas, **kwargs)
+
+    monkeypatch.setattr(tiers_module, "git_oracle", spy)
+    result, _, narrowed = _tiered(repo, tmp_path, monkeypatch, narrow_to_failing=True)
+    full_checks = {fingerprint_of(t.validate) for t in result.tiers}
+    assert narrowed and any(check not in full_checks for check, _ in guarded)
+    assert all(guard == (check in full_checks) for check, guard in guarded)
+
+
+def test_tiers_do_not_narrow_unless_asked(repo, tmp_path, monkeypatch):
+    result, full, narrowed = _tiered(repo, tmp_path, monkeypatch)
+    assert full and not narrowed and result.analysis.narrowed_log is None
+
+
+def test_tiers_do_not_narrow_with_a_resolver(repo, tmp_path, monkeypatch):
+    result, full, narrowed = _tiered(
+        repo,
+        tmp_path,
+        monkeypatch,
+        narrow_to_failing=True,
+        resolver=lambda *args, **kwargs: False,
+    )
+    assert full and not narrowed
+    assert any("Narrowing is off" in n for n in result.analysis.notes)
+
+
+def test_a_failure_is_narrowed_by_the_tier_it_came_from():
+    screen, deep = command_validation("cheap"), command_validation("dear")
+    asked = []
+
+    def narrows(name):
+        def narrow(failed, subset):
+            asked.append(name)
+            return lambda s: Evaluation(s, Verdict.FAIL)
+
+        return narrow
+
+    analysis = SimpleNamespace(uncounted_narrowed=0)
+    narrow = _narrow_at_its_tier(
+        [
+            (Tier("screen", screen), narrows("screen")),
+            (Tier("deep", deep), narrows("deep")),
+        ],
+        analysis,
+    )
+    subset = frozenset("ab")
+
+    def failed(validator):
+        return Evaluation(subset, Verdict.FAIL, validator=validator)
+
+    # Only the deepest tier's narrowed runs use up its run budget.
+    assert narrow(failed(fingerprint_of(screen)), subset)(subset).cached
+    assert not narrow(failed(fingerprint_of(deep)), subset)(subset).cached
+    assert analysis.uncounted_narrowed == 1  # but the notes count the screen's
+    # A row that names no validator is taken for the deepest tier's.
+    assert narrow(failed(None), subset) is not None
+    assert asked == ["screen", "deep", "deep"]
