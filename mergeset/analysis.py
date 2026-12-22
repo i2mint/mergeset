@@ -180,7 +180,10 @@ class Analysis:
     #: The narrowed checks' own log, when the search narrowed failures to the
     #: failing tests (``analyze(narrow_to_failing=True)``, i2mint/mergeset#72).
     #: Kept apart from ``log``: a narrowed PASS is no answer to the full check.
+    #: With tiers, one log for all of them, each row pinned to its own check.
     narrowed_log: Optional[EvaluationLog] = None
+    #: Narrowed runs that a deeper tier's search did not count against its budget.
+    uncounted_narrowed: int = 0
     #: What the fail-first probe did (``analyze(fail_first=...)``), when it was on.
     probing: Optional[Probing] = None
     #: The probes' own log: their FAILs steer the search and are never the full
@@ -272,7 +275,9 @@ class Analysis:
 
         Not part of :attr:`evaluations`, which counts full validations.
         """
-        return sum(state.narrowed_evaluations for state in self.searches)
+        return self.uncounted_narrowed + sum(
+            state.narrowed_evaluations for state in self.searches
+        )
 
     @property
     def evaluations_this_run(self) -> int:
@@ -392,6 +397,7 @@ def analyze(
     check_base: bool = True,
     base_failure: str = "raise",
     narrow_to_failing: bool = False,
+    narrowed_log: Optional[EvaluationLog] = None,
     shrink: Union[str, Callable[..., ChangeSet]] = quickxplain,
     split_failures: SplitFailures = None,
     risk: Union[None, str, Callable[[Change], float]] = None,
@@ -484,6 +490,8 @@ def analyze(
             (:attr:`Analysis.narrowed_log`). A narrowed run that fails with
             *other* tests is a failure, never a pass, and is noted
             (i2mint/mergeset#72).
+        narrowed_log: Where narrowed verdicts are kept. Default: beside the
+            evaluation log, or in memory when ``log`` is given.
         batch_size: Search at most this many changes together, then validate
             the batches' answers as a whole (i2mint/mergeset#73). ``None``
             (default) does not split. ``'auto'`` takes about
@@ -975,12 +983,17 @@ def analyze(
             "a different tree than the full check did."
         )
     elif narrow_to_failing:
-        analysis.narrowed_log = _narrowed_log(
-            log_path, repo, artifacts, caller_log=caller_log
+        analysis.narrowed_log = (
+            narrowed_log
+            if narrowed_log is not None
+            else _side_log(
+                log_path, repo, artifacts, caller_log=caller_log, key=NARROWED_LOG_KEY
+            )
         )
-        narrow_failure = _narrowing(
+        narrow_failure = narrowing(
             analysis,
             validate,
+            log=analysis.narrowed_log,
             oracle=lambda narrowed: git_oracle(
                 repo,
                 base_sha,
@@ -1175,18 +1188,7 @@ def analyze(
     )
     if analysis.probing is not None:
         analysis.notes.extend(analysis.probing.notes())
-    if analysis.narrowed_evaluations:
-        analysis.notes.append(
-            f"Narrowing: {analysis.narrowed_evaluations} runs this run checked only "
-            "the failing tests (kept in their own log); every conflict was "
-            "confirmed minimal, and every recommended set validated, with the "
-            "full check."
-        )
-    more = getattr(narrow_failure, "other_failures", {}).get("more", 0)
-    if more:
-        analysis.notes.append(
-            f"... and {more} more sets failed differently while narrowing."
-        )
+    note_narrowing(analysis, narrow_failure)
 
     violations = log.monotonicity_violations()
     for good, bad in violations:
@@ -1882,19 +1884,6 @@ def _dedupe_conflicts(conflicts: Sequence[ChangeSet]) -> List[ChangeSet]:
     )
 
 
-def _narrowed_log(
-    log_path: Optional[str],
-    repo: str,
-    artifacts: Optional[Mapping[str, MutableMapping]],
-    *,
-    caller_log: bool,
-) -> EvaluationLog:
-    """The narrowed checks' own log (:func:`_side_log`)."""
-    return _side_log(
-        log_path, repo, artifacts, caller_log=caller_log, key=NARROWED_LOG_KEY
-    )
-
-
 def _side_log(
     log_path: Optional[str],
     repo: str,
@@ -1965,17 +1954,19 @@ PROBE_LOG_KEY = "fail-first-probes"
 _MAX_OTHER_FAILURE_NOTES = 5
 
 
-def _narrowing(
+def narrowing(
     analysis: Analysis,
     validate: Callable,
     *,
+    log: EvaluationLog,
     oracle: Callable[[Callable], Callable[[ChangeSet], Evaluation]],
     pins: dict,
+    checker: str = "the validator",
 ) -> Callable[[Evaluation, ChangeSet], Optional[Callable]]:
     """``(failed evaluation, set) -> a cached oracle running only the failing check``, or ``None``.
 
     One cached oracle per distinct narrowed check, answered from its own
-    pinned view of :attr:`Analysis.narrowed_log`. The search decides whether
+    pinned view of ``log``; ``checker`` names the validator in notes. The search decides whether
     to use it (it must fail on the set and pass on the base, both counted
     against the budget) and confirms what it finds with the full check; see
     :func:`mergeset.solve.find_maximal_good_sets`.
@@ -1999,7 +1990,7 @@ def _narrowing(
         if narrowed is None:
             say_once(
                 "cannot",
-                "Narrowing was asked for, but the validator could not narrow "
+                f"Narrowing was asked for, but {checker} could not narrow "
                 f"the failure of {set_key(subset)} (no failing tests named, or "
                 "no narrow template for it); it was shrunk with the full check.",
             )
@@ -2013,13 +2004,36 @@ def _narrowing(
             )
             return None
         if key not in made:
-            made[key] = analysis.narrowed_log.pinned(validator=key, **pins).caching(
-                oracle(narrowed)
-            )
+            made[key] = log.pinned(validator=key, **pins).caching(oracle(narrowed))
         return _noting_other_failures(analysis, made[key], failed, other_failures)
 
     narrow.other_failures = other_failures
     return narrow
+
+
+def note_narrowing(analysis: Analysis, *narrowings: Optional[Callable]) -> None:
+    """Say how many runs checked only the failing tests, replacing what was said before.
+
+    ``narrowings``: what :func:`narrowing` made, for the failures it left uncounted.
+    """
+    if analysis.narrowed_evaluations:
+        analysis.notes[:] = [
+            n for n in analysis.notes if not n.startswith(_NARROWING_NOTE)
+        ]
+        analysis.notes.append(
+            f"{_NARROWING_NOTE}{analysis.narrowed_evaluations} runs this run checked "
+            "only the failing tests (kept in their own log). They steer the search "
+            "and vouch for nothing: every conflict was confirmed minimal with the "
+            "full check, and only a full check verifies a set."
+        )
+    more = sum(getattr(n, "other_failures", {}).get("more", 0) for n in narrowings)
+    if more:
+        analysis.notes.append(
+            f"... and {more} more sets failed differently while narrowing."
+        )
+
+
+_NARROWING_NOTE = "Narrowing: "
 
 
 def _noting_other_failures(

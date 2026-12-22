@@ -15,7 +15,8 @@ import math
 import os
 import re
 import sys
-from typing import Callable, Optional, Sequence
+from types import MappingProxyType
+from typing import Callable, Mapping, Optional, Sequence
 
 from mergeset.analysis import analyze as _analyze
 from mergeset.base import NO_RESOLVER, CapabilityError, MergesetError, Verdict
@@ -87,7 +88,12 @@ def _staged(
         _split_pair(f, "--validate-fingerprint") for f in fingerprints
     )
     optional_names = {name.strip() for name in optional}
-    narrow_templates = dict(_split_pair(n, "--validate-narrow") for n in narrow)
+    narrow_templates = {}
+    for spec in narrow:
+        name, template = _split_pair(spec, "--validate-narrow")
+        if name in narrow_templates:
+            raise ValueError(f"--validate-narrow names `{name}` twice.")
+        narrow_templates[name] = template
     advisory = sorted(set(narrow_templates) & optional_names)
     if advisory:
         raise ValueError(
@@ -197,6 +203,54 @@ _VALIDATOR_FLAGS = {
 }
 
 
+def _split_narrow(
+    tiers: Sequence[str], narrow: Sequence[str], *, stages: Sequence[str] = ()
+) -> tuple:
+    """``--validate-narrow`` values, as those of tiers with a command, and the rest.
+
+    A bare tier's own name is dropped from its template, since the validator it stands
+    for takes a template without one (unless it is staged: then the names are stages').
+
+    >>> _split_narrow(['unit', 'e2e:make e2e'], ['e2e:make e2e T={files}', 'unit:x {files}'])
+    ({'e2e': 'make e2e T={files}'}, ['x {files}'])
+    """
+    flag = "--validate-narrow"
+    commands = {
+        name.strip(): bool(command.strip())
+        for name, _, command in (spec.partition(":") for spec in tiers)
+    }
+    stage_names = {spec.partition(":")[0].strip() for spec in stages}
+    of_tiers, rest = {}, []
+    for spec in narrow:
+        name = spec.partition(":")[0].strip()
+        if commands.get(name):
+            if name in stage_names:
+                raise ValueError(
+                    f"{flag} names `{name}`, which is both a stage and a tier. "
+                    "Rename one of them."
+                )
+            if name in of_tiers:
+                raise ValueError(f"{flag} names `{name}` twice.")
+            of_tiers[name] = _split_pair(spec, flag)[1]
+        elif stages:
+            rest.append(spec)
+        elif name in commands:
+            rest.append(_split_pair(spec, flag)[1])
+        elif tiers and _NAMED_TEMPLATE.match(spec):
+            raise ValueError(
+                f"{flag} names `{name}`, which is not a tier. Declared tiers are: "
+                f"{', '.join(commands)}. If `{name}:` is part of the command, write "
+                "the tier's name before it."
+            )
+        else:
+            rest.append(spec)
+    return of_tiers, rest
+
+
+#: A template that starts with a name (two characters or more: ``C:\\...`` is a path).
+_NAMED_TEMPLATE = re.compile(r"^\s*[\w.-]{2,}:")
+
+
 def _tiers(
     specs: Sequence[str],
     costs: Sequence[str],
@@ -206,6 +260,7 @@ def _tiers(
     timeout: Optional[float],
     retries: int,
     inputs: Sequence[str] = (),
+    narrow: Mapping[str, str] = MappingProxyType({}),
     is_commit=lambda name: False,
 ) -> list:
     """Build the ordered tiers from ``--tier`` and ``--tier-cost``.
@@ -219,6 +274,7 @@ def _tiers(
     bare tier, spelled so that it cannot be mistaken for anything else.
     ``inputs`` (``--validate-input``) joins every tier's fingerprint: a file a
     tier does not run only costs that tier a re-run when it changes.
+    ``narrow`` maps a tier with a command to its ``--validate-narrow`` template.
     ``make_validator`` builds the bare tier's validator, and is only called
     when there is one: building it digests the inputs (#42).
     """
@@ -228,7 +284,9 @@ def _tiers(
         explicit_bare = bool(sep) and not command.strip()
         if sep and not explicit_bare:
             name, command = _split_pair(spec, "--tier")
-            validate = command_validation(command, timeout=timeout, inputs=inputs)
+            validate = command_validation(
+                command, timeout=timeout, inputs=inputs, narrow=narrow.get(name)
+            )
             if retries:
                 validate = flake_tolerant(validate, retries=retries)
         else:
@@ -502,7 +560,8 @@ def branches(
             inside the repository need no flag: the commits pin them. Applies
             to every tier.
         validate_narrow: Repeatable. With --validate-stage, ``'stage:template'``;
-            with --validate-command, one template. The template reruns only
+            with --validate-command, one template; for a ``--tier
+            'name:command'``, ``'name:template'``. The template reruns only
             what failed, with ``{tests}`` and/or ``{files}``, e.g.
             ``'test:pnpm vitest run {files}'``. Used by --narrow-to-failing; the
             default pytest validator needs none.
@@ -703,7 +762,8 @@ def prs(
             validation runs; its contents join the fingerprint. See
             ``mergeset branches --help``.
         validate_narrow: Repeatable. With --validate-stage, ``'stage:template'``;
-            with --validate-command, one template. The template reruns only
+            with --validate-command, one template; for a ``--tier
+            'name:command'``, ``'name:template'``. The template reruns only
             what failed, with ``{tests}`` and/or ``{files}``, e.g.
             ``'test:pnpm vitest run {files}'``. Used by --narrow-to-failing; the
             default pytest validator needs none.
@@ -878,11 +938,6 @@ def _run(
                 "uses it without --narrow-to-failing or --fail-first. Add one, or "
                 "drop --validate-narrow."
             )
-        if narrow_to_failing and tier:
-            raise ValueError(
-                "--narrow-to-failing is not supported with --tier yet: the deeper "
-                "tiers, where narrowing pays most, would not narrow. Drop one."
-            )
         if (fail_first or risk_from_history) and tier:
             raise ValueError(
                 "--fail-first and --risk-from-history are not supported with --tier "
@@ -892,11 +947,18 @@ def _run(
             raise ValueError(
                 f"--shrink is one of {', '.join(SHRINKS)}, not {shrink!r}."
             )
-        if narrow_to_failing and merge_only:
+        runs_a_command = any(spec.partition(":")[2].strip() for spec in tier or ())
+        if narrow_to_failing and merge_only and not runs_a_command:
             raise ValueError(
                 "--narrow-to-failing narrows failing tests, and --merge-only runs "
                 "none. Drop one of them."
             )
+        # A template for a tier with a command of its own; the others describe the
+        # validator the --validate-* flags build.
+        tier_narrow, validate_narrow = _split_narrow(
+            tier or (), validate_narrow or (), stages=validate_stage
+        )
+        given["validate_narrow"] = validate_narrow
         # Built only when something runs it: a tiered run whose tiers all have
         # a command never does, and building it digests every input (#42).
         make_validator = functools.partial(
@@ -947,6 +1009,7 @@ def _run(
                 tier,
                 tier_cost or (),
                 make_validator=make_validator,
+                narrow=tier_narrow,
                 validator_flags=[
                     flag for kw, flag in _VALIDATOR_FLAGS.items() if given[kw]
                 ],

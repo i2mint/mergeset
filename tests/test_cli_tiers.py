@@ -9,6 +9,8 @@ what the flags were turned into.
 import pytest
 
 import mergeset.cli as cli
+from mergeset.base import StageRun, ValidationOutcome
+from mergeset.validation import fingerprint_of, narrowed_validation
 from conftest import py_command
 
 _PASS = "raise SystemExit(0)\n"
@@ -114,9 +116,9 @@ def test_retries_and_timeout_reach_every_command_tier(repo, monkeypatch):
     timeouts = []
     real = cli.command_validation
 
-    def recording(command, *, timeout=None, inputs=()):
+    def recording(command, *, timeout=None, **options):
         timeouts.append((command, timeout))
-        return real(command, timeout=timeout, inputs=inputs)
+        return real(command, timeout=timeout, **options)
 
     monkeypatch.setattr(cli, "command_validation", recording)
     cli.branches(
@@ -407,3 +409,128 @@ def test_a_cost_model_without_a_summary_is_not_called_a_default(repo, tmp_path):
     result = _tiered(repo, [Tier("screen", ok)], cost_model=Flat())
     (line,) = result.cost_lines()
     assert "priced by the cost model at 3.0s per run" in line
+
+
+def test_a_tier_with_a_command_takes_its_own_narrow_template(repo, monkeypatch):
+    seen = _captured(monkeypatch)
+    cli.branches(
+        ["feat-b", "feat-d"],
+        repo=repo,
+        base="main",
+        validate_stage=["test:make test"],
+        validate_narrow=["e2e:make e2e T={files}", "test:make test T={files}"],
+        narrow_to_failing=True,
+        tier=["unit", "e2e:make e2e"],
+        quiet=True,
+    )
+    failed = ValidationOutcome(False, failing_files=["a.test.ts"])
+    staged = ValidationOutcome(
+        False,
+        failing_tests=["test: x"],
+        failing_files=["a.test.ts"],
+        stages=[StageRun("test", 1.0, 1)],
+    )
+    unit, e2e = seen["tiers"]
+    assert narrowed_validation(e2e.validate, failed) is not None
+    assert narrowed_validation(unit.validate, staged) is not None
+    assert seen["narrow_to_failing"] is True
+
+
+@pytest.mark.parametrize(
+    "flags, said",
+    [
+        (dict(validate_narrow=["e3e:x {files}"]), "`e3e`, which is not a tier"),
+        (
+            dict(
+                validate_narrow=["e3e:x {files}"],
+                tier=["unit", "e2e:true"],
+                validate_command="true",
+            ),
+            "`e3e`, which is not a tier",
+        ),
+        (dict(validate_narrow=["e2e:x {files}", "e2e:y {files}"]), "`e2e` twice"),
+        (dict(validate_narrow=["e2e:"]), "expects 'name:value'"),
+        (
+            dict(
+                validate_narrow=["e2e:x {files}"],
+                tier=["unit", "e2e:true"],
+                validate_stage=["e2e:true"],
+            ),
+            "both a stage and a tier",
+        ),
+        (
+            dict(
+                validate_narrow=["t:x {files}", "t:y {files}"],
+                tier=["unit"],
+                validate_stage=["t:true"],
+            ),
+            "`t` twice",
+        ),
+        (dict(merge_only=True, tier=["merge"]), "--merge-only"),
+    ],
+)
+def test_a_narrow_flag_that_would_be_dropped_is_refused(repo, flags, said):
+    flags = {"tier": ["screen:true", "e2e:true"], **flags}
+    out = cli.branches(
+        ["feat-b"], repo=repo, base="main", narrow_to_failing=True, quiet=True, **flags
+    )
+    assert said in out
+
+
+def test_a_bare_tiers_name_is_not_part_of_its_command(repo, monkeypatch):
+    seen = _captured(monkeypatch)
+    cli.branches(
+        ["feat-b"],
+        repo=repo,
+        base="main",
+        validate_command="make test",
+        validate_narrow=["unit:make test T={files}"],
+        narrow_to_failing=True,
+        tier=["unit"],
+        quiet=True,
+    )
+    failed = ValidationOutcome(False, failing_files=["a.test.ts"])
+    expected = cli.command_validation("make test", narrow="make test T={files}")
+    assert fingerprint_of(
+        narrowed_validation(seen["tiers"][0].validate, failed)
+    ) == fingerprint_of(narrowed_validation(expected, failed))
+
+
+@pytest.mark.parametrize("retries", [0, 1])
+def test_every_tier_can_have_a_command_and_one_a_template(repo, monkeypatch, retries):
+    seen = _captured(monkeypatch)
+    out = cli.branches(
+        ["feat-b"],
+        repo=repo,
+        base="main",
+        validate_narrow=["e2e:make e2e T={files}"],
+        narrow_to_failing=True,
+        retries=retries,
+        tier=["unit:pytest -q", "e2e:make e2e"],
+        quiet=True,
+    )
+    assert "stopped by the test" in out  # not refused
+    failed = ValidationOutcome(False, failing_files=["a.test.ts"])
+    unit, e2e = seen["tiers"]
+    assert narrowed_validation(e2e.validate, failed) is not None
+    assert narrowed_validation(unit.validate, failed) is None
+
+
+def test_merge_only_can_screen_for_a_tier_that_narrows(repo, monkeypatch):
+    seen = _captured(monkeypatch)
+    out = cli.branches(
+        ["feat-b"],
+        repo=repo,
+        base="main",
+        merge_only=True,
+        validate_narrow=["e2e:make e2e T={files}"],
+        narrow_to_failing=True,
+        tier=["merge", "e2e:make e2e"],
+        quiet=True,
+    )
+    assert "stopped by the test" in out and seen["narrow_to_failing"]
+
+
+@pytest.mark.parametrize("template", ["npm run test:unit {files}", "C:/x/run {files}"])
+def test_a_colon_in_a_template_does_not_make_a_name(template):
+    assert cli._split_narrow(["unit"], [template]) == ({}, [template])
