@@ -105,7 +105,5 @@ def pytest_collection_modifyitems(items):
     skip = pytest.mark.skip(reason="fails on Windows: i2mint/mergeset#102")
     for item in items:
         name = getattr(item, "originalname", item.name)
-        # The input-digest memo's tests fail there intermittently, a different
-        # one each time, so the whole module is out.
-        if name in _FAILS_ON_WINDOWS or "test_inputs_memo.py" in item.nodeid:
+        if name in _FAILS_ON_WINDOWS:
             item.add_marker(skip)
