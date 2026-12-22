@@ -239,7 +239,8 @@ def _split_narrow(
         elif tiers and _NAMED_TEMPLATE.match(spec):
             raise ValueError(
                 f"{flag} names `{name}`, which is not a tier. Declared tiers are: "
-                f"{', '.join(commands)}."
+                f"{', '.join(commands)}. If `{name}:` is part of the command, write "
+                "the tier's name before it."
             )
         else:
             rest.append(spec)

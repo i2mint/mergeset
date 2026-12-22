@@ -412,7 +412,7 @@ def test_pytest_narrowed_runs_tests_in_fingerprint_order():
     assert fingerprint_of(a) == fingerprint_of(b)
 
 
-def _tiered(repo, tmp_path, monkeypatch, *, screen=None, **kwargs):
+def _tiered(repo, tmp_path, monkeypatch, *, screen=None, cost=None, **kwargs):
     """A cheap screen that passes everything, and a deep tier that sees b + d clash."""
     runs = tmp_path / "runs.txt"
     runs.write_text("")
@@ -422,7 +422,10 @@ def _tiered(repo, tmp_path, monkeypatch, *, screen=None, **kwargs):
     result = analyze_tiered(
         repo,
         list(branch_changes(repo, ["feat-a", "feat-b", "feat-d"], base="main")),
-        tiers=[Tier("screen", screen or merge_only_validation()), Tier("deep", deep)],
+        tiers=[
+            Tier("screen", screen or merge_only_validation()),
+            Tier("deep", deep, cost=cost),
+        ],
         base="main",
         decompose=False,
         artifacts=artifact_mall(rootdir=str(tmp_path / "artifacts")),
@@ -472,6 +475,51 @@ def test_the_screens_narrowed_runs_are_kept_too(repo, tmp_path, monkeypatch):
         repo, tmp_path, monkeypatch, screen=screen, narrow_to_failing=True
     )
     assert again.maximal_sets == first.maximal_sets and not full and not narrowed
+
+
+def test_a_budget_in_seconds_is_not_spent_as_full_runs_by_narrowed_ones(
+    repo, tmp_path, monkeypatch
+):
+    """Whatever plan a budget verifies without narrowing, it verifies with it."""
+    verified = {}
+    for runs in range(3, 9):
+        for narrowing in (False, True):
+            folder = tmp_path / f"{runs}-{narrowing}"
+            folder.mkdir()
+            result, _, narrowed = _tiered(
+                repo,
+                folder,
+                monkeypatch,
+                cost=60,
+                confirm_budget_seconds=60 * runs,
+                narrow_to_failing=narrowing,
+            )
+            assert result.analysis.narrowed_evaluations == len(narrowed)
+            unverified = {frozenset(s) for s in result.analysis.unverified_sets}
+            verified[runs, narrowing] = max(
+                (len(s) for s in result.maximal_sets if frozenset(s) not in unverified),
+                default=0,
+            )
+    assert all(verified[r, True] >= verified[r, False] for r in range(3, 9)), verified
+    assert verified[8, True] == 2
+
+
+def test_a_cap_on_runs_counts_the_narrowed_ones(repo, tmp_path, monkeypatch):
+    result, _, narrowed = _tiered(
+        repo, tmp_path, monkeypatch, narrow_to_failing=True, confirm_max_runs=50
+    )
+    assert narrowed and result.analysis.uncounted_narrowed == 0
+
+
+def test_the_note_does_not_call_an_unverified_set_validated(
+    repo, tmp_path, monkeypatch
+):
+    result, _, narrowed = _tiered(
+        repo, tmp_path, monkeypatch, narrow_to_failing=True, confirm_max_runs=3
+    )
+    assert narrowed and result.analysis.unverified_sets
+    (note,) = [n for n in result.analysis.notes if n.startswith("Narrowing:")]
+    assert "recommended" not in note and "only a full check verifies a set" in note
 
 
 def test_a_narrowed_check_is_not_run_again_with_the_bases_tests(

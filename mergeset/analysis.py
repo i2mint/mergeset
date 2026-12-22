@@ -182,7 +182,7 @@ class Analysis:
     #: Kept apart from ``log``: a narrowed PASS is no answer to the full check.
     #: With tiers, one log for all of them, each row pinned to its own check.
     narrowed_log: Optional[EvaluationLog] = None
-    #: Narrowed runs of a cheaper tier that a deeper tier's search did not count.
+    #: Narrowed runs that a deeper tier's search did not count against its budget.
     uncounted_narrowed: int = 0
     #: What the fail-first probe did (``analyze(fail_first=...)``), when it was on.
     probing: Optional[Probing] = None
@@ -2022,9 +2022,9 @@ def note_narrowing(analysis: Analysis, *narrowings: Optional[Callable]) -> None:
         ]
         analysis.notes.append(
             f"{_NARROWING_NOTE}{analysis.narrowed_evaluations} runs this run checked "
-            "only the failing tests (kept in their own log); every conflict was "
-            "confirmed minimal, and every recommended set validated, with the "
-            "full check."
+            "only the failing tests (kept in their own log). They steer the search "
+            "and vouch for nothing: every conflict was confirmed minimal with the "
+            "full check, and only a full check verifies a set."
         )
     more = sum(getattr(n, "other_failures", {}).get("more", 0) for n in narrowings)
     if more:

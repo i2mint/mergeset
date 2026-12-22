@@ -924,7 +924,9 @@ def analyze_tiered(
         confirm_budget_seconds: Wall-clock a deep tier may spend. Admission uses
             the model's *pessimistic* estimate, because overrunning a budget is
             worse than deferring one evaluation.
-        confirm_max_runs: Hard cap on evaluations per deep tier. Takes
+        confirm_max_runs: Cap on evaluations per deep tier, narrowed ones
+            (``narrow_to_failing``) included. Checked between candidates, so
+            shrinking a failure can pass it by some runs. Takes
             precedence over the budget when both are given.
         confirm_max_sets: Stop a deep tier after this many confirmed maximal
             sets. ``1`` is "just tell me the single best plan, cheaply".
@@ -1281,6 +1283,10 @@ def analyze_tiered(
                     _narrow_at_its_tier(
                         [(t, narrowings[t.name]) for t in tiers[: len(evaluators)]],
                         analysis,
+                        # A budget in seconds became a number of full runs, and a
+                        # narrowed one costs a fraction: the clock bounds those.
+                        counted=confirm_max_runs is not None
+                        or confirm_budget_seconds is None,
                     )
                     if narrowings
                     else None
@@ -1524,6 +1530,8 @@ def _confirming_chain(
 def _narrow_at_its_tier(
     narrowings: Sequence[Tuple[Tier, Callable]],
     analysis: Analysis,
+    *,
+    counted: bool = True,
 ) -> Callable[[Evaluation, ChangeSet], Optional[Callable]]:
     """``narrow`` for a chain of tiers: a failure is narrowed by the tier it came from.
 
@@ -1531,6 +1539,8 @@ def _narrow_at_its_tier(
     row says which validator judged it, which is how its tier is known; one that does not
     say (no fingerprint) is taken for the deepest's. A wrong guess costs a run or two,
     since a narrowed check is used only if it fails on the set and passes on the base.
+    ``counted=False`` keeps the deepest tier's narrowed runs, too, out of the number of
+    runs its search may spend.
     """
     by_validator = {
         fingerprint: (tier, narrow)
@@ -1542,7 +1552,7 @@ def _narrow_at_its_tier(
     def narrow(failed: Evaluation, subset: ChangeSet) -> Optional[Callable]:
         tier, narrow_there = by_validator.get(failed.validator, narrowings[-1])
         narrowed = narrow_there(failed, subset)
-        if narrowed is None or tier.name == deepest:
+        if narrowed is None or (counted and tier.name == deepest):
             return narrowed
 
         def uncounted(asked: ChangeSet) -> Evaluation:
