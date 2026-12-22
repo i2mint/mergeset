@@ -1,5 +1,7 @@
 """Cross-repo dependencies: the declaration, each dependency's state, waiting, order."""
 
+import time
+
 import pytest
 
 from mergeset.base import CapabilityError, MergesetError
@@ -84,6 +86,24 @@ def test_examples_in_code_blocks_and_quotes_are_not_declarations():
         "Depends-On:\n- o/lib#1",
         "Depends-On:\n\n* [ ] https://github.com/o/lib/pull/1",
         "- **Depends-On:**\n  - o/lib#1",
+        "**Depends-On:** **o/lib#1**",
+        "**Depends-On: o/lib#1**.",
+        "**Depends-On:** `o/lib#1`",
+        "`Depends-On:` o/lib#1",
+        "### Depends-On: o/lib#1",
+        "## Depends-On\n\n- o/lib#1",
+        "**Depends-On**\n- o/lib#1",
+        "- - Depends-On: o/lib#1",
+        "Needs the library.\n    Depends-On: o/lib#1",  # four spaces go on with a line
+        # An empty line, and what it names in another shape
+        "Depends-On:\no/lib#1",
+        "**Depends-On:**\nhttps://github.com/o/lib/pull/1",
+        "Depends-On:\n    - o/lib#1",
+        "- [ ] **Depends-On:**\n      - o/lib#1",
+        "- Depends-On:\n- o/lib#1",
+        "Depends-On:\n- the library, not open yet\n- o/lib#1",
+        "Depends-On:\n- the library:\n  - o/lib#1",
+        "Depends-On:\r\n- o/lib#1\r\n",
     ],
 )
 def test_a_line_may_be_bold_or_in_a_list(text):
@@ -100,17 +120,89 @@ def test_a_line_may_be_bold_or_in_a_list(text):
         "- `Depends-On: o/lib#1` is how",
         "- item\n\nThen:\n\n    Depends-On: o/lib#1",  # the list has ended
         "- Depends-On:\n- Fixes: #3",  # an empty line of a template, and its neighbour
-        "Depends-On:\n- [ ] tests pass\n- closes o/lib#1",
+        "Depends-On:\n- [ ] tests pass\n- [ ] docs",
         "Depends-On:\n\nBody.\n- o/lib#1",
+        "Depends-On:\n\n## Changes\n- Adds the reader (#12)",
+        "Depends-On:\n\n---\n- #12",
+        "`Depends-On:` lines are read (#12)",
+        "Depends-On is read (#12)",
+        "Body.\n<!--\nDepends-On: o/lib#1",
+        "- ```\n  Depends-On: o/lib#1\n  ```",
     ],
 )
 def test_what_is_beside_a_declaration_or_shows_one_declares_nothing(text):
     assert declared(text) == ()
 
 
-def test_an_item_that_names_a_change_among_other_words_refuses():
-    with pytest.raises(ValueError):
-        declared("Depends-On:\n- o/lib#1\n- the reader of o/lib#2")
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Depends-On:\n- o/lib#1\n- the reader of o/lib#2",
+        "Depends-On:\n- o/lib#1\n  the reader\n- o/lib#2",
+        "Depends-On:\n- [ ] tests pass\n- closes o/lib#1",
+        "- Depends-On:\n- o/lib#1\n  the reader",
+        "Depends-On:\n- https://github.com/o/lib/issues/1",
+    ],
+)
+def test_an_item_that_names_a_change_among_other_words_refuses(text):
+    """To pass over it could land a change too early; to refuse it costs one edit."""
+    with pytest.raises(ValueError, match="Depends-On line above it"):
+        declared(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Depends-On:\n- o/lib#1\n- o/lib#2",
+        "Depends-On:\n- o/lib#1\n  - the reader\n- o/lib#2",
+        "Depends-On:\n- o/lib#1\n\n  The reader.\n- o/lib#2",
+        "Depends-On: o/lib#1,\n  o/lib#2",
+        "Depends-On: o/lib#1\n- o/lib#2",
+    ],
+)
+def test_a_list_is_read_to_its_end(text):
+    assert [str(r) for r in declared(text)] == ["o/lib#1", "o/lib#2"]
+
+
+def test_what_a_reference_asks_may_be_on_the_next_line_of_its_item():
+    first, second = declared("Depends-On:\n- o/lib#1\n  (landed)\n- o/lib#2")
+    assert (first.needs, second.needs) == ("landed", None)
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "10. ```\n    pip install x\n    ```",  # opened on the line of the number
+        "1.  ```\n    pip install x\n    ```",
+        "- ```\n  pip install x\n  ```",
+        "- run:\n    - ```\n      pip install x\n      ```",
+        "- run:\n\n    ```pip install x```",  # code in a line of text
+        "```pip install x```",
+        "1. run:\n\n    ```\n    pip install x",  # never closed: ends with its item
+        "- run:\n  ```\n  x\n      ```",
+        "- run:\n\n  ~~~\n  ```\n  ~~~",
+        "It strips `<!--` from text.",
+    ],
+)
+def test_code_in_a_list_does_not_hide_what_is_declared_after_it(code):
+    text = f"{code}\n\nDepends-On: o/lib#1"
+    assert [str(r) for r in declared(text)] == ["o/lib#1"]
+
+
+def test_a_hostile_description_is_read_at_once():
+    size = 65_000  # what GitHub takes
+    for text in (
+        "Depends-On: x" + "\t" * size + "x",
+        "Depends-On:\n" + "`" * size + "x",
+        "- " * (size // 2) + "x",
+        "**Depends-On" + "*" * size + "x",
+    ):
+        started = time.monotonic()
+        try:
+            declared(text)
+        except ValueError:
+            pass
+        assert time.monotonic() - started < 10
 
 
 def test_a_reference_nobody_can_check_raises_rather_than_passing():
