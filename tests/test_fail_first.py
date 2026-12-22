@@ -608,5 +608,4 @@ def test_a_retried_rerun_still_says_what_it_narrowed():
         [ValidationStage("build", "true"), ValidationStage("test", "true", narrow="t {files}")]
     )
     some = rerun_validation(flake_tolerant(staged, retries=1), files=["a.test.ts"])
-    assert some.narrowed_stages == ("test",) and some.whole_stages == ("build",)
-    assert not some.runs_everything
+    assert some.narrowed_stages == ("test",)

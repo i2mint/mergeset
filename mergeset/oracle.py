@@ -39,6 +39,7 @@ from mergeset.base import (
 from mergeset.gitops import (
     TEMP_ROOT_PREFIX,
     git,
+    git_names,
     is_ancestor,
     merged_worktree,
     remove_if_empty,
@@ -391,7 +392,7 @@ def oracle_resolving_as(
 
 def _conflict_key(path) -> tuple:
     """What the resolver is shown, by content: per conflicted file its base, ours and theirs blob ids."""
-    rows = git(path, "ls-files", "-u").stdout.splitlines()
+    rows = git_names(path, "ls-files", "-u")
     stages: dict = {}
     for row in rows:
         meta, _, name = row.partition("\t")
@@ -406,8 +407,9 @@ def _resolved_blobs(path, files) -> dict:
     """``{file: (mode, blob id) | None}`` of the files in the resolver's commit (``None`` = deleted)."""
     out = {}
     for name in files:
-        row = git(path, "ls-tree", "HEAD", "--", name).stdout.split()
-        out[name] = (row[0], row[2]) if len(row) >= 3 else None
+        listed = git_names(path, "--literal-pathspecs", "ls-tree", "HEAD", "--", name)
+        mode_type_oid = listed[0].split()[:3] if listed else None
+        out[name] = (mode_type_oid[0], mode_type_oid[2]) if mode_type_oid else None
     return out
 
 
@@ -415,7 +417,7 @@ def _replay_resolution(path, blobs) -> bool:
     """Apply stored resolved files to the conflicted merge in ``path`` and commit it."""
     for name, blob in blobs.items():
         if blob is None:
-            done = git(path, "rm", "-f", "-q", "--", name).ok
+            done = git(path, "--literal-pathspecs", "rm", "-f", "-q", "--", name).ok
         else:
             mode, oid = blob
             done = (
@@ -465,7 +467,7 @@ def _try_assisted(
         before = resolve(path, "HEAD")
         if _merge_into(path, head):
             continue
-        conflicted = git(path, "diff", "--name-only", "--diff-filter=U").stdout.split()
+        conflicted = git_names(path, "diff", "--name-only", "--diff-filter=U")
         key = _conflict_key(path)
         known = answers.get(key) if key else None
         if known is not None and known[0] == "declined":
@@ -542,7 +544,7 @@ def _vouches_for(path, before, head, merged, conflicted) -> bool:
     auto = git(path, "merge-tree", "--write-tree", before, head).stdout.split()
     if not auto:
         return False
-    changed = git(path, "diff", "--name-only", auto[0], "HEAD").stdout.split()
+    changed = git_names(path, "diff", "--name-only", auto[0], "HEAD")
     if not set(changed) <= set(conflicted):
         return False
     git(path, "clean", "-fdxq")

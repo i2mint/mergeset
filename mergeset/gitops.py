@@ -62,6 +62,22 @@ def git(
     return result
 
 
+def git_names(repo: str, *args: str) -> List[str]:
+    """What ``git -C repo *args -z`` lists, each entry as it is; empty when it fails.
+
+    Without ``-z``, git quotes a name that holds a space, a quote or a letter outside
+    ASCII, and the quoted form names no file. ``-z`` goes before a ``--``.
+    """
+    cut = args.index("--") if "--" in args else len(args)
+    proc = subprocess.run(
+        ["git", "-C", str(repo), *args[:cut], "-z", *args[cut:]], capture_output=True
+    )
+    if proc.returncode:
+        return []
+    names = proc.stdout.decode("utf-8", "surrogateescape").split("\0")
+    return [name for name in names if name]
+
+
 def git_version() -> Tuple[int, ...]:
     """The installed git version as a tuple, e.g. ``(2, 50, 1)``."""
     out = subprocess.run(

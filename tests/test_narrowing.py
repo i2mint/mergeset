@@ -43,7 +43,7 @@ from mergeset.validation import (
     pytest_validation,
     staged_validation,
 )
-from conftest import py_command
+from conftest import py_command, run
 
 # --------------------------------------------------------------------------
 # The search, with fake oracles
@@ -595,9 +595,11 @@ def test_with_a_resolver_narrowing_pays_for_no_conflict_twice(
     def answer(folder, narrowing):
         calls.clear()
         log.write_text("")
+        resolver = make_resolver(calls)
+        resolver.resolver_fingerprint = "scripted"
         options = dict(
             base="main",
-            resolver=make_resolver(calls),
+            resolver=resolver,
             narrow_to_failing=narrowing,
             decompose=False,
             artifacts=artifact_mall(rootdir=str(tmp_path / folder)),
@@ -615,12 +617,14 @@ def test_with_a_resolver_narrowing_pays_for_no_conflict_twice(
         kept = {tuple(sorted(s)) for s in found.maximal_sets}
         conflicts = {tuple(sorted(c)) for c in found.conflicts}
         narrowed = [line for line in log.read_text().splitlines() if line]
+        if narrowing:
+            assert {r.resolver for r in found.narrowed_log.rows} == {"scripted"}
         return (kept, conflicts), len(calls), len(narrowed)
 
     full, asked, _ = answer("full", False)
     narrow, asked_narrowing, narrowed = answer("narrow", True)
     assert narrow == full and ("feat-b", "feat-d") in full[1]
-    assert narrowed > 0 and asked_narrowing <= asked
+    assert narrowed > 0 and asked_narrowing == asked == 1  # there is one conflict
     assert answer("narrow", True) == (full, 0, 0)  # the logs answer everything
 
 
@@ -686,3 +690,123 @@ def test_a_failure_of_other_stages_is_not_narrowed():
         False, stages=[StageRun("build", 1.0, 0), StageRun("lint", 1.0, 1)]
     )
     assert narrowed_validation(staged, foreign) is None
+
+
+@pytest.mark.parametrize("tiered", [False, True])
+def test_narrowed_checks_are_given_the_full_checks_rows(
+    repo, tmp_path, monkeypatch, tiered
+):
+    """The screen's, with tiers: only it asks the resolver."""
+    import mergeset.analysis as analysis_module
+    import mergeset.tiers as tiers_module
+
+    given = []
+
+    def spy(oracle, *, recorded, **settled):
+        given.append(recorded)
+        return oracle_resolving_as(oracle, recorded=recorded, **settled)
+
+    monkeypatch.setattr(analysis_module, "oracle_resolving_as", spy)
+    monkeypatch.setattr(tiers_module, "oracle_resolving_as", spy)
+    check = py_command(tmp_path, "check", _CHECK)
+    validate = command_validation(check, narrow=check + " {tests}")
+    names = ["feat-a", "feat-b", "feat-c", "feat-d"]
+    changes = list(branch_changes(repo, names, base="main"))
+    options = dict(
+        base="main",
+        resolver=_keeps_both([]),
+        narrow_to_failing=True,
+        decompose=False,
+        artifacts=artifact_mall(rootdir=str(tmp_path / "artifacts")),
+    )
+    if tiered:
+        tiers = [Tier("screen", merge_only_validation()), Tier("deep", validate)]
+        analyze_tiered(repo, changes, tiers=tiers, **options)
+    else:
+        analyze(repo, changes, validate=validate, **options)
+    assert given
+    for recorded in given:
+        assert recorded(frozenset(names)).merge.resolved_commit
+
+
+@pytest.mark.parametrize("name", ["two words.txt", "caf\u00e9.txt", "a[b].txt"])
+def test_a_conflict_in_a_file_of_any_name_is_resolved_once(repo, name):
+    """Git quotes such names unless told not to, and the answer was not found again."""
+    run(repo, "checkout", "-q", "-b", "named", "main")
+    Path(repo, name).write_text("base\n", encoding="utf-8")
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "named")
+    for branch in ("one", "two", "three"):
+        run(repo, "checkout", "-q", "-b", branch, "named")
+        target = Path(repo, "third.txt" if branch == "three" else name)
+        target.write_text(branch, encoding="utf-8")
+        run(repo, "add", "-A")
+        run(repo, "commit", "-qm", branch)
+    run(repo, "checkout", "-q", "main")
+    seen = []
+
+    def resolver(worktree, files):
+        seen.append(list(files))
+        Path(worktree, name).write_text(f"merged {len(seen)}\n", encoding="utf-8")
+        git(worktree, "add", "-A")
+        who = ("-c", "user.email=t@example.com", "-c", "user.name=T")
+        return git(worktree, *who, "commit", "--no-edit").ok, "both"
+
+    evaluate = git_oracle(
+        repo,
+        "named",
+        list(branch_changes(repo, ["one", "two", "three"], base="named")),
+        validate=merge_only_validation(),
+        resolver=resolver,
+    )
+    pair = evaluate(frozenset({"one", "two"}))
+    everything = evaluate(frozenset({"one", "two", "three"}))
+    assert seen == [[name]]
+    trees = [
+        run(repo, "ls-tree", row.merge.resolved_commit).splitlines()
+        for row in (pair, everything)
+    ]
+    assert set(trees[0]) < set(trees[1])  # the same resolution, and one more file
+
+
+def _ran(monkeypatch, validate, outcome):
+    """The commands the narrowed check runs, or ``None``."""
+    ran = []
+
+    def fake(cmd, cwd, **kwargs):
+        ran.append(cmd[0])
+        return ValidationOutcome(True, returncode=0)
+
+    monkeypatch.setattr("mergeset.validation._run", fake)
+    narrowed = narrowed_validation(validate, outcome)
+    return None if narrowed is None else (narrowed("/w"), ran)[1]
+
+
+def test_a_narrowed_check_stops_at_the_stage_that_failed(monkeypatch):
+    """Even before a stage whose template names no field, so it could always run."""
+    staged = staged_validation(
+        [
+            ValidationStage("build", "build"),
+            ValidationStage("test", "test", narrow="test {files}"),
+            ValidationStage("e2e", "e2e", narrow="smoke"),
+        ]
+    )
+    build, passed = StageRun("build", 1.0, 1), StageRun("build", 1.0, 0)
+    failed = ValidationOutcome(
+        False, failing_files=["a.ts"], stages=[passed, StageRun("test", 1.0, 1)]
+    )
+    assert _ran(monkeypatch, staged, failed) == ["build", "test a.ts"]
+    assert _ran(monkeypatch, staged, ValidationOutcome(False, stages=[build])) == [
+        "build"
+    ]
+
+
+def test_what_stands_for_no_test_is_not_rerun(monkeypatch):
+    staged = staged_validation(
+        [ValidationStage("t", "t", narrow="t {tests}"), ValidationStage("l", "l")]
+    )
+    failing = ["t: <t failed>"]
+    old_row = ValidationOutcome(False, failing_tests=failing)
+    assert _ran(monkeypatch, staged, old_row) is None  # it does not say which stage
+    failed = replace(old_row, stages=[StageRun("t", 1.0, 1)])
+    assert _ran(monkeypatch, staged, failed) == ["t"]
