@@ -478,13 +478,15 @@ def test_an_unreadable_registry_makes_the_dependency_unknown():
     assert state.status == UNKNOWN
 
 
-def test_the_default_released_strategy_is_the_registry_one():
-    import inspect
+def test_the_default_released_strategy_judges_the_packages_touched(monkeypatch):
+    from mergeset import releases
 
-    assert (
-        inspect.signature(dependency_state).parameters["released"].default
-        is registry_release
+    asked = []
+    monkeypatch.setattr(
+        releases, "package_release", lambda *args: asked.append(args) or "1.0"
     )
+    state = dependency_state(LIB, state_of=forge({12: "MERGED"}))
+    assert state.release == "1.0" and asked == [(LIB, "sha12")]
 
 
 @pytest.mark.parametrize(
