@@ -3463,7 +3463,8 @@ which no tool can set back) is <code class="xref py py-data docutils literal not
 second write through a shared <code class="docutils literal notranslate"><span class="pre">mmap</span></code> to an already-dirty page changes
 no timestamp, and a network filesystem may serve cached attributes (NFS,
 for up to a minute) or stamp times from a clock behind this one. For inputs
-edited that way, pass <code class="docutils literal notranslate"><span class="pre">cache=None</span></code>, or set
+edited that way, or on Windows, where a file’s <code class="docutils literal notranslate"><span class="pre">ctime</span></code> is its creation, with a tool
+that keeps both the size and the mtime, pass <code class="docutils literal notranslate"><span class="pre">cache=None</span></code>, or set
 <code class="docutils literal notranslate"><span class="pre">mergeset.validation.FILE_DIGESTS</span> <span class="pre">=</span> <span class="pre">None</span></code> to turn the cache off for every
 validator (ADR 0035).</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
@@ -4138,7 +4139,7 @@ exists to prevent — so both halves of the key are slugified.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=ae06b2e5"></script>
+      <script src="../_static/documentation_options.js?v=5c6fbccc"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -1,4 +1,4 @@
-> built 2026-12-22 06:35 UTC from f18c1d2 (main) · mergeset 0.0.79. Details: build_info.json
+> built 2026-12-22 07:50 UTC from dfa3e90 (main) · mergeset 0.0.80. Details: build_info.json
 
 # index.html.md
 
@@ -2769,7 +2769,8 @@ Trusting a stat is what `make` and `git` do, with their blind spots: a
 second write through a shared `mmap` to an already-dirty page changes
 no timestamp, and a network filesystem may serve cached attributes (NFS,
 for up to a minute) or stamp times from a clock behind this one. For inputs
-edited that way, pass `cache=None`, or set
+edited that way, or on Windows, where a file’s `ctime` is its creation, with a tool
+that keeps both the size and the mtime, pass `cache=None`, or set
 `mergeset.validation.FILE_DIGESTS = None` to turn the cache off for every
 validator (ADR 0035).
 
@@ -8196,6 +8197,8 @@ Find the items of `items` that fail on their own, by generalised binary splittin
   * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], `OutcomeLike`]]) – An oracle that really runs a set again (for flaky oracles). When
     given, every culprit, deduced or seen, is run alone once more through it
     before it is believed; one that passes there is reported as unexplained.
+    `culpa.confidence.until_sure()` makes one that runs it as often as it
+    takes.
   * **max_runs** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; the answer so far is returned when one trips.
   * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets; the answer so far is returned when one trips.
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback: `'split_run'` after
@@ -9901,7 +9904,8 @@ Trusting a stat is what `make` and `git` do, with their blind spots: a
 second write through a shared `mmap` to an already-dirty page changes
 no timestamp, and a network filesystem may serve cached attributes (NFS,
 for up to a minute) or stamp times from a clock behind this one. For inputs
-edited that way, pass `cache=None`, or set
+edited that way, or on Windows, where a file’s `ctime` is its creation, with a tool
+that keeps both the size and the mtime, pass `cache=None`, or set
 `mergeset.validation.FILE_DIGESTS = None` to turn the cache off for every
 validator (ADR 0035).
 
@@ -10103,7 +10107,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 06:35 UTC** from commit f18c1d2 on branch main, for **mergeset 0.0.79** (from pyproject.toml).
+This documentation was built on **2026-12-22 07:50 UTC** from commit dfa3e90 on branch main, for **mergeset 0.0.80** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -10112,7 +10116,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | f18c1d2d63406aae58d1745db91ff72734abfdd2 |
+| Commit              | dfa3e900c9a7545b79a3a484c1663fd235f1e5b6 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10123,9 +10127,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 50990995930                                                                   |
+| Run          | 51003542862                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | f18c1d2d63406aae58d1745db91ff72734abfdd2 (in the history of the built commit) |
+| Event commit | dfa3e900c9a7545b79a3a484c1663fd235f1e5b6 (in the history of the built commit) |
 
 ## Tools
 
@@ -10150,13 +10154,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.79, the same as the documented version.
+Latest release: 0.0.80, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout f18c1d2d63406aae58d1745db91ff72734abfdd2
+git checkout dfa3e900c9a7545b79a3a484c1663fd235f1e5b6
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
