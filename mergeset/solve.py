@@ -13,7 +13,8 @@ hitting-set duality, the complement of a maximal good set is a minimal hitting
 set of the conflicts.
 """
 
-from typing import Callable, Optional, Union
+from functools import partial
+from typing import AbstractSet, Callable, Mapping, Optional, Union
 
 from culpa.search import (
     SHRINKS,
@@ -31,19 +32,53 @@ from culpa.search import (
 )
 from culpa.split import Split, split_culprits
 
-#: How ``split_failures=`` names a strategy: on, off, or a function.
-SplitFailures = Union[bool, Callable[..., Split]]
+#: How ``split_failures=`` names a strategy: the default, on, off, or a function.
+SplitFailures = Union[None, bool, Callable[..., Split]]
 
 
-def as_split(split_failures: SplitFailures) -> Optional[Callable[..., Split]]:
+def as_split(
+    split_failures: SplitFailures,
+    *,
+    default: bool = True,
+    risk: Optional[Mapping[str, Optional[float]]] = None,
+    whole: AbstractSet[str] = frozenset(),
+) -> Optional[Callable[..., Split]]:
     """The strategy ``split_failures`` asks for, or ``None`` for no splitting.
 
-    >>> as_split(True) is split_culprits, as_split(False)
-    (True, None)
+    ``default`` is what ``None`` stands for. ``risk`` (``change -> probability that it
+    is broken``) is handed to the strategy when it says anything. A failing set holding
+    a change of ``whole`` is left in one piece: changes that rewrite tests, whose
+    absence from a pool changes what judges the others.
+
+    >>> as_split(None) is split_culprits, as_split(None, default=False), as_split(False)
+    (True, None, None)
+    >>> as_split('yes')
+    Traceback (most recent call last):
+    ...
+    TypeError: split_failures is 'yes': give None, True, False or a function called like culpa.split_culprits.
     """
-    if split_failures is True:
-        return split_culprits
-    return split_failures or None
+    if split_failures is None:
+        split_failures = default
+    if split_failures is False:
+        return None
+    strategy = split_culprits if split_failures is True else split_failures
+    if not callable(strategy):
+        raise TypeError(
+            f"split_failures is {split_failures!r}: give None, True, False or a "
+            "function called like culpa.split_culprits."
+        )
+    known = {c: min(max(r, 0.0), 1.0) for c, r in (risk or {}).items() if r is not None}
+    if known:
+        strategy = partial(strategy, risk=known)
+    if not whole:
+        return strategy
+
+    def split_unless_whole(items, evaluate, **options) -> Split:
+        if not whole.isdisjoint(items):
+            return Split()  # found nothing: the search shrinks the set instead
+        return strategy(items, evaluate, **options)
+
+    return split_unless_whole
 
 
 __all__ = [

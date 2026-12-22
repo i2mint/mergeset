@@ -392,7 +392,7 @@ def analyze(
     base_failure: str = "raise",
     narrow_to_failing: bool = False,
     shrink: Union[str, Callable[..., ChangeSet]] = quickxplain,
-    split_failures: SplitFailures = True,
+    split_failures: SplitFailures = None,
     risk: Union[None, str, Callable[[Change], float]] = None,
     risk_threshold: float = DFLT_RISK_THRESHOLD,
     fail_first: Union[None, bool, FailFirst] = None,
@@ -506,12 +506,17 @@ def analyze(
         split_failures: Once one change was found failing on its own, look for the
             others all at once, by group testing the next failing set
             (:func:`~mergeset.solve.split_culprits`), instead of one conflict at a
-            time (i2mint/mergeset#127). About 30% fewer runs with 30 changes of which
-            a fifth are broken, and at most half a run more when nearly none are. A
-            failure whose output names suspects, or that ``narrow_to_failing`` can
-            narrow, is not split: following the clue is cheaper. ``False`` turns it
-            off; a callable replaces ``split_culprits``. With tiers, it is every
-            tier's.
+            time (i2mint/mergeset#127). About 30% fewer runs when 30 changes are
+            searched together and a fifth are broken; no gain when they are searched
+            in small groups (``decompose``, ``batch_size``) or few are broken. What it
+            saves is failing runs, so the default (``None``) is on, but off when
+            ``fail_first`` makes those cheap. Not split: a failure with a clue to
+            follow (``narrow_to_failing``, or, except in a deeper tier, output that
+            names suspects), and a set with a change that rewrites tests. Splitting
+            runs more changes without the others, so one that passes only beside a
+            change it needs is reported as failing alone more often than one at a
+            time: stack such changes, or give ``False``. A callable replaces
+            ``split_culprits``. With tiers, it is every tier's.
         risk: ``change -> probability that it breaks the integration`` (not
             ``weight``, which is the cost of dropping it). Changes at or above
             ``risk_threshold`` are run alone before the search, riskiest first,
@@ -583,6 +588,7 @@ def analyze(
         shrink = SHRINKS[shrink]
     if isinstance(risk, str) and risk != HISTORY:
         raise ValueError(f"risk is a callable or {HISTORY!r}, not {risk!r}.")
+    as_split(split_failures)  # a bad value is refused before anything is run
     if fail_first is True:
         fail_first = FailFirst()
     check_git_capability()
@@ -800,6 +806,7 @@ def analyze(
         history = FailureHistory.from_rows(log.rows, settings=fail_first or FailFirst())
     if risk == HISTORY:
         risk = history.risk(heads=head_shas)
+    risk_of: Dict[ChangeId, Optional[float]] = {}
     if risk is not None:
         # The order a failing set is split in: riskiest first, so the likely
         # culprits share a half (the order seam of #81, the priors of #75).
@@ -1043,6 +1050,12 @@ def analyze(
             seconds = max(0.0, seconds - (time.time() - started))
         return dict(max_evaluations=evaluations, max_seconds=seconds)
 
+    splitting = as_split(
+        split_failures,
+        default=analysis.probing is None,
+        risk=risk_of,
+        whole=log.rewrites_oracle,
+    )
     per_component: List[List[ChangeSet]] = []
     for component in batches:
         if any(state.error for state in analysis.searches):
@@ -1061,7 +1074,7 @@ def analyze(
             narrow=narrow_failure,
             confirm=confirm,
             shrink=shrink,
-            split=as_split(split_failures),
+            split=splitting,
             on_event=on_event,
         )
         analysis.searches.append(state)
@@ -1116,7 +1129,6 @@ def analyze(
                 narrow=narrow_failure,
                 confirm=confirm,
                 shrink=shrink,
-                split=as_split(split_failures),
                 on_event=on_event,
             )
             analysis.searches.append(global_state)

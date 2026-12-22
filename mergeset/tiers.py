@@ -1242,7 +1242,10 @@ def analyze_tiered(
                 ),
                 max_sets=confirm_max_sets,
                 confirm=confirm,
-                split=as_split(analyze_kwargs.get("split_failures", True)),
+                split=as_split(
+                    analyze_kwargs.get("split_failures"),
+                    whole=logs[tier.name].rewrites_oracle,
+                ),
                 on_event=on_event,
             )
             analysis.searches.append(state)

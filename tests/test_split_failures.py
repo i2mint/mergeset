@@ -4,13 +4,16 @@ from pathlib import Path
 
 import pytest
 
+from culpa.split import Split
+
 from conftest import run
 from mergeset import analyze
 from mergeset.base import Change, ValidationOutcome
-from mergeset.solve import split_culprits
+from mergeset.history import FailFirst
+from mergeset.solve import as_split, split_culprits
 from mergeset.storage import artifact_mall
 from mergeset.tiers import Tier, analyze_tiered
-from mergeset.validation import merge_only_validation
+from mergeset.validation import command_validation, merge_only_validation
 
 BROKEN = {"c02", "c05", "c06", "c11", "c13"}
 
@@ -123,3 +126,90 @@ def test_the_deeper_tiers_split_too(many, tmp_path):
     kept, asked = answer("spied")
     assert asked == [15] and kept == [frozenset(c.id for c in _changes()) - BROKEN]
     assert answer("off", split_failures=False) == (kept, [])
+
+
+def _spy(asked):
+    def spy(items, evaluate, **options):
+        asked.append((sorted(items), options.get("risk")))
+        return split_culprits(items, evaluate, **options)
+
+    return spy
+
+
+def test_the_risks_reach_the_split(many, tmp_path):
+    asked = []
+    risk = {"c05": 0.3, "c00": None, "c01": 7}
+    analysis = _analyze(
+        many,
+        tmp_path,
+        "risk",
+        split_failures=_spy(asked),
+        risk=lambda change: risk.get(change.id),
+        risk_threshold=8,
+    )
+    assert [r for _, r in asked] == [{"c05": 0.3, "c01": 1.0}]
+    assert {next(iter(c)) for c in analysis.conflicts} == BROKEN
+
+
+def test_a_set_with_a_change_that_rewrites_tests_is_not_split():
+    asked = []
+    split = as_split(_spy(asked), whole=frozenset({"b"}))
+    refuse = lambda subset: pytest.fail("run")
+    assert split(["a", "b"], refuse) == Split() and not asked
+
+
+@pytest.mark.parametrize("tiered", [False, True])
+def test_a_rewriter_among_the_changes_keeps_the_search_one_at_a_time(
+    many, tmp_path, tiered
+):
+    """`c00` rewrites a test of the base's, so no set holding it is cut up."""
+    run(many, "checkout", "-q", "-B", "tested", "main")
+    Path(many, "tests").mkdir(exist_ok=True)
+    Path(many, "tests", "test_x.py").write_text("def test_x(): pass\n")
+    run(many, "add", "-A")
+    run(many, "commit", "-qm", "a test")
+    run(many, "checkout", "-q", "-B", "rewriter", "tested")
+    Path(many, "tests", "test_x.py").write_text("def test_x(): assert 1\n")
+    run(many, "commit", "-qam", "rewrite it")
+    run(many, "checkout", "-q", "main")
+    asked = []
+    changes = [Change(id="rewriter", head="rewriter", base="tested"), *_changes()]
+    options = dict(base="tested", decompose=False, split_failures=_spy(asked))
+    if tiered:
+        found = analyze_tiered(
+            many,
+            changes,
+            tiers=[Tier("screen", merge_only_validation()), Tier("deep", _validate)],
+            artifacts=artifact_mall(rootdir=str(tmp_path / "tiers")),
+            **options,
+        )
+        analysis = found.analysis
+    else:
+        analysis = analyze(
+            many,
+            changes,
+            validate=_validate,
+            log_path=str(tmp_path / "rewriter.jsonl"),
+            **options,
+        )
+    assert {next(iter(c)) for c in analysis.conflicts} == BROKEN and not asked
+
+
+def test_fail_first_turns_the_default_off(many, tmp_path, monkeypatch):
+    """Splitting saves failing runs, which the probe already makes cheap."""
+    asked = []
+    monkeypatch.setattr("mergeset.solve.split_culprits", _spy(asked))
+    command = "! grep -rq broken src"
+    options = dict(validate=command_validation(command, narrow=command + " {files}"))
+    _analyze(many, tmp_path, "default", **options)
+    assert len(asked) == 1
+    _analyze(many, tmp_path, "probed", fail_first=FailFirst(), **options)
+    assert len(asked) == 1
+    _analyze(many, tmp_path, "forced", fail_first=True, split_failures=True, **options)
+    assert len(asked) == 2
+
+
+def test_a_bad_value_is_refused_before_anything_runs(many, tmp_path):
+    never = lambda worktree: pytest.fail("run")
+    with pytest.raises(TypeError, match="split_failures is 'yes'"):
+        _analyze(many, tmp_path, "bad", validate=never, split_failures="yes")
