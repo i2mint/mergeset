@@ -1456,16 +1456,18 @@ def analyze_tiered(
                 "Suspect a flaky test, or a change that fixes another. Results "
                 "below are not fully trustworthy."
             )
-    # The plans the deepest tier vouches for are guarded there; say where one
-    # passes only under rewritten tests, and which way each conflict points
-    # at the tier that found it (ADRs 0045, 0046).
+    # Each tier guards the plans it passed, and only for the tests it runs; say
+    # where one passes only under rewritten tests, and which way each conflict
+    # points at the tier that found it (ADRs 0045, 0046).
     # The screen's own notes were about the screen's sets and log: replaced.
     analysis.notes[:] = [
         n
         for n in analysis.notes
         if not n.startswith(("ORACLE WEAKENED", "ORACLE REWRITE", "ORACLE NOT GUARDED"))
     ]
-    note_oracle_rewrites(analysis, logs[names[-1]])
+    note_oracle_rewrites(
+        analysis, also=[result.best_including] if result.best_including else []
+    )
     if analysis.oracle_deltas and not analysis.aborted:
         by_name = {t.name: t for t in tiers}
         for tier_name in names[1:]:
