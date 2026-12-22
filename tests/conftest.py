@@ -95,7 +95,6 @@ _FAILS_ON_WINDOWS = {
     "test_a_vanished_worktree_is_still_an_error",
     "test_the_cli_refuses_when_pytest_is_missing",
     "test_an_installed_program_with_a_dead_interpreter_is_a_refusal",
-    "test_a_command_template_is_filled_with_the_failing_tests",
 }
 
 

@@ -589,13 +589,46 @@ def rerun_validation(
     return rerun(tests=tests, files=files, stages=tuple(stages))
 
 
+#: What ``cmd.exe`` acts on outside double quotes. Every one is escaped, the quotes
+#: included, so that for ``cmd`` no part of the argument is quoted.
+_CMD_SPECIAL = re.compile(r'([()%!^"<>&|])')
+#: The arguments that need no quotes on Windows.
+_PLAIN_ARGUMENT = re.compile(r"[\w@+:./\\-]+")
+
+
+def shell_quote(argument: str, *, windows: bool = os.name == "nt") -> str:
+    """``argument`` as one word of a shell command, for the shell stages run in.
+
+    ``cmd.exe`` knows no single quotes. There the argument is quoted for the program that
+    will split its own command line, then each character special to ``cmd`` is escaped.
+    The double quotes that are left are for a program that is itself a ``.cmd`` file
+    (``npx``, ``pnpm``), which hands its arguments to ``cmd`` a second time; an argument
+    with a double quote in it may still be cut there.
+
+    >>> shell_quote('t.py::a b', windows=False)
+    "'t.py::a b'"
+    >>> print(shell_quote('t.py::a', windows=True), shell_quote('t.py::a b', windows=True))
+    t.py::a ^"t.py::a b^"
+    >>> print(shell_quote('app/(auth)/a&b.ts', windows=True))
+    ^"app/^(auth^)/a^&b.ts^"
+    """
+    if not windows:
+        return shlex.quote(argument)
+    if _PLAIN_ARGUMENT.fullmatch(argument):
+        return argument
+    # A backslash is only special before a double quote, the closing one included.
+    escaped = re.sub(r'(\\*)"', r'\1\1\\"', argument)
+    escaped = re.sub(r"(\\+)$", r"\1\1", escaped)
+    return _CMD_SPECIAL.sub(r"^\1", f'"{escaped}"')
+
+
 def _fill(
     template: str, *, tests: Sequence[str], files: Sequence[str]
 ) -> Optional[str]:
     """``template`` with ``{tests}`` and ``{files}`` filled, shell-quoted; ``None`` if one it names is empty.
 
-    >>> _fill('pytest {tests}', tests=['t.py::a b'], files=[])
-    "pytest 't.py::a b'"
+    >>> _fill('pytest {tests}', tests=['t.py::a', 't.py::b'], files=[])
+    'pytest t.py::a t.py::b'
     >>> _fill('vitest run {files}', tests=['x'], files=[]) is None
     True
     """
@@ -605,7 +638,7 @@ def _fill(
             return None
     return template.format(
         **{
-            name: " ".join(shlex.quote(i) for i in items)
+            name: " ".join(shell_quote(i) for i in items)
             for name, items in values.items()
         }
     )

@@ -167,20 +167,49 @@ def test_nothing_to_narrow_to_gives_none():
     )
 
 
-def test_a_command_template_is_filled_with_the_failing_tests(tmp_path):
+#: A test id made of what ``sh`` and ``cmd.exe`` read as more than a character.
+_HARD_TO_QUOTE = "t.py::c[%PATH% $HOME (x)&y|z<w>^ 'q' \"r s\" \\]"
+
+
+def _record_arguments(tmp_path):
+    """A command that writes the list of its arguments to a file, and that file."""
     out = tmp_path / "ran.txt"
-    record = py_command(
-        tmp_path,
-        "record",
-        f"import sys; open({str(out)!r}, 'w').write(' '.join(sys.argv[1:]))",
-    )
-    full = command_validation("false", narrow=record + " {tests}")
+    code = f"import sys; open({str(out)!r}, 'w').write(repr(sys.argv[1:]))"
+    return py_command(tmp_path, "record", code), out
+
+
+def _run_narrowed(command, *, tests, cwd):
+    full = command_validation("false", narrow=command + " {tests}")
     narrowed = narrowed_validation(
-        full, ValidationOutcome(False, failing_tests=["t.py::a b", "t.py::c"])
+        full, ValidationOutcome(False, failing_tests=list(tests))
     )
-    assert narrowed(str(tmp_path)).ok
-    assert out.read_text() == "t.py::a b t.py::c"
+    assert narrowed(str(cwd)).ok
+    return narrowed
+
+
+def test_a_command_template_is_filled_with_the_failing_tests(tmp_path):
+    record, out = _record_arguments(tmp_path)
+    tests = ["t.py::a b", "t.py::c", _HARD_TO_QUOTE]
+    narrowed = _run_narrowed(record, tests=tests, cwd=tmp_path)
+    assert out.read_text() == repr(sorted(tests))
     assert fingerprint_of(narrowed).startswith("command-narrowed:")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows has .cmd programs")
+def test_a_command_that_is_a_cmd_file_gets_the_failing_tests_too(tmp_path):
+    """As ``npx`` and ``pnpm`` are: they give ``cmd`` their arguments a second time."""
+    record, out = _record_arguments(tmp_path)
+    shim = tmp_path / "shim.cmd"
+    shim.write_text(f"@IF 1==1 (\n  {record} %*\n) ELSE (\n  exit 1\n)\n")
+    tests = [
+        "app/(auth)/a&b.ts",
+        "t.py::a b",
+        "t.py::c[x|y>z^2]",
+        "a back\\",
+        "t.py::d",
+    ]
+    _run_narrowed(f'"{shim}"', tests=tests, cwd=tmp_path)
+    assert out.read_text() == repr(sorted(tests))
 
 
 def test_a_staged_check_narrows_to_the_stages_up_to_the_failing_one(tmp_path):
