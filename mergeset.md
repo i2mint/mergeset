@@ -1,4 +1,4 @@
-> built 2026-12-22 18:24 UTC from 6466135 (main) · mergeset 0.0.87. Details: build_info.json
+> built 2026-12-22 23:58 UTC from 078e370 (main) · mergeset 0.0.87. Details: build_info.json
 
 # index.html.md
 
@@ -570,6 +570,13 @@ True iff every component’s search finished rather than hit a budget.
 Full head sha of each change, resolved once at the start. Everything that
 merges uses these, never the refs, so what is recorded is what was merged.
 
+#### logs_deepest_first()
+
+Every tier’s log by name, or the one log under `""` when not tiered.
+
+* **Return type:**
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`EvaluationLog`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog)]
+
 #### merge_plan()
 
 One entry per maximal set: what to merge, in what order, what it drops.
@@ -610,9 +617,24 @@ was run with `oracle_classifier=None`.
 
 #### oracle_guard_of(subset)
 
-The oracle guard recorded for exactly `subset`, deepest tier first.
+The one guard to show for `subset`: the deepest that failed, else the deepest.
 
-`None` when no exact PASS row of it carries one (ADR 0045).
+`None` when that PASS row carries none, or nothing passed `subset` exactly.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`OracleGuard`](_autosummary/mergeset.base.html.md#mergeset.base.OracleGuard)]
+
+#### oracle_guards_of(subset)
+
+The oracle guard of each tier that passed exactly `subset`, deepest first.
+
+Keyed by tier name (`""` when validation was not tiered); `None` where that
+tier’s PASS row carries no guard. A guard speaks only for the tests its own tier
+runs, so one that held at a deep tier does not answer for a cheaper one
+(ADR 0045, i2mint/mergeset#145).
+
+* **Return type:**
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`OracleGuard`](_autosummary/mergeset.base.html.md#mergeset.base.OracleGuard)]]
 
 #### own_weights *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]*
 
@@ -668,10 +690,30 @@ the screen’s (i2mint/mergeset#29).
 
 Narrowed runs that a deeper tier’s search did not count against its budget.
 
+#### unguarded_tiers_of(subset)
+
+The tiers whose PASS of `subset` should carry a guard to rely on, and does not.
+
+Such a row was written without one (an older release, or a run with no
+classifier), or its guard did not show that it ran the tests: never guarded is
+not “guard held”. A guard with nothing to run is neither:
+`note_oracle_rewrites()` says that one. `[""]` for the one log of an
+untiered run, and when nothing passed `subset` exactly.
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 #### unverified_sets *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
 
 Sets reported without ever having been evaluated as a whole. Empty is the
 normal case. See [`merge_plan()`](_autosummary/mergeset.html.md#mergeset.Analysis.merge_plan)’s `verified` and ADR 0025.
+
+#### weakenings_of(subset)
+
+What the guards of every tier that passed `subset` found, once each.
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Weakening`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Weakening)]
 
 #### weights *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]*
 
@@ -3348,6 +3390,7 @@ The order of operations is the whole point, because it is the order of *cost*:
 
 | [`analyze`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.analyze)(repo, changes, \*[, base, validate, ...])   | Find the maximal sets of `changes` that merge and validate on `base`.                    |
 |------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| [`at_tiers`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.at_tiers)(names)                                     | Where, for a reader: nothing for the unnamed tier of an untiered run.                    |
 | [`base_failure_of`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.base_failure_of)(evaluate)                           | Run `evaluate` on the base alone (the empty change set).                                 |
 | [`direct_conflicts`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.direct_conflicts)(analysis, log, validate, \*)       | Give each conflict found by `log`'s validator its direction (ADR 0046).                  |
 | [`files_on_base`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.files_on_base)(repo, base_sha)                       | `(path, changed files) -> whether the base has that file`.                               |
@@ -3355,13 +3398,14 @@ The order of operations is the whole point, because it is the order of *cost*:
 | [`guard_unguarded`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.guard_unguarded)(analysis, log, oracle)              | Run once more, guarded, each recommended set whose PASS carries no guard to rely on.     |
 | [`narrowing`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.narrowing)(analysis, validate, \*, log, ...[, ...])  | `(failed evaluation, set) -> a cached oracle running only the failing check`, or `None`. |
 | [`note_narrowing`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.note_narrowing)(analysis, \*narrowings, logs)        | Say how many runs checked only the failing tests, replacing what was said before.        |
-| [`note_oracle_rewrites`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.note_oracle_rewrites)(analysis, log)                 | Say where a recommended set passes only under tests its changes rewrote.                 |
+| [`note_oracle_rewrites`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.note_oracle_rewrites)(analysis, \*[, also])          | Say where a recommended set passes only under tests its changes rewrote.                 |
 | [`unmatched_log_notes`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.                        |
 
 ### Classes
 
-| [`Analysis`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis)(repo, base, base_sha, changes[, ...])   | Everything a run learned.   |
-|---------------------------------------------------------------------------------------------------|-----------------------------|
+| [`Analysis`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis)(repo, base, base_sha, changes[, ...])   | Everything a run learned.                                                       |
+|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| [`Weakening`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Weakening)(changes, paths, judged_alone, tiers)   | Rewritten tests whose base version fails on a set that passes with the rewrite. |
 
 ### *class* mergeset.analysis.Analysis(repo, base, base_sha, changes, head_shas=dict(), maximal_sets=list(), conflicts=list(), textual_conflicts=list(), components=list(), files_by_change=dict(), oracle_deltas=dict(), directions=list(), stacks=dict(), merged_through=dict(), weights=dict(), own_weights=dict(), singleton_conflicts=dict(), components_combined=False, aborted_tier=None, aborted_phase=None, unverified_sets=list(), log=None, tier_logs=dict(), narrowed_log=None, resolver_answers=dict(), uncounted_narrowed=0, probing=None, probe_log=None, searches=list(), notes=list(), pre_existing=None)
 
@@ -3444,6 +3488,13 @@ True iff every component’s search finished rather than hit a budget.
 Full head sha of each change, resolved once at the start. Everything that
 merges uses these, never the refs, so what is recorded is what was merged.
 
+#### logs_deepest_first()
+
+Every tier’s log by name, or the one log under `""` when not tiered.
+
+* **Return type:**
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`EvaluationLog`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog)]
+
 #### merge_plan()
 
 One entry per maximal set: what to merge, in what order, what it drops.
@@ -3484,9 +3535,24 @@ was run with `oracle_classifier=None`.
 
 #### oracle_guard_of(subset)
 
-The oracle guard recorded for exactly `subset`, deepest tier first.
+The one guard to show for `subset`: the deepest that failed, else the deepest.
 
-`None` when no exact PASS row of it carries one (ADR 0045).
+`None` when that PASS row carries none, or nothing passed `subset` exactly.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`OracleGuard`](_autosummary/mergeset.base.html.md#mergeset.base.OracleGuard)]
+
+#### oracle_guards_of(subset)
+
+The oracle guard of each tier that passed exactly `subset`, deepest first.
+
+Keyed by tier name (`""` when validation was not tiered); `None` where that
+tier’s PASS row carries no guard. A guard speaks only for the tests its own tier
+runs, so one that held at a deep tier does not answer for a cheaper one
+(ADR 0045, i2mint/mergeset#145).
+
+* **Return type:**
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`OracleGuard`](_autosummary/mergeset.base.html.md#mergeset.base.OracleGuard)]]
 
 #### own_weights *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]*
 
@@ -3542,10 +3608,30 @@ the screen’s (i2mint/mergeset#29).
 
 Narrowed runs that a deeper tier’s search did not count against its budget.
 
+#### unguarded_tiers_of(subset)
+
+The tiers whose PASS of `subset` should carry a guard to rely on, and does not.
+
+Such a row was written without one (an older release, or a run with no
+classifier), or its guard did not show that it ran the tests: never guarded is
+not “guard held”. A guard with nothing to run is neither:
+[`note_oracle_rewrites()`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.note_oracle_rewrites) says that one. `[""]` for the one log of an
+untiered run, and when nothing passed `subset` exactly.
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 #### unverified_sets *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
 
 Sets reported without ever having been evaluated as a whole. Empty is the
 normal case. See [`merge_plan()`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis.merge_plan)’s `verified` and ADR 0025.
+
+#### weakenings_of(subset)
+
+What the guards of every tier that passed `subset` found, once each.
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Weakening`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Weakening)]
 
 #### weights *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]*
 
@@ -3570,6 +3656,28 @@ The artifact-store key of the narrowed checks’ log. Not a valid tier name
 ### mergeset.analysis.PROBE_LOG_KEY *= 'fail-first-probes'*
 
 The artifact-store key of the fail-first probes’ log (`analyze(fail_first=...)`).
+
+### *class* mergeset.analysis.Weakening(changes, paths, judged_alone, tiers)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Rewritten tests whose base version fails on a set that passes with the rewrite.
+
+#### changes *: [Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]*
+
+The rewriting changes; the failure is of one of them when it names no file.
+
+#### judged_alone *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Whether that version is known to pass on the rewriting change’s own code.
+
+#### paths *: [Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]*
+
+The paths whose base version was put back.
+
+#### tiers *: [Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]*
+
+The tiers that found it, deepest first; `("",)` when not tiered.
 
 ### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, narrowed_log=None, shrink=<function quickxplain>, split_failures=None, risk=None, risk_threshold=0.3, fail_first=None, history=None, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
@@ -3756,6 +3864,18 @@ Find the maximal sets of `changes` that merge and validate on `base`.
 * **Returns:**
   An [`Analysis`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis).
 
+### mergeset.analysis.at_tiers(names)
+
+Where, for a reader: nothing for the unnamed tier of an untiered run.
+
+```pycon
+>>> at_tiers([""]), at_tiers(["deep", "unit"])
+('', ' at tier `deep`, `unit`')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### mergeset.analysis.base_failure_of(evaluate)
 
 Run `evaluate` on the base alone (the empty change set).
@@ -3850,14 +3970,15 @@ Say how many runs checked only the failing tests, replacing what was said before
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### mergeset.analysis.note_oracle_rewrites(analysis, log)
+### mergeset.analysis.note_oracle_rewrites(analysis, `*`, also=())
 
 Say where a recommended set passes only under tests its changes rewrote.
 
-Two notes, both about the maximal sets: a set whose oracle guard failed
-(ADR 0045), and a set that passes while a subset of it failed and the
+Two notes, both about the maximal sets, at every tier: a set whose oracle guard
+failed (ADR 0045), and a set that passes while a subset of it failed and the
 difference rewrites tests (ADR 0044), which the closure no longer calls a
-monotonicity violation.
+monotonicity violation. `also` are sets recommended beside the maximal ones;
+they have no plan to carry a flag, so an unchecked one is said here too.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -4376,6 +4497,10 @@ Inverse of [`to_jdict()`](_autosummary/mergeset.base.html.md#mergeset.base.Oracl
 
 * **Return type:**
   [`OracleGuard`](_autosummary/mergeset.base.html.md#mergeset.base.OracleGuard)
+
+#### *property* nothing_restored *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Whether every rewritten path was left out, so the guard had nothing to run.
 
 #### restored *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Sequence](https://docs.python.org/3/library/typing.html#typing.Sequence)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
@@ -10568,20 +10693,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 18:24 UTC** from commit 6466135 on branch main, for **mergeset 0.0.87** (from pyproject.toml).
+This documentation was built on **2026-12-22 23:58 UTC** from commit 078e370 on branch main, for **mergeset 0.0.87** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.87) is ahead of the latest release on PyPI (0.0.86): these docs describe unreleased code.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 6466135a9b86cbfa495afd027748a8819188cff3 |
+| Commit              | 078e370b097d6f4457f11e15d2c049ccd4c31c42 |
 | Branch              | main                                     |
-| Tags at this commit | 0.0.87                                   |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/i2mint/mergeset       |
 
@@ -10590,9 +10713,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51134633063                                                                   |
+| Run          | 51202493855                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | dd8da4dd5569fe1f527477c66253a6ae84edbb37 (in the history of the built commit) |
+| Event commit | 078e370b097d6f4457f11e15d2c049ccd4c31c42 (in the history of the built commit) |
 
 ## Tools
 
@@ -10617,13 +10740,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.86, older than the documented version (0.0.87).
+Latest release: 0.0.87, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 6466135a9b86cbfa495afd027748a8819188cff3
+git checkout 078e370b097d6f4457f11e15d2c049ccd4c31c42
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

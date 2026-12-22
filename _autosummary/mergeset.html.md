@@ -217,6 +217,13 @@ True iff every component’s search finished rather than hit a budget.
 Full head sha of each change, resolved once at the start. Everything that
 merges uses these, never the refs, so what is recorded is what was merged.
 
+#### logs_deepest_first()
+
+Every tier’s log by name, or the one log under `""` when not tiered.
+
+* **Return type:**
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`EvaluationLog`](mergeset.log.html.md#mergeset.log.EvaluationLog)]
+
 #### merge_plan()
 
 One entry per maximal set: what to merge, in what order, what it drops.
@@ -257,9 +264,24 @@ was run with `oracle_classifier=None`.
 
 #### oracle_guard_of(subset)
 
-The oracle guard recorded for exactly `subset`, deepest tier first.
+The one guard to show for `subset`: the deepest that failed, else the deepest.
 
-`None` when no exact PASS row of it carries one (ADR 0045).
+`None` when that PASS row carries none, or nothing passed `subset` exactly.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`OracleGuard`](mergeset.base.html.md#mergeset.base.OracleGuard)]
+
+#### oracle_guards_of(subset)
+
+The oracle guard of each tier that passed exactly `subset`, deepest first.
+
+Keyed by tier name (`""` when validation was not tiered); `None` where that
+tier’s PASS row carries no guard. A guard speaks only for the tests its own tier
+runs, so one that held at a deep tier does not answer for a cheaper one
+(ADR 0045, i2mint/mergeset#145).
+
+* **Return type:**
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`OracleGuard`](mergeset.base.html.md#mergeset.base.OracleGuard)]]
 
 #### own_weights *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]*
 
@@ -315,10 +337,30 @@ the screen’s (i2mint/mergeset#29).
 
 Narrowed runs that a deeper tier’s search did not count against its budget.
 
+#### unguarded_tiers_of(subset)
+
+The tiers whose PASS of `subset` should carry a guard to rely on, and does not.
+
+Such a row was written without one (an older release, or a run with no
+classifier), or its guard did not show that it ran the tests: never guarded is
+not “guard held”. A guard with nothing to run is neither:
+`note_oracle_rewrites()` says that one. `[""]` for the one log of an
+untiered run, and when nothing passed `subset` exactly.
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 #### unverified_sets *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
 
 Sets reported without ever having been evaluated as a whole. Empty is the
 normal case. See [`merge_plan()`](#mergeset.Analysis.merge_plan)’s `verified` and ADR 0025.
+
+#### weakenings_of(subset)
+
+What the guards of every tier that passed `subset` found, once each.
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Weakening`](mergeset.analysis.html.md#mergeset.analysis.Weakening)]
 
 #### weights *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]*
 

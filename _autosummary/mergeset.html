@@ -120,12 +120,14 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.Analysis.evaluations_this_run"><code class="docutils literal notranslate"><span class="pre">Analysis.evaluations_this_run</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.exhausted"><code class="docutils literal notranslate"><span class="pre">Analysis.exhausted</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.head_shas"><code class="docutils literal notranslate"><span class="pre">Analysis.head_shas</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.Analysis.logs_deepest_first"><code class="docutils literal notranslate"><span class="pre">Analysis.logs_deepest_first()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.merge_plan"><code class="docutils literal notranslate"><span class="pre">Analysis.merge_plan()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.merged_through"><code class="docutils literal notranslate"><span class="pre">Analysis.merged_through</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.narrowed_evaluations"><code class="docutils literal notranslate"><span class="pre">Analysis.narrowed_evaluations</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.narrowed_log"><code class="docutils literal notranslate"><span class="pre">Analysis.narrowed_log</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.oracle_deltas"><code class="docutils literal notranslate"><span class="pre">Analysis.oracle_deltas</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.oracle_guard_of"><code class="docutils literal notranslate"><span class="pre">Analysis.oracle_guard_of()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.Analysis.oracle_guards_of"><code class="docutils literal notranslate"><span class="pre">Analysis.oracle_guards_of()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.own_weights"><code class="docutils literal notranslate"><span class="pre">Analysis.own_weights</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.pinned_changes"><code class="docutils literal notranslate"><span class="pre">Analysis.pinned_changes</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.pre_existing"><code class="docutils literal notranslate"><span class="pre">Analysis.pre_existing</span></code></a></li>
@@ -136,7 +138,9 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.Analysis.suspected_flakes"><code class="docutils literal notranslate"><span class="pre">Analysis.suspected_flakes</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.tier_logs"><code class="docutils literal notranslate"><span class="pre">Analysis.tier_logs</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.uncounted_narrowed"><code class="docutils literal notranslate"><span class="pre">Analysis.uncounted_narrowed</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.Analysis.unguarded_tiers_of"><code class="docutils literal notranslate"><span class="pre">Analysis.unguarded_tiers_of()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.unverified_sets"><code class="docutils literal notranslate"><span class="pre">Analysis.unverified_sets</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.Analysis.weakenings_of"><code class="docutils literal notranslate"><span class="pre">Analysis.weakenings_of()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.weights"><code class="docutils literal notranslate"><span class="pre">Analysis.weights</span></code></a></li>
 </ul>
 </li>
@@ -798,6 +802,17 @@ merges uses these, never the refs, so what is recorded is what was merged.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="mergeset.Analysis.logs_deepest_first">
+<span class="sig-name descname"><span class="pre">logs_deepest_first</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/analysis.html#Analysis.logs_deepest_first"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.Analysis.logs_deepest_first" title="Link to this definition">#</a></dt>
+<dd><p>Every tier’s log by name, or the one log under <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when not tiered.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference internal" href="mergeset.log.html#mergeset.log.EvaluationLog" title="mergeset.log.EvaluationLog"><code class="xref py py-class docutils literal notranslate"><span class="pre">EvaluationLog</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="mergeset.Analysis.merge_plan">
 <span class="sig-name descname"><span class="pre">merge_plan</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/analysis.html#Analysis.merge_plan"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.Analysis.merge_plan" title="Link to this definition">#</a></dt>
 <dd><p>One entry per maximal set: what to merge, in what order, what it drops.</p>
@@ -850,9 +865,27 @@ was run with <code class="docutils literal notranslate"><span class="pre">oracle
 <dl class="py method">
 <dt class="sig sig-object py" id="mergeset.Analysis.oracle_guard_of">
 <span class="sig-name descname"><span class="pre">oracle_guard_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">subset</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/analysis.html#Analysis.oracle_guard_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.Analysis.oracle_guard_of" title="Link to this definition">#</a></dt>
-<dd><p>The oracle guard recorded for exactly <code class="docutils literal notranslate"><span class="pre">subset</span></code>, deepest tier first.</p>
-<p><code class="docutils literal notranslate"><span class="pre">None</span></code> when no exact PASS row of it carries one (ADR 0045).</p>
+<dd><p>The one guard to show for <code class="docutils literal notranslate"><span class="pre">subset</span></code>: the deepest that failed, else the deepest.</p>
+<p><code class="docutils literal notranslate"><span class="pre">None</span></code> when that PASS row carries none, or nothing passed <code class="docutils literal notranslate"><span class="pre">subset</span></code> exactly.</p>
 <dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference internal" href="mergeset.base.html#mergeset.base.OracleGuard" title="mergeset.base.OracleGuard"><code class="xref py py-class docutils literal notranslate"><span class="pre">OracleGuard</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.Analysis.oracle_guards_of">
+<span class="sig-name descname"><span class="pre">oracle_guards_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">subset</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/analysis.html#Analysis.oracle_guards_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.Analysis.oracle_guards_of" title="Link to this definition">#</a></dt>
+<dd><p>The oracle guard of each tier that passed exactly <code class="docutils literal notranslate"><span class="pre">subset</span></code>, deepest first.</p>
+<p>Keyed by tier name (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> when validation was not tiered); <code class="docutils literal notranslate"><span class="pre">None</span></code> where that
+tier’s PASS row carries no guard. A guard speaks only for the tests its own tier
+runs, so one that held at a deep tier does not answer for a cheaper one
+(ADR 0045, i2mint/mergeset#145).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference internal" href="mergeset.base.html#mergeset.base.OracleGuard" title="mergeset.base.OracleGuard"><code class="xref py py-class docutils literal notranslate"><span class="pre">OracleGuard</span></code></a>]]</span></p>
+</dd>
 </dl>
 </dd></dl>
 
@@ -931,11 +964,38 @@ the screen’s (i2mint/mergeset#29).</p>
 <dd><p>Narrowed runs that a deeper tier’s search did not count against its budget.</p>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.Analysis.unguarded_tiers_of">
+<span class="sig-name descname"><span class="pre">unguarded_tiers_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">subset</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/analysis.html#Analysis.unguarded_tiers_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.Analysis.unguarded_tiers_of" title="Link to this definition">#</a></dt>
+<dd><p>The tiers whose PASS of <code class="docutils literal notranslate"><span class="pre">subset</span></code> should carry a guard to rely on, and does not.</p>
+<p>Such a row was written without one (an older release, or a run with no
+classifier), or its guard did not show that it ran the tests: never guarded is
+not “guard held”. A guard with nothing to run is neither:
+<code class="xref py py-func docutils literal notranslate"><span class="pre">note_oracle_rewrites()</span></code> says that one. <code class="docutils literal notranslate"><span class="pre">[&quot;&quot;]</span></code> for the one log of an
+untiered run, and when nothing passed <code class="docutils literal notranslate"><span class="pre">subset</span></code> exactly.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py attribute">
 <dt class="sig sig-object py" id="mergeset.Analysis.unverified_sets">
 <span class="sig-name descname"><span class="pre">unverified_sets</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><span class="pre">frozenset</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#mergeset.Analysis.unverified_sets" title="Link to this definition">#</a></dt>
 <dd><p>Sets reported without ever having been evaluated as a whole. Empty is the
 normal case. See <a class="reference internal" href="#mergeset.Analysis.merge_plan" title="mergeset.Analysis.merge_plan"><code class="xref py py-meth docutils literal notranslate"><span class="pre">merge_plan()</span></code></a>’s <code class="docutils literal notranslate"><span class="pre">verified</span></code> and ADR 0025.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.Analysis.weakenings_of">
+<span class="sig-name descname"><span class="pre">weakenings_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">subset</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/analysis.html#Analysis.weakenings_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.Analysis.weakenings_of" title="Link to this definition">#</a></dt>
+<dd><p>What the guards of every tier that passed <code class="docutils literal notranslate"><span class="pre">subset</span></code> found, once each.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference internal" href="mergeset.analysis.html#mergeset.analysis.Weakening" title="mergeset.analysis.Weakening"><code class="xref py py-class docutils literal notranslate"><span class="pre">Weakening</span></code></a>]</span></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py attribute">

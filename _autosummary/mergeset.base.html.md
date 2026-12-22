@@ -308,6 +308,10 @@ Inverse of [`to_jdict()`](#mergeset.base.OracleGuard.to_jdict).
 * **Return type:**
   [`OracleGuard`](#mergeset.base.OracleGuard)
 
+#### *property* nothing_restored *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Whether every rewritten path was left out, so the guard had nothing to run.
+
 #### restored *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Sequence](https://docs.python.org/3/library/typing.html#typing.Sequence)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
 Rewriting change -> the paths whose base version was put back.

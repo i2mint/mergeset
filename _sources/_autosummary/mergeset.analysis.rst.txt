@@ -18,6 +18,7 @@ mergeset.analysis
    .. autosummary::
    
       analyze
+      at_tiers
       base_failure_of
       direct_conflicts
       files_on_base
@@ -33,4 +34,5 @@ mergeset.analysis
    .. autosummary::
    
       Analysis
+      Weakening
    
