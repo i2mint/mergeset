@@ -73,32 +73,98 @@ def test_a_missing_pytest_is_a_refusal_not_a_traceback(tmp_path):
         validate(str(tmp_path))
 
 
-def test_a_program_is_looked_up_on_the_path_the_check_is_given(tmp_path):
-    """Windows would look on this process's own PATH."""
-    here = os.path.dirname(sys.executable)
-    program = os.path.basename(sys.executable)
-    (found, flag) = validation._found_on_path([program, "-V"], {"PATH": here})
-    assert os.path.dirname(found) == here and flag == "-V"
-    with pytest.raises(FileNotFoundError):
-        validation._found_on_path([program], {"PATH": str(tmp_path)})
-    assert validation._found_on_path([sys.executable], {}) == [sys.executable]
+def test_windows_programs_are_looked_up_for_the_check_not_for_mergeset(
+    tmp_path, monkeypatch
+):
+    """Windows, and ``shutil.which`` there, would look in mergeset's own folder first."""
+    mine, check, tools = (tmp_path / name for name in ("mine", "check", "tools"))
+    for folder in (mine, check / "bin", tools):
+        folder.mkdir(parents=True)
+    for file in (
+        mine / "act.exe",
+        check / "bin" / "act.cmd",
+        tools / "act.py",
+        tools / "act.bat",
+        tools / "act.exe",
+    ):
+        file.write_text("")
+    monkeypatch.chdir(mine)
+
+    def found(program, *path):
+        env = {"PATH": os.pathsep.join(map(str, path))}
+        return validation._windows_program(program, env=env, cwd=str(check))
+
+    assert found("act") is None
+    assert found("act", "", tools) == str(tools / "act.exe")
+    assert found("act.bat", tools) == str(tools / "act.bat")
+    assert found("act.py", tools) is None, "not a program for Windows"
+    # what is relative is relative to the check's folder, as on POSIX
+    assert found("act", "bin", tools) == str(check / "bin" / "act.cmd")
+    assert found("bin/act") == str(check / "bin" / "act.cmd")
+    assert found("./act") is None
 
 
-@pytest.mark.skipif(os.name != "nt", reason="only Windows has .cmd programs")
-def test_a_program_that_is_a_cmd_file_is_run_with_its_arguments_whole(tmp_path):
+def test_a_line_too_long_for_cmd_is_a_refusal_not_a_failing_check(tmp_path):
+    (tmp_path / "pytest.bat").write_text("")
+    run = dict(env={"PATH": str(tmp_path)}, cwd=str(tmp_path))
+    line, in_shell = validation._windows_command(["pytest", "a.py"], **run)
+    assert in_shell and line == f'"{tmp_path / "pytest.bat"}" a.py'
+    with pytest.raises(CapabilityError, match="command line has"):
+        validation._windows_command(["pytest", *["t.py::test_x"] * 700], **run)
+    # a program that needs no shell takes four times as much
+    (tmp_path / "pytest.exe").write_text("")
+    validation._windows_command(["pytest", *["t.py::test_x"] * 700], **run)
+
+
+only_windows = pytest.mark.skipif(os.name != "nt", reason="only Windows has .cmd files")
+
+
+def _run_launcher(tmp_path, code, *arguments, timeout=60):
+    """Run a ``.cmd`` file, in a folder with a space, that runs the Python ``code``."""
     bin_dir = tmp_path / "with space"
     bin_dir.mkdir()
-    code = "import sys; print(repr(sys.argv[1:]))"
-    record = py_command(tmp_path, "record", code)
-    (bin_dir / "recorder.cmd").write_text(f"@{record} %*\n")
+    program = py_command(tmp_path, "launched", code)
+    (bin_dir / "launcher.cmd").write_text(f"@{program} %*\n")
+    env = {"Path": str(bin_dir)}  # Windows' own spelling
+    cmd = ["launcher", *arguments]
+    return validation._run(cmd, str(tmp_path), timeout=timeout, env=env)
+
+
+@only_windows
+def test_a_cmd_file_gets_its_arguments_whole(tmp_path):
     arguments = ["-q", "t.py::a b", "t.py::c[x&y|z>w^2]", "back\\"]
-    outcome = validation._run(
-        ["recorder", *arguments],
-        str(tmp_path),
-        timeout=60,
-        env={"Path": str(bin_dir)},  # Windows' own spelling
-    )
+    code = "import sys; print(repr(sys.argv[1:]))"
+    outcome = _run_launcher(tmp_path, code, *arguments)
     assert outcome.ok and outcome.stdout_tail.strip() == repr(arguments)
+
+
+@only_windows
+def test_a_cmd_file_that_fails_is_a_failing_check(tmp_path):
+    outcome = _run_launcher(tmp_path, "import sys; sys.exit(3)")
+    assert not outcome.ok and outcome.returncode == 3
+
+
+@only_windows
+def test_a_cmd_file_that_hangs_is_stopped_with_what_it_started(tmp_path):
+    """`_run` returns once the output is closed, so what it started must be gone too."""
+    outcome = _run_launcher(tmp_path, "import time; time.sleep(120)", timeout=5)
+    assert not outcome.ok and "timed out" in outcome.stdout_tail
+    assert outcome.duration < 60
+
+
+@only_windows
+def test_a_cmd_file_whose_program_is_gone_is_a_refusal(tmp_path):
+    (tmp_path / "pytest.cmd").write_text("@no-such-program-here %*\n")
+    validate = pytest_validation(env={"PATH": str(tmp_path)})
+    with pytest.raises(CapabilityError, match="found but could not be started"):
+        validate(str(tmp_path))
+
+
+@only_windows
+def test_a_shell_command_too_long_for_cmd_is_a_refusal(tmp_path):
+    cmd = ["echo", "x" * 8200]
+    with pytest.raises(CapabilityError, match="command line has"):
+        validation._run(cmd, str(tmp_path), timeout=60, env=None, shell=True)
 
 
 def test_a_vanished_worktree_is_still_an_error(tmp_path):

@@ -839,22 +839,38 @@ def _environment(env: Optional[dict], *, windows: bool = os.name == "nt") -> dic
     return {**os.environ, **own}
 
 
-def _found_on_path(cmd: Sequence[str], env: dict) -> List[str]:
-    """``cmd``, its program looked up on the ``PATH`` of ``env``, as POSIX does.
+#: What Windows starts, in the order it prefers them.
+_WINDOWS_PROGRAMS = (".com", ".exe", ".bat", ".cmd")
+_WINDOWS_LAUNCHERS = (".bat", ".cmd")
+#: The longest line ``cmd.exe`` takes; a longer one is an error that exits with 1, like a
+#: failing check. A launcher puts paths of its own before its arguments: room for two.
+_LONGEST_CMD_LINE = 8191
+_LAUNCHER_ROOM = 2 * 260
+#: The exit code of ``cmd.exe`` for a command that it did not find.
+_CMD_NOT_FOUND = 9009
 
-    Windows looks on the ``PATH`` of the *calling* process, whatever the ``env`` given to
-    the new one, and finds only ``.exe`` files: a ``pytest.cmd`` would be missed.
+
+def _windows_program(program: str, *, env: dict, cwd: str) -> Optional[str]:
+    """The absolute path of ``program`` for a check run in ``cwd`` with ``env``, or ``None``.
+
+    As on POSIX, only the check's own ``PATH`` and folder count. Windows itself would look
+    in *this* process's folder and on *its* ``PATH``, and find only ``.exe`` files;
+    ``shutil.which`` also looks in this folder, and finds files that cannot be started.
     """
-    program = cmd[0]
-    if not os.path.dirname(program):
-        program = shutil.which(program, path=env.get("PATH"))
-        if program is None:
-            raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), cmd[0])
-    return [program, *cmd[1:]]
+    named = program.lower().endswith(_WINDOWS_PROGRAMS)
+    suffixes = ("",) if named else _WINDOWS_PROGRAMS
+    on_path = [f.strip('"') for f in env.get("PATH", "").split(os.pathsep)]
+    folders = ["."] if os.path.dirname(program) else filter(None, on_path)
+    for folder in folders:
+        for suffix in suffixes:
+            path = os.path.abspath(os.path.join(cwd, folder, program + suffix))
+            if os.path.isfile(path):
+                return path
+    return None
 
 
 def _windows_command(
-    cmd: Sequence[str], env: dict
+    cmd: Sequence[str], *, env: dict, cwd: str
 ) -> Tuple[Union[str, List[str]], bool]:
     """What to give :func:`run_tree` for ``cmd`` on Windows, and whether it is for a shell.
 
@@ -862,11 +878,24 @@ def _windows_command(
     arguments are quoted for that. The program's own quotes are not escaped: they hold
     the spaces of its path.
     """
-    program, *arguments = _found_on_path(cmd, env)
-    if not program.lower().endswith((".cmd", ".bat")):
-        return [program, *arguments], False
-    words = [shell_quote(a, windows=True) for a in arguments]
-    return " ".join([f'"{program}"', *words]), True
+    program = _windows_program(cmd[0], env=env, cwd=cwd)
+    if program is None:
+        raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), cmd[0])
+    if not program.lower().endswith(_WINDOWS_LAUNCHERS):
+        return [program, *cmd[1:]], False
+    line = " ".join([f'"{program}"', *(shell_quote(a, windows=True) for a in cmd[1:])])
+    _refuse_a_long_cmd_line(line, limit=_LONGEST_CMD_LINE - _LAUNCHER_ROOM)
+    return line, True
+
+
+def _refuse_a_long_cmd_line(line: str, *, limit: int = _LONGEST_CMD_LINE) -> None:
+    """Refuse what ``cmd.exe`` cannot take, before it reads as a failing check."""
+    if len(line) > limit:
+        raise CapabilityError(
+            f"The check's command line has {len(line)} characters, and Windows' shell "
+            f"takes {limit}. Name fewer or shorter paths, or pass a validator that reads "
+            "them from a file."
+        )
 
 
 def _run(
@@ -883,13 +912,18 @@ def _run(
     on_windows = os.name == "nt"
     try:
         command, in_shell = (" ".join(cmd) if shell else cmd), shell
-        if on_windows and not shell:
-            command, in_shell = _windows_command(cmd, full_env)
+        if on_windows and shell:
+            _refuse_a_long_cmd_line(command)
+        elif on_windows:
+            command, in_shell = _windows_command(cmd, env=full_env, cwd=cwd)
         output, returncode, timed_out = run_tree(
             command, cwd=cwd, timeout=timeout, env=full_env, shell=in_shell
         )
         if timed_out:
             output += f"\n[mergeset] timed out after {timeout}s"
+        if in_shell and not shell and returncode == _CMD_NOT_FOUND:
+            # The launcher runs, and what it launches is gone.
+            raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), cmd[0])
     except OSError as e:
         # A program that cannot be started is a refusal with a fix, not a
         # traceback (ADR 0023) -- and not a FAIL: it says nothing about the
@@ -901,7 +935,10 @@ def _run(
             raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), cwd) from e
         if shell or not _could_not_start(e) or e.filename == cwd:
             raise
-        found = shutil.which(cmd[0], path=full_env.get("PATH"))
+        if on_windows:
+            found = _windows_program(cmd[0], env=full_env, cwd=cwd)
+        else:
+            found = shutil.which(cmd[0], path=full_env.get("PATH"))
         if found is None:
             fix = (
                 f"Install it in the environment mergeset runs in"
