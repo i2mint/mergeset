@@ -245,7 +245,7 @@ def _clash(repo, name):
 
 
 @pytest.mark.parametrize("name", NAMES)
-def test_a_conflicting_file_is_named_as_it_is(tmp_path, name, capsys):
+def test_a_conflicting_file_is_named_as_it_is(tmp_path, name):
     """Git quotes such a name unless asked not to, and the last one is not UTF-8, which
     stopped the run (i2mint/mergeset#133)."""
     repo, path = _clash(str(tmp_path / "repo"), name)
@@ -255,7 +255,11 @@ def test_a_conflicting_file_is_named_as_it_is(tmp_path, name, capsys):
     ] == [path]
     assert [os.path.join(repo, f) for f in changed_files(repo, "main", "a")] == [path]
     merged = merge_sequence(repo, "main", [("a", "a"), ("b", "b")])
-    assert "CONFLICT (content)" in merged.detail
+    assert [line.split()[0] for line in merged.detail.splitlines()] == [
+        "Auto-merging",
+        "CONFLICT",
+    ]
+    assert merged.detail == printable(merged.detail)
     (listed,) = changed_files(repo, "main", "a")
     assert changed_paths_status(repo, "main", "a") == [("M", listed)]
     assert _presence(repo, "main", {"a": "a"})(frozenset("a"))(listed)
@@ -278,9 +282,10 @@ def test_a_conflicting_file_is_named_as_it_is(tmp_path, name, capsys):
         shown = text.replace("\r", "\\r").replace("\n", "\\n")
         assert f"`{shown}`" in markdown_report(analysis)
 
-    # What the command adds after the report, such as a merge that failed, prints too.
-    assert _egress(merged.detail) == 0
-    capsys.readouterr().out.encode("utf-8")
+
+def test_the_command_prints_a_name_that_is_not_utf_8(capsys):
+    assert _egress("caf\udce9") == 0
+    assert capsys.readouterr().out == "caf\\xe9\n"
 
 
 def test_a_resolver_is_given_paths_it_can_open(tmp_path):

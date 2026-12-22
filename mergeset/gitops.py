@@ -287,7 +287,7 @@ def _parse_merge_tree_conflicts(stdout: str) -> Tuple[List[str], str]:
     The format is NUL-separated: the tree's oid, ``<mode> <object> <stage>\\t<path>``
     entries, an empty one, then for each message the number of paths, the paths, the kind
     and the text. Without ``-z``, git quotes a path like ``café``, and the quoted form
-    names no file.
+    names no file. The messages are for a person, so they hold each :func:`shown_name`.
 
     >>> _parse_merge_tree_conflicts(
     ...     'abc123\\0' '100644 aaa 1\\tfoo.py\\0' '100644 bbb 2\\tfoo.py\\0' '\\0'
@@ -302,7 +302,9 @@ def _parse_merge_tree_conflicts(stdout: str) -> Tuple[List[str], str]:
     for count in fields:
         if not count.isdigit():
             break
-        *_paths_and_kind, text = itertools.islice(fields, int(count) + 2)
+        *named, _kind, text = itertools.islice(fields, int(count) + 2)
+        for name in sorted(named, key=len, reverse=True):
+            text = text.replace(name, shown_name(name))
         messages.append(text)
     return list(dict.fromkeys(paths)), "".join(messages)
 
