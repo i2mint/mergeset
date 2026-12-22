@@ -505,8 +505,9 @@ def analyze(
         batch_size: Search at most this many changes together, then validate
             the batches' answers as a whole (i2mint/mergeset#73). ``None``
             (default) does not split. ``'auto'`` takes about
-            ``1/sqrt(failure_rate)``, cuts nothing below 5%, and goes one at a time
-            past the break-even (:func:`mergeset.batching.batch_size_for`). A stack is never cut.
+            ``1/sqrt(failure_rate)``, cuts nothing below 5% (components are still
+            searched apart unless ``decompose=False``), and goes one at a time past the
+            break-even (:func:`mergeset.batching.batch_size_for`). A stack is never cut.
         failure_rate: How often one change breaks the integration, for
             ``batch_size='auto'``. Default: what the log has measured
             for this validator (:func:`mergeset.stats.log_statistics`); under
