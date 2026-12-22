@@ -103,14 +103,17 @@ def shown_name(name: str) -> str:
     >>> print(shown_name('café.txt'), shown_name('a\\n## b\\x1b[2J.txt'))
     café.txt a\\n## b\\x1b[2J.txt
     """
-    return "".join(
-        c
-        if c.isprintable()
-        else printable(c)
-        if "\ud800" <= c <= "\udfff"
-        else c.encode("unicode_escape").decode("ascii")
-        for c in name
-    )
+
+    def shown(c: str) -> str:
+        if c.isprintable() and c != "\\":
+            return c
+        if "\ud800" <= c <= "\udfff":
+            return printable(c)
+        if "\x80" <= c <= "\xff":  # not ``\\xa0``, which is a byte that is not UTF-8
+            return f"\\u{ord(c):04x}"
+        return c.encode("unicode_escape").decode("ascii")
+
+    return "".join(map(shown, name))
 
 
 def git_version() -> Tuple[int, ...]:

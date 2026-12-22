@@ -676,7 +676,12 @@ def claude_code_resolver(
 
     def resolve(worktree: str, files: Sequence[str]) -> Tuple[bool, str]:
         proc = subprocess.run(
-            [command, "-p", policy.format(files=", ".join(files))],
+            # As JSON: a line break in a name must not add a line to the policy.
+            [
+                command,
+                "-p",
+                policy.format(files=json.dumps(list(files), ensure_ascii=False)),
+            ],
             cwd=worktree,
             capture_output=True,
             text=True,

@@ -1438,10 +1438,16 @@ class NotReadyReport(str):
 
 
 def _egress(result, *, out=None, err=None) -> int:
-    """cw's default egress, with the exit status an aborted or not-ready report carries."""
+    """cw's default egress, with the exit status an aborted or not-ready report carries.
+
+    What the output's encoding cannot hold (``日`` in a Windows console) is escaped.
+    """
     import cw
 
-    shown = printable(result) if isinstance(result, str) else result
+    shown = result
+    if isinstance(result, str):
+        encoding = getattr(out or sys.stdout, "encoding", None) or "utf-8"
+        shown = printable(result).encode(encoding, "backslashreplace").decode(encoding)
     status = cw.ARGH.egress(shown, out=out, err=err)
     if isinstance(result, AbortedReport):
         return EXIT_ABORTED

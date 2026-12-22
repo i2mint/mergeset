@@ -137,7 +137,9 @@ def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:
             who = plan["oracle_weakened"]
             names = ", ".join(f"`{c}`" for c in who)
             paths = ", ".join(
-                f"`{p}`" for c in who for p in guard.get("restored", {}).get(c, [])
+                f"`{shown_name(p)}`"
+                for c in who
+                for p in guard.get("restored", {}).get(c, [])
             )
             yield (
                 f"> This set passes only under the tests {names} rewrote"
