@@ -28,6 +28,7 @@ pass your own for a repository whose tests live elsewhere.
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 from dataclasses import dataclass, field
 from typing import (
@@ -293,6 +294,12 @@ def focused(
     validator runs; so it does when the validator cannot narrow. Both are sound
     here: the trees this runs on passed the full validator without the overlay,
     so any new failure is the overlaid paths'.
+
+    A template belongs to one runner, and nothing says which files are its own: vitest
+    given a Python test finds nothing to run, and fails, or passes. So the narrower run
+    answers only when it is pytest itself, which fails on a file it cannot run, when
+    what it printed shows that it ran every path (:func:`_ran`), or when its failure
+    names one; else the full validator runs too, and answers.
     """
     from mergeset.validation import (
         fingerprint_of,
@@ -304,7 +311,7 @@ def focused(
     if tests and len(tests) == len(list(paths)):
         some = rerun_validation(validate, files=tests)
         if some is not None:
-            return some
+            return _or_in_full(some, validate, tests)
         as_ids = (fingerprint_of(validate) or "").startswith("pytest:")
         narrowed = narrowed_validation(
             validate,
@@ -313,8 +320,85 @@ def focused(
             ),
         )
         if narrowed is not None:
-            return narrowed
+            return _or_in_full(narrowed, validate, tests)
     return validate
+
+
+def _or_in_full(
+    some: Callable[[str], ValidationOutcome],
+    validate: Callable[[str], ValidationOutcome],
+    paths: Sequence[str],
+) -> Callable[[str], ValidationOutcome]:
+    """``some``, which should run only ``paths``; ``validate`` when it does not show it did."""
+
+    from mergeset.validation import RUNS_WHAT_IT_NAMES
+
+    def check(worktree: str) -> ValidationOutcome:
+        outcome = some(worktree)
+        if not outcome.ok:
+            shown = blamed_paths(outcome, paths)
+        else:
+            shown = getattr(some, RUNS_WHAT_IT_NAMES, False) or _ran(
+                outcome, paths, worktree
+            )
+        return outcome if shown else validate(worktree)
+
+    return check
+
+
+#: pytest's own last line, and no other runner's count (``5 passed (3.2s)``).
+_PYTEST_PASSED = re.compile(r"\b[1-9]\d* passed\b[^;\n]* in \d[\d.]*s\b")
+#: The line vitest and jest print for a test file that passed.
+_FILE_PASSED = re.compile(
+    r"(?:^|\s)(?:\u2713|\u2714|\u221a|PASS)[ \t]+(?:\|[^|\n]+\|[ \t]+)?(\S+)(?=\s*$|\s+\()", re.M
+)
+_COLOUR = re.compile(r"\x1b\[[\d;]*m")
+
+
+def _ran(outcome: ValidationOutcome, paths: Sequence[str], worktree: str) -> bool:
+    """Whether what a passing check printed shows that it ran the tests in ``paths``.
+
+    Only a result counts: pytest's count of what passed, or a JavaScript runner's line
+    for the file. A name alone may be the echo of the command, or a warning. A runner in
+    a package prints the path from there; it counts when one file of the tree ends so.
+    When in doubt, ``False``: the full check then costs a run.
+
+    >>> def ran(printed, *paths):
+    ...     return _ran(ValidationOutcome(True, stdout_tail=printed), paths, '.')
+    >>> ran('..  [100%]\\n2 passed in 0.1s', 'tests/test_a.py')
+    True
+    >>> ran('Tests  2 passed (2)', 'tests/test_a.py')
+    False
+    >>> ran(' \u2713 src/a.test.ts (2 tests) 3ms', 'src/a.test.ts')
+    True
+    >>> ran(' \u2713 src/a.test.ts (2 tests) 3ms', 'src/a.test.ts', 'tests/test_a.py')
+    False
+    >>> ran('vitest run src/a.test.ts', 'src/a.test.ts')
+    False
+    """
+    printed = _COLOUR.sub("", outcome.stdout_tail or "")
+    if all(path.endswith(".py") for path in paths) and _PYTEST_PASSED.search(printed):
+        return True
+    named = {name.replace("\\", "/") for name in _FILE_PASSED.findall(printed)}
+    if not named:
+        return False
+    root = os.path.realpath(worktree).replace("\\", "/") + "/"
+    named = {posixpath.normpath(name.removeprefix(root)) for name in named}
+    tree = {*_files_in(worktree), *paths}
+    ran = set()
+    for name in named:
+        ending_so = [f for f in tree if f == name or f.endswith("/" + name)]
+        if len(ending_so) == 1:
+            ran.add(ending_so[0])
+    return ran.issuperset(paths)
+
+
+def _files_in(worktree: str) -> List[str]:
+    """What git tracks in ``worktree``; nothing when it is no repository."""
+    from mergeset.gitops import git
+
+    listed = git(worktree, "ls-files", "-z")
+    return [f for f in listed.stdout.split("\0") if f] if listed.ok else []
 
 
 def blamed_paths(outcome: ValidationOutcome, paths: Iterable[str]) -> List[str]:
@@ -362,6 +446,8 @@ def guard_paths(
     run: Callable[[Sequence[str]], Optional[ValidationOutcome]],
     candidates: Sequence[str],
     kinds: Mapping[str, str],
+    *,
+    passes_alone: Callable[[], bool] = lambda: True,
 ) -> Tuple[Tuple[str, ...], Tuple[str, ...]]:
     """Split a change's rewritten paths into ``(guardable, skipped)``.
 
@@ -376,6 +462,11 @@ def guard_paths(
     them drops the non-test paths first (a restored fixture or config breaking
     the change's own new tests), then everything. At most one run per path.
 
+    A failure that names none of them may not be theirs at all: a change that needs
+    another one fails by itself. ``passes_alone`` says whether it passes with nothing
+    restored; it is asked once, and only then. If it does not, nothing was learned of
+    the paths left, and they are kept: a larger set is still checked against them.
+
     >>> def run(paths):  # the base's test_b fails on this change's code
     ...     bad = [p for p in paths if p == 'tests/test_b.py']
     ...     return ValidationOutcome(not bad, failing_files=bad)
@@ -385,6 +476,7 @@ def guard_paths(
     """
     keep = list(candidates)
     skipped: List[str] = []
+    alone: Optional[bool] = None
     while keep:
         outcome = run(keep)
         if outcome is None or outcome.ok:
@@ -394,6 +486,10 @@ def guard_paths(
             break
         blamed = blamed_paths(outcome, keep)
         if not blamed:
+            if alone is None:
+                alone = passes_alone()
+            if not alone:
+                break
             blamed = [p for p in keep if kinds.get(p) != TEST] or list(keep)
         skipped.extend(blamed)
         keep = [p for p in keep if p not in blamed]

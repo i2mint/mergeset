@@ -43,6 +43,7 @@ from mergeset.base import (
     MergesetError,
     ValidationOutcome,
     Verdict,
+    _same_path,
     set_key,
 )
 from mergeset.gitops import (
@@ -332,9 +333,10 @@ class Analysis:
             guard = self.oracle_guard_of(subset)
             # A pass that should carry a guard and does not was read from a
             # row written without one (an older release, or a run with no
-            # classifier): never guarded is not "guard held".
+            # classifier): never guarded is not "guard held". Nor is a guard
+            # that did not show that it ran the tests.
             unguarded = (
-                guard is None
+                (guard is None or (guard.ok and not guard.shown))
                 and len(subset) >= 2
                 and any(
                     self.oracle_deltas.get(c) and self.oracle_deltas[c].rewrites
@@ -560,7 +562,8 @@ def analyze(
             a ``narrow`` template, a staged validator with a ``narrow`` stage);
             otherwise a note says so and nothing changes. A probe only steers
             the search: its FAILs are kept in their own log (never the full
-            check's), and every conflict is confirmed by the full check. A set
+            check's), and every conflict is confirmed by the full check, or
+            named in a ``NOT CONFIRMED`` note when the budget ran out first. A set
             caught by a probe counts as one evaluation against
             ``max_evaluations`` (probe runs are reported apart, in
             :attr:`Analysis.probing`); ``max_seconds`` sees every run. Off,
@@ -1023,6 +1026,7 @@ def analyze(
                 trust_unpinned=trust_unpinned,
                 rewrites_oracle=rewritten_paths(oracle_deltas),
             ),
+            on_base=files_on_base(repo, base_sha),
         )
 
     def suspects_from_failure(result, subset: ChangeSet) -> ChangeSet:
@@ -1199,7 +1203,7 @@ def analyze(
     )
     if analysis.probing is not None:
         analysis.notes.extend(analysis.probing.notes())
-    note_narrowing(analysis, narrow_failure)
+    note_narrowing(analysis, narrow_failure, logs=[log])
 
     violations = log.monotonicity_violations()
     for good, bad in violations:
@@ -1316,12 +1320,14 @@ def _try_risky_alone(
 def guard_unguarded(
     analysis: Analysis, log: EvaluationLog, oracle: Callable[[ChangeSet], Evaluation]
 ) -> List[ChangeSet]:
-    """Run once more, guarded, each recommended set whose PASS carries no guard.
+    """Run once more, guarded, each recommended set whose PASS carries no guard to rely on.
 
     A row written without the guard (an older release, a run with
     ``oracle_classifier=None``) still matches the pins, so the cache answers
     with it and the guard never runs. Re-running the set through the
     uncached ``oracle`` records a guarded row, which answers from then on.
+    So does a row whose guard held without showing that it ran the restored tests
+    (``OracleGuard.shown``), as every row did before that was asked.
     One run per such plan, once. Returns the sets re-run.
     """
     done = []
@@ -1331,7 +1337,9 @@ def guard_unguarded(
         if (
             row is None
             or row.verdict is not Verdict.PASS
-            or row.oracle_guard
+            or (
+                row.oracle_guard and (row.oracle_guard.shown or not row.oracle_guard.ok)
+            )
             or not needs
         ):
             continue
@@ -1364,17 +1372,31 @@ def note_oracle_rewrites(analysis: Analysis, log: EvaluationLog) -> None:
     maximal = {frozenset(s) for s in analysis.maximal_sets}
     for subset in analysis.maximal_sets:
         guard = analysis.oracle_guard_of(subset)
+        if guard is not None and guard.skipped and not guard.restored:
+            unused = ", ".join(sorted({p for ps in guard.skipped.values() for p in ps}))
+            say(
+                f"ORACLE NOT GUARDED: {set_key(subset)} edits or removes tests, and the "
+                f"base's version of them ({unused}) does not pass on its rewriting "
+                "change's own code. That is what a deliberate change of contract looks "
+                "like, or a change that needs another one, and it leaves nothing to check "
+                "the set against: read the edit."
+            )
         if guard is None or guard.ok:
             continue
         who = guard.weakened_by
         one_of = "one of " if len(who) > 1 else ""
-        paths = ", ".join(
-            shown_name(p) for cid in who for p in guard.restored.get(cid, ())
+        restored = [p for cid in who for p in guard.restored.get(cid, ())]
+        paths = ", ".join(map(shown_name, restored))
+        alone = (
+            "could not be judged on its rewriting change's own code (which fails by "
+            "itself)"
+            if set(who) & set(guard.unjudged)
+            else "passes on its rewriting change's own code"
         )
         say(
             f"ORACLE WEAKENED: {set_key(subset)} passes only under rewritten "
             f"tests ({one_of}{', '.join(who)}). The base's version of {paths} "
-            "passes on its rewriting change's own code, and fails on this set: "
+            f"{alone}, and fails on this set: "
             "the rewrite may hide a failure the other changes cause. Decide "
             "whether the edit is the intended contract before merging."
         )
@@ -1404,8 +1426,9 @@ def direct_conflicts(
     A conflict whose failing tests belong to one change's oracle delta reads
     "A's test fails on B's code". A's version of those tests is then run on
     base+B and, if it fails there, on the base, so the report can say whether
-    B breaks it, or the test needs A's own code. At most two narrowed runs
-    per directed conflict; the base run is shared by conflicts with the same
+    B breaks it, or the test needs A's own code. At most two checks
+    per directed conflict, narrowed where the validator can, each followed by a full run
+    when the narrowed one does not show what it ran; the base run is shared by conflicts with the same
     owner and tests. Appended to :attr:`Analysis.directions` and returned.
     """
     by_id = {c.id: c for c in analysis.pinned_changes}
@@ -1924,6 +1947,24 @@ def _side_log(
     )
 
 
+def files_on_base(repo: str, base_sha: str) -> Callable[[str, Sequence[str]], bool]:
+    """``(path, changed files) -> whether the base has that file``.
+
+    ``path`` as a runner prints it, which may be from a package's directory. The file a
+    change names in full is that very file; else any file of the base that ends so counts.
+    """
+    listed: List[set] = []
+
+    def on_base(path: str, changed: Sequence[str]) -> bool:
+        if not listed:
+            listed.append(set(git_names(repo, "ls-tree", "-r", "--name-only", base_sha)))
+        if path in changed:
+            return path in listed[0]
+        return any(_same_path(path, there) for there in listed[0])
+
+    return on_base
+
+
 def _presence(repo: str, base_sha: str, head_shas: Mapping[ChangeId, str]):
     """``subset -> (path -> whether it exists on the base and no change in subset deletes it)``.
 
@@ -1976,11 +2017,13 @@ def narrowing(
     oracle: Callable[[Callable], Callable[[ChangeSet], Evaluation]],
     pins: dict,
     checker: str = "the validator",
+    on_base: Optional[Callable[[str, Sequence[str]], bool]] = None,
 ) -> Callable[[Evaluation, ChangeSet], Optional[Callable]]:
     """``(failed evaluation, set) -> a cached oracle running only the failing check``, or ``None``.
 
     One cached oracle per distinct narrowed check, answered from its own
-    pinned view of ``log``; ``checker`` names the validator in notes. The search decides whether
+    pinned view of ``log``; ``checker`` names the validator in notes; ``on_base`` says whether
+    the base has a file (:func:`files_on_base`). The search decides whether
     to use it (it must fail on the set and pass on the base, both counted
     against the budget) and confirms what it finds with the full check; see
     :func:`mergeset.solve.find_maximal_good_sets`.
@@ -2017,6 +2060,28 @@ def narrowing(
                 "its verdicts could not be kept apart from other checks'.",
             )
             return None
+        # Of the stage that failed, not of an advisory one before it.
+        stages = failed.validation.stages
+        brought = (stages[-1].failing_files if stages else ()) or (
+            failed.validation.failing_files
+        )
+        changed = [f for c in subset for f in analysis.files_by_change.get(c, ())]
+        if (
+            brought
+            and on_base is not None
+            # Stages with no template narrow to "stop after the one that failed",
+            # which runs no file in particular.
+            and getattr(narrowed, "narrowed_stages", True)
+            and all(any(_same_path(b, f) for f in changed) for b in brought)
+            and not any(on_base(b, changed) for b in brought)
+        ):
+            say_once(
+                "brought",
+                f"Narrowing skipped for a failure in {', '.join(brought)}, which a "
+                "change adds: the base has no such file, so a check of it alone cannot "
+                "pass there.",
+            )
+            return None
         if key not in made:
             made[key] = log.pinned(validator=key, **pins).caching(oracle(narrowed))
         return _noting_other_failures(analysis, made[key], failed, other_failures)
@@ -2025,11 +2090,53 @@ def narrowing(
     return narrow
 
 
-def note_narrowing(analysis: Analysis, *narrowings: Optional[Callable]) -> None:
+def _never_failed_in_full(
+    analysis: Analysis, logs: Sequence[EvaluationLog]
+) -> List[ChangeSet]:
+    """The conflicts that failed a narrowed check or a probe, and no full check of ``logs``.
+
+    A search confirms what it finds; one that ran out of budget first has not.
+    """
+    # From the logs, not from this run's counts: an earlier run's rows answer too.
+    lighter = [
+        log.pinned(base=analysis.base_sha, heads=analysis.head_shas)
+        for log in (analysis.narrowed_log, analysis.probe_log)
+        if log is not None
+    ]
+    failed_lightly = {
+        frozenset(row.subset)
+        for log in lighter
+        for row in log
+        if row.verdict is Verdict.FAIL
+    }
+
+    def failed_in_full(conflict: ChangeSet) -> bool:
+        rows = (log.exact(conflict) for log in logs)
+        return any(row is not None and row.verdict is Verdict.FAIL for row in rows)
+
+    found = failed_lightly & {frozenset(conflict) for conflict in analysis.conflicts}
+    return sorted((c for c in found if not failed_in_full(c)), key=set_key)
+
+
+def note_narrowing(
+    analysis: Analysis,
+    *narrowings: Optional[Callable],
+    logs: Sequence[EvaluationLog],
+) -> None:
     """Say how many runs checked only the failing tests, replacing what was said before.
 
     ``narrowings``: what :func:`narrowing` made, for the failures it left uncounted.
+    ``logs``: of the full checks, which say what conflicts they confirmed.
     """
+    unconfirmed = _never_failed_in_full(analysis, logs)
+    analysis.notes[:] = [n for n in analysis.notes if not n.startswith(_NOT_CONFIRMED)]
+    if unconfirmed:
+        analysis.notes.append(
+            f"{_NOT_CONFIRMED}{'; '.join(str(set_key(c)) for c in unconfirmed)} failed "
+            "the narrowed check or the fail-first probe, and the full check was not run "
+            "on it (the budget ran out, or conflicts were not to be confirmed). Run it "
+            "again before acting on it."
+        )
     if analysis.narrowed_evaluations:
         analysis.notes[:] = [
             n for n in analysis.notes if not n.startswith(_NARROWING_NOTE)
@@ -2037,8 +2144,9 @@ def note_narrowing(analysis: Analysis, *narrowings: Optional[Callable]) -> None:
         analysis.notes.append(
             f"{_NARROWING_NOTE}{analysis.narrowed_evaluations} runs this run checked "
             "only the failing tests (kept in their own log). They steer the search "
-            "and vouch for nothing: every conflict was confirmed minimal with the "
-            "full check, and only a full check verifies a set."
+            "and vouch for nothing: "
+            + ("" if unconfirmed else "every conflict failed the full check too, and ")
+            + "only a full check verifies a set."
         )
     more = sum(getattr(n, "other_failures", {}).get("more", 0) for n in narrowings)
     if more:
@@ -2048,6 +2156,7 @@ def note_narrowing(analysis: Analysis, *narrowings: Optional[Callable]) -> None:
 
 
 _NARROWING_NOTE = "Narrowing: "
+_NOT_CONFIRMED = "NOT CONFIRMED: "
 
 
 def _noting_other_failures(

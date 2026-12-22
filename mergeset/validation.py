@@ -65,7 +65,11 @@ from mergeset.base import (
 #: Fail-fast by default: the answer we need is a bit, and the first failure has it.
 DEFAULT_PYTEST_ARGS = ("-x", "-q", "--tb=short", "-p", "no:cacheprovider")
 
-_FAILED_LINE = re.compile(r"^(?:FAILED|ERROR)\s+(\S+)", re.MULTILINE)
+#: pytest's summary line. A test id (``path::name``) may hold spaces, in a parameter's
+#: name, and ends at the `` - `` before the message.
+_FAILED_LINE = re.compile(
+    r"^(?:FAILED|ERROR)\s+((?:(?! - )[^:\n])+::.+?(?= - |\s*$)|\S+)", re.MULTILINE
+)
 
 #: A JavaScript test runner's failing-file line (vitest, jest): ``FAIL  path``.
 #: ``FAIL`` then whitespace, so pytest's ``FAILED`` never matches.
@@ -83,6 +87,10 @@ NARROW_ATTR = "narrow"
 #: stage); ``stages`` names whole stages of a staged validator to run. The fail-first
 #: probe (``analyze(fail_first=True)``) is built with it.
 RERUN_ATTR = "rerun"
+
+#: Set on a check that fails when it cannot run a file it was given, so that its PASS
+#: needs no other sign that it ran them (:func:`mergeset.oracle_delta.focused`).
+RUNS_WHAT_IT_NAMES = "runs_what_it_names"
 
 
 #: Files that *identify* an ecosystem, in decreasing order of how much they
@@ -446,6 +454,8 @@ def _failing_test_ids(output: str) -> list:
 
     >>> _failing_test_ids('FAILED tests/test_a.py::test_x - AssertionError\\n')
     ['tests/test_a.py::test_x']
+    >>> _failing_test_ids('FAILED tests/test_a.py::test_x[a b] - assert 1 == 2\\n')
+    ['tests/test_a.py::test_x[a b]']
     """
     return list(dict.fromkeys(_FAILED_LINE.findall(output)))
 
@@ -627,6 +637,17 @@ def shell_quote(argument: str, *, windows: bool = os.name == "nt") -> str:
 #: The longest line ``cmd.exe`` takes, less its own ``cmd.exe /c``. A longer one is an
 #: error that exits with 1, like a failing check.
 _LONGEST_CMD_LINE = 8191 - 40
+#: The longest command ``sh -c`` can be given, in bytes: Linux takes 128 KiB for one
+#: argument, whatever the length of all of them, and refuses to start a longer one.
+_LONGEST_SH_COMMAND = 128 * 1024 - 1024
+#: The longest list of arguments a program can be started with, less some room: 32,767
+#: characters on Windows, and 1 MiB on macOS (more on Linux), the environment included.
+_LONGEST_ARGUMENTS = 32_000 if os.name == "nt" else 800_000
+
+
+def _length(text: str) -> int:
+    """How long the system finds ``text``: characters on Windows, bytes elsewhere."""
+    return len(text) if os.name == "nt" else len(os.fsencode(text))
 
 
 def _fill(
@@ -634,7 +655,7 @@ def _fill(
     *,
     tests: Sequence[str],
     files: Sequence[str],
-    longest: Optional[int] = _LONGEST_CMD_LINE if os.name == "nt" else None,
+    longest: int = _LONGEST_CMD_LINE if os.name == "nt" else _LONGEST_SH_COMMAND,
 ) -> Optional[str]:
     """``template`` with ``{tests}`` and ``{files}`` filled, shell-quoted; ``None`` if one it names is empty.
 
@@ -658,7 +679,7 @@ def _fill(
             for name, items in values.items()
         }
     )
-    return command if longest is None or len(command) <= longest else None
+    return command if _length(command) <= longest else None
 
 
 def narrowed_validation(
@@ -1005,10 +1026,16 @@ def pytest_validation(
         targets = list(dict.fromkeys(targets))
         if not targets:
             return None
+        if _length(subprocess.list2cmdline(["pytest", *args, *targets])) > (
+            _LONGEST_ARGUMENTS
+        ):
+            return None  # with that many failing tests there is nothing to narrow to
 
         def validate_some(worktree: str) -> ValidationOutcome:
             return _run(["pytest", *args, *targets], worktree, timeout=timeout, env=env)
 
+        # pytest fails on a file it does not find, or finds no test in.
+        setattr(validate_some, RUNS_WHAT_IT_NAMES, True)
         return _fingerprinted(
             validate_some,
             kind,
@@ -1207,32 +1234,36 @@ def flake_tolerant(
             outcome = validate(worktree)
         return outcome
 
-    narrow = getattr(validate, NARROW_ATTR, None)
-    if narrow is not None:
+    def retrying(some: Optional[Callable]) -> Optional[Callable]:
+        """``some`` with the retries too, and what it says of itself."""
+        if some is None:
+            return None
+        retried = flake_tolerant(some, retries=retries)
+        if hasattr(some, "narrowed_stages"):
+            retried.narrowed_stages = some.narrowed_stages
+        return retried
+
+    if getattr(validate, NARROW_ATTR, None) is not None:
         # The narrowed check is retried too: a flake while narrowing would
         # otherwise record a conflict the full, retried check never would.
         def narrow_with_retries(outcome: ValidationOutcome):
-            narrowed = narrow(outcome)
-            return (
-                None if narrowed is None else flake_tolerant(narrowed, retries=retries)
-            )
+            return retrying(narrowed_validation(validate, outcome))
 
         setattr(validate_with_retries, NARROW_ATTR, narrow_with_retries)
 
-    rerun = getattr(validate, RERUN_ATTR, None)
-    if rerun is not None:
+    if getattr(validate, RERUN_ATTR, None) is not None:
         # A probe that flakes would start a culprit search on a good set.
         def rerun_with_retries(**which):
-            some = rerun(**which)
-            if some is None:
-                return None
-            retried = flake_tolerant(some, retries=retries)
-            if hasattr(some, "narrowed_stages"):
-                retried.narrowed_stages = some.narrowed_stages
-            return retried
+            return retrying(rerun_validation(validate, **which))
 
         setattr(validate_with_retries, RERUN_ATTR, rerun_with_retries)
 
+    if hasattr(validate, RUNS_WHAT_IT_NAMES):
+        setattr(
+            validate_with_retries,
+            RUNS_WHAT_IT_NAMES,
+            getattr(validate, RUNS_WHAT_IT_NAMES),
+        )
     inner = fingerprint_of(validate)
     if inner is None:
         return validate_with_retries
