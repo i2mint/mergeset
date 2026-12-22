@@ -12,7 +12,9 @@ Two very different costs live here, and keeping them apart is the point:
 
 from __future__ import annotations
 
+import itertools
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -45,16 +47,17 @@ def git(
 ) -> GitResult:
     """Run ``git -C repo *args`` and capture its output.
 
+    The output is git's own, line endings included. A file name can hold bytes that are not
+    UTF-8: they come back as lone surrogates, and are the same bytes again in a path or an
+    argument (:func:`shown_name` or :func:`printable` before writing one).
+
     >>> git('.', 'rev-parse', '--git-dir').ok in (True, False)
     True
     """
     proc = subprocess.run(
-        ["git", "-C", str(repo), *args],
-        capture_output=True,
-        text=True,
-        timeout=timeout,
+        ["git", "-C", str(repo), *args], capture_output=True, timeout=timeout
     )
-    result = GitResult(proc.returncode, proc.stdout, proc.stderr)
+    result = GitResult(proc.returncode, _text(proc.stdout), _text(proc.stderr))
     if check and not result.ok:
         raise CapabilityError(
             f"git {' '.join(args)} failed in {repo}:\n{result.stderr.strip()}"
@@ -74,8 +77,43 @@ def git_names(repo: str, *args: str) -> List[str]:
     )
     if proc.returncode:
         return []
-    names = proc.stdout.decode("utf-8", "surrogateescape").split("\0")
-    return [name for name in names if name]
+    return [name for name in _text(proc.stdout).split("\0") if name]
+
+
+def _text(output: bytes) -> str:
+    return output.decode("utf-8", "surrogateescape")
+
+
+def printable(text: str) -> str:
+    """``text`` as any UTF-8 file or terminal takes it: a byte that was not UTF-8 in a
+    file name (see :func:`git`) is written ``\\xe9``, any other half of a character
+    ``\\ud83d``.
+
+    >>> print(printable(b'caf\\xe9 or caf\\xc3\\xa9'.decode('utf-8', 'surrogateescape')))
+    caf\\xe9 or café
+    """
+    text = re.sub("[\udc80-\udcff]", lambda m: f"\\x{ord(m[0]) - 0xDC00:02x}", text)
+    return text.encode("utf-8", "backslashreplace").decode("utf-8")
+
+
+def shown_name(name: str) -> str:
+    """A file name for a person to read, on one line: :func:`printable`, and what a
+    terminal or a page would obey rather than show (a newline, an escape) is escaped.
+
+    >>> print(shown_name('café.txt'), shown_name('a\\n## b\\x1b[2J.txt'))
+    café.txt a\\n## b\\x1b[2J.txt
+    """
+
+    def shown(c: str) -> str:
+        if c.isprintable() and c != "\\":
+            return c
+        if "\ud800" <= c <= "\udfff":
+            return printable(c)
+        if "\x80" <= c <= "\xff":  # not ``\\xa0``, which is a byte that is not UTF-8
+            return f"\\u{ord(c):04x}"
+        return c.encode("unicode_escape").decode("ascii")
+
+    return "".join(map(shown, name))
 
 
 def git_version() -> Tuple[int, ...]:
@@ -138,10 +176,7 @@ def changed_files(repo: str, base: str, head: str) -> List[str]:
     The three-dot form is deliberate: it compares against the merge base, so a
     change is measured by what *it* did, not by what happened on base meanwhile.
     """
-    result = git(repo, "diff", "--name-only", f"{base}...{head}")
-    if not result.ok:
-        return []
-    return [line for line in result.stdout.splitlines() if line.strip()]
+    return git_names(repo, "diff", "--name-only", f"{base}...{head}")
 
 
 def changed_paths_status(repo: str, base: str, head: str) -> List[Tuple[str, str]]:
@@ -223,15 +258,16 @@ def merge_sequence(
     for change_id, head in heads:
         merged.append(change_id)
         head_sha = resolve(repo, head)
-        result = git(repo, "merge-tree", "--write-tree", acc, head_sha)
+        result = git(repo, "merge-tree", "--write-tree", "-z", acc, head_sha)
         if not result.ok:
+            files, messages = _parse_merge_tree_conflicts(result.stdout)
             return SequenceMerge(
                 ok=False,
-                conflicting_files=_parse_merge_tree_conflicts(result.stdout),
+                conflicting_files=files,
                 order=merged,
-                detail=(result.stderr or result.stdout).strip()[-2000:],
+                detail=(result.stderr or messages).strip()[-2000:],
             )
-        tree = result.stdout.splitlines()[0].strip()
+        tree = result.stdout.split("\0")[0].strip()
         commit = git(
             repo,
             "commit-tree",
@@ -248,28 +284,32 @@ def merge_sequence(
     return SequenceMerge(ok=True, commit=acc, order=merged)
 
 
-def _parse_merge_tree_conflicts(stdout: str) -> List[str]:
-    """Pull the conflicted paths out of ``merge-tree --write-tree`` output.
+def _parse_merge_tree_conflicts(stdout: str) -> Tuple[List[str], str]:
+    """The conflicted paths, and git's messages, in ``merge-tree --write-tree -z`` output.
 
-    The format is: tree oid, blank line, ``<mode> <object> <stage>\\t<path>``
-    lines, blank line, informational messages.
+    The format is NUL-separated: the tree's oid, ``<mode> <object> <stage>\\t<path>``
+    entries, an empty one, then for each message the number of paths, the paths, the kind
+    and the text. Without ``-z``, git quotes a path like ``café``, and the quoted form
+    names no file. The messages are for a person, so they hold each :func:`shown_name`.
 
     >>> _parse_merge_tree_conflicts(
-    ...     'abc123\\n\\n100644 aaa 1\\tfoo.py\\n100644 bbb 2\\tfoo.py\\n\\nAuto-merging foo.py\\n'
+    ...     'abc123\\0' '100644 aaa 1\\tfoo.py\\0' '100644 bbb 2\\tfoo.py\\0' '\\0'
+    ...     '1\\0foo.py\\0Auto-merging\\0Auto-merging foo.py\\n\\0'
     ... )
-    ['foo.py']
+    (['foo.py'], 'Auto-merging foo.py\\n')
     """
-    lines = stdout.splitlines()
-    paths: List[str] = []
-    for line in lines[1:]:
-        if not line.strip():
-            if paths:
-                break
-            continue
-        if "\t" in line:
-            paths.append(line.split("\t", 1)[1])
-    seen = set()
-    return [p for p in paths if not (p in seen or seen.add(p))]
+    _tree, *fields = stdout.split("\0")
+    fields = iter(fields)
+    paths = [entry.split("\t", 1)[1] for entry in iter(lambda: next(fields, ""), "")]
+    messages = []
+    for count in fields:
+        if not count.isdigit():
+            break
+        *named, _kind, text = itertools.islice(fields, int(count) + 2)
+        for name in sorted(named, key=len, reverse=True):
+            text = text.replace(name, shown_name(name))
+        messages.append(text)
+    return list(dict.fromkeys(paths)), "".join(messages)
 
 
 def pairwise_textual_conflicts(

@@ -49,12 +49,14 @@ from mergeset.gitops import (
     changed_files,
     changed_paths_status,
     git,
+    git_names,
     singleton_textual_conflicts,
     check_git_capability,
     is_ancestor,
     merge_base,
     pairwise_textual_conflicts,
     resolve,
+    shown_name,
 )
 from mergeset.attribution import (
     Direction,
@@ -1365,7 +1367,9 @@ def note_oracle_rewrites(analysis: Analysis, log: EvaluationLog) -> None:
             continue
         who = guard.weakened_by
         one_of = "one of " if len(who) > 1 else ""
-        paths = ", ".join(p for cid in who for p in guard.restored.get(cid, ()))
+        paths = ", ".join(
+            shown_name(p) for cid in who for p in guard.restored.get(cid, ())
+        )
         say(
             f"ORACLE WEAKENED: {set_key(subset)} passes only under rewritten "
             f"tests ({one_of}{', '.join(who)}). The base's version of {paths} "
@@ -1930,8 +1934,9 @@ def _presence(repo: str, base_sha: str, head_shas: Mapping[ChangeId, str]):
 
     def base_files() -> set:
         if not on_base:
-            listed = git(repo, "ls-tree", "-r", "--name-only", base_sha)
-            on_base.append(set(listed.stdout.splitlines()) if listed.ok else set())
+            on_base.append(
+                set(git_names(repo, "ls-tree", "-r", "--name-only", base_sha))
+            )
         return on_base[0]
 
     def deleted_by(cid: ChangeId) -> set:

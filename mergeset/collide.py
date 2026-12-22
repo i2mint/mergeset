@@ -47,7 +47,15 @@ from dataclasses import dataclass, field, replace
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from mergeset.base import CapabilityError, Change, ChangeId
-from mergeset.gitops import changed_files, git, is_ancestor, merge_sequence, resolve
+from mergeset.gitops import (
+    changed_files,
+    git,
+    is_ancestor,
+    merge_sequence,
+    printable,
+    resolve,
+    shown_name,
+)
 from mergeset.sources import fetch_pull_requests, pr_changes
 
 #: Merging both onto the base is a textual conflict: certain.
@@ -455,7 +463,7 @@ def describe(report: CollisionReport, *, max_files: int = 5) -> str:
         return f"{name} ({title})" if title else name
 
     def paths(files: Sequence[str]) -> str:
-        shown = ", ".join(files[:max_files])
+        shown = ", ".join(map(shown_name, files[:max_files]))
         more = len(files) - max_files
         return shown + (f" and {more} more" if more > 0 else "")
 
@@ -475,9 +483,10 @@ def describe(report: CollisionReport, *, max_files: int = 5) -> str:
         )
     if not lines:
         return f"{report.change} collides with no other open change."
-    return "\n".join(lines)
+    return printable("\n".join(lines))
 
 
 def report_json(report: CollisionReport) -> str:
-    """The report as a JSON string."""
+    """The report as a JSON string. A byte that is not UTF-8 in a file name is a lone
+    surrogate there (``\\udce9``), from which Python makes the same name again."""
     return json.dumps(report.to_jdict(), indent=2)

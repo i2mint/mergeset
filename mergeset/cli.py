@@ -20,7 +20,7 @@ from typing import Callable, Mapping, Optional, Sequence
 
 from mergeset.analysis import analyze as _analyze
 from mergeset.base import NO_RESOLVER, CapabilityError, MergesetError, Verdict
-from mergeset.gitops import create_integration_branch, git
+from mergeset.gitops import create_integration_branch, git, printable
 from mergeset.oracle import claude_code_resolver
 from mergeset.solve import SHRINKS
 from mergeset.log import EvaluationLog, rewriters_recorded
@@ -1438,10 +1438,17 @@ class NotReadyReport(str):
 
 
 def _egress(result, *, out=None, err=None) -> int:
-    """cw's default egress, with the exit status an aborted or not-ready report carries."""
+    """cw's default egress, with the exit status an aborted or not-ready report carries.
+
+    What the output's encoding cannot hold (``日`` in a Windows console) is escaped.
+    """
     import cw
 
-    status = cw.ARGH.egress(result, out=out, err=err)
+    shown = result
+    if isinstance(result, str):
+        encoding = getattr(out or sys.stdout, "encoding", None) or "utf-8"
+        shown = printable(result).encode(encoding, "backslashreplace").decode(encoding)
+    status = cw.ARGH.egress(shown, out=out, err=err)
     if isinstance(result, AbortedReport):
         return EXIT_ABORTED
     return EXIT_NOT_READY if isinstance(result, NotReadyReport) else status

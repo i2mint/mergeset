@@ -24,6 +24,7 @@ from mergeset.base import (
     Verdict,
     set_key,
 )
+from mergeset.gitops import printable, shown_name
 
 
 def stage_breakdown(record: Evaluation) -> str:
@@ -69,7 +70,7 @@ def markdown_report(analysis: Analysis, *, title: str = "mergeset report") -> st
     Sections, in the order a reader actually wants them: what to merge, what
     stops the rest, and only then the evidence.
     """
-    return "\n".join(_markdown_lines(analysis, title))
+    return printable("\n".join(_markdown_lines(analysis, title)))
 
 
 def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:
@@ -136,7 +137,9 @@ def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:
             who = plan["oracle_weakened"]
             names = ", ".join(f"`{c}`" for c in who)
             paths = ", ".join(
-                f"`{p}`" for c in who for p in guard.get("restored", {}).get(c, [])
+                f"`{shown_name(p)}`"
+                for c in who
+                for p in guard.get("restored", {}).get(c, [])
             )
             yield (
                 f"> This set passes only under the tests {names} rewrote"
@@ -193,7 +196,9 @@ def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:
         yield "**Will not merge onto the base at all** (before any test ran):"
         yield ""
         for cid, files in sorted(analysis.singleton_conflicts.items()):
-            shown = ", ".join(f"`{f}`" for f in files[:5]) or "_(unattributed)_"
+            shown = (
+                ", ".join(f"`{shown_name(f)}`" for f in files[:5]) or "_(unattributed)_"
+            )
             yield f"- `{cid}` — {shown}"
         yield ""
     if analysis.textual_conflicts:
@@ -202,7 +207,9 @@ def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:
         yield "| a | b | files |"
         yield "| --- | --- | --- |"
         for a, b, files in analysis.textual_conflicts:
-            shown = ", ".join(f"`{f}`" for f in files[:5]) or "_(unattributed)_"
+            shown = (
+                ", ".join(f"`{shown_name(f)}`" for f in files[:5]) or "_(unattributed)_"
+            )
             more = f" (+{len(files) - 5} more)" if len(files) > 5 else ""
             yield f"| `{a}` | `{b}` | {shown}{more} |"
         yield ""
@@ -243,7 +250,9 @@ def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:
         yield ""
         for conflict in sorted(did_not_merge, key=lambda s: (len(s), set_key(s))):
             files = unmerged[conflict][0]
-            shown = ", ".join(f"`{f}`" for f in files[:5]) or "_(unattributed)_"
+            shown = (
+                ", ".join(f"`{shown_name(f)}`" for f in files[:5]) or "_(unattributed)_"
+            )
             more = f" (+{len(files) - 5} more)" if len(files) > 5 else ""
             yield f"- {_fmt_set(conflict)} — {shown}{more}"
         yield ""
@@ -397,7 +406,7 @@ def _log_table(log: Iterable[Evaluation]) -> Iterator[str]:
             detail = record.note or (record.merge.detail if record.merge else "")
         elif record.merge and not record.merge.ok:
             detail = "conflict: " + ", ".join(
-                f"`{f}`" for f in record.merge.conflicting_files[:3]
+                f"`{shown_name(f)}`" for f in record.merge.conflicting_files[:3]
             )
         elif record.validation and not record.validation.ok:
             detail = ", ".join(f"`{t}`" for t in record.validation.failing_tests[:3])
@@ -483,10 +492,21 @@ def html_report(analysis: Analysis, *, title: str = "mergeset") -> str:
     data = _analysis_jdict(analysis)
     # `</` escaped: a tier name, a note or a test id holding `</script>` would
     # otherwise end the script and the rest of it would run as markup.
-    payload = json.dumps(data).replace("</", "<\\/")
+    payload = json.dumps(_all_printable(data)).replace("</", "<\\/")
     return _HTML_TEMPLATE.replace("__TITLE__", html.escape(title)).replace(
         "__DATA__", payload
     )
+
+
+def _all_printable(data):
+    """JSON ``data`` with every string in it :func:`printable`."""
+    if isinstance(data, str):
+        return printable(data)
+    if isinstance(data, dict):
+        return {_all_printable(k): _all_printable(v) for k, v in data.items()}
+    if isinstance(data, (list, tuple)):
+        return [_all_printable(v) for v in data]
+    return data
 
 
 def _analysis_jdict(analysis: Analysis) -> dict:
