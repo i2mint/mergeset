@@ -295,8 +295,9 @@ class Analysis:
 
         Such a row was written without one (an older release, or a run with no
         classifier), or its guard did not show that it ran the tests: never guarded is
-        not "guard held". ``[""]`` for the one log of an untiered run, and when nothing
-        passed ``subset`` exactly.
+        not "guard held". A guard with nothing to run is neither:
+        :func:`note_oracle_rewrites` says that one. ``[""]`` for the one log of an
+        untiered run, and when nothing passed ``subset`` exactly.
         """
         rewritten = any(
             self.oracle_deltas.get(c) and self.oracle_deltas[c].rewrites for c in subset
@@ -305,7 +306,9 @@ class Analysis:
             return []
         guards = self.oracle_guards_of(subset) or {"": None}
         return [
-            tier for tier, g in guards.items() if g is None or (g.ok and not g.shown)
+            tier
+            for tier, g in guards.items()
+            if g is None or (g.ok and not g.shown and not g.nothing_restored)
         ]
 
     @property
@@ -1453,9 +1456,7 @@ def note_oracle_rewrites(analysis: Analysis, *, also: Iterable[ChangeSet] = ()) 
     others = [s for s in map(frozenset, also) if s not in maximal]
     for subset in [*maximal, *others]:
         guards = analysis.oracle_guards_of(subset)
-        unusable = {
-            tier: g for tier, g in guards.items() if g and g.skipped and not g.restored
-        }
+        unusable = {tier: g for tier, g in guards.items() if g and g.nothing_restored}
         if unusable:
             skipped = next(iter(unusable.values())).skipped
             unused = ", ".join(sorted({p for ps in skipped.values() for p in ps}))
@@ -1466,9 +1467,7 @@ def note_oracle_rewrites(analysis: Analysis, *, also: Iterable[ChangeSet] = ()) 
                 "change of contract looks like, or a change that needs another one, and "
                 "it leaves nothing to check the set against: read the edit."
             )
-        unchecked = [
-            tier for tier in analysis.unguarded_tiers_of(subset) if tier not in unusable
-        ]
+        unchecked = analysis.unguarded_tiers_of(subset)
         if unchecked and subset in others:
             say(
                 f"ORACLE NOT GUARDED: {set_key(subset)} edits or removes tests, and "

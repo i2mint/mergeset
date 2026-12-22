@@ -846,14 +846,17 @@ def test_a_tier_that_was_not_guarded_is_not_covered_by_a_deeper_one(unit_guard):
     assert not plan["oracle_unguarded"]
 
 
-def test_the_tier_where_nothing_could_be_restored_is_named():
-    skipped = OracleGuard(skipped=_TWO_REWRITERS, shown=True)
+@pytest.mark.parametrize("shown", [True, False])  # an old row does not say
+def test_the_tier_where_nothing_could_be_restored_is_named(shown):
+    skipped = OracleGuard(skipped=_TWO_REWRITERS, shown=shown)
     held = OracleGuard(_TWO_REWRITERS, ok=True, shown=True)
     analysis = _guarded_by_tier(
         {"unit": skipped, "deep": held}, rewriters=_TWO_REWRITERS
     )
     (note,) = [n for n in analysis.notes if n.startswith("ORACLE NOT GUARDED")]
     assert "own code at tier `unit`." in note
+    (plan,) = analysis.merge_plan()
+    assert not plan["oracle_unguarded"]  # said once, by the note
 
 
 def test_accepting_a_rewrite_does_not_hide_a_tier_that_was_not_guarded():
@@ -867,18 +870,20 @@ def test_accepting_a_rewrite_does_not_hide_a_tier_that_was_not_guarded():
     assert plan["oracle_weakened"] == ["c"]
     assert plan["oracle_unguarded"] and plan["oracle_unguarded_at"] == ["deep"]
     assert "was not checked at tier `deep`." in markdown_report(analysis)
+    # The plan says it: a note is for a set without one.
+    assert not any("NOT GUARDED" in n for n in analysis.notes)
 
 
 @pytest.mark.parametrize("unchecked", ["unit", "deep"])
 def test_an_answer_without_a_plan_names_each_tier_that_did_not_check_it(unchecked):
     """Shown to gate: say the second note only when there is no first one."""
-    skipped = OracleGuard(skipped=_TWO_REWRITERS, shown=True)
+    skipped = OracleGuard(skipped=_TWO_REWRITERS)  # an old row: ``shown`` is not set
     guards = {"unit": skipped, "deep": skipped, unchecked: None}
     analysis = _guarded_by_tier(guards, rewriters=_TWO_REWRITERS, also=["bcd"])
     nothing, not_checked = [n for n in analysis.notes if "NOT GUARDED" in n]
     (other,) = {"unit", "deep"} - {unchecked}
     assert f"own code at tier `{other}`." in nothing
-    assert f"was not checked at tier `{unchecked}`" in not_checked
+    assert f"was not checked at tier `{unchecked}`:" in not_checked
 
 
 def test_the_html_report_is_given_what_its_two_flags_show():

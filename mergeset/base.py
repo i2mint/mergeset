@@ -313,6 +313,11 @@ class OracleGuard:
         object.__setattr__(self, "failing_files", tuple(self.failing_files))
 
     @property
+    def nothing_restored(self) -> bool:
+        """Whether every rewritten path was left out, so the guard had nothing to run."""
+        return bool(self.skipped) and not self.restored
+
+    @property
     def weakened_by(self) -> tuple:
         """The rewriting changes whose restored tests failed; ``()`` when it held.
 
