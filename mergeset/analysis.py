@@ -18,6 +18,7 @@ from __future__ import annotations
 import os
 import time
 from dataclasses import dataclass, field, replace
+from functools import partial
 from collections.abc import Mapping, MutableMapping
 from typing import (
     AbstractSet,
@@ -72,7 +73,13 @@ from mergeset.batching import (
 )
 from mergeset.confirm import confirming_run
 from mergeset.log import EvaluationLog, MemoryLines
-from mergeset.oracle import Resolver, git_oracle, merge_order, resolver_fingerprint_of
+from mergeset.oracle import (
+    Resolver,
+    git_oracle,
+    merge_order,
+    oracle_resolving_as,
+    resolver_fingerprint_of,
+)
 from mergeset.oracle_delta import (
     Classifier,
     OracleDelta,
@@ -182,6 +189,9 @@ class Analysis:
     #: Kept apart from ``log``: a narrowed PASS is no answer to the full check.
     #: With tiers, one log for all of them, each row pinned to its own check.
     narrowed_log: Optional[EvaluationLog] = None
+    #: What the resolver did with each conflict this run, shared by every oracle so that
+    #: a conflict is paid for once (``git_oracle(answers=)``).
+    resolver_answers: dict = field(default_factory=dict, repr=False)
     #: Narrowed runs that a deeper tier's search did not count against its budget.
     uncounted_narrowed: int = 0
     #: What the fail-first probe did (``analyze(fail_first=...)``), when it was on.
@@ -793,6 +803,7 @@ def analyze(
         analysis.pinned_changes,
         validate=validate,
         resolver=resolver,
+        answers=analysis.resolver_answers,
         depends_on=analysis.merged_through,
         reuse_worktree=reuse_worktree,
         worktree_root=worktree_root,
@@ -974,15 +985,7 @@ def analyze(
     diff_of = git_diff_reader(repo, base_sha, heads_by_id)
 
     narrow_failure = None
-    if narrow_to_failing and resolver is not None:
-        # Each narrowed check would get its own oracle, and resolve every
-        # conflicting merge again: paid again, and possibly a different tree.
-        analysis.notes.append(
-            "Narrowing is off when a resolver is in use: a narrowed check would "
-            "resolve each conflicting merge again, at a cost, and could judge "
-            "a different tree than the full check did."
-        )
-    elif narrow_to_failing:
+    if narrow_to_failing:
         analysis.narrowed_log = (
             narrowed_log
             if narrowed_log is not None
@@ -994,16 +997,21 @@ def analyze(
             analysis,
             validate,
             log=analysis.narrowed_log,
-            oracle=lambda narrowed: git_oracle(
-                repo,
-                base_sha,
-                analysis.pinned_changes,
-                validate=narrowed,
+            oracle=lambda narrowed: oracle_resolving_as(
+                partial(
+                    git_oracle,
+                    repo,
+                    base_sha,
+                    analysis.pinned_changes,
+                    validate=narrowed,
+                    depends_on=analysis.merged_through,
+                    reuse_worktree=reuse_worktree,
+                    worktree_root=worktree_root,
+                    on_event=on_event,
+                ),
                 resolver=resolver,
-                depends_on=analysis.merged_through,
-                reuse_worktree=reuse_worktree,
-                worktree_root=worktree_root,
-                on_event=on_event,
+                answers=analysis.resolver_answers,
+                recorded=log.exact,
             ),
             pins=dict(
                 base=base_sha,

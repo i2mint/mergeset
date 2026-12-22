@@ -11,11 +11,24 @@ and each has a test here:
 - narrowed verdicts live in their own log, apart from the full check's.
 """
 
+from dataclasses import replace
+from functools import partial
+from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from mergeset.analysis import analyze
-from mergeset.base import Evaluation, StageRun, ValidationOutcome, Verdict
+from mergeset.base import (
+    Evaluation,
+    MergeOutcome,
+    StageRun,
+    ValidationOutcome,
+    Verdict,
+)
+from mergeset.gitops import git
 from mergeset.log import EvaluationLog, MemoryLines
+from mergeset.oracle import git_oracle, oracle_resolving_as
 from mergeset.solve import find_maximal_good_sets
 from mergeset.sources import branch_changes
 from mergeset.storage import artifact_mall
@@ -547,16 +560,89 @@ def test_tiers_do_not_narrow_unless_asked(repo, tmp_path, monkeypatch):
     assert full and not narrowed and result.analysis.narrowed_log is None
 
 
-def test_tiers_do_not_narrow_with_a_resolver(repo, tmp_path, monkeypatch):
-    result, full, narrowed = _tiered(
-        repo,
-        tmp_path,
-        monkeypatch,
-        narrow_to_failing=True,
-        resolver=lambda *args, **kwargs: False,
-    )
-    assert full and not narrowed
-    assert any("Narrowing is off" in n for n in result.analysis.notes)
+def _keeps_both(calls):
+    """A scripted resolver for the conflict of feat-a and feat-c, counting its calls."""
+
+    def resolver(worktree, files):
+        calls.append(sorted(files))
+        Path(worktree, "shared.txt").write_text("line one\nAAA\nCCC\nline three\n")
+        git(worktree, "add", "-A")
+        who = ("-c", "user.email=t@example.com", "-c", "user.name=T")
+        return git(worktree, *who, "commit", "--no-edit").ok, "kept both"
+
+    return resolver
+
+
+def _declines(calls):
+    def resolver(worktree, files):
+        calls.append(sorted(files))
+        return False, "no"
+
+    return resolver
+
+
+@pytest.mark.parametrize("make_resolver", [_keeps_both, _declines])
+@pytest.mark.parametrize("tiered", [False, True])
+def test_with_a_resolver_narrowing_pays_for_no_conflict_twice(
+    repo, tmp_path, monkeypatch, make_resolver, tiered
+):
+    """Same answer, and the resolver is asked no more than without narrowing (#81)."""
+    log = tmp_path / "runs.txt"
+    monkeypatch.setenv("NARROW_LOG", str(log))
+    check = py_command(tmp_path, "check", _CHECK)
+    calls = []
+
+    def answer(folder, narrowing):
+        calls.clear()
+        log.write_text("")
+        options = dict(
+            base="main",
+            resolver=make_resolver(calls),
+            narrow_to_failing=narrowing,
+            decompose=False,
+            artifacts=artifact_mall(rootdir=str(tmp_path / folder)),
+        )
+        validate = command_validation(check, narrow=check + " {tests}")
+        changes = list(
+            branch_changes(repo, ["feat-a", "feat-b", "feat-c", "feat-d"], base="main")
+        )
+        if tiered:
+            tiers = [Tier("screen", merge_only_validation()), Tier("deep", validate)]
+            found = analyze_tiered(repo, changes, tiers=tiers, **options).analysis
+        else:
+            found = analyze(repo, changes, validate=validate, **options)
+        assert not any(state.error for state in found.searches)
+        kept = {tuple(sorted(s)) for s in found.maximal_sets}
+        conflicts = {tuple(sorted(c)) for c in found.conflicts}
+        narrowed = [line for line in log.read_text().splitlines() if line]
+        return (kept, conflicts), len(calls), len(narrowed)
+
+    full, asked, _ = answer("full", False)
+    narrow, asked_narrowing, narrowed = answer("narrow", True)
+    assert narrow == full and ("feat-b", "feat-d") in full[1]
+    assert narrowed > 0 and asked_narrowing <= asked
+    assert answer("narrow", True) == (full, 0, 0)  # the logs answer everything
+
+
+def test_a_recorded_resolution_is_checked_as_it_is(repo):
+    """The very tree the full check judged, or the resolver when that commit is gone."""
+    changes = list(branch_changes(repo, ["feat-a", "feat-c"], base="main"))
+    both, calls = frozenset({"feat-a", "feat-c"}), []
+    build = partial(git_oracle, repo, "main", changes, validate=merge_only_validation())
+    row = build(resolver=_keeps_both(calls))(both)
+    assert row.merge.resolved_commit and len(calls) == 1
+
+    def alike(recorded):
+        return oracle_resolving_as(
+            build, resolver=_keeps_both(calls), answers={}, recorded=lambda s: recorded
+        )(both)
+
+    assert alike(row).merge.resolved_commit == row.merge.resolved_commit
+    assert len(calls) == 1
+    gone = replace(row, merge=replace(row.merge, resolved_commit="0" * 40))
+    assert alike(gone).verdict is Verdict.PASS and len(calls) == 2
+    declined = replace(row, merge=MergeOutcome(False, conflicting_files=["shared.txt"]))
+    assert alike(declined).verdict is Verdict.FAIL and len(calls) == 2
 
 
 def test_a_failure_is_narrowed_by_the_tier_it_came_from():

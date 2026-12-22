@@ -64,6 +64,7 @@ import os
 import re
 import time
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import (
     Callable,
     Dict,
@@ -101,7 +102,11 @@ from mergeset.base import (
 from mergeset.confirm import confirming_run as _confirming_run
 from mergeset.cost import CostModel, MeasuredCost
 from mergeset.log import EvaluationLog, JsonlLines, StoreLines
-from mergeset.oracle import git_oracle, resolver_fingerprint_of
+from mergeset.oracle import (
+    git_oracle,
+    oracle_resolving_as,
+    resolver_fingerprint_of,
+)
 from mergeset.solve import (
     confirm_conflict,
     SearchState,
@@ -1118,38 +1123,48 @@ def analyze_tiered(
     # reaches a deep tier only after the screen recorded an exact PASS (#31),
     # so that row is there to read. Every tier's log is pinned to the screen's
     # resolver (#34), so the resolution read is always one it made.
-    deep_merging = {k: v for k, v in merging.items() if k != "resolver"}
+    tree_options = {k: v for k, v in merging.items() if k != "resolver"}
 
     def screen_resolution(subset: ChangeSet) -> Optional[MergeOutcome]:
         row = logs[screen.name].exact(frozenset(subset))
         return row.merge if row is not None else None
 
-    deep_merging["resolution"] = screen_resolution
+    deep_merging = {**tree_options, "resolution": screen_resolution}
+    if "resolver" in merging:
+        merging["answers"] = analysis.resolver_answers
     # (log, oracle) per tier entered so far; `_confirming_chain` caches each
     # oracle by its own log and chains them.
     #: Per tier, the sets this run really evaluated (what ``confirm`` may rerun).
     ran: Dict[str, Set[ChangeSet]] = {t.name: set() for t in tiers}
     # A failure at any tier is shrunk with that tier's failing tests alone
-    # (#81). `analyze` has said why not when a resolver is used.
+    # (#81). Its sets have mostly not been through the screen, so with a resolver a
+    # narrowed check can ask it, and shares its answers with the screen.
     narrowings: Dict[str, Callable] = {}
-    if narrows and "resolver" not in merging:
+    if narrows:
         for tier in tiers:
             narrowings[tier.name] = narrowing(
                 analysis,
                 tier.validate,
                 log=analysis.narrowed_log,
                 checker=f"tier `{tier.name}`",
-                oracle=lambda narrowed, tier=tier: _tier_oracle(
-                    repo,
-                    analysis,
-                    replace(tier, validate=narrowed),
-                    emit,
-                    guard=False,
-                    **merging,
+                oracle=lambda narrowed, tier=tier: oracle_resolving_as(
+                    partial(
+                        _tier_oracle,
+                        repo,
+                        analysis,
+                        replace(tier, validate=narrowed),
+                        emit,
+                        guard=False,
+                        **tree_options,
+                    ),
+                    resolver=merging.get("resolver"),
+                    answers=analysis.resolver_answers,
+                    recorded=logs[screen.name].exact,
                 ),
                 pins=dict(
                     base=analysis.base_sha,
                     heads=analysis.head_shas,
+                    resolver=resolver_fingerprint_of(merging.get("resolver")),
                     trust_unpinned=analyze_kwargs.get("trust_unpinned"),
                     rewrites_oracle=rewritten_paths(analysis.oracle_deltas),
                 ),
