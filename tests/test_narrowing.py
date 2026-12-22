@@ -590,3 +590,13 @@ def test_a_failure_is_narrowed_by_the_tier_it_came_from():
     # A row that names no validator is taken for the deepest tier's.
     assert narrow(failed(None), subset) is not None
     assert asked == ["screen", "deep", "deep"]
+
+
+def test_a_failure_of_other_stages_is_not_narrowed():
+    staged = staged_validation(
+        [ValidationStage("build", "true"), ValidationStage("test", "true")]
+    )
+    foreign = ValidationOutcome(
+        False, stages=[StageRun("build", 1.0, 0), StageRun("lint", 1.0, 1)]
+    )
+    assert narrowed_validation(staged, foreign) is None

@@ -72,7 +72,8 @@ _JS_FAIL_LINE = re.compile(
     r"^\s*FAIL\s+(\S+\.(?:test|spec)\.[cm]?[jt]sx?)\b", re.MULTILINE
 )
 
-#: The attribute a validator carries when it can narrow itself (#72).
+#: The attribute a validator carries when it can narrow itself (#72). The shipped ones
+#: build it from their ``rerun`` (:data:`RERUN_ATTR`), the one thing each has to define.
 NARROW_ATTR = "narrow"
 
 #: The attribute a validator carries when it can run only some of its checks:
@@ -489,6 +490,48 @@ def check_narrow_template(template: str) -> str:
     return template
 
 
+def _narrow_by_rerun(
+    validate: Callable, rerun: Callable, *, failing: Optional[Callable] = None
+) -> None:
+    """Give ``validate`` its ``rerun``, and a ``narrow`` that is a ``rerun`` of what failed.
+
+    A staged outcome is rerun up to the stage that failed: the stages before it whole,
+    that one narrowed if it can be. ``failing``: the ``rerun`` to narrow with, when it
+    is not the validator's own.
+    """
+    some_of = failing or rerun
+
+    def narrow(outcome: ValidationOutcome) -> Optional[Callable]:
+        if outcome.ok:
+            return None
+        # In a fixed order, so that one fingerprint is one run.
+        tests, files = sorted(outcome.failing_tests), sorted(outcome.failing_files)
+        if not outcome.stages:
+            return some_of(tests=tests, files=files)
+        *before, failed = outcome.stages
+        reached = tuple(run.name for run in before)
+        prefix = f"{failed.name}: "
+        own = [t[len(prefix) :] for t in tests if t.startswith(prefix)]
+        if any(run.failing_files for run in outcome.stages):
+            files = sorted(
+                failed.failing_files
+            )  # else: a row from before they were kept
+        some = some_of(
+            tests={failed.name: [t for t in own if not t.startswith("<")]},
+            files={failed.name: files},
+            stages=reached,
+        )
+        if failed.name in getattr(some, "narrowed_stages", ()):
+            return some
+        some = some_of(stages=(*reached, failed.name))
+        if failed.name not in getattr(some, "whole_stages", ()):
+            return None  # an outcome from some other sequence of stages
+        return None if some.runs_everything else some
+
+    setattr(validate, NARROW_ATTR, narrow)
+    setattr(validate, RERUN_ATTR, rerun)
+
+
 def _bind_narrow(validate: Callable) -> Callable:
     """Tie ``validate``'s ``narrow`` and ``rerun`` to its own fingerprint; return ``validate``.
 
@@ -836,30 +879,8 @@ def pytest_validation(
         paths = list(select_paths(worktree)) if select_paths else []
         return _run(["pytest", *args, *paths], worktree, timeout=timeout, env=env)
 
-    def narrow(outcome: ValidationOutcome) -> Optional[Callable]:
-        """Only the tests that failed (#72); ``None`` when none were named."""
-        # Run in the order the fingerprint names them, so one fingerprint is
-        # one run even for order-dependent tests.
-        tests = sorted(outcome.failing_tests)
-        if not tests:
-            return None
-
-        def validate_failing(worktree: str) -> ValidationOutcome:
-            return _run(["pytest", *args, *tests], worktree, timeout=timeout, env=env)
-
-        return _fingerprinted(
-            validate_failing,
-            "pytest-narrowed",
-            args=list(args),
-            tests=tests,
-            timeout=timeout,
-            env=env,
-            inputs=inputs,
-        )
-
-    def rerun(*, tests=(), files=(), stages=()) -> Optional[Callable]:
-        """Only ``tests`` and the tests in ``files`` (the fail-first probe)."""
-        targets = list(dict.fromkeys([*_flat(tests), *_flat(files)]))
+    def only(kind: str, targets: Sequence[str]) -> Optional[Callable]:
+        targets = list(dict.fromkeys(targets))
         if not targets:
             return None
 
@@ -868,7 +889,7 @@ def pytest_validation(
 
         return _fingerprinted(
             validate_some,
-            "pytest-rerun",
+            kind,
             args=list(args),
             tests=targets,
             timeout=timeout,
@@ -876,8 +897,15 @@ def pytest_validation(
             inputs=inputs,
         )
 
-    setattr(validate, NARROW_ATTR, narrow)
-    setattr(validate, RERUN_ATTR, rerun)
+    def rerun(*, tests=(), files=(), stages=()) -> Optional[Callable]:
+        """Only ``tests`` and the tests in ``files`` (the fail-first probe)."""
+        return only("pytest-rerun", [*_flat(tests), *_flat(files)])
+
+    def failing(*, tests=(), files=(), stages=()) -> Optional[Callable]:
+        """Only ``tests``: ``files`` are where they live, and need not run whole."""
+        return only("pytest-narrowed", _flat(tests))
+
+    _narrow_by_rerun(validate, rerun, failing=failing)
     if select_paths is not None:
         # Which tests run is now decided by a callable, and a callable's name
         # says nothing about what it selects: leave the fingerprint unknown.
@@ -922,21 +950,8 @@ def command_validation(
 
     if narrow is not None:
         check_narrow_template(narrow)
-        setattr(
+        _narrow_by_rerun(
             validate,
-            NARROW_ATTR,
-            lambda outcome: _narrowed_command(
-                narrow,
-                tests=list(outcome.failing_tests),
-                files=list(outcome.failing_files),
-                timeout=timeout,
-                env=env,
-                inputs=inputs,
-            ),
-        )
-        setattr(
-            validate,
-            RERUN_ATTR,
             lambda *, tests=(), files=(), stages=(): _narrowed_command(
                 narrow,
                 tests=_flat(tests),
@@ -1087,7 +1102,13 @@ def flake_tolerant(
         # A probe that flakes would start a culprit search on a good set.
         def rerun_with_retries(**which):
             some = rerun(**which)
-            return None if some is None else flake_tolerant(some, retries=retries)
+            if some is None:
+                return None
+            retried = flake_tolerant(some, retries=retries)
+            for said in ("narrowed_stages", "whole_stages", "runs_everything"):
+                if hasattr(some, said):
+                    setattr(retried, said, getattr(some, said))
+            return retried
 
         setattr(validate_with_retries, RERUN_ATTR, rerun_with_retries)
 
@@ -1258,53 +1279,6 @@ def staged_validation(
             for s in stage_list
         ]
 
-    def narrow(outcome: ValidationOutcome) -> Optional[Callable]:
-        """The stages up to the one that failed, that one narrowed if it can be (#72).
-
-        The setup stage's fingerprint cache is shared with the full check, so a
-        narrowed run in a reused worktree does not reinstall.
-        """
-        position = len(outcome.stages) - 1
-        if outcome.ok or position < 0 or position >= len(stages):
-            return None
-        failed = stages[position]
-        if failed.name != outcome.stages[position].name:
-            return None  # an outcome from some other sequence of stages
-        prefix = f"{failed.name}: "
-        tests = [
-            f[len(prefix) :]
-            for f in outcome.failing_tests
-            if f.startswith(prefix) and not f[len(prefix) :].startswith("<")
-        ]
-        files = list(outcome.stages[position].failing_files)
-        if not any(run.failing_files for run in outcome.stages):
-            files = list(outcome.failing_files)  # a row from before they were kept
-        command = (
-            _fill(failed.narrow, tests=tests, files=files) if failed.narrow else None
-        )
-        narrowed = list(stages[:position]) + [
-            # Without the stage's own `fingerprint`: a narrowed run that passes
-            # must not mark the full stage as done in a reused worktree.
-            (
-                dataclasses.replace(failed, command=command, fingerprint=None)
-                if command
-                else failed
-            )
-        ]
-        if command is None and len(narrowed) == len(stages):
-            return None  # nothing narrower than the full check exists
-
-        def validate_failing(worktree: str) -> ValidationOutcome:
-            return run_stages(narrowed, worktree)
-
-        return _fingerprinted(
-            validate_failing,
-            "staged-narrowed",
-            stages=spec_of(narrowed),
-            env=env,
-            inputs=inputs,
-        )
-
     def rerun(*, tests=(), files=(), stages=()) -> Optional[Callable]:
         """The stages a full run would reach, narrowed where it can, up to the last one asked for.
 
@@ -1315,7 +1289,8 @@ def staged_validation(
         stage before the last one picked runs as it does in the full check (a build
         the tests need, an install), so the probe judges the tree the full check
         would; stages after it are left out. ``None`` when no check would run. The
-        result's ``narrowed_stages`` names the stages it narrowed.
+        result's ``narrowed_stages`` names the stages it narrowed, ``whole_stages`` those
+        it runs as they are; ``runs_everything`` says that it is the full check again.
         """
         wanted = set(stages)
         narrowable = [s.name for s in stages_ if s.narrow]
@@ -1370,11 +1345,12 @@ def staged_validation(
             inputs=inputs,
         )
         some.narrowed_stages = tuple(narrowed)
+        some.whole_stages = tuple(s.name for s in picked if s.name not in narrowed)
+        some.runs_everything = not narrowed and len(picked) == len(stages_)
         return some
 
     stages_ = list(stages)
-    setattr(validate, NARROW_ATTR, narrow)
-    setattr(validate, RERUN_ATTR, rerun)
+    _narrow_by_rerun(validate, rerun)
     return _bind_narrow(
         _fingerprinted(
             validate, "staged", stages=spec_of(stages), env=env, inputs=inputs

@@ -600,3 +600,13 @@ def test_a_stage_is_cheap_by_its_completed_runs_not_its_failures():
     assert lint.cheap_failing_stages() == ("gate",)
     # Never seen to complete: its cost is unknown, so it is not probed whole.
     assert FailureHistory.from_rows([row("a", 20.0, 1)]).cheap_failing_stages() == ()
+
+
+def test_a_retried_rerun_still_says_what_it_narrowed():
+    """The probe reads it: a narrowed stage that fails is not a whole stage failing."""
+    staged = staged_validation(
+        [ValidationStage("build", "true"), ValidationStage("test", "true", narrow="t {files}")]
+    )
+    some = rerun_validation(flake_tolerant(staged, retries=1), files=["a.test.ts"])
+    assert some.narrowed_stages == ("test",) and some.whole_stages == ("build",)
+    assert not some.runs_everything
