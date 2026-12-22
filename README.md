@@ -87,7 +87,25 @@ order = landing_order(
 )  # each change after what it needs
 ```
 
-Each dependency is **ready**, **waiting** (open, or landed and not yet released: time fixes it), **blocked** (closed without landing: a person re-points or removes the line) or **unknown** (its state could not be read, never taken as ready). Where the state and the release come from are two keyword arguments: `state_of=` (default: `gh pr view`) and `released=` (default: `mergeset.releases.package_release`, which starts from the files the change touched). A file belongs to the nearest folder above it with a published npm package or a `pyproject.toml`, and the change is released when every package it touched is. An npm package is judged by npm: the first version published since the merge and built from a commit that contains it (the commit its provenance attestation names, else `gitHead`, else its tag; else the publication time decides). Everything else is judged by `registry_release`: for a repository that publishes a Python package that PyPI knows and whose project links point back to it, the first release (no pre-releases, no yanked files) uploaded after the merge and, where the repository marks which commit made it (a tag named after the version, else its `Updated version to X` bump commit), containing it, so a release built before the merge but uploaded after it is skipped; where nothing marks it, the upload time decides. Any other repository, or one whose package stopped publishing long before the merge, falls back to `tag_release`: its newest tag, by commit date, contains the merge commit, and no tags means the repository makes no releases. It asks about the root package only, so a change to a Python subpackage reads as released with the root package: write `(landed)` or `(released)` there. Two cases a tag cannot tell, which `tag_release` says rather than guesses: a repository whose newest tag is much older than the merge makes the dependency unknown, and a repository of several packages tagged per package (`name@1.2.3`) reads any package's later release as this one's. An unreadable registry makes the dependency unknown, never ready. A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a `Depends-On` line that cannot be read is never taken as no line.
+Each dependency is **ready**, **waiting** (open, or landed and not yet released: time fixes it), **blocked** (closed without landing: a person re-points or removes the line) or **unknown** (its state could not be read, never taken as ready). A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a `Depends-On` line that cannot be read is never taken as no line.
+
+**Released** means that every package the change touched is out:
+
+| The change touched | Judged by |
+|---|---|
+| an npm package that the repository publishes | npm: the first version since the merge that was built from a commit containing it (the commit npm recorded, else the version's tag, else the publication time) |
+| the Python package at the root | PyPI, the same way (a tag, else the `Updated version to X` commit, else the upload time) |
+| an app that npm does not know, or a private package | the package that holds it |
+| anything else | the repository's newest tag; no tags means it makes no releases, and landing is enough |
+
+A file outside any package (a lock file, a workflow) holds nothing back when the change also touched a package. What this cannot tell, so check by hand and write `(landed)` after the reference once it is out:
+
+- a change to a Python subpackage reads as released with the root package;
+- a private npm package is not followed to the published one that bundles it;
+- an npm package that names no repository (or its old address) on npm is judged as the package that holds it, unless its name has a scope;
+- a repository whose newest tag is much older than the merge is **unknown**, and one that tags each package (`name@1.2.3`) reads any package's later tag as this one's.
+
+Two keyword arguments say where the answers come from: `state_of=` (default: GitHub, through `gh`) and `released=` (default: `mergeset.releases.package_release`, on top of `registry_release` for PyPI and `tag_release` for tags).
 
 Nothing here merges anything: a lander (a hook before a merge, a merge queue, a sweep of open changes) asks and refuses or waits. Validating the set together, each consumer installed against the others' heads before any of them lands, is the next step ([crowsnest#314](https://github.com/thorwhalen/crowsnest/issues/314)).
 

@@ -31,8 +31,8 @@ def _nothing_remembered_between_tests():
     for read in (
         releases.gh_files,
         releases.gh_manifests,
-        releases.gh_read_file_at,
-        releases.npm_built_from,
+        releases._read_at_commit,
+        depends.gh_commit_time,
     ):
         read.cache_clear()
 
@@ -45,20 +45,32 @@ def npm(*uploads, homes=OURS):
     )
 
 
-def ask(files, *, manifests, on_npm, elsewhere="1.0.1", contains=lambda *a: None):
+def ask(
+    files,
+    *,
+    manifests,
+    on_npm,
+    elsewhere="1.0.1",
+    contains=lambda *a: None,
+    listed=True,
+    needs=None,
+):
     """``package_release`` over dicts: ``manifests`` maps a path to its text, or to the
-    npm name it publishes. Returns the answer and how often elsewhere was asked."""
+    npm name it publishes; ``listed=False``: they cannot be listed. Returns the answer and
+    how often elsewhere was asked."""
     asked = []
 
     def text(value):
         return value if value[:1] in ("{", "[") else json.dumps({"name": value})
 
     answer = package_release(
-        LIB,
+        ChangeRef("o/lib", 12, needs),
         "sha12",
         files_of=lambda ref: files,
-        manifests_of=lambda repo, at: list(manifests),
-        read_file=lambda repo, path, at: text(manifests[path]),
+        manifests_of=lambda repo, at: list(manifests) if listed else None,
+        read_file_at=lambda repo, path, at: (
+            text(manifests[path]) if path in manifests else None
+        ),
         npm_registry_of=on_npm.get,
         npm_contains=contains,
         commit_time=lambda repo, sha: MERGED,
@@ -111,7 +123,7 @@ def test_a_repository_with_no_npm_package_is_asked_nothing_more():
         "sha12",
         files_of=never,
         manifests_of=lambda repo, at: ["pyproject.toml", "sub/pyproject.toml"],
-        read_file=never,
+        read_file_at=never,
         npm_registry_of=never,
         npm_contains=never,
         commit_time=never,
@@ -203,12 +215,15 @@ def test_a_version_built_before_the_merge_and_published_after_it_does_not_count(
 @pytest.mark.parametrize(
     "built_from, commits, tags, expected",
     [
-        (["att", "head"], {"att": False, "head": True}, {}, False),  # attested first
+        (["att", "head"], {"att": False, "head": True}, {}, False),
+        (["att", "head"], {"att": True, "head": False}, {}, False),  # another checkout
         (["gone", "head"], {"head": True}, {}, True),  # a commit never pushed
         ([], {"@o/a@1.1.0": True, "v1.1.0": False}, {}, True),  # the package's own tag
         ([], {"v1.1.0": True}, {"v1.1.0": "1.1.0"}, True),
         ([], {"v1.1.0": True}, {"v1.1.0": "0.3.0"}, None),  # another package's tag
         ([], {"1.1.0": False}, {"1.1.0": "1.1.0"}, False),
+        ([], {"v1.1.0": False}, {"v1.1.0": "0.0.0-development"}, False),
+        ([], {"v1.1.0": True}, {"v1.1.0": "0.0.0"}, None),
         ([], {}, {}, None),
     ],
 )
@@ -247,11 +262,71 @@ def test_a_renamed_file_counts_under_both_names_and_is_read_once(monkeypatch):
 def test_a_list_github_cut_short_is_not_taken_for_the_whole(monkeypatch):
     many = "".join(f'["f{i}"]\n' for i in range(releases.MAX_LISTED_FILES))
     monkeypatch.setattr(depends, "_gh", lambda *args: many)
-    with pytest.raises(CapabilityError, match="landed"):
-        releases.gh_files(LIB)
+    assert releases.gh_files(LIB) is None
     monkeypatch.setattr(depends, "_gh", lambda *args: '{"truncated":true,"paths":[]}')
+    assert releases.gh_manifests("o/lib", "sha12") is None
+
+
+@pytest.mark.parametrize("files", [["js/src/a.ts"], ["lib/core.py"], ["README.md"]])
+def test_a_repository_too_large_to_list_gives_the_same_answer(files):
+    on_npm = {"lib-js": npm(("1.0.0", -5))}
+    asked = dict(manifests=BESIDE, on_npm=on_npm)
+    assert ask(files, **asked, listed=False) == ask(files, **asked)
+
+
+def test_a_change_too_large_to_list_counts_as_touching_every_package():
+    on_npm = {"lib-js": npm(("1.0.0", -5))}
+    assert ask(None, manifests=BESIDE, on_npm=on_npm) == (Unreleased("lib-js"), 1)
+    private = {**BESIDE, "js/package.json": '{"name": "docs", "private": true}'}
+    assert ask(None, manifests=private, on_npm={}) == ("1.0.1", 1)
     with pytest.raises(CapabilityError, match="landed"):
-        releases.gh_manifests("o/lib", "sha12")
+        ask(None, manifests=BESIDE, on_npm=on_npm, listed=False)
+
+
+def test_asked_for_a_release_a_package_that_makes_none_is_not_passed_over():
+    """@o/new is not on npm: beside a released @o/a it must not read as released."""
+    manifests = {**WORKSPACE, "packages/new/package.json": "@o/new"}
+    files = ["packages/a/x.ts", "packages/new/x.ts"]
+    asked = dict(
+        manifests=manifests, on_npm={"@o/a": npm(("1.1.0", 1))}, elsewhere=None
+    )
+    assert ask(files, **asked, needs="released") == (None, 1)
+    assert ask(files, **asked) == ("@o/a@1.1.0", 1)
+
+
+def test_a_package_npm_has_not_seen_for_long_waits_and_says_what_to_do():
+    on_npm = {"lib-js": npm(("1.0.0", -24 * 700))}
+    answer, asked = ask(["js/a.ts"], manifests=BESIDE, on_npm=on_npm)
+    assert answer.what.startswith("lib-js (last on npm on 2024-07-01")
+    assert "(landed)" in answer.what and not asked
+
+
+def test_a_name_npm_ties_to_no_repository_is_not_guessed_when_meant_for_npm():
+    meant = '{"name": "lib-js", "publishConfig": {}, "version": "1.0.0"}'
+    ours = '{"name": "lib-js", "publishConfig": {"access": "public"}}'
+    on_npm = {"lib-js": npm(("1.0.0", 1), homes=())}
+    asked = dict(on_npm=on_npm)
+    assert ask(
+        ["js/a.ts"], manifests={**BESIDE, "js/package.json": meant}, **asked
+    ) == ("1.0.1", 1)
+    with pytest.raises(CapabilityError, match="lib-js"):
+        ask(["js/a.ts"], manifests={**BESIDE, "js/package.json": ours}, **asked)
+
+
+def test_a_package_taken_off_npm_is_not_a_published_one():
+    on_npm = {"@o/js": npm(homes=())}
+    manifests = {**BESIDE, "js/package.json": "@o/js"}
+    assert ask(["js/a.ts"], manifests=manifests, on_npm=on_npm) == ("1.0.1", 1)
+
+
+def test_a_package_meant_for_npm_waits_for_its_first_release():
+    new = '{"name": "@o/new", "publishConfig": {"access": "public"}}'
+    manifests = {"pyproject.toml": "[project]", "js/package.json": new}
+    answer = ask(["js/a.ts"], manifests=manifests, on_npm={})
+    assert answer == (Unreleased("@o/new"), 0)
+    first = {"@o/new": npm(("0.1.0", 2))}
+    answer = ask(["js/a.ts"], manifests=manifests, on_npm=first)
+    assert answer == ("@o/new@0.1.0", 0)
 
 
 def _npm_answers(monkeypatch, answers):
@@ -287,12 +362,32 @@ def test_npm_registry_reads_versions_times_and_home(monkeypatch):
     }
     assert depends.is_home_of(registry, "o/lib")
     assert not depends.is_home_of(registry, "o/li")
+    del record["versions"]["1.0.0"], record["versions"]["1.1.0+build-7"]
+    only_beta = releases.npm_registry("@o/a")  # nothing else to install: it counts
+    assert [version for version, _at in only_beta.uploads] == ["2.0.0-beta.1"]
     _npm_answers(monkeypatch, {url: 404})
     assert releases.npm_registry("@o/a") is None
     for broken in (503, [], {"versions": ["1.0.0"], "time": {"1.0.0": "soon"}}):
         _npm_answers(monkeypatch, {url: broken})
         with pytest.raises(CapabilityError):
             releases.npm_registry("@o/a")
+
+
+@pytest.mark.parametrize(
+    "record", [404, {"dist": "x"}, {"dist": {"attestations": ["x"]}}]
+)
+def test_a_version_npm_lists_but_does_not_describe_is_not_no_evidence(
+    monkeypatch, record
+):
+    _npm_answers(monkeypatch, {"https://registry.npmjs.org/lib-js/1.1.0": record})
+    with pytest.raises(CapabilityError):
+        releases.npm_built_from("lib-js", "1.1.0")
+
+
+def test_a_git_head_that_is_no_text_is_left_out(monkeypatch):
+    odd = {"https://registry.npmjs.org/lib-js/1.1.0": {"gitHead": {"sha": "x"}}}
+    _npm_answers(monkeypatch, odd)
+    assert releases.npm_built_from("lib-js", "1.1.0") == ()
 
 
 def _attestation(kind, predicate):
@@ -336,7 +431,6 @@ def test_the_attested_commit_comes_before_git_head(monkeypatch):
     "answer, status, reason",
     [
         (Unreleased("lib-js"), WAITING, "landed, not yet in a release: lib-js"),
-        (Unreleased(), WAITING, "landed, not yet in a release"),
         (False, WAITING, "landed, not yet in a release"),
         ("lib-js@1.1.0", READY, "landed and released in lib-js@1.1.0"),
     ],
@@ -350,11 +444,86 @@ def test_the_state_names_what_is_still_to_be_released(answer, status, reason):
     json.dumps(state.to_jdict())
 
 
-def test_an_unreadable_npm_makes_the_dependency_unknown(monkeypatch):
-    def broken(repo, commit):
-        raise CapabilityError("npm could not be read")
+SHA = "a" * 40  # a merge commit
+BUILT = "b" * 40  # the commit npm attests
 
-    monkeypatch.setattr(releases, "gh_manifests", broken)
-    merged = {"state": "MERGED", "merge_commit": "sha12"}
-    state = dependency_state(LIB, state_of=lambda ref: merged)
-    assert state.status == UNKNOWN and "npm could not be read" in state.reason
+
+def _world(monkeypatch, *, contains, tag_version=None, attested=True):
+    """GitHub and npm for a repository with an npm package in ``js/``, behind the two
+    functions that leave the process. Returns the list of calls to GitHub."""
+    calls = []
+    files = {"js/package.json": '{"name": "@o/js"}', "pyproject.toml": "[project]"}
+
+    def gh(*args):
+        path = args[2] if args[1] == "--paginate" else args[1]
+        calls.append(path)
+        jq = args[-1]
+        if path == f"repos/o/lib/git/trees/{SHA}?recursive=1":
+            assert "package[.]json|pyproject[.]toml" in jq
+            return json.dumps({"truncated": False, "paths": list(files)})
+        if path.startswith("repos/o/lib/pulls/12/files?"):
+            assert "--paginate" in args and ".previous_filename" in jq
+            return '["js/src/a.ts"]\n'
+        if "/contents/" in path:
+            name, at = path.split("/contents/")[1].split("?ref=")
+            text = files.get(name) if at == SHA else None
+            if at == "v1.1.0" and tag_version:
+                text = json.dumps({"version": tag_version})
+            if text is not None:
+                return base64.b64encode(text.encode()).decode()
+        if path == f"repos/o/lib/commits/{SHA}":
+            return MERGED.isoformat()
+        if path.startswith(f"repos/o/lib/compare/{SHA}..."):
+            head = path.split("...")[1].split("?")[0]
+            if head in contains:
+                return "ahead" if contains[head] else "behind"
+        raise CapabilityError("`gh api x` failed: gh: Not Found (HTTP 404)")
+
+    monkeypatch.setattr(depends, "_gh", gh)
+    npm_url = "https://registry.npmjs.org/@o%2Fjs"
+    source = {"resolvedDependencies": [{"digest": {"gitCommit": BUILT}}]}
+    proof = _attestation("https://slsa.dev/provenance/v1", {"buildDefinition": source})
+    _npm_answers(
+        monkeypatch,
+        {
+            npm_url: {
+                "versions": {"1.1.0": {}},
+                "time": {"1.1.0": (MERGED + timedelta(hours=1)).isoformat()},
+                "repository": {"url": "git+https://github.com/o/lib.git"},
+            },
+            f"{npm_url}/1.1.0": {
+                "dist": {"attestations": {"url": "https://proof"}} if attested else {}
+            },
+            "https://proof": {"attestations": [proof]},
+        },
+    )
+    return calls
+
+
+def _state():
+    merged = {"state": "MERGED", "merge_commit": SHA}
+    return dependency_state(LIB, state_of=lambda ref: merged)
+
+
+def test_the_whole_way_from_github_and_npm(monkeypatch):
+    calls = _world(monkeypatch, contains={BUILT: True})
+    assert _state().release == "@o/js@1.1.0"
+    first = len(calls)
+    assert _state().ready
+    assert len(calls) == first + 1  # the merged commit is read once; the version again
+    _world(monkeypatch, contains={BUILT: False})
+    assert _state().reason == "landed, not yet in a release: @o/js"
+
+
+def test_a_tag_pushed_after_the_first_look_is_seen_by_the_next(monkeypatch):
+    _world(monkeypatch, contains={}, attested=False)
+    assert _state().ready  # nothing says which commit made it: the time decides
+    _world(monkeypatch, contains={"v1.1.0": False}, tag_version="1.1.0", attested=False)
+    assert _state().status == WAITING
+
+
+def test_an_unreadable_npm_makes_the_dependency_unknown(monkeypatch):
+    _world(monkeypatch, contains={})
+    _npm_answers(monkeypatch, {"https://registry.npmjs.org/@o%2Fjs": 503})
+    state = _state()
+    assert state.status == UNKNOWN and "npm answered 503" in state.reason

@@ -53,6 +53,7 @@ import subprocess
 import time
 from datetime import timedelta
 from dataclasses import dataclass, field
+from functools import lru_cache
 from graphlib import CycleError, TopologicalSorter
 from typing import (
     TYPE_CHECKING,
@@ -270,7 +271,8 @@ def declared(
 StateOf = Callable[[ChangeRef], Mapping]
 
 #: Whether a landed change is released: ``(ref, merge_commit) -> str | bool | None``.
-#: A release name (a tag or a version) or ``True``: released. ``False`` or ``''``: the repository
+#: A release name (a tag, a version, ``name@version``, or several joined by commas) or
+#: ``True``: released. ``False`` or ``''``: the repository
 #: makes releases and none contains it yet. ``None``: the repository makes no
 #: releases, so landing is all a consumer can wait for. An :class:`Unreleased` is a
 #: ``False`` that says what is still to be released.
@@ -285,7 +287,7 @@ class Unreleased:
     False
     """
 
-    what: str = ""
+    what: str
 
     def __bool__(self) -> bool:
         return False
@@ -492,6 +494,7 @@ def _not_found(exc: CapabilityError) -> bool:
     return "HTTP 404" in text or "Not Found" in text
 
 
+@lru_cache(maxsize=256)
 def gh_commit_time(repo: str, sha: str) -> "datetime":
     """When the commit was committed, from the GitHub API."""
     return _parse_time(
@@ -499,12 +502,17 @@ def gh_commit_time(repo: str, sha: str) -> "datetime":
     )
 
 
-def gh_read_file(repo: str, path: str) -> Optional[str]:
-    """``path`` at the default branch of ``repo``, or ``None`` when there is none."""
+def gh_read_file(repo: str, path: str, *, at: Optional[str] = None) -> Optional[str]:
+    """``path`` of ``repo`` at a commit or tag (default: its default branch), or ``None``
+    when there is none."""
     import base64
+    from urllib.parse import quote
 
+    where = f"?ref={quote(at, safe='')}" if at else ""
     try:
-        out = _gh("api", f"repos/{repo}/contents/{path}", "--jq", ".content")
+        out = _gh(
+            "api", f"repos/{repo}/contents/{quote(path)}{where}", "--jq", ".content"
+        )
     except CapabilityError as exc:
         if _not_found(exc):
             return None
@@ -515,24 +523,36 @@ def gh_read_file(repo: str, path: str) -> Optional[str]:
         return None
 
 
-def pypi_registry(name: str, *, timeout: float = CALL_TIMEOUT) -> Optional[Registry]:
-    """PyPI's record of ``name``: released versions with upload times (yanked files and
-    pre-releases left out, which a plain ``pip install`` would not take) and the project's
-    home links. ``None`` when PyPI has no such package; ``CapabilityError`` when it
-    cannot be read or answers in a shape this does not know."""
+def registry_json(
+    registry: str, url: str, *, timeout: float = CALL_TIMEOUT
+) -> Optional[dict]:
+    """The JSON object a package registry serves at ``url``, ``None`` for a 404.
+    ``CapabilityError``, naming ``registry``, when it cannot be read."""
     import urllib.error
     import urllib.request
 
-    url = PYPI_URL.format(name=name)
     try:
         with urllib.request.urlopen(url, timeout=timeout) as response:  # noqa: S310
             data = json.load(response)
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             return None
-        raise CapabilityError(f"PyPI answered {exc.code} for {name}") from None
+        raise CapabilityError(f"{registry} answered {exc.code} for {url}") from None
     except Exception as exc:  # URLError, timeouts, IncompleteRead, bad JSON...
-        raise CapabilityError(f"PyPI could not be read for {name}: {exc}") from None
+        raise CapabilityError(f"{registry} could not be read at {url}: {exc}") from None
+    if not isinstance(data, dict):
+        raise CapabilityError(f"{registry}'s answer at {url} is not readable")
+    return data
+
+
+def pypi_registry(name: str, *, timeout: float = CALL_TIMEOUT) -> Optional[Registry]:
+    """PyPI's record of ``name``: released versions with upload times (yanked files and
+    pre-releases left out, which a plain ``pip install`` would not take) and the project's
+    home links. ``None`` when PyPI has no such package; ``CapabilityError`` when it
+    cannot be read or answers in a shape this does not know."""
+    data = registry_json("PyPI", PYPI_URL.format(name=name), timeout=timeout)
+    if data is None:
+        return None
     try:
         versions = []
         for version, files in (data.get("releases") or {}).items():
@@ -731,7 +751,7 @@ class DependencyState:
     reason: str
     title: str = ""
     merge_commit: Optional[str] = None
-    release: Optional[str] = None
+    release: Optional[str] = None  # as ``released`` names it (see :data:`Released`)
 
     @property
     def ready(self) -> bool:
