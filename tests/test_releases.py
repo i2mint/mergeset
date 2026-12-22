@@ -23,6 +23,9 @@ from mergeset.releases import NpmPackage, package_release
 
 LIB = ChangeRef("o/lib", 12)
 MERGED = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
+NEVER = (
+    " (not on npm yet: if it is not released there, write (landed) after the reference)"
+)
 OURS = ("git+https://github.com/o/lib.git",)
 
 
@@ -54,10 +57,11 @@ def ask(
     contains=lambda *a: None,
     listed=True,
     needs=None,
+    now=1,
 ):
     """``package_release`` over dicts: ``manifests`` maps a path to its text, or to the
     npm name it publishes; ``listed=False``: they cannot be listed. Returns the answer and
-    how often elsewhere was asked."""
+    how often elsewhere was asked, ``now`` days after the merge."""
     asked = []
 
     def text(value):
@@ -75,6 +79,7 @@ def ask(
         npm_contains=contains,
         commit_time=lambda repo, sha: MERGED,
         elsewhere=lambda ref, sha: asked.append(ref) or elsewhere,
+        now=lambda: MERGED + timedelta(days=now),
     )
     return answer, len(asked)
 
@@ -224,6 +229,7 @@ def test_a_version_built_before_the_merge_and_published_after_it_does_not_count(
         ([], {"1.1.0": False}, {"1.1.0": "1.1.0"}, False),
         ([], {"v1.1.0": False}, {"v1.1.0": "0.0.0-development"}, False),
         ([], {"v1.1.0": True}, {"v1.1.0": "0.0.0"}, None),
+        ([], {"v1.1.0": False}, {"v1.1.0": None}, False),  # no version field
         ([], {}, {}, None),
     ],
 )
@@ -290,8 +296,55 @@ def test_asked_for_a_release_a_package_that_makes_none_is_not_passed_over():
     asked = dict(
         manifests=manifests, on_npm={"@o/a": npm(("1.1.0", 1))}, elsewhere=None
     )
-    assert ask(files, **asked, needs="released") == (None, 1)
+    waits = Unreleased("@o/new" + NEVER)
     assert ask(files, **asked) == ("@o/a@1.1.0", 1)
+    for elsewhere in (None, "@o/a@1.1.0"):  # a tag of another package says nothing
+        asked["elsewhere"] = elsewhere
+        assert ask(files, **asked, needs="released") == (waits, 0)
+        assert ask(files[1:], **asked, needs="released") == (waits, 0)
+
+
+def test_a_private_part_has_no_release_to_wait_for():
+    private = {**WORKSPACE, "examples/x/package.json": '{"name": "x", "private": true}'}
+    files = ["packages/a/x.ts", "examples/x/i.ts"]
+    asked = dict(manifests=private, on_npm={"@o/a": npm(("1.1.0", 1))})
+    for needs in (None, "released"):
+        answer, _ = ask(files, **asked, elsewhere=None, needs=needs)
+        assert answer == "@o/a@1.1.0"
+    assert ask(files, **asked, elsewhere=False)[0] == Unreleased(
+        "the rest of the repository"
+    )
+
+
+@pytest.mark.parametrize(
+    "config", [{"registry": "https://npm.pkg.github.com"}, {"access": "restricted"}]
+)
+@pytest.mark.parametrize("needs", [None, "released"])
+def test_a_package_for_another_registry_is_judged_by_the_tags(config, needs):
+    text = json.dumps({"name": "@o/js", "publishConfig": config})
+    asked = dict(manifests={"js/package.json": text}, on_npm={}, elsewhere="v2.0.0")
+    assert ask(["js/a.ts"], **asked, needs=needs) == ("v2.0.0", 1)
+
+
+def test_a_listed_manifest_that_cannot_be_read_is_not_an_app():
+    with pytest.raises(CapabilityError, match="js/package.json"):
+        package_release(
+            LIB,
+            "sha12",
+            files_of=lambda ref: ["js/a.ts"],
+            manifests_of=lambda repo, at: list(BESIDE),
+            read_file_at=lambda repo, path, at: None,
+        )
+
+
+def test_a_file_missing_at_a_commit_is_asked_for_again(monkeypatch):
+    answers = iter([None, "text"])
+    monkeypatch.setattr(depends, "gh_read_file", lambda *a, at: next(answers))
+    assert [releases.gh_read_file_at("o/lib", "x", SHA) for _ in range(3)] == [
+        None,
+        "text",
+        "text",
+    ]
 
 
 def test_a_package_npm_has_not_seen_for_long_waits_and_says_what_to_do():
@@ -299,6 +352,10 @@ def test_a_package_npm_has_not_seen_for_long_waits_and_says_what_to_do():
     answer, asked = ask(["js/a.ts"], manifests=BESIDE, on_npm=on_npm)
     assert answer.what.startswith("lib-js (last on npm on 2024-07-01")
     assert "(landed)" in answer.what and not asked
+    lately = {"lib-js": npm(("1.0.0", -24 * 10))}
+    asked = dict(manifests=BESIDE, on_npm=lately)
+    assert ask(["js/a.ts"], **asked)[0] == Unreleased("lib-js")
+    assert "(landed)" in ask(["js/a.ts"], **asked, now=45)[0].what
 
 
 def test_a_name_npm_ties_to_no_repository_is_not_guessed_when_meant_for_npm():
@@ -309,8 +366,10 @@ def test_a_name_npm_ties_to_no_repository_is_not_guessed_when_meant_for_npm():
     assert ask(
         ["js/a.ts"], manifests={**BESIDE, "js/package.json": meant}, **asked
     ) == ("1.0.1", 1)
-    with pytest.raises(CapabilityError, match="lib-js"):
-        ask(["js/a.ts"], manifests={**BESIDE, "js/package.json": ours}, **asked)
+    for homes in ((), ("github.com/old/lib",)):
+        asked["on_npm"] = {"lib-js": npm(("1.0.0", 1), homes=homes)}
+        with pytest.raises(CapabilityError, match="lib-js"):
+            ask(["js/a.ts"], manifests={**BESIDE, "js/package.json": ours}, **asked)
 
 
 def test_a_package_taken_off_npm_is_not_a_published_one():
@@ -323,7 +382,7 @@ def test_a_package_meant_for_npm_waits_for_its_first_release():
     new = '{"name": "@o/new", "publishConfig": {"access": "public"}}'
     manifests = {"pyproject.toml": "[project]", "js/package.json": new}
     answer = ask(["js/a.ts"], manifests=manifests, on_npm={})
-    assert answer == (Unreleased("@o/new"), 0)
+    assert answer == (Unreleased("@o/new" + NEVER), 0)
     first = {"@o/new": npm(("0.1.0", 2))}
     answer = ask(["js/a.ts"], manifests=manifests, on_npm=first)
     assert answer == ("@o/new@0.1.0", 0)
@@ -452,6 +511,7 @@ def _world(monkeypatch, *, contains, tag_version=None, attested=True):
     """GitHub and npm for a repository with an npm package in ``js/``, behind the two
     functions that leave the process. Returns the list of calls to GitHub."""
     calls = []
+    merged = datetime.now(timezone.utc) - timedelta(days=1)
     files = {"js/package.json": '{"name": "@o/js"}', "pyproject.toml": "[project]"}
 
     def gh(*args):
@@ -472,7 +532,7 @@ def _world(monkeypatch, *, contains, tag_version=None, attested=True):
             if text is not None:
                 return base64.b64encode(text.encode()).decode()
         if path == f"repos/o/lib/commits/{SHA}":
-            return MERGED.isoformat()
+            return merged.isoformat()
         if path.startswith(f"repos/o/lib/compare/{SHA}..."):
             head = path.split("...")[1].split("?")[0]
             if head in contains:
@@ -488,7 +548,7 @@ def _world(monkeypatch, *, contains, tag_version=None, attested=True):
         {
             npm_url: {
                 "versions": {"1.1.0": {}},
-                "time": {"1.1.0": (MERGED + timedelta(hours=1)).isoformat()},
+                "time": {"1.1.0": (merged + timedelta(hours=1)).isoformat()},
                 "repository": {"url": "git+https://github.com/o/lib.git"},
             },
             f"{npm_url}/1.1.0": {

@@ -95,14 +95,14 @@ Each dependency is **ready**, **waiting** (open, or landed and not yet released:
 |---|---|
 | an npm package that the repository publishes | npm: the first version since the merge that was built from a commit containing it (the commit npm recorded, else the version's tag, else the publication time) |
 | the Python package at the root | PyPI, the same way (a tag, else the `Updated version to X` commit, else the upload time) |
-| an app that npm does not know, or a private package | the package that holds it |
+| an app that npm does not know, or a private package | the package that holds it. With `(released)` in the line, or a `publishConfig`, a package npm does not know waits for its first release |
 | anything else | the repository's newest tag; no tags means it makes no releases, and landing is enough |
 
-A file outside any package (a lock file, a workflow) holds nothing back when the change also touched a package. What this cannot tell, so check by hand and write `(landed)` after the reference once it is out:
+A file outside any package (a lock file, a workflow) holds nothing back when the change also touched a package; with a Python package at the root there is no such file, since everything belongs to it. What this cannot tell, so check by hand and write `(landed)` after the reference once it is out:
 
 - a change to a Python subpackage reads as released with the root package;
 - a private npm package is not followed to the published one that bundles it;
-- an npm package that names no repository (or its old address) on npm is judged as the package that holds it, unless its name has a scope;
+- an npm package whose record on npm names another repository (an old address of this one), or none and has no scope, is judged as the package that holds it; with a `publishConfig` it is **unknown** instead;
 - a repository whose newest tag is much older than the merge is **unknown**, and one that tags each package (`name@1.2.3`) reads any package's later tag as this one's.
 
 Two keyword arguments say where the answers come from: `state_of=` (default: GitHub, through `gh`) and `released=` (default: `mergeset.releases.package_release`, on top of `registry_release` for PyPI and `tag_release` for tags).

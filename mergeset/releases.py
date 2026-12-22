@@ -8,9 +8,10 @@ next Python release. :func:`package_release`, the default ``released=`` of
 
 1. each file belongs to the nearest folder above it that holds a *published* npm package
    (its ``package.json`` names a package npm knows and that points back to this
-   repository, or has a ``publishConfig`` and waits for its first release) or a
-   ``pyproject.toml``; any other ``package.json`` is an app's and is passed over, so an app
-   inside a package counts for that package;
+   repository; or it waits for its first release, which a ``publishConfig`` or a line that
+   asks for a release, ``(released)``, says) or a ``pyproject.toml``; any other
+   ``package.json`` is an app's and is passed over, so an app inside a package counts for
+   that package;
 2. an npm package is judged by npm: the first version, published since the merge, that was
    built from a commit containing it. The commit is what the provenance attestation and
    ``gitHead`` name, else the version's tag; when none can be read, the publication time
@@ -21,8 +22,9 @@ The change is released when every package it touched is. Files outside any packa
 workspace's lock file, its workflows) hold nothing back when the change touched a package.
 
 Not told apart yet: a Python subpackage, a private npm package that a published one
-bundles, and an npm package whose record on npm names no repository (or an old address of
-it) and has no scope. Those are judged as the package that holds them.
+bundles, and an npm package without a ``publishConfig`` whose record on npm names another
+repository (an old address of this one), or none and has no scope. Those are judged as the
+package that holds them.
 
 Every source is a keyword argument with a default that reads GitHub or npm, so the rules
 are tested without either. What is read at a merged commit never changes and is remembered
@@ -34,6 +36,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from functools import lru_cache
 from posixpath import basename, dirname
 from typing import Callable, Dict, Optional, Sequence, Tuple, Union
@@ -133,15 +136,21 @@ def gh_manifests(repo: str, commit: str) -> Optional[Tuple[str, ...]]:
 
 
 @lru_cache(maxsize=1024)
-def _read_at_commit(repo: str, path: str, commit: str) -> Optional[str]:
-    return _depends.gh_read_file(repo, path, at=commit)
+def _read_at_commit(repo: str, path: str, commit: str) -> str:
+    text = _depends.gh_read_file(repo, path, at=commit)
+    if text is None:
+        raise LookupError(path)  # not remembered: it can be a passing 404
+    return text
 
 
 def gh_read_file_at(repo: str, path: str, at: str) -> Optional[str]:
     """``path`` of ``repo`` at the commit or tag ``at``; ``None`` when it has none. Read
     once at a commit; each time at a tag, which may not be there yet."""
     if re.fullmatch(r"[0-9a-f]{40}", at):
-        return _read_at_commit(repo, path, at)
+        try:
+            return _read_at_commit(repo, path, at)
+        except LookupError:
+            return None
     return _depends.gh_read_file(repo, path, at=at)
 
 
@@ -154,8 +163,8 @@ def gh_npm_contains(
     all must contain the merge, since a workflow can attest the branch it ran for and
     build another commit. Failing those, a tag of the version. A tag that does not name
     the package (``v1.2.0``) may be another package's: it counts when the package's own
-    ``package.json`` there says ``version``, or says only a placeholder (``0.0.0``, the
-    version being set when publishing) and the tag does not contain the merge.
+    ``package.json`` there says ``version``, or says none or a placeholder (``0.0.0``: the
+    version is set when publishing) and the tag does not contain the merge.
     """
     verdicts = [
         _depends._is_ahead(ref.repo, merge_commit, commit)
@@ -167,8 +176,9 @@ def gh_npm_contains(
     if verdict is not None:
         return verdict
     for tag in (f"v{version}", version):
-        there = _version_in(gh_read_file_at(ref.repo, package.manifest, tag))
-        if there is None or (there != version and not _PLACEHOLDER.match(there)):
+        text = gh_read_file_at(ref.repo, package.manifest, tag)
+        there = _version_in(text) or "0.0.0"
+        if text is None or (there != version and not _PLACEHOLDER.match(there)):
             continue
         verdict = _depends._is_ahead(ref.repo, merge_commit, tag)
         if verdict is False or there == version:
@@ -212,14 +222,21 @@ def npm_registry(name: str) -> Optional[Registry]:
         )
         links = [data.get("repository"), data.get("bugs"), data.get("homepage")]
         links = [link.get("url") if isinstance(link, dict) else link for link in links]
+        links = [_web_address(link) if isinstance(link, str) else "" for link in links]
+        # A project's site says nothing of its repository, unless it is on GitHub.
         homes = tuple(
-            _web_address(link) for link in links if isinstance(link, str) if link
+            filter(None, links[:1])
+            if links[0]
+            else (link for link in links[1:] if _ON_GITHUB.search(link))
         )
     except (AttributeError, TypeError, ValueError, KeyError) as exc:
         raise CapabilityError(
             f"npm's answer for {name} is not readable: {exc}"
         ) from None
     return Registry(uploads, homes)
+
+
+_ON_GITHUB = re.compile(r"\bgithub[.]com/[\w.-]+/[\w.-]+")
 
 
 def _web_address(repository: str) -> str:
@@ -295,6 +312,7 @@ def package_release(
     npm_contains: NpmContains = gh_npm_contains,
     commit_time: CommitTime = gh_commit_time,
     elsewhere: Released = registry_release,
+    now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
 ) -> Union[str, bool, None, Unreleased]:
     """The release of every package the change touched (see the module's docstring).
 
@@ -305,7 +323,6 @@ def package_release(
     ``elsewhere`` answers for what is not an npm package. A repository without a
     ``package.json`` is asked nothing else.
 
-    >>> from datetime import datetime, timezone
     >>> day = lambda n: datetime(2026, 1, n, tzinfo=timezone.utc)
     >>> texts = {'js/package.json': '{"name": "lib-js"}', 'pyproject.toml': ''}
     >>> npm = Registry((('1.0.0', day(1)), ('1.1.0', day(9))), ('https://github.com/o/lib',))
@@ -314,7 +331,8 @@ def package_release(
     ...     files_of=lambda ref: files, manifests_of=lambda repo, at: list(texts),
     ...     read_file_at=lambda repo, path, at: texts.get(path),
     ...     npm_registry_of=lambda name: npm, npm_contains=lambda *a: None,
-    ...     commit_time=lambda repo, sha: day(5), elsewhere=lambda ref, sha: False)
+    ...     commit_time=lambda repo, sha: day(5), elsewhere=lambda ref, sha: False,
+    ...     now=lambda: day(10))
     >>> ask(['js/src/index.ts'])
     'lib-js@1.1.0'
     >>> ask(['js/src/index.ts', 'lib/core.py']).what
@@ -329,49 +347,59 @@ def package_release(
     if not any(basename(path) == NPM_MANIFEST for path in manifests):
         return elsewhere(ref, merge_commit)
 
+    def manifest(folder: str) -> str:
+        path = _in_folder(folder, NPM_MANIFEST)
+        text = read_file_at(ref.repo, path, merge_commit)
+        if text is None:  # it is listed: an app is not concluded from a failed read
+            raise CapabilityError(f"{path} of {ref.repo} could not be read")
+        return text
+
     @lru_cache(maxsize=None)
     def published(folder: str) -> Optional[NpmPackage]:
         """The npm package this repository publishes from ``folder``, if it does."""
-        path = _in_folder(folder, NPM_MANIFEST)
-        if path not in manifests:
+        if _in_folder(folder, NPM_MANIFEST) not in manifests:
             return None
-        text = read_file_at(ref.repo, path, merge_commit) or ""
-        name = npm_name(text)
-        registry = npm_registry_of(name) if name else None
-        if not name:
+        text = manifest(folder)
+        name, meant = npm_name(text), _means_to_publish(text)
+        if name is None or meant is False:
             return None
-        meant = _means_to_publish(text)
+        registry = npm_registry_of(name)
         if registry is None or not registry.uploads:
-            if not meant:
+            if not (meant or ref.needs == RELEASED):
                 return None
             registry = Registry()  # its first release is still to come
         elif not _is_ours(name, registry, ref.repo):
-            if meant and not registry.homes:
+            if meant:
                 raise CapabilityError(
-                    f"npm does not say which repository publishes {name}: give its "
-                    f"{NPM_MANIFEST} a repository field, or write (landed) after the "
-                    "reference once it is released"
+                    f"npm does not say that {name} is published from {ref.repo}: "
+                    f"correct the repository field of its {NPM_MANIFEST}, or write "
+                    "(landed) after the reference once it is released"
                 )
             return None
         return NpmPackage(name, folder, registry)
 
     touched: Dict[NpmPackage, None] = {}  # in order, without repeats
-    rest = False
+    rest: Dict[str, None] = {}  # the folders elsewhere has to answer for
     files = files_of(ref)
-    for path in (
-        manifests if files is None else files
-    ):  # None: as if it touched them all
+    # A change too large to list counts as touching every package.
+    for path in manifests if files is None else files:
         package, others = _owner(path, published, manifests)
         if package is not None:
             touched[package] = None
-        rest = rest or others
+        rest.update(dict.fromkeys(others))
+    answers = []
     if rest or not touched:
         answer = elsewhere(ref, merge_commit)
         if not touched:
             return answer
-        answers = [("the rest of the repository", answer)]
-    else:
-        answers = []
+        # What is private is never in a release: nothing to require of it.
+        private = all(
+            _in_folder(folder, PYTHON_MANIFEST) not in manifests
+            and npm_name(manifest(folder)) is None
+            for folder in rest
+        )
+        if not (answer is None and private):
+            answers.append(("the rest of the repository", answer))
 
     merged_at = commit_time(ref.repo, merge_commit)
     for package in touched:
@@ -380,29 +408,33 @@ def package_release(
             package.registry.uploads,
             lambda version: npm_contains(ref, merge_commit, package, version),
         )
-        what = package.name + _stopped(package.registry, merged_at)
+        what = package.name + _way_out(package.registry, merged_at, now())
         answers.append((what, version and f"{package.name}@{version}"))
     return _all_released(answers, every=ref.needs == RELEASED)
 
 
-def _stopped(registry: Registry, merged_at) -> str:
-    """What to add to the name of a package that may no longer be published: its last
-    version is much older than the merge. Time may then never release it, and only a
-    person knows.
+def _way_out(registry: Registry, merged_at: datetime, now: datetime) -> str:
+    """What to add to the name of a package that may never be released, so that nobody
+    waits for it for ever: npm has none of it, or its last version, or the merge itself,
+    is long past (:data:`~mergeset.depends.STALE_TAG_DAYS`).
 
-    >>> from datetime import datetime
-    >>> old = Registry((('1.0', datetime(2024, 5, 1)),))
-    >>> _stopped(old, datetime(2026, 5, 1))
-    ' (last on npm on 2024-05-01; if it is no longer published there, write (landed) after the reference)'
-    >>> _stopped(old, datetime(2024, 5, 9))
+    >>> day = lambda n: datetime(2026, 5, n)
+    >>> _way_out(Registry((('1.0', day(1)),)), day(9), day(10))
     ''
+    >>> _way_out(Registry((('1.0', datetime(2024, 5, 1)),)), day(9), day(10))
+    ' (last on npm on 2024-05-01: if it is not released there, write (landed) after the reference)'
+    >>> _way_out(Registry(), day(9), day(10))
+    ' (not on npm yet: if it is not released there, write (landed) after the reference)'
     """
     last = max((at for _version, at in registry.uploads), default=None)
-    if last is None or (merged_at - last).days <= STALE_TAG_DAYS:
+    if last is None:
+        known = "not on npm yet"
+    elif max(merged_at - last, now - merged_at).days > STALE_TAG_DAYS:
+        known = f"last on npm on {last:%Y-%m-%d}"
+    else:
         return ""
     return (
-        f" (last on npm on {last:%Y-%m-%d}; if it is no longer published there, write "
-        "(landed) after the reference)"
+        f" ({known}: if it is not released there, write (landed) after the reference)"
     )
 
 
@@ -410,22 +442,23 @@ def _owner(
     path: str,
     published: Callable[[str], Optional[NpmPackage]],
     manifests: frozenset,
-) -> Tuple[Optional[NpmPackage], bool]:
-    """``(the npm package path belongs to, whether elsewhere is to be asked too)``.
+) -> Tuple[Optional[NpmPackage], Sequence[str]]:
+    """``(the npm package path belongs to, the folders elsewhere has to answer for)``.
 
     Elsewhere is asked for a file under a ``pyproject.toml`` with no published npm package
     nearer, for one in a folder that holds both, and for one of an unpublished npm package
     that no published one holds: nothing here says who ships it.
     """
-    folder, unpublished = dirname(path), False
+    folder, unpublished = dirname(path), []
     while True:
         package = published(folder)
         python = _in_folder(folder, PYTHON_MANIFEST) in manifests
         if package is not None or python:
-            return package, python
+            return package, [folder] if python else []
         if not folder:
             return None, unpublished
-        unpublished = unpublished or _in_folder(folder, NPM_MANIFEST) in manifests
+        if _in_folder(folder, NPM_MANIFEST) in manifests:
+            unpublished.append(folder)
         folder = dirname(folder)
 
 
@@ -475,16 +508,28 @@ def _is_ours(name: str, registry: Registry, repo: str) -> bool:
     return is_home_of(registry, repo)
 
 
-def _means_to_publish(package_json: str) -> bool:
-    """Whether a ``package.json`` carries a ``publishConfig``: a package npm does not know
-    yet, rather than an app that never goes there.
+def _means_to_publish(package_json: str) -> Optional[bool]:
+    """What the ``publishConfig`` of a ``package.json`` says of the public npm: ``True``, it
+    is to go there; ``False``, elsewhere (another registry, or for members only);
+    ``None``, nothing.
 
-    >>> _means_to_publish('{"name": "@o/new", "publishConfig": {"access": "public"}}')
+    >>> _means_to_publish('{"publishConfig": {"access": "public"}}')
     True
-    >>> _means_to_publish('{"name": "site"}')
+    >>> _means_to_publish('{"publishConfig": {"registry": "https://npm.pkg.github.com"}}')
     False
+    >>> _means_to_publish('{"publishConfig": {"access": "restricted"}}')
+    False
+    >>> _means_to_publish('{"name": "site"}'), _means_to_publish('[')
+    (None, None)
     """
-    return bool(json.loads(package_json.lstrip("\ufeff")).get("publishConfig"))
+    try:
+        config = json.loads(package_json.lstrip("\ufeff")).get("publishConfig")
+    except (ValueError, AttributeError):
+        return None
+    if not config or not isinstance(config, dict):
+        return None
+    registry = str(config.get("registry") or NPM_URL)
+    return "registry.npmjs.org" in registry and config.get("access") != "restricted"
 
 
 def _manifests_above(
