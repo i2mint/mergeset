@@ -55,13 +55,11 @@ def ask(
     on_npm,
     elsewhere="1.0.1",
     contains=lambda *a: None,
-    listed=True,
     needs=None,
     now=1,
 ):
     """``package_release`` over dicts: ``manifests`` maps a path to its text, or to the
-    npm name it publishes; ``listed=False``: they cannot be listed. Returns the answer and
-    how often elsewhere was asked, ``now`` days after the merge."""
+    npm name it publishes; Returns the answer and how often elsewhere was asked, ``now`` days after the merge."""
     asked = []
 
     def text(value):
@@ -71,7 +69,7 @@ def ask(
         ChangeRef("o/lib", 12, needs),
         "sha12",
         files_of=lambda ref: files,
-        manifests_of=lambda repo, at: list(manifests) if listed else None,
+        manifests_of=lambda repo, at, files: list(manifests),
         read_file_at=lambda repo, path, at: (
             text(manifests[path]) if path in manifests else None
         ),
@@ -126,8 +124,8 @@ def test_a_repository_with_no_npm_package_is_asked_nothing_more():
     answer = package_release(
         LIB,
         "sha12",
-        files_of=never,
-        manifests_of=lambda repo, at: ["pyproject.toml", "sub/pyproject.toml"],
+        files_of=lambda ref: ["a.py"],
+        manifests_of=lambda repo, at, files: ["pyproject.toml", "sub/setup.py"],
         read_file_at=never,
         npm_registry_of=never,
         npm_contains=never,
@@ -270,14 +268,63 @@ def test_a_list_github_cut_short_is_not_taken_for_the_whole(monkeypatch):
     monkeypatch.setattr(depends, "_gh", lambda *args: many)
     assert releases.gh_files(LIB) is None
     monkeypatch.setattr(depends, "_gh", lambda *args: '{"truncated":true,"paths":[]}')
-    assert releases.gh_manifests("o/lib", "sha12") is None
+    with pytest.raises(CapabilityError, match="landed"):
+        releases.gh_manifests("o/lib", "sha12")
 
 
-@pytest.mark.parametrize("files", [["js/src/a.ts"], ["lib/core.py"], ["README.md"]])
-def test_a_repository_too_large_to_list_gives_the_same_answer(files):
-    on_npm = {"lib-js": npm(("1.0.0", -5))}
-    asked = dict(manifests=BESIDE, on_npm=on_npm)
-    assert ask(files, **asked, listed=False) == ask(files, **asked)
+def test_a_repository_too_large_to_list_is_looked_at_folder_by_folder(monkeypatch):
+    folders = {
+        "": ["js", "pyproject.toml", "README.md"],
+        "js": ["package.json", "src"],
+        "js/src": ["a.ts"],
+    }
+    calls = []
+
+    def gh(*args):
+        calls.append(args[1])
+        if "/git/trees/" in args[1]:
+            return '{"truncated":true,"paths":["other/package.json"]}'
+        folder = args[1].split("/contents/")[1].split("?ref=")[0]
+        if folder not in folders:
+            raise CapabilityError("`gh api x` failed: gh: Not Found (HTTP 404)")
+        return json.dumps(folders[folder])
+
+    monkeypatch.setattr(depends, "_gh", gh)
+    for _ in range(2):  # and once only
+        found = releases.gh_manifests("o/lib", SHA, ("js/src/a.ts", "gone/b.py"))
+        assert found == ("pyproject.toml", "js/package.json")
+    assert len(calls) == 5
+
+
+OTHER_ROOTS = ["Cargo.toml", "go.mod", "setup.py", "core/Cargo.toml"]
+
+
+@pytest.mark.parametrize("needs", [None, "released"])
+@pytest.mark.parametrize("manifest", OTHER_ROOTS)
+def test_code_in_another_language_waits_for_its_own_release(manifest, needs):
+    """lib-js is out, the crate beside it is not."""
+    manifests = {manifest: "{}", "js/package.json": "lib-js"}
+    on_npm = {"lib-js": npm(("1.1.0", 1))}
+    asked = dict(manifests=manifests, on_npm=on_npm, elsewhere=False, needs=needs)
+    waits = Unreleased("the rest of the repository")
+    assert ask(["core/src/lib.rs", "js/index.ts"], **asked) == (waits, 1)
+    assert ask(["js/index.ts"], **asked) == ("lib-js@1.1.0", 0)
+
+
+def test_native_code_inside_an_npm_package_is_that_package_s():
+    manifests = {"packages/a/package.json": "@o/a", "packages/a/native/Cargo.toml": ""}
+    asked = dict(manifests=manifests, on_npm={"@o/a": npm(("1.1.0", 1))})
+    assert ask(["packages/a/native/lib.rs"], **asked) == ("@o/a@1.1.0", 0)
+
+
+def test_a_root_package_judged_by_the_tags_is_not_dropped_beside_another():
+    config = {"registry": "https://npm.pkg.github.com"}
+    root = json.dumps({"name": "@o/lib", "publishConfig": config})
+    manifests = {"package.json": root, "sdk/package.json": "sdk"}
+    asked = dict(manifests=manifests, on_npm={"sdk": npm(("1.1.0", 1))})
+    for needs in (None, "released"):
+        answer, _ = ask(["src/x.ts", "sdk/y.ts"], **asked, elsewhere=False, needs=needs)
+        assert answer == Unreleased("the rest of the repository")
 
 
 def test_a_change_too_large_to_list_counts_as_touching_every_package():
@@ -285,8 +332,6 @@ def test_a_change_too_large_to_list_counts_as_touching_every_package():
     assert ask(None, manifests=BESIDE, on_npm=on_npm) == (Unreleased("lib-js"), 1)
     private = {**BESIDE, "js/package.json": '{"name": "docs", "private": true}'}
     assert ask(None, manifests=private, on_npm={}) == ("1.0.1", 1)
-    with pytest.raises(CapabilityError, match="landed"):
-        ask(None, manifests=BESIDE, on_npm=on_npm, listed=False)
 
 
 def test_asked_for_a_release_a_package_that_makes_none_is_not_passed_over():
@@ -302,6 +347,12 @@ def test_asked_for_a_release_a_package_that_makes_none_is_not_passed_over():
         asked["elsewhere"] = elsewhere
         assert ask(files, **asked, needs="released") == (waits, 0)
         assert ask(files[1:], **asked, needs="released") == (waits, 0)
+
+
+def test_the_tooling_of_a_python_package_is_not_a_package_to_wait_for():
+    manifests = {"pyproject.toml": "[project]", "package.json": "lib-tooling"}
+    answer = ask(["lib/core.py"], manifests=manifests, on_npm={}, needs="released")
+    assert answer == ("1.0.1", 1)
 
 
 def test_a_private_part_has_no_release_to_wait_for():
@@ -332,7 +383,7 @@ def test_a_listed_manifest_that_cannot_be_read_is_not_an_app():
             LIB,
             "sha12",
             files_of=lambda ref: ["js/a.ts"],
-            manifests_of=lambda repo, at: list(BESIDE),
+            manifests_of=lambda repo, at, files: list(BESIDE),
             read_file_at=lambda repo, path, at: None,
         )
 
@@ -519,7 +570,7 @@ def _world(monkeypatch, *, contains, tag_version=None, attested=True):
         calls.append(path)
         jq = args[-1]
         if path == f"repos/o/lib/git/trees/{SHA}?recursive=1":
-            assert "package[.]json|pyproject[.]toml" in jq
+            assert "package[.]json|pyproject[.]toml|setup[.]py" in jq
             return json.dumps({"truncated": False, "paths": list(files)})
         if path.startswith("repos/o/lib/pulls/12/files?"):
             assert "--paginate" in args and ".previous_filename" in jq

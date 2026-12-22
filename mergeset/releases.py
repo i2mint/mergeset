@@ -9,9 +9,9 @@ next Python release. :func:`package_release`, the default ``released=`` of
 1. each file belongs to the nearest folder above it that holds a *published* npm package
    (its ``package.json`` names a package npm knows and that points back to this
    repository; or it waits for its first release, which a ``publishConfig`` or a line that
-   asks for a release, ``(released)``, says) or a ``pyproject.toml``; any other
-   ``package.json`` is an app's and is passed over, so an app inside a package counts for
-   that package;
+   asks for a release, ``(released)``, says) or a Python one; a package that is neither
+   (an app npm does not know, a crate) is passed over when a published npm package holds
+   it, and else judged as in 3;
 2. an npm package is judged by npm: the first version, published since the merge, that was
    built from a commit containing it. The commit is what the provenance attestation and
    ``gitHead`` name, else the version's tag; when none can be read, the publication time
@@ -19,7 +19,8 @@ next Python release. :func:`package_release`, the default ``released=`` of
 3. everything else is judged as before, by ``elsewhere`` (:func:`registry_release`).
 
 The change is released when every package it touched is. Files outside any package (a
-workspace's lock file, its workflows) hold nothing back when the change touched a package.
+workspace's lock file, its workflows) hold nothing back when the change touched a package;
+a package is known by its manifest (:data:`MANIFESTS`).
 
 Not told apart yet: a Python subpackage, a private npm package that a published one
 bundles, and an npm package without a ``publishConfig`` whose record on npm names another
@@ -61,7 +62,11 @@ from mergeset.depends import (
 
 NPM_URL = "https://registry.npmjs.org/{name}"
 NPM_MANIFEST = "package.json"
-PYTHON_MANIFEST = "pyproject.toml"
+PYTHON_MANIFESTS = ("pyproject.toml", "setup.py", "setup.cfg")
+
+#: Packages released neither on npm nor on PyPI: their repository's tags judge them.
+OTHER_MANIFESTS = ("Cargo.toml", "go.mod", "pom.xml", "composer.json", "mix.exs")
+MANIFESTS = (NPM_MANIFEST, *PYTHON_MANIFESTS, *OTHER_MANIFESTS)
 
 #: GitHub lists no more files of one pull request than this.
 MAX_LISTED_FILES = 3000
@@ -70,10 +75,9 @@ MAX_LISTED_FILES = 3000
 #: there are too many to list (the change then counts as touching every package).
 FilesOf = Callable[[ChangeRef], Optional[Sequence[str]]]
 
-#: The paths of every ``package.json`` and ``pyproject.toml`` at a commit:
-#: ``(repo, commit) -> paths``, or ``None`` when they cannot be listed (then the folders
-#: above the touched files are looked at, one file at a time).
-ManifestsOf = Callable[[str, str], Optional[Sequence[str]]]
+#: The paths of the :data:`MANIFESTS` at a commit: ``(repo, commit, files) -> paths``. Only
+#: those in the folders above ``files`` are needed; all of them when ``files`` is ``None``.
+ManifestsOf = Callable[[str, str, Optional[Sequence[str]]], Sequence[str]]
 
 #: The text of a file at a commit or tag, ``None`` when absent: ``(repo, path, at)``.
 ReadFileAt = Callable[[str, str, str], Optional[str]]
@@ -119,20 +123,51 @@ def gh_files(ref: ChangeRef) -> Optional[Tuple[str, ...]]:
 
 
 @lru_cache(maxsize=256)
-def gh_manifests(repo: str, commit: str) -> Optional[Tuple[str, ...]]:
-    """Every ``package.json`` and ``pyproject.toml`` of ``repo`` at ``commit``; ``None``
-    for a repository too large for GitHub to list whole."""
+def gh_manifests(
+    repo: str, commit: str, files: Optional[Tuple[str, ...]] = None
+) -> Tuple[str, ...]:
+    """The :data:`MANIFESTS` of ``repo`` at ``commit``. For a repository too large for
+    GitHub to list whole, those in the folders above ``files``, a call for each folder."""
+    names = "|".join(name.replace(".", "[.]") for name in MANIFESTS)
     out = _depends._gh(
         "api",
         f"repos/{repo}/git/trees/{commit}?recursive=1",
         "--jq",
         '{truncated, paths: [.tree[] | select(.type == "blob") | .path'
-        ' | select(test("(^|/)(package[.]json|pyproject[.]toml)$"))]}',
+        f' | select(test("(^|/)({names})$"))]}}',
     )
     tree = json.loads(out or "{}")
-    if tree.get("truncated"):
-        return None
-    return tuple(tree.get("paths") or ())
+    if not tree.get("truncated"):
+        return tuple(tree.get("paths") or ())
+    if files is None:
+        raise CapabilityError(
+            "neither its files nor the repository's can be listed whole, so which "
+            "packages it touched is not known. Write (landed) after the reference once "
+            "they are released"
+        )
+    found = []
+    for folder in _folders_above(files):
+        here = f"repos/{repo}/contents/{quote(folder)}?ref={commit}"
+        try:
+            out = _depends._gh("api", here, "--jq", "[.[] | .name] | @json")
+        except CapabilityError as exc:
+            if not _depends._not_found(exc):
+                raise
+            continue  # the change removed the folder
+        found += [_in_folder(folder, n) for n in json.loads(out) if n in MANIFESTS]
+    return tuple(found)
+
+
+def _folders_above(files: Sequence[str]) -> Sequence[str]:
+    """
+    >>> _folders_above(['js/src/a.ts', 'js/b.ts', 'c.py'])
+    ['', 'js', 'js/src']
+    """
+    folders = {""}
+    for path in files:
+        while (path := dirname(path)) and path not in folders:
+            folders.add(path)
+    return sorted(folders)
 
 
 @lru_cache(maxsize=1024)
@@ -328,7 +363,7 @@ def package_release(
     >>> npm = Registry((('1.0.0', day(1)), ('1.1.0', day(9))), ('https://github.com/o/lib',))
     >>> ask = lambda files: package_release(
     ...     ChangeRef('o/lib', 1), 'sha',
-    ...     files_of=lambda ref: files, manifests_of=lambda repo, at: list(texts),
+    ...     files_of=lambda ref: files, manifests_of=lambda repo, at, files: list(texts),
     ...     read_file_at=lambda repo, path, at: texts.get(path),
     ...     npm_registry_of=lambda name: npm, npm_contains=lambda *a: None,
     ...     commit_time=lambda repo, sha: day(5), elsewhere=lambda ref, sha: False,
@@ -338,12 +373,10 @@ def package_release(
     >>> ask(['js/src/index.ts', 'lib/core.py']).what
     'the rest of the repository'
     """
-    listed = manifests_of(ref.repo, merge_commit)
-    if listed is None:
-        listed = _manifests_above(
-            files_of(ref), lambda path: read_file_at(ref.repo, path, merge_commit)
-        )
-    manifests = frozenset(listed)
+    files = files_of(ref)
+    if files is not None:
+        files = tuple(files)
+    manifests = frozenset(manifests_of(ref.repo, merge_commit, files))
     if not any(basename(path) == NPM_MANIFEST for path in manifests):
         return elsewhere(ref, merge_commit)
 
@@ -354,6 +387,10 @@ def package_release(
             raise CapabilityError(f"{path} of {ref.repo} could not be read")
         return text
 
+    def named(folder: str) -> bool:
+        """Whether its ``package.json`` could be published: not private, and with a name."""
+        return npm_name(manifest(folder)) is not None
+
     @lru_cache(maxsize=None)
     def published(folder: str) -> Optional[NpmPackage]:
         """The npm package this repository publishes from ``folder``, if it does."""
@@ -361,11 +398,15 @@ def package_release(
             return None
         text = manifest(folder)
         name, meant = npm_name(text), _means_to_publish(text)
-        if name is None or meant is False:
+        if name is None:
             return None
         registry = npm_registry_of(name)
         if registry is None or not registry.uploads:
-            if not (meant or ref.needs == RELEASED):
+            # Beside a Python package's own manifest it is that package's tooling.
+            asked = ref.needs == RELEASED and not _holds(
+                manifests, folder, PYTHON_MANIFESTS
+            )
+            if meant is False or not (meant or asked):
                 return None
             registry = Registry()  # its first release is still to come
         elif not _is_ours(name, registry, ref.repo):
@@ -380,10 +421,9 @@ def package_release(
 
     touched: Dict[NpmPackage, None] = {}  # in order, without repeats
     rest: Dict[str, None] = {}  # the folders elsewhere has to answer for
-    files = files_of(ref)
     # A change too large to list counts as touching every package.
     for path in manifests if files is None else files:
-        package, others = _owner(path, published, manifests)
+        package, others = _owner(path, published, named, manifests)
         if package is not None:
             touched[package] = None
         rest.update(dict.fromkeys(others))
@@ -394,8 +434,8 @@ def package_release(
             return answer
         # What is private is never in a release: nothing to require of it.
         private = all(
-            _in_folder(folder, PYTHON_MANIFEST) not in manifests
-            and npm_name(manifest(folder)) is None
+            not _holds(manifests, folder, PYTHON_MANIFESTS + OTHER_MANIFESTS)
+            and not named(folder)
             for folder in rest
         )
         if not (answer is None and private):
@@ -441,25 +481,33 @@ def _way_out(registry: Registry, merged_at: datetime, now: datetime) -> str:
 def _owner(
     path: str,
     published: Callable[[str], Optional[NpmPackage]],
+    named: Callable[[str], bool],
     manifests: frozenset,
 ) -> Tuple[Optional[NpmPackage], Sequence[str]]:
     """``(the npm package path belongs to, the folders elsewhere has to answer for)``.
 
-    Elsewhere is asked for a file under a ``pyproject.toml`` with no published npm package
-    nearer, for one in a folder that holds both, and for one of an unpublished npm package
-    that no published one holds: nothing here says who ships it.
+    Elsewhere is asked for a file of a Python package with no published npm package
+    nearer, and for one in a folder that holds both. It is asked too for a file that no
+    published npm package holds but another package does: one in another language, or an
+    npm one npm does not know. The root of a workspace that names no package (``named``)
+    is not one: its lock file and workflows are nobody's.
     """
-    folder, unpublished = dirname(path), []
+    folder, others = dirname(path), []
     while True:
         package = published(folder)
-        python = _in_folder(folder, PYTHON_MANIFEST) in manifests
+        python = _holds(manifests, folder, PYTHON_MANIFESTS)
         if package is not None or python:
             return package, [folder] if python else []
+        npm = _holds(manifests, folder, (NPM_MANIFEST,)) and (folder or named(folder))
+        if npm or _holds(manifests, folder, OTHER_MANIFESTS):
+            others.append(folder)
         if not folder:
-            return None, unpublished
-        if _in_folder(folder, NPM_MANIFEST) in manifests:
-            unpublished.append(folder)
+            return None, others
         folder = dirname(folder)
+
+
+def _holds(manifests: frozenset, folder: str, names: Sequence[str]) -> bool:
+    return any(_in_folder(folder, name) in manifests for name in names)
 
 
 def _all_released(
@@ -517,6 +565,8 @@ def _means_to_publish(package_json: str) -> Optional[bool]:
     True
     >>> _means_to_publish('{"publishConfig": {"registry": "https://npm.pkg.github.com"}}')
     False
+    >>> _means_to_publish('{"publishConfig": {"@o:registry": "https://npm.o.org"}}')
+    False
     >>> _means_to_publish('{"publishConfig": {"access": "restricted"}}')
     False
     >>> _means_to_publish('{"name": "site"}'), _means_to_publish('[')
@@ -528,34 +578,10 @@ def _means_to_publish(package_json: str) -> Optional[bool]:
         return None
     if not config or not isinstance(config, dict):
         return None
-    registry = str(config.get("registry") or NPM_URL)
-    return "registry.npmjs.org" in registry and config.get("access") != "restricted"
-
-
-def _manifests_above(
-    files: Optional[Sequence[str]], read: Callable[[str], Optional[str]]
-) -> Sequence[str]:
-    """The manifests in the folders above ``files``, found by reading each.
-
-    >>> _manifests_above(['js/src/a.ts', 'b.py'], {'js/package.json': '{}'}.get)
-    ['js/package.json']
-    """
-    if files is None:
-        raise CapabilityError(
-            "neither its files nor the repository's can be listed whole, so which "
-            "packages it touched is not known. Write (landed) after the reference once "
-            "they are released"
-        )
-    folders = {""}
-    for path in files:
-        while (path := dirname(path)) and path not in folders:
-            folders.add(path)
-    paths = (
-        _in_folder(folder, name)
-        for folder in sorted(folders)
-        for name in (NPM_MANIFEST, PYTHON_MANIFEST)
+    registries = [url for key, url in config.items() if key.endswith("registry")]
+    return config.get("access") != "restricted" and all(
+        "registry.npmjs.org" in str(url) for url in registries
     )
-    return [path for path in paths if read(path) is not None]
 
 
 def npm_name(package_json: str) -> Optional[str]:
