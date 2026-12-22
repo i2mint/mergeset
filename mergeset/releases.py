@@ -1,0 +1,432 @@
+"""Whether a merged change is released, judged by the packages it touched.
+
+A repository can publish more than one package: a Python one at its root and an npm one
+in a folder, or several npm packages. :func:`mergeset.depends.registry_release` asks about
+the Python package at the root only, so a change to the npm side read as released with the
+next Python release. :func:`package_release`, the default ``released=`` of
+:mod:`mergeset.depends`, starts from the files the change touched instead:
+
+1. each file belongs to the nearest folder above it that holds a *published* npm package
+   (its ``package.json`` names a package npm knows and that points back to this
+   repository) or a ``pyproject.toml``; a private or unpublished ``package.json`` is passed
+   over, so an app inside a package counts for that package;
+2. an npm package is judged by npm: the first version, published since the merge, that was
+   built from a commit containing it. The commit is the one the provenance attestation
+   names, else ``gitHead``, else the version's tag; when none can be read, the publication
+   time decides;
+3. everything else is judged as before, by ``elsewhere`` (:func:`registry_release`).
+
+The change is released when every package it touched is. Files outside any package (a
+workspace's lock file, its workflows) hold nothing back when the change touched a package.
+
+Every source is a keyword argument with a default that reads GitHub or npm, so the rules
+are tested without either. What is read at a merged commit never changes and is remembered
+for the life of the process: a wait that asks every few seconds reads it once.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from functools import lru_cache
+from posixpath import basename, dirname
+from typing import Callable, Dict, Optional, Sequence, Tuple, Union
+from urllib.parse import quote
+
+from mergeset import depends as _depends
+from mergeset.base import CapabilityError
+from mergeset.depends import (
+    CALL_TIMEOUT,
+    ChangeRef,
+    CommitTime,
+    Registry,
+    RegistryOf,
+    Released,
+    Unreleased,
+    first_release_since,
+    gh_commit_time,
+    is_home_of,
+    registry_release,
+)
+
+NPM_URL = "https://registry.npmjs.org/{name}"
+NPM_MANIFEST = "package.json"
+PYTHON_MANIFEST = "pyproject.toml"
+
+#: GitHub lists no more files of one pull request than this.
+MAX_LISTED_FILES = 3000
+
+#: The files a merged change touched, new and old names: ``ref -> paths``.
+FilesOf = Callable[[ChangeRef], Sequence[str]]
+
+#: The paths of every ``package.json`` and ``pyproject.toml`` at a commit:
+#: ``(repo, commit) -> paths``.
+ManifestsOf = Callable[[str, str], Sequence[str]]
+
+#: The text of a file at a commit or tag, ``None`` when absent: ``(repo, path, at)``.
+ReadFileAt = Callable[[str, str, str], Optional[str]]
+
+
+@dataclass(frozen=True)
+class NpmPackage:
+    """An npm package of a repository: its name, its folder ('' at the root), and what
+    npm says of it."""
+
+    name: str
+    folder: str
+    registry: Registry
+
+    @property
+    def manifest(self) -> str:
+        return _in_folder(self.folder, NPM_MANIFEST)
+
+
+#: Whether a version of an npm package contains the merge: ``(ref, merge_commit, package,
+#: version) -> True | False | None``; ``None`` when nothing says which commit made it.
+NpmContains = Callable[[ChangeRef, str, NpmPackage, str], Optional[bool]]
+
+
+# --- the strategy -------------------------------------------------------------------
+
+
+def package_release(
+    ref: ChangeRef,
+    merge_commit: str,
+    *,
+    files_of: Optional[FilesOf] = None,
+    manifests_of: Optional[ManifestsOf] = None,
+    read_file: Optional[ReadFileAt] = None,
+    npm_registry_of: Optional[RegistryOf] = None,
+    npm_contains: Optional[NpmContains] = None,
+    commit_time: CommitTime = gh_commit_time,
+    elsewhere: Released = registry_release,
+) -> Union[str, bool, None, Unreleased]:
+    """The release of every package the change touched (see the module's docstring).
+
+    Returns the release (``'@scope/lib@1.2.0'``; several are joined by commas), an
+    :class:`~mergeset.depends.Unreleased` naming the packages still to be released, or
+    ``None`` when nothing the change touched is ever released.
+
+    ``elsewhere`` answers for what is not an npm package. A repository without a
+    ``package.json`` is asked nothing else.
+
+    >>> from datetime import datetime, timezone
+    >>> day = lambda n: datetime(2026, 1, n, tzinfo=timezone.utc)
+    >>> texts = {'js/package.json': '{"name": "lib-js"}', 'pyproject.toml': ''}
+    >>> npm = Registry((('1.0.0', day(1)), ('1.1.0', day(9))), ('https://github.com/o/lib',))
+    >>> ask = lambda files: package_release(
+    ...     ChangeRef('o/lib', 1), 'sha',
+    ...     files_of=lambda ref: files, manifests_of=lambda repo, at: list(texts),
+    ...     read_file=lambda repo, path, at: texts.get(path),
+    ...     npm_registry_of=lambda name: npm, npm_contains=lambda *a: None,
+    ...     commit_time=lambda repo, sha: day(5), elsewhere=lambda ref, sha: False)
+    >>> ask(['js/src/index.ts'])
+    'lib-js@1.1.0'
+    >>> ask(['js/src/index.ts', 'lib/core.py']).what
+    'the rest of the repository'
+    """
+    files_of = files_of or gh_files
+    manifests_of = manifests_of or gh_manifests
+    read_file = read_file or gh_read_file_at
+    npm_registry_of = npm_registry_of or npm_registry
+    npm_contains = npm_contains or gh_npm_contains
+
+    manifests = frozenset(manifests_of(ref.repo, merge_commit))
+    if not any(basename(path) == NPM_MANIFEST for path in manifests):
+        return elsewhere(ref, merge_commit)
+
+    @lru_cache(maxsize=None)
+    def published(folder: str) -> Optional[NpmPackage]:
+        """The npm package this repository publishes from ``folder``, if it does."""
+        path = _in_folder(folder, NPM_MANIFEST)
+        if path not in manifests:
+            return None
+        name = npm_name(read_file(ref.repo, path, merge_commit) or "")
+        registry = npm_registry_of(name) if name else None
+        if registry is None or not _is_ours(name, registry, ref.repo):
+            return None
+        return NpmPackage(name, folder, registry)
+
+    touched: Dict[NpmPackage, None] = {}  # in order, without repeats
+    rest = False
+    for path in files_of(ref):
+        package, others = _owner(path, published, manifests)
+        if package is not None:
+            touched[package] = None
+        rest = rest or others
+    if rest or not touched:
+        answer = elsewhere(ref, merge_commit)
+        if not touched:
+            return answer
+        answers = [("the rest of the repository", answer)]
+    else:
+        answers = []
+
+    merged_at = commit_time(ref.repo, merge_commit)
+    for package in touched:
+        version = first_release_since(
+            merged_at,
+            package.registry.uploads,
+            lambda version: npm_contains(ref, merge_commit, package, version),
+        )
+        answers.append((package.name, version and f"{package.name}@{version}"))
+    return _all_released(answers)
+
+
+def _owner(
+    path: str,
+    published: Callable[[str], Optional[NpmPackage]],
+    manifests: frozenset,
+) -> Tuple[Optional[NpmPackage], bool]:
+    """``(the npm package path belongs to, whether elsewhere is to be asked too)``.
+
+    Elsewhere is asked for a file under a ``pyproject.toml`` with no published npm package
+    nearer, for one in a folder that holds both, and for one of an unpublished npm package
+    that no published one holds: nothing here says who ships it.
+    """
+    folder, unpublished = dirname(path), False
+    while True:
+        package = published(folder)
+        python = _in_folder(folder, PYTHON_MANIFEST) in manifests
+        if package is not None or python:
+            return package, python
+        if not folder:
+            return None, unpublished
+        unpublished = unpublished or _in_folder(folder, NPM_MANIFEST) in manifests
+        folder = dirname(folder)
+
+
+def _all_released(answers: Sequence[tuple]) -> Union[str, bool, None, Unreleased]:
+    """One answer from ``[(what, released answer), ...]``: released when each is.
+
+    >>> _all_released([('a', 'a@1'), ('b', None), ('c', 'c@2')])
+    'a@1, c@2'
+    >>> _all_released([('a', 'a@1'), ('b', False)])
+    Unreleased(what='b')
+    >>> _all_released([('a', None)]) is None
+    True
+    """
+    waiting = [
+        (answer.what or what) if isinstance(answer, Unreleased) else what
+        for what, answer in answers
+        if answer is not None and not answer
+    ]
+    if waiting:
+        return Unreleased(", ".join(waiting))
+    names = [answer for _, answer in answers if isinstance(answer, str)]
+    if names:
+        return ", ".join(names)
+    return True if any(answer for _, answer in answers) else None
+
+
+def _in_folder(folder: str, name: str) -> str:
+    return f"{folder}/{name}" if folder else name
+
+
+def _is_ours(name: str, registry: Registry, repo: str) -> bool:
+    """Whether npm's ``name`` is this repository's: its record points at ``repo``.
+
+    A record that names no repository is taken for a scoped name only: ``frontend`` or
+    ``app``, the name of many an unpublished app, belongs to a stranger on npm.
+    """
+    if not registry.homes:
+        return name.startswith("@")
+    return is_home_of(registry, repo)
+
+
+def npm_name(package_json: str) -> Optional[str]:
+    """The name a ``package.json`` publishes under; ``None`` when it is private, has no
+    name, or cannot be read.
+
+    >>> npm_name('{"name": "@o/lib", "version": "1.0.0"}')
+    '@o/lib'
+    >>> npm_name('{"name": "site", "private": true}'), npm_name('{'), npm_name('[]')
+    (None, None, None)
+    """
+    try:
+        data = json.loads(package_json.lstrip("\ufeff"))
+    except ValueError:
+        return None
+    if not isinstance(data, dict) or data.get("private") in (True, "true"):
+        return None
+    name = data.get("name")
+    return name if isinstance(name, str) and name else None
+
+
+# --- what GitHub says ---------------------------------------------------------------
+
+
+@lru_cache(maxsize=256)
+def gh_files(ref: ChangeRef) -> Tuple[str, ...]:
+    """The files of a merged pull request; a renamed one under both its names."""
+    out = _depends._gh(
+        "api",
+        "--paginate",
+        f"repos/{ref.repo}/pulls/{ref.number}/files?per_page=100",
+        "--jq",
+        ".[] | [.filename, .previous_filename // empty] | @json",
+    )
+    rows = [json.loads(line) for line in out.splitlines() if line.strip()]
+    if len(rows) >= MAX_LISTED_FILES:
+        raise CapabilityError(
+            f"{ref} touches {MAX_LISTED_FILES} files or more, and GitHub lists no more: "
+            "which packages it touched cannot be told. Write (landed) after the "
+            "reference once they are released"
+        )
+    return tuple(dict.fromkeys(path for row in rows for path in row))
+
+
+@lru_cache(maxsize=256)
+def gh_manifests(repo: str, commit: str) -> Tuple[str, ...]:
+    """Every ``package.json`` and ``pyproject.toml`` of ``repo`` at ``commit``."""
+    out = _depends._gh(
+        "api",
+        f"repos/{repo}/git/trees/{commit}?recursive=1",
+        "--jq",
+        '{truncated, paths: [.tree[] | select(.type == "blob") | .path'
+        ' | select(test("(^|/)(package[.]json|pyproject[.]toml)$"))]}',
+    )
+    tree = json.loads(out or "{}")
+    if tree.get("truncated"):
+        raise CapabilityError(
+            f"{repo} has too many files for GitHub to list, so its packages are not "
+            "known. Write (landed) after the reference once it is released"
+        )
+    return tuple(tree.get("paths") or ())
+
+
+@lru_cache(maxsize=1024)
+def gh_read_file_at(repo: str, path: str, at: str) -> Optional[str]:
+    """``path`` of ``repo`` at the commit or tag ``at``; ``None`` when it has none."""
+    return _depends.gh_read_file(repo, f"{quote(path)}?ref={quote(at, safe='')}")
+
+
+def gh_npm_contains(
+    ref: ChangeRef, merge_commit: str, package: NpmPackage, version: str
+) -> Optional[bool]:
+    """Whether ``version`` of ``package`` was built from a commit that contains the merge.
+
+    Asked in turn, until one names a commit of the repository: what npm recorded
+    (:func:`npm_built_from`), then a tag of the version. A tag that does not name the
+    package (``v1.2.0``) may be another package's, so it counts only when the package's
+    own ``package.json`` there says ``version``.
+    """
+    for commit in npm_built_from(package.name, version):
+        verdict = _depends._is_ahead(ref.repo, merge_commit, commit)
+        if verdict is not None:
+            return verdict
+    verdict = _depends._is_ahead(ref.repo, merge_commit, f"{package.name}@{version}")
+    if verdict is not None:
+        return verdict
+    for tag in (f"v{version}", version):
+        there = _version_in(gh_read_file_at(ref.repo, package.manifest, tag))
+        if there == version:
+            return _depends._is_ahead(ref.repo, merge_commit, tag)
+    return None
+
+
+def _version_in(package_json: Optional[str]) -> Optional[str]:
+    try:
+        return json.loads(package_json or "").get("version")
+    except (ValueError, AttributeError):
+        return None
+
+
+# --- what npm says ------------------------------------------------------------------
+
+
+def _npm_json(url: str, *, timeout: float = CALL_TIMEOUT) -> Optional[dict]:
+    """The JSON object at ``url``, ``None`` for a 404; ``CapabilityError`` otherwise."""
+    import urllib.error
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as response:  # noqa: S310
+            data = json.load(response)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return None
+        raise CapabilityError(f"npm answered {exc.code} for {url}") from None
+    except Exception as exc:  # URLError, timeouts, IncompleteRead, bad JSON...
+        raise CapabilityError(f"npm could not be read at {url}: {exc}") from None
+    if not isinstance(data, dict):
+        raise CapabilityError(f"npm's answer at {url} is not readable")
+    return data
+
+
+def _npm_url(name: str) -> str:
+    return NPM_URL.format(name=quote(name, safe="@"))
+
+
+def npm_registry(name: str) -> Optional[Registry]:
+    """npm's record of ``name``: its versions (pre-releases left out) with their
+    publication times, and the repository it names. ``None`` when npm has no such package.
+    """
+    data = _npm_json(_npm_url(name))
+    if data is None:
+        return None
+    try:
+        times = data.get("time") or {}
+        uploads = tuple(
+            (version, _depends._parse_time(times[version]))
+            for version in data.get("versions") or {}
+            if "-" not in version.partition("+")[0] and version in times
+        )
+        repository = data.get("repository") or ""
+        if isinstance(repository, dict):
+            repository = repository.get("url") or ""
+    except (AttributeError, TypeError, ValueError, KeyError) as exc:
+        raise CapabilityError(
+            f"npm's answer for {name} is not readable: {exc}"
+        ) from None
+    return Registry(uploads, tuple(filter(None, [_web_address(str(repository))])))
+
+
+def _web_address(repository: str) -> str:
+    """A ``repository`` of npm as the web address it stands for, lower case.
+
+    >>> _web_address('git+ssh://git@github.com/O/Lib.git')
+    'git+ssh://git@github.com/o/lib.git'
+    >>> _web_address('git@github.com:o/lib.git'), _web_address('github:o/lib')
+    ('git@github.com/o/lib.git', 'github.com/o/lib')
+    """
+    address = repository.strip().lower().replace("github.com:", "github.com/")
+    return re.sub(r"^(?:github:)?([\w.-]+/[\w.-]+)$", r"github.com/\1", address)
+
+
+@lru_cache(maxsize=1024)
+def npm_built_from(name: str, version: str) -> Tuple[str, ...]:
+    """The commits npm says ``version`` was built from, the strongest evidence first: the
+    provenance attestation's, then ``gitHead`` (what the publisher's checkout was on)."""
+    record = _npm_json(f"{_npm_url(name)}/{quote(version, safe='')}") or {}
+    commits = []
+    attestations = (record.get("dist") or {}).get("attestations") or {}
+    if attestations.get("url"):
+        commits += _attested_commits(_npm_json(attestations["url"]) or {})
+    if record.get("gitHead"):
+        commits.append(record["gitHead"])
+    return tuple(dict.fromkeys(commits))
+
+
+def _attested_commits(attestations: dict) -> list:
+    """The source commits named by npm's provenance attestations (SLSA v1, or v0.2)."""
+    import base64
+
+    commits = []
+    for attestation in attestations.get("attestations") or ():
+        if "slsa.dev/provenance" not in str(attestation.get("predicateType")):
+            continue
+        try:
+            payload = attestation["bundle"]["dsseEnvelope"]["payload"]
+            predicate = json.loads(base64.b64decode(payload))["predicate"]
+            sources = (predicate.get("buildDefinition") or {}).get(
+                "resolvedDependencies"
+            ) or predicate.get("materials")
+            digests = [source.get("digest") or {} for source in sources or ()]
+        except (AttributeError, KeyError, TypeError, ValueError):
+            continue  # not a shape this knows: weaker evidence decides
+        commits += [
+            sha for d in digests if (sha := d.get("gitCommit") or d.get("sha1"))
+        ]
+    return commits
