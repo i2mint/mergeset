@@ -1,9 +1,10 @@
 """How many changes to search together, given how often integration fails.
 
-Searching a large candidate set in one go is cheap while failures are rare. As
-the failure rate *p* grows, most runs of a large set fail and have to be split,
-so smaller batches cost less: about ``1/sqrt(p)`` changes each (Dorfman
-pooling), and one at a time past the break-even (i2mint/mergeset#73).
+Searching a large candidate set in one go is the cheapest while failures are rare: up to
+about 5% (integration failures were measured at 0.7%, i2mint/mergeset#70). As the failure
+rate *p* grows, most runs of a large set fail and have to be split, so smaller batches
+cost less: about ``1/sqrt(p)`` changes each (Dorfman pooling), and one at a time past the
+break-even (i2mint/mergeset#73).
 
 That arithmetic counts runs, as if a failing run cost what a passing one does. With
 ``analyze(fail_first=True)`` a failing set usually stops in its first predicted tests,
