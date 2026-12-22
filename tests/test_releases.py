@@ -57,6 +57,8 @@ def ask(
     contains=lambda *a: None,
     needs=None,
     now=1,
+    on_pypi=None,
+    python_contains=lambda *a: None,
 ):
     """``package_release`` over dicts: ``manifests`` maps a path to its text, or to the
     npm name it publishes; Returns the answer and how often elsewhere was asked, ``now`` days after the merge."""
@@ -75,6 +77,8 @@ def ask(
         ),
         npm_registry_of=on_npm.get,
         npm_contains=contains,
+        pypi_registry_of=(on_pypi or {}).get,
+        python_contains=python_contains,
         commit_time=lambda repo, sha: MERGED,
         elsewhere=lambda ref, sha: asked.append(ref) or elsewhere,
         now=lambda: MERGED + timedelta(days=now),
@@ -83,6 +87,86 @@ def ask(
 
 
 BESIDE = {"pyproject.toml": "[project]", "js/package.json": "lib-js"}
+
+
+# --- a Python package in a folder of its own ----------------------------------------
+
+
+def _pyproject(name):
+    return f'[project]\nname = "{name}"\n'
+
+
+IN_FOLDERS = {
+    "pyproject.toml": _pyproject("lib"),
+    "py/sub/pyproject.toml": _pyproject("lib-sub"),
+}
+pypi = npm  # an index's record has one form
+
+
+def test_a_python_subpackage_is_judged_by_its_own_releases():
+    """Gates #130: the root's 1.0.1, out since the merge, does not hold this change."""
+    files = ["py/sub/lib_sub/core.py"]
+    old = {"lib-sub": pypi(("0.1.0", -5))}
+    answer, asked = ask(files, manifests=IN_FOLDERS, on_npm={}, on_pypi=old)
+    assert answer == Unreleased("lib-sub") and not asked
+    new = {"lib-sub": pypi(("0.1.0", -5), ("0.1.1", 3))}
+    seen = []
+
+    def contains(ref, sha, package, version):
+        seen.append((package.name, package.folder, version))
+
+    answer = ask(
+        files, manifests=IN_FOLDERS, on_npm={}, on_pypi=new, python_contains=contains
+    )
+    assert answer == ("lib-sub@0.1.1", 0)
+    assert seen == [("lib-sub", "py/sub", "0.1.1")]
+
+
+def test_a_change_to_the_root_and_a_subpackage_waits_for_both():
+    files = ["lib/core.py", "py/sub/lib_sub/core.py"]
+    old, new = ({"lib-sub": pypi(("0.1.1", at))} for at in (-5, 3))
+    world = dict(manifests=IN_FOLDERS, on_npm={})
+    assert ask(files, on_pypi=new, **world) == ("1.0.1, lib-sub@0.1.1", 1)
+    assert ask(files, on_pypi=old, **world) == (Unreleased("lib-sub"), 1)
+    answer, _ = ask(files, on_pypi=new, elsewhere=False, **world)
+    assert answer == Unreleased("the rest of the repository")
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        None,  # an example, or one that is not out yet
+        pypi(homes=OURS),
+        pypi(("9.0", 3), homes=("https://github.com/someone/else",)),
+        pypi(("9.0", 3), homes=()),  # a stranger's, for all PyPI says
+    ],
+)
+def test_a_python_folder_pypi_does_not_tie_to_the_repository_is_the_root_s(record):
+    files, on_pypi = ["py/sub/core.py"], {"lib-sub": record} if record else {}
+    answer = ask(files, manifests=IN_FOLDERS, on_npm={}, on_pypi=on_pypi)
+    assert answer == ("1.0.1", 1)
+
+
+def test_a_folder_that_holds_an_npm_and_a_python_package_waits_for_both():
+    manifests = {
+        "b/package.json": "lib-js",
+        "b/pyproject.toml": _pyproject("lib-sub"),
+    }
+    on_npm = {"lib-js": npm(("1.1.0", 3))}
+    for hours, expected in [(3, "lib-js@1.1.0, lib-sub@0.1.1"), (-3, None)]:
+        on_pypi = {"lib-sub": pypi(("0.1.1", hours))}
+        answer, asked = ask(
+            ["b/x.ts"], manifests=manifests, on_npm=on_npm, on_pypi=on_pypi
+        )
+        assert answer == (expected or Unreleased("lib-sub")) and not asked
+
+
+def test_a_subpackage_that_has_not_published_for_long_says_what_to_do():
+    on_pypi = {"lib-sub": pypi(("0.1.0", -24 * 90))}
+    answer, _ = ask(
+        ["py/sub/a.py"], manifests=IN_FOLDERS, on_npm={}, on_pypi=on_pypi
+    )
+    assert answer.what.startswith("lib-sub (last on PyPI on 2026-03-03: ")
 
 
 # --- which package a file belongs to ------------------------------------------------

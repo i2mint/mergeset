@@ -808,10 +808,17 @@ def test_a_package_whose_links_point_elsewhere_is_a_stranger_and_falls_back():
     assert registry_release(LIB, "sha12", **named) == "1.0.1"
 
 
-def test_a_package_that_stopped_publishing_long_before_the_merge_falls_back_to_tags():
-    seams, calls = _registry(_uploads(("0.1.0", -24 * 900)), tags=None)
-    assert registry_release(LIB, "sha12", **seams) is None
+def test_a_package_that_has_not_published_for_long_is_judged_by_tags_or_waits():
+    long_ago = _uploads(("0.1.0", -24 * 900))
+    seams, calls = _registry(long_ago, tags="v2")
+    assert registry_release(LIB, "sha12", **seams) == "v2"
     assert len(calls) == 1
+    # No tag either: it has published, so its next release is not out yet (#130).
+    seams, _ = _registry(long_ago, tags=None)
+    answer = registry_release(LIB, "sha12", **seams)
+    assert not answer and answer is not None
+    assert answer.what.startswith("lib-pkg (last on PyPI on ")
+    assert "write (landed) after the reference" in answer.what
 
 
 def test_a_dependency_on_a_stale_tag_repository_reads_ready_through_the_default_strategy():
@@ -875,7 +882,9 @@ def test_the_project_name_is_read_from_real_toml(text, name):
 # --- gh_release_contains and the registry parsing, over a fake `gh` ------------------
 
 
-def _fake_gh(monkeypatch, *, tags=(), commits=(), ahead=()):
+def _fake_gh(
+    monkeypatch, *, tags=(), commits=(), ahead=(), manifest="pyproject.toml"
+):
     """``tags``: names that exist; ``commits``: ``(sha, subject)`` newest first; ``ahead``:
     the refs (tag names or shas) that contain the merge. Records the compare calls."""
     from mergeset import depends
@@ -892,7 +901,7 @@ def _fake_gh(monkeypatch, *, tags=(), commits=(), ahead=()):
                     "`gh api repos/x/compare` failed: gh: Not Found (HTTP 404)"
                 )
             return "ahead\n" if head in ahead else "diverged\n"
-        assert "/commits?path=pyproject.toml" in path
+        assert f"/commits?path={manifest}&" in path
         return "".join(f"{sha}\t{subject}\n" for sha, subject in commits)
 
     monkeypatch.setattr(depends, "_gh", gh)
@@ -931,6 +940,28 @@ def test_without_a_tag_the_oldest_bump_commit_decides_not_a_later_mention(monkey
     )
     assert gh_release_contains(LIB, "sha12", "1.0.1") is True
     assert gh_release_contains(LIB, "sha12", "1.0.10") is None  # not a prefix match
+
+
+@pytest.mark.parametrize(
+    "marks, contained",
+    [
+        ({"tags": ("v1.0.1", "sub-v1.0.1"), "ahead": ("sub-v1.0.1",)}, True),
+        ({"tags": ("v1.0.1", "sub@1.0.1"), "ahead": ("v1.0.1",)}, False),
+        ({"tags": ("v1.0.1",), "ahead": ("v1.0.1",)}, None),  # the root's
+        ({"commits": (("b", "**CI** sub version 1.0.1 [skip ci]"),)}, False),
+        ({"commits": (("b", "Bump version to 1.0.1"),), "ahead": ("b",)}, True),
+        ({"commits": (("b", "x-sub version 1.0.1"),), "ahead": ("b",)}, None),
+        ({"commits": (("b", "sub version 1.0.10"),), "ahead": ("b",)}, None),
+    ],
+)
+def test_a_package_in_a_folder_has_marks_of_its_own(monkeypatch, marks, contained):
+    from mergeset.depends import gh_release_contains
+
+    _fake_gh(monkeypatch, manifest="py/sub/pyproject.toml", **marks)
+    assert (
+        gh_release_contains(LIB, "sha12", "1.0.1", name="sub", folder="py/sub")
+        is contained
+    )
 
 
 def test_a_release_the_repository_cannot_place_is_none(monkeypatch):

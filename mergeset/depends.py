@@ -70,6 +70,7 @@ from typing import (
     Tuple,
     Union,
 )
+from urllib.parse import quote
 
 from mergeset.base import CapabilityError, MergesetError
 
@@ -925,7 +926,12 @@ def _is_ahead(repo: str, base: str, head: str) -> Optional[bool]:
 
 
 def gh_release_contains(
-    ref: ChangeRef, merge_commit: str, version: str
+    ref: ChangeRef,
+    merge_commit: str,
+    version: str,
+    *,
+    name: str = "",
+    folder: str = "",
 ) -> Optional[bool]:
     """Whether release ``version`` contains the merge, from the repository's own marks of
     that release, strongest first.
@@ -936,19 +942,29 @@ def gh_release_contains(
     2. Failing a tag, the oldest of the latest commits touching ``pyproject.toml`` whose
        subject is a bump to ``X`` (``Updated version to X``, ``Bump version to X``).
 
+    For the package ``name`` that lives in ``folder``, not at the root, its tags are those
+    that name it (``name-vX``, ``name@X``...), and its bump may say ``name version X``: a
+    bare ``vX`` there is the root package's.
+
     ``None`` when neither exists: the repository cannot say.
     """
-    for tag in (version, f"v{version}"):
+    tags = (
+        [f"{name}{mark}{version}" for mark in ("-v", "@", "-", "/v", "/")]
+        if folder
+        else [version, f"v{version}"]
+    )
+    for tag in tags:
         verdict = _is_ahead(ref.repo, merge_commit, tag)
         if verdict is not None:
             return verdict
-    bump = re.compile(
-        rf"\b(?:updated|bump(?:ed)?)\s+(?:the\s+)?version\s+(?:to\s+)?v?{re.escape(version)}(?!\w)(?![.+-]\S)",
-        re.IGNORECASE,
-    )
+    says = r"\b(?:updated|bump(?:ed)?)\s+(?:the\s+)?version\s+(?:to\s+)?"
+    if folder:
+        says = rf"(?:{says}|(?<![\w.-]){re.escape(name)}\s+(?:version\s+)?(?:to\s+)?)"
+    bump = re.compile(rf"{says}v?{re.escape(version)}(?!\w)(?![.+-]\S)", re.IGNORECASE)
+    path = f"{folder}/pyproject.toml" if folder else "pyproject.toml"
     out = _gh(
         "api",
-        f"repos/{ref.repo}/commits?path=pyproject.toml&per_page=100",
+        f"repos/{ref.repo}/commits?path={quote(path)}&per_page=100",
         "--jq",
         '.[] | [.sha, (.commit.message | split("\\n")[0])] | @tsv',
     )
@@ -969,7 +985,7 @@ def registry_release(
     registry_of: RegistryOf = pypi_registry,
     contains: Contains = gh_release_contains,
     fallback: Optional[Released] = None,
-) -> Union[str, bool, None]:
+) -> Union[str, bool, None, Unreleased]:
     """The registry's first release of the root Python package that holds the merge.
 
     For a repository that publishes a Python package (a ``[project].name`` in its default
@@ -985,13 +1001,14 @@ def registry_release(
     ``fallback`` (default :func:`tag_release`) decides for a repository that is not a
     published Python package: no ``pyproject.toml`` or ``[project]`` name, a name PyPI does
     not know or one that belongs to another project, or a package whose last upload is
-    more than :data:`STALE_TAG_DAYS` older than the merge (it no longer publishes there).
+    more than :data:`STALE_TAG_DAYS` older than the merge (perhaps it no longer publishes
+    there). When a package PyPI has published is in that last case and the repository has
+    no tag either, its next release is not out yet: it waits, and says so.
     A registry that cannot be read raises ``CapabilityError`` (the dependency is then
     unknown, never ready).
 
     Only the root package is asked: :func:`mergeset.releases.package_release` is built on
-    this one and tells a change to an npm package of the same repository apart. A Python
-    subpackage is not told apart; write ``(landed)`` or ``(released)`` where that matters.
+    this one and tells apart a change to another package of the same repository.
     """
     fallback = fallback or tag_release
     pyproject = read_file(ref.repo, "pyproject.toml")
@@ -1005,11 +1022,31 @@ def registry_release(
     if max(at for _v, at in registry.uploads) < merged_at - timedelta(
         days=STALE_TAG_DAYS
     ):
-        return fallback(ref, merge_commit)  # it stopped publishing: tags may still tell
+        answer = fallback(ref, merge_commit)  # tags may still tell
+        if answer is None:
+            return Unreleased(name + if_never_released("PyPI", registry))
+        return answer
     return first_release_since(
         merged_at,
         registry.uploads,
         lambda version: contains(ref, merge_commit, version),
+    )
+
+
+def if_never_released(index: str, registry: Registry) -> str:
+    """What to add to the name of a package that may never be released on ``index``, so
+    that nobody waits for it for ever.
+
+    >>> from datetime import datetime
+    >>> if_never_released("PyPI", Registry((("1.0", datetime(2024, 5, 1)),)))
+    ' (last on PyPI on 2024-05-01: if it is not released there, write (landed) after the reference)'
+    >>> if_never_released("npm", Registry())
+    ' (not on npm yet: if it is not released there, write (landed) after the reference)'
+    """
+    last = max((at for _version, at in registry.uploads), default=None)
+    known = f"last on {index} on {last:%Y-%m-%d}" if last else f"not on {index} yet"
+    return (
+        f" ({known}: if it is not released there, write (landed) after the reference)"
     )
 
 
