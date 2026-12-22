@@ -379,7 +379,7 @@ def test_a_rewrite_explains_only_failures_of_the_tests_it_rewrote():
         maximal=["bc"],
     )
     assert analysis.log.monotonicity_violations() == []
-    note_oracle_rewrites(analysis, analysis.log)
+    note_oracle_rewrites(analysis)
     assert any(n.startswith("ORACLE REWRITE") for n in analysis.notes)
 
     unrelated = _fabricated(
@@ -451,9 +451,7 @@ def test_a_staged_validator_guards_only_the_overlaid_test_files(tmp_path):
         "only test/a.test.ts test/b.test.ts",
     ]
     # a fixture among the paths affects tests it does not name: the whole gate
-    assert (
-        focused(gate, [*paths, "test/helpers/h.ts"], {p: "test" for p in paths}) is gate
-    )
+    assert focused(gate, [*paths, "test/helpers/h.ts"], {p: "test" for p in paths}) is gate
 
 
 #: Stands for a JavaScript runner: it runs only ``.test.ts`` files, and given none of
@@ -602,39 +600,19 @@ def test_a_failure_that_is_not_theirs_drops_no_path():
     "printed, path, ran",
     [
         ("1 passed in 0.02s (0:00:02)", "tests/test_a.py", True),
-        (
-            "\x1b[32m\x1b[1m1 passed\x1b[0m\x1b[32m in 0.01s\x1b[0m",
-            "tests/test_a.py",
-            True,
-        ),
+        ("\x1b[32m\x1b[1m1 passed\x1b[0m\x1b[32m in 0.01s\x1b[0m", "tests/test_a.py", True),
         ("  5 passed (3.2s)", "tests/test_a.py", False),  # playwright
         ("Tests:       5 passed, 5 total", "tests/test_a.py", False),  # jest
-        (
-            "ok. 5 passed; 0 failed; finished in 0.00s",
-            "tests/test_a.py",
-            False,
-        ),  # cargo
-        (
-            "types \u2713\n\nweb/src/a.test.ts\n  1:1 warning",
-            "web/src/a.test.ts",
-            False,
-        ),
+        ("ok. 5 passed; 0 failed; finished in 0.00s", "tests/test_a.py", False),  # cargo
+        ("types \u2713\n\nweb/src/a.test.ts\n  1:1 warning", "web/src/a.test.ts", False),
         ("PASS web/src/a.test.ts (5.2 s)", "web/src/a.test.ts", True),
         ("pkg test:  \u2713 |unit| src/a.test.ts (1 test)", "web/src/a.test.ts", True),
-        (
-            " \u2713 src/b.test.ts (1 test)",
-            "src/b.test.ts",
-            False,
-        ),  # packages/b has one too
+        (" \u2713 src/b.test.ts (1 test)", "src/b.test.ts", False),  # packages/b has one too
         (" \u2713 packages/b/src/b.test.ts (1 test)", "src/b.test.ts", False),
         ("vitest run src/b.test.ts\n  0 passing (1ms)", "src/b.test.ts", False),
         ("web:test: > vitest run src/a.test.ts\ndone", "web/src/a.test.ts", False),
         ("Ignored by config: web/src/a.test.ts", "web/src/a.test.ts", False),
-        (
-            "go test pkg/a_test.go\ntesting: warning: no tests to run",
-            "pkg/a_test.go",
-            False,
-        ),
+        ("go test pkg/a_test.go\ntesting: warning: no tests to run", "pkg/a_test.go", False),
     ],
 )
 def test_only_a_result_shows_that_a_file_ran(tmp_path, printed, path, ran):
@@ -731,7 +709,7 @@ def test_a_set_with_nothing_to_guard_it_says_so():
         rewriters={"c": ("tests/test_x.py",)},
         maximal=[frozenset("bc")],
     )
-    note_oracle_rewrites(analysis, analysis.log)
+    note_oracle_rewrites(analysis)
     (note,) = [n for n in analysis.notes if n.startswith("ORACLE NOT GUARDED")]
     assert "tests/test_x.py" in note
 
@@ -745,7 +723,7 @@ def test_the_deepest_tier_guards_the_plan_it_vouches_for(tmp_path):
     """Gates the tier wiring: the confirming tier's rows carry the guard.
 
     Shown to gate: drop ``oracle_deltas=`` from ``_tier_oracle``, and the
-    plan, read from the deepest tier, is unguarded rather than weakened.
+    note names the unit tier alone.
     """
     from mergeset.tiers import Tier, analyze_tiered
 
@@ -766,7 +744,9 @@ def test_the_deepest_tier_guards_the_plan_it_vouches_for(tmp_path):
     )
     (plan,) = tiered.analysis.merge_plan()
     assert plan["oracle_weakened"] == ["loosen-test"], plan
-    assert sum(n.startswith("ORACLE WEAKENED") for n in tiered.analysis.notes) == 1
+    # both tiers found the same thing: said once, naming both
+    (note,) = [n for n in tiered.analysis.notes if n.startswith("ORACLE WEAKENED")]
+    assert "at tier `full`, `unit`" in note
 
 
 @pytest.mark.parametrize("order", [("unit", "deep"), ("deep", "unit")])
@@ -782,7 +762,7 @@ def test_a_tier_that_does_not_run_the_rewritten_test_does_not_clear_the_plan(
 
     checks = {
         "unit": _validator(),
-        "deep": command_validation(py_command(tmp_path, "deep", "import lib\n")),
+        "deep": command_validation(py_command(tmp_path, "deep", "print(1)\n")),
     }
     repo = _repo(tmp_path, {"break-f": BREAK_F, "loosen-test": LOOSEN_TEST})
     analysis = analyze_tiered(
@@ -795,14 +775,15 @@ def test_a_tier_that_does_not_run_the_rewritten_test_does_not_clear_the_plan(
     ).analysis
     (plan,) = analysis.merge_plan()
     assert len(plan["changes"]) == 2 and plan["verified"]
-    assert plan["oracle_guards"]["deep"]["ok"]  # it held, for a test it does not run
+    guards = analysis.oracle_guards_of(frozenset(plan["changes"]))
+    assert guards["deep"].ok  # it held, for a test it does not run
     assert plan["oracle_weakened"] == ["loosen-test"]
-    assert plan["oracle_weakened_at"] == {"unit": ["loosen-test"]}
+    assert [w["tiers"] for w in plan["oracle_weakenings"]] == [["unit"]]
     assert not plan["oracle_guard"]["ok"]
     (note,) = [n for n in analysis.notes if n.startswith("ORACLE WEAKENED")]
     assert "at tier `unit`" in note
     report = markdown_report(analysis)
-    assert " — ORACLE WEAKENED" in report and "rewrote at tier `unit`" in report
+    assert " — ORACLE WEAKENED" in report and "fails on this set at tier `unit`" in report
 
 
 def _guarded_by_tier(guards, *, rewriters):
@@ -819,7 +800,7 @@ def _guarded_by_tier(guards, *, rewriters):
     }
     for tier, row in rows.items():
         analysis.tier_logs[tier].record(row)
-    note_oracle_rewrites(analysis, analysis.log)
+    note_oracle_rewrites(analysis)
     return analysis
 
 
@@ -837,12 +818,16 @@ def test_two_tiers_can_each_find_a_test_that_was_weakened():
     )
     (plan,) = analysis.merge_plan()
     assert plan["oracle_weakened"] == ["c", "d"]
-    assert plan["oracle_weakened_at"] == {"deep": ["d"], "unit": ["c"]}
+    assert plan["oracle_weakenings"] == [
+        {"changes": ["d"], "paths": ["e2e/test_y.py"], "tiers": ["deep"]},
+        {"changes": ["c"], "paths": ["tests/test_x.py"], "tiers": ["unit"]},
+    ]
     said = [n for n in analysis.notes if n.startswith("ORACLE WEAKENED")]
     assert ["tests/test_x.py" in n for n in said] == [False, True]
     report = markdown_report(analysis)
-    assert "the tests `c` rewrote at tier `unit`" in report
-    assert "the tests `d` rewrote at tier `deep`" in report
+    for who, tier in [("c", "unit"), ("d", "deep")]:
+        (said,) = [x for x in report.splitlines() if f"the tests `{who}` rewrote" in x]
+        assert f"fails on this set at tier `{tier}`" in said
 
 
 @pytest.mark.parametrize("unit_guard", [None, OracleGuard(_TWO_REWRITERS, ok=True)])
@@ -865,3 +850,60 @@ def test_the_tier_where_nothing_could_be_restored_is_named():
     )
     (note,) = [n for n in analysis.notes if n.startswith("ORACLE NOT GUARDED")]
     assert "own code at tier `unit`." in note
+
+
+def test_accepting_a_rewrite_does_not_hide_a_tier_that_was_not_guarded():
+    failed = OracleGuard(
+        _TWO_REWRITERS, ok=False, failing_files=_TWO_REWRITERS["c"], shown=True
+    )
+    analysis = _guarded_by_tier(
+        {"unit": failed, "deep": None}, rewriters=_TWO_REWRITERS
+    )
+    (plan,) = analysis.merge_plan()
+    assert plan["oracle_weakened"] == ["c"]
+    assert plan["oracle_unguarded"] and plan["oracle_unguarded_at"] == ["deep"]
+    assert "was not checked at tier `deep`." in markdown_report(analysis)
+
+
+def test_a_rewrite_is_said_whichever_tier_saw_the_smaller_set_fail():
+    """Shown to gate: read the first log alone in ``note_oracle_rewrites``."""
+    held = OracleGuard(_TWO_REWRITERS, ok=True, shown=True)
+    analysis = _guarded_by_tier(
+        {"unit": held, "deep": held}, rewriters=_TWO_REWRITERS
+    )
+    assert not any(n.startswith("ORACLE REWRITE") for n in analysis.notes)
+    analysis.tier_logs["unit"].record(Evaluation(frozenset("bc"), Verdict.FAIL))
+    note_oracle_rewrites(analysis)
+    (note,) = [n for n in analysis.notes if n.startswith("ORACLE REWRITE")]
+    assert "('b', 'c') failed" in note
+
+
+def test_an_answer_that_keeps_a_given_change_is_judged_too(tmp_path):
+    """``must_include`` can recommend a set that is not maximal, so has no plan card.
+
+    Shown to gate: call ``note_oracle_rewrites`` without ``also=``.
+    """
+    from mergeset.tiers import Tier, analyze_tiered
+
+    changes = {
+        "break-f": {**BREAK_F, "c.txt": "one\n"},
+        "loosen-test": LOOSEN_TEST,
+        "other": {"c.txt": "two\n"},
+    }
+    repo = _repo(tmp_path, changes)
+    tiered = analyze_tiered(
+        repo,
+        list(branch_changes(repo, list(changes), base="main")),
+        tiers=[Tier("unit", _validator()), Tier("deep", _validator())],
+        base="main",
+        worktree_root=str(tmp_path / "wt"),
+        decompose=False,
+        confirm_max_sets=1,
+        weight=lambda c: 0.1 if c.id == "break-f" else 1.0,
+        must_include=["break-f"],
+    )
+    best = tiered.best_including
+    assert best == {"break-f", "loosen-test"}
+    assert best not in tiered.analysis.maximal_sets
+    (note,) = [n for n in tiered.analysis.notes if n.startswith("ORACLE WEAKENED")]
+    assert "('break-f', 'loosen-test')" in note

@@ -1465,8 +1465,9 @@ def analyze_tiered(
         for n in analysis.notes
         if not n.startswith(("ORACLE WEAKENED", "ORACLE REWRITE", "ORACLE NOT GUARDED"))
     ]
-    for tier_name in reversed(names):
-        note_oracle_rewrites(analysis, logs[tier_name])
+    note_oracle_rewrites(
+        analysis, also=[result.best_including] if result.best_including else []
+    )
     if analysis.oracle_deltas and not analysis.aborted:
         by_name = {t.name: t for t in tiers}
         for tier_name in names[1:]:

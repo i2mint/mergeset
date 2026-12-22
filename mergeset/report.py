@@ -14,7 +14,7 @@ import json
 from collections.abc import MutableMapping
 from typing import Dict, Iterable, Iterator, List, Optional
 
-from mergeset.analysis import Analysis
+from mergeset.analysis import Analysis, at_tiers
 from mergeset.base import (
     NO_RESOLVER,
     CapabilityError,
@@ -132,23 +132,20 @@ def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:
             + (" — NOT GUARDED" if plan.get("oracle_unguarded") else "")
         )
         yield ""
-        for tier, who in plan["oracle_weakened_at"].items():
-            guard = plan["oracle_guards"][tier]
-            names = ", ".join(f"`{c}`" for c in who)
-            restored = [p for c in who for p in guard.get("restored", {}).get(c, [])]
-            paths = ", ".join(f"`{shown_name(p)}`" for p in restored)
+        for found in analysis.weakenings_of(frozenset(plan["changes"])):
+            names = ", ".join(f"`{c}`" for c in found.changes)
+            paths = ", ".join(f"`{shown_name(p)}`" for p in found.paths)
             alone = (
-                "could not be judged on the rewriting change's own code (which fails "
-                "by itself)"
-                if set(who) & set(guard.get("unjudged", ()))
-                else "passes on the rewriting change's own code"
+                "passes on the rewriting change's own code"
+                if found.judged_alone
+                else "could not be judged on the rewriting change's own code (which "
+                "fails by itself)"
             )
             yield (
                 f"> This set passes only under the tests {names} rewrote"
-                + (" (one of them)" if len(who) > 1 else "")
-                + (f" at tier `{tier}`" if tier else "")
+                + (" (one of them)" if len(found.changes) > 1 else "")
                 + f". The base's version of {paths} {alone} "
-                "and fails on this set. Decide whether the edit "
+                f"and fails on this set{at_tiers(found.tiers)}. Decide whether the edit "
                 "is the intended contract, or weakens a test the other changes "
                 "need, before merging."
             )
@@ -158,7 +155,9 @@ def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:
                 "> This set holds a change that edits or removes tests, and its "
                 "PASS comes from a row recorded without the oracle guard, or with "
                 "one that did not show that it ran those tests. Whether "
-                "the base's version of those tests still passes was not checked."
+                "the base's version of those tests still passes was not checked"
+                + at_tiers(plan["oracle_unguarded_at"])
+                + "."
             )
             yield ""
         if not plan["verified"]:
@@ -691,11 +690,13 @@ if (DATA.aborted) {
   document.getElementById('graph').innerHTML = svg + '</svg>';
 })();
 
+const atTiers = names => (names || []).length ? ' at tier ' + names.map(esc).join(', ') : '';
 document.getElementById('plans').innerHTML = DATA.plans.length ? DATA.plans.map(p =>
   `<div class="card"><b>Plan ${p.rank}</b> — merge ${p.size} of ${DATA.changes.length}
    <span class="pill">dropped weight ${p.dropped_weight}</span>
    ${p.verified === false ? '<span class="pill" style="background:#b3261e;color:#fff">NOT VERIFIED — never validated as a whole</span>' : ''}
-   ${(p.oracle_weakened || []).length ? `<span class="pill" style="background:#b3261e;color:#fff">ORACLE WEAKENED — passes only under ${p.oracle_weakened.map(esc).join(', ')}'s rewritten tests${Object.keys(p.oracle_weakened_at).filter(Boolean).map(t => ' (tier ' + esc(t) + ')').join('')}</span>` : ''}
+   ${(p.oracle_weakened || []).length ? `<span class="pill" style="background:#b3261e;color:#fff">ORACLE WEAKENED — passes only under ${p.oracle_weakenings.map(w => `${w.changes.map(esc).join(', ')}'s rewritten tests${atTiers(w.tiers)}`).join('; ')}</span>` : ''}
+   ${p.oracle_unguarded ? `<span class="pill" style="background:#b3261e;color:#fff">NOT GUARDED — edits or removes tests, and the base's version of them was not checked${atTiers(p.oracle_unguarded_at)}</span>` : ''}
    <ol>${p.changes.map(id => {
      const c = DATA.changes.find(x => x.id === id) || {};
      const t = (c.meta && c.meta.title) || c.head || '';
