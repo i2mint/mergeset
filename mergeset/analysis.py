@@ -41,6 +41,7 @@ from mergeset.base import (
     ChangeSet,
     Evaluation,
     MergesetError,
+    OracleGuard,
     ValidationOutcome,
     Verdict,
     _same_path,
@@ -220,17 +221,34 @@ class Analysis:
         """Changes keyed by id."""
         return {c.id: c for c in self.changes}
 
-    def oracle_guard_of(self, subset: ChangeSet):
-        """The oracle guard recorded for exactly ``subset``, deepest tier first.
+    def oracle_guards_of(self, subset: ChangeSet) -> Dict[str, Optional[OracleGuard]]:
+        """The oracle guard of each tier that passed exactly ``subset``, deepest first.
 
-        ``None`` when no exact PASS row of it carries one (ADR 0045).
+        Keyed by tier name (``""`` when validation was not tiered); ``None`` where that
+        tier's PASS row carries no guard. A guard speaks only for the tests its own tier
+        runs, so one that held at a deep tier does not answer for a cheaper one
+        (ADR 0045, i2mint/mergeset#145).
         """
-        logs = [*reversed(list(self.tier_logs.values()))] or [self.log]
-        for log in logs:
-            row = log.exact(frozenset(subset)) if log is not None else None
-            if row is not None and row.verdict is Verdict.PASS:
-                return row.oracle_guard
-        return None
+        logs = dict(reversed(list(self.tier_logs.items()))) or {"": self.log}
+        rows = {
+            tier: log.exact(frozenset(subset))
+            for tier, log in logs.items()
+            if log is not None
+        }
+        return {
+            tier: row.oracle_guard
+            for tier, row in rows.items()
+            if row is not None and row.verdict is Verdict.PASS
+        }
+
+    def oracle_guard_of(self, subset: ChangeSet) -> Optional[OracleGuard]:
+        """The one guard to show for ``subset``: the deepest that failed, else the deepest.
+
+        ``None`` when that PASS row carries none, or nothing passed ``subset`` exactly.
+        """
+        guards = list(self.oracle_guards_of(subset).values())
+        failed = [g for g in guards if g is not None and not g.ok]
+        return next(iter(failed or guards), None)
 
     @property
     def pinned_changes(self) -> List[Change]:
@@ -330,13 +348,23 @@ class Analysis:
             # bring the parent's current head, so the parent is merged too --
             # exactly as the oracle did when it validated this set.
             merge_these = tips(subset, self.merged_through)
+            guards = self.oracle_guards_of(subset)
             guard = self.oracle_guard_of(subset)
+            weakened_at = {
+                tier: list(g.weakened_by)
+                for tier, g in guards.items()
+                if g and g.weakened_by
+            }
             # A pass that should carry a guard and does not was read from a
             # row written without one (an older release, or a run with no
             # classifier): never guarded is not "guard held". Nor is a guard
-            # that did not show that it ran the tests.
+            # that did not show that it ran the tests. One such tier is enough:
+            # no other tier's guard answers for the tests it runs.
             unguarded = (
-                (guard is None or (guard.ok and not guard.shown))
+                not weakened_at
+                and (
+                    not guards or any(g is None or not g.shown for g in guards.values())
+                )
                 and len(subset) >= 2
                 and any(
                     self.oracle_deltas.get(c) and self.oracle_deltas[c].rewrites
@@ -364,9 +392,16 @@ class Analysis:
                     "verified": frozenset(subset) not in unverified,
                     # The changes whose rewritten tests this set passes only
                     # in their rewritten form: the base's version fails here
-                    # though it passes on their own code (ADR 0045).
-                    "oracle_weakened": list(guard.weakened_by) if guard else [],
+                    # though it passes on their own code (ADR 0045), at any tier.
+                    "oracle_weakened": sorted(
+                        {cid for who in weakened_at.values() for cid in who}
+                    ),
+                    # The same per tier, deepest first ("" when not tiered).
+                    "oracle_weakened_at": weakened_at,
                     "oracle_guard": guard.to_jdict() if guard else None,
+                    "oracle_guards": {
+                        tier: g.to_jdict() if g else None for tier, g in guards.items()
+                    },
                     "oracle_unguarded": unguarded,
                 }
             )
@@ -1354,11 +1389,21 @@ def guard_unguarded(
     return done
 
 
+def _at_tiers(names: Iterable[str]) -> str:
+    """Where, for a note: nothing for the unnamed tier of an untiered run.
+
+    >>> _at_tiers([""]), _at_tiers(["deep", "unit"])
+    ('', ' at tier `deep`, `unit`')
+    """
+    named = ", ".join(f"`{name}`" for name in names if name)
+    return f" at tier {named}" if named else ""
+
+
 def note_oracle_rewrites(analysis: Analysis, log: EvaluationLog) -> None:
     """Say where a recommended set passes only under tests its changes rewrote.
 
-    Two notes, both about the maximal sets: a set whose oracle guard failed
-    (ADR 0045), and a set that passes while a subset of it failed and the
+    Two notes, both about the maximal sets: a set whose oracle guard failed at any
+    tier (ADR 0045), and a set that passes while a subset of it failed and the
     difference rewrites tests (ADR 0044), which the closure no longer calls a
     monotonicity violation.
     """
@@ -1371,35 +1416,49 @@ def note_oracle_rewrites(analysis: Analysis, log: EvaluationLog) -> None:
 
     maximal = {frozenset(s) for s in analysis.maximal_sets}
     for subset in analysis.maximal_sets:
-        guard = analysis.oracle_guard_of(subset)
-        if guard is not None and guard.skipped and not guard.restored:
-            unused = ", ".join(sorted({p for ps in guard.skipped.values() for p in ps}))
+        guards = analysis.oracle_guards_of(subset)
+        nothing_usable = {
+            tier: g for tier, g in guards.items() if g and g.skipped and not g.restored
+        }
+        if nothing_usable:
+            unused = ", ".join(
+                sorted(
+                    {
+                        p
+                        for g in nothing_usable.values()
+                        for ps in g.skipped.values()
+                        for p in ps
+                    }
+                )
+            )
             say(
                 f"ORACLE NOT GUARDED: {set_key(subset)} edits or removes tests, and the "
                 f"base's version of them ({unused}) does not pass on its rewriting "
-                "change's own code. That is what a deliberate change of contract looks "
+                f"change's own code{_at_tiers(nothing_usable)}. That is what a deliberate "
+                "change of contract looks "
                 "like, or a change that needs another one, and it leaves nothing to check "
-                "the set against: read the edit."
+                "the set against there: read the edit."
             )
-        if guard is None or guard.ok:
-            continue
-        who = guard.weakened_by
-        one_of = "one of " if len(who) > 1 else ""
-        restored = [p for cid in who for p in guard.restored.get(cid, ())]
-        paths = ", ".join(map(shown_name, restored))
-        alone = (
-            "could not be judged on its rewriting change's own code (which fails by "
-            "itself)"
-            if set(who) & set(guard.unjudged)
-            else "passes on its rewriting change's own code"
-        )
-        say(
-            f"ORACLE WEAKENED: {set_key(subset)} passes only under rewritten "
-            f"tests ({one_of}{', '.join(who)}). The base's version of {paths} "
-            f"{alone}, and fails on this set: "
-            "the rewrite may hide a failure the other changes cause. Decide "
-            "whether the edit is the intended contract before merging."
-        )
+        for tier, guard in guards.items():
+            who = guard.weakened_by if guard else ()
+            if not who:
+                continue
+            one_of = "one of " if len(who) > 1 else ""
+            restored = [p for cid in who for p in guard.restored.get(cid, ())]
+            paths = ", ".join(map(shown_name, restored))
+            alone = (
+                "could not be judged on its rewriting change's own code (which fails by "
+                "itself)"
+                if set(who) & set(guard.unjudged)
+                else "passes on its rewriting change's own code"
+            )
+            say(
+                f"ORACLE WEAKENED: {set_key(subset)} passes only under rewritten "
+                f"tests ({one_of}{', '.join(who)}){_at_tiers([tier])}. The base's version of {paths} "
+                f"{alone}, and fails on this set: "
+                "the rewrite may hide a failure the other changes cause. Decide "
+                "whether the edit is the intended contract before merging."
+            )
     for good, bad, rewrote in log.oracle_rewrite_pairs():
         if good not in maximal:
             continue

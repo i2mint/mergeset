@@ -451,7 +451,9 @@ def test_a_staged_validator_guards_only_the_overlaid_test_files(tmp_path):
         "only test/a.test.ts test/b.test.ts",
     ]
     # a fixture among the paths affects tests it does not name: the whole gate
-    assert focused(gate, [*paths, "test/helpers/h.ts"], {p: "test" for p in paths}) is gate
+    assert (
+        focused(gate, [*paths, "test/helpers/h.ts"], {p: "test" for p in paths}) is gate
+    )
 
 
 #: Stands for a JavaScript runner: it runs only ``.test.ts`` files, and given none of
@@ -600,19 +602,39 @@ def test_a_failure_that_is_not_theirs_drops_no_path():
     "printed, path, ran",
     [
         ("1 passed in 0.02s (0:00:02)", "tests/test_a.py", True),
-        ("\x1b[32m\x1b[1m1 passed\x1b[0m\x1b[32m in 0.01s\x1b[0m", "tests/test_a.py", True),
+        (
+            "\x1b[32m\x1b[1m1 passed\x1b[0m\x1b[32m in 0.01s\x1b[0m",
+            "tests/test_a.py",
+            True,
+        ),
         ("  5 passed (3.2s)", "tests/test_a.py", False),  # playwright
         ("Tests:       5 passed, 5 total", "tests/test_a.py", False),  # jest
-        ("ok. 5 passed; 0 failed; finished in 0.00s", "tests/test_a.py", False),  # cargo
-        ("types \u2713\n\nweb/src/a.test.ts\n  1:1 warning", "web/src/a.test.ts", False),
+        (
+            "ok. 5 passed; 0 failed; finished in 0.00s",
+            "tests/test_a.py",
+            False,
+        ),  # cargo
+        (
+            "types \u2713\n\nweb/src/a.test.ts\n  1:1 warning",
+            "web/src/a.test.ts",
+            False,
+        ),
         ("PASS web/src/a.test.ts (5.2 s)", "web/src/a.test.ts", True),
         ("pkg test:  \u2713 |unit| src/a.test.ts (1 test)", "web/src/a.test.ts", True),
-        (" \u2713 src/b.test.ts (1 test)", "src/b.test.ts", False),  # packages/b has one too
+        (
+            " \u2713 src/b.test.ts (1 test)",
+            "src/b.test.ts",
+            False,
+        ),  # packages/b has one too
         (" \u2713 packages/b/src/b.test.ts (1 test)", "src/b.test.ts", False),
         ("vitest run src/b.test.ts\n  0 passing (1ms)", "src/b.test.ts", False),
         ("web:test: > vitest run src/a.test.ts\ndone", "web/src/a.test.ts", False),
         ("Ignored by config: web/src/a.test.ts", "web/src/a.test.ts", False),
-        ("go test pkg/a_test.go\ntesting: warning: no tests to run", "pkg/a_test.go", False),
+        (
+            "go test pkg/a_test.go\ntesting: warning: no tests to run",
+            "pkg/a_test.go",
+            False,
+        ),
     ],
 )
 def test_only_a_result_shows_that_a_file_ran(tmp_path, printed, path, ran):
@@ -745,3 +767,101 @@ def test_the_deepest_tier_guards_the_plan_it_vouches_for(tmp_path):
     (plan,) = tiered.analysis.merge_plan()
     assert plan["oracle_weakened"] == ["loosen-test"], plan
     assert sum(n.startswith("ORACLE WEAKENED") for n in tiered.analysis.notes) == 1
+
+
+@pytest.mark.parametrize("order", [("unit", "deep"), ("deep", "unit")])
+def test_a_tier_that_does_not_run_the_rewritten_test_does_not_clear_the_plan(
+    tmp_path, order
+):
+    """Only the unit tier runs the test that ``loosen-test`` rewrote (#145).
+
+    Shown to gate: read the deepest tier's guard alone in ``merge_plan``, and with the
+    unit tier as the screen the plan is clean.
+    """
+    from mergeset.tiers import Tier, analyze_tiered
+
+    checks = {
+        "unit": _validator(),
+        "deep": command_validation(py_command(tmp_path, "deep", "import lib\n")),
+    }
+    repo = _repo(tmp_path, {"break-f": BREAK_F, "loosen-test": LOOSEN_TEST})
+    analysis = analyze_tiered(
+        repo,
+        list(branch_changes(repo, ["break-f", "loosen-test"], base="main")),
+        tiers=[Tier(name, checks[name]) for name in order],
+        base="main",
+        worktree_root=str(tmp_path / "wt"),
+        decompose=False,
+    ).analysis
+    (plan,) = analysis.merge_plan()
+    assert len(plan["changes"]) == 2 and plan["verified"]
+    assert plan["oracle_guards"]["deep"]["ok"]  # it held, for a test it does not run
+    assert plan["oracle_weakened"] == ["loosen-test"]
+    assert plan["oracle_weakened_at"] == {"unit": ["loosen-test"]}
+    assert not plan["oracle_guard"]["ok"]
+    (note,) = [n for n in analysis.notes if n.startswith("ORACLE WEAKENED")]
+    assert "at tier `unit`" in note
+    report = markdown_report(analysis)
+    assert " — ORACLE WEAKENED" in report and "rewrote at tier `unit`" in report
+
+
+def _guarded_by_tier(guards, *, rewriters):
+    """One plan, ``{b, c, d}``, that every tier passed: ``{tier: its guard}``."""
+    rows = {
+        tier: Evaluation(frozenset("bcd"), Verdict.PASS, oracle_guard=guard)
+        for tier, guard in guards.items()
+    }
+    analysis = _fabricated(
+        [next(iter(rows.values()))], rewriters=rewriters, maximal=["bcd"]
+    )
+    analysis.tier_logs = {
+        tier: EvaluationLog(MemoryLines(), rewrites_oracle=rewriters) for tier in rows
+    }
+    for tier, row in rows.items():
+        analysis.tier_logs[tier].record(row)
+    note_oracle_rewrites(analysis, analysis.log)
+    return analysis
+
+
+_TWO_REWRITERS = {"c": ("tests/test_x.py",), "d": ("e2e/test_y.py",)}
+
+
+def test_two_tiers_can_each_find_a_test_that_was_weakened():
+    restored = _TWO_REWRITERS
+    analysis = _guarded_by_tier(
+        {
+            "unit": OracleGuard(restored, ok=False, failing_files=restored["c"]),
+            "deep": OracleGuard(restored, ok=False, failing_files=restored["d"]),
+        },
+        rewriters=restored,
+    )
+    (plan,) = analysis.merge_plan()
+    assert plan["oracle_weakened"] == ["c", "d"]
+    assert plan["oracle_weakened_at"] == {"deep": ["d"], "unit": ["c"]}
+    said = [n for n in analysis.notes if n.startswith("ORACLE WEAKENED")]
+    assert ["tests/test_x.py" in n for n in said] == [False, True]
+    report = markdown_report(analysis)
+    assert "the tests `c` rewrote at tier `unit`" in report
+    assert "the tests `d` rewrote at tier `deep`" in report
+
+
+@pytest.mark.parametrize("unit_guard", [None, OracleGuard(_TWO_REWRITERS, ok=True)])
+def test_a_tier_that_was_not_guarded_is_not_covered_by_a_deeper_one(unit_guard):
+    """The unit row is from before guards, or its guard never showed what it ran."""
+    held = OracleGuard(_TWO_REWRITERS, ok=True, shown=True)
+    guards = {"unit": unit_guard, "deep": held}
+    (plan,) = _guarded_by_tier(guards, rewriters=_TWO_REWRITERS).merge_plan()
+    assert plan["oracle_unguarded"] and not plan["oracle_weakened"]
+    guards["unit"] = held
+    (plan,) = _guarded_by_tier(guards, rewriters=_TWO_REWRITERS).merge_plan()
+    assert not plan["oracle_unguarded"]
+
+
+def test_the_tier_where_nothing_could_be_restored_is_named():
+    skipped = OracleGuard(skipped=_TWO_REWRITERS, shown=True)
+    held = OracleGuard(_TWO_REWRITERS, ok=True, shown=True)
+    analysis = _guarded_by_tier(
+        {"unit": skipped, "deep": held}, rewriters=_TWO_REWRITERS
+    )
+    (note,) = [n for n in analysis.notes if n.startswith("ORACLE NOT GUARDED")]
+    assert "own code at tier `unit`." in note

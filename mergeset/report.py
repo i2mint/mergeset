@@ -132,9 +132,8 @@ def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:
             + (" — NOT GUARDED" if plan.get("oracle_unguarded") else "")
         )
         yield ""
-        if plan.get("oracle_weakened"):
-            guard = plan["oracle_guard"] or {}
-            who = plan["oracle_weakened"]
+        for tier, who in plan["oracle_weakened_at"].items():
+            guard = plan["oracle_guards"][tier]
             names = ", ".join(f"`{c}`" for c in who)
             restored = [p for c in who for p in guard.get("restored", {}).get(c, [])]
             paths = ", ".join(f"`{shown_name(p)}`" for p in restored)
@@ -147,6 +146,7 @@ def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:
             yield (
                 f"> This set passes only under the tests {names} rewrote"
                 + (" (one of them)" if len(who) > 1 else "")
+                + (f" at tier `{tier}`" if tier else "")
                 + f". The base's version of {paths} {alone} "
                 "and fails on this set. Decide whether the edit "
                 "is the intended contract, or weakens a test the other changes "
@@ -695,7 +695,7 @@ document.getElementById('plans').innerHTML = DATA.plans.length ? DATA.plans.map(
   `<div class="card"><b>Plan ${p.rank}</b> — merge ${p.size} of ${DATA.changes.length}
    <span class="pill">dropped weight ${p.dropped_weight}</span>
    ${p.verified === false ? '<span class="pill" style="background:#b3261e;color:#fff">NOT VERIFIED — never validated as a whole</span>' : ''}
-   ${(p.oracle_weakened || []).length ? `<span class="pill" style="background:#b3261e;color:#fff">ORACLE WEAKENED — passes only under ${p.oracle_weakened.map(esc).join(', ')}'s rewritten tests</span>` : ''}
+   ${(p.oracle_weakened || []).length ? `<span class="pill" style="background:#b3261e;color:#fff">ORACLE WEAKENED — passes only under ${p.oracle_weakened.map(esc).join(', ')}'s rewritten tests${Object.keys(p.oracle_weakened_at).filter(Boolean).map(t => ' (tier ' + esc(t) + ')').join('')}</span>` : ''}
    <ol>${p.changes.map(id => {
      const c = DATA.changes.find(x => x.id === id) || {};
      const t = (c.meta && c.meta.title) || c.head || '';
