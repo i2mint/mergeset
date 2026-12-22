@@ -133,6 +133,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.validation.recorded_fingerprint"><code class="docutils literal notranslate"><span class="pre">recorded_fingerprint()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.rerun_validation"><code class="docutils literal notranslate"><span class="pre">rerun_validation()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.run_tree"><code class="docutils literal notranslate"><span class="pre">run_tree()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.validation.shell_quote"><code class="docutils literal notranslate"><span class="pre">shell_quote()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.staged_validation"><code class="docutils literal notranslate"><span class="pre">staged_validation()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
@@ -292,7 +293,10 @@ gave (i2mint/mergeset#39).</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.run_tree" title="mergeset.validation.run_tree"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_tree</span></code></a>(cmd, *, cwd, timeout[, env, shell, ...])</p></td>
 <td><p>Run <code class="docutils literal notranslate"><span class="pre">cmd</span></code> and return <code class="docutils literal notranslate"><span class="pre">(output,</span> <span class="pre">returncode,</span> <span class="pre">timed_out)</span></code>, stdout then stderr.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.staged_validation" title="mergeset.validation.staged_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">staged_validation</span></code></a>(stages, *[, env, inputs])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.shell_quote" title="mergeset.validation.shell_quote"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shell_quote</span></code></a>(argument, *[, windows])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">argument</span></code> as one word of a shell command, for the shell stages run in.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.staged_validation" title="mergeset.validation.staged_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">staged_validation</span></code></a>(stages, *[, env, inputs])</p></td>
 <td><p>Run an ordered list of <a class="reference internal" href="#mergeset.validation.ValidationStage" title="mergeset.validation.ValidationStage"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValidationStage</span></code></a> steps, reporting which one failed.</p></td>
 </tr>
 </tbody>
@@ -746,6 +750,30 @@ A timed-out run’s <code class="docutils literal notranslate"><span class="pre"
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="mergeset.validation.shell_quote">
+<span class="sig-prename descclassname"><span class="pre">mergeset.validation.</span></span><span class="sig-name descname"><span class="pre">shell_quote</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">argument</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">windows</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/validation.html#shell_quote"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.validation.shell_quote" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">argument</span></code> as one word of a shell command, for the shell stages run in.</p>
+<p><code class="docutils literal notranslate"><span class="pre">cmd.exe</span></code> knows no single quotes. There the argument is quoted for the program that
+will split its own command line, then each character special to <code class="docutils literal notranslate"><span class="pre">cmd</span></code> is escaped.
+The double quotes that are left are for a program that is itself a <code class="docutils literal notranslate"><span class="pre">.cmd</span></code> file
+(<code class="docutils literal notranslate"><span class="pre">npx</span></code>, <code class="docutils literal notranslate"><span class="pre">pnpm</span></code>), which hands its arguments to <code class="docutils literal notranslate"><span class="pre">cmd</span></code> a second time; an argument
+with a double quote in it may still be cut there.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">shell_quote</span><span class="p">(</span><span class="s1">'t.py::a b'</span><span class="p">,</span> <span class="n">windows</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">"'t.py::a b'"</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">shell_quote</span><span class="p">(</span><span class="s1">'t.py::a'</span><span class="p">,</span> <span class="n">windows</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">shell_quote</span><span class="p">(</span><span class="s1">'t.py::a b'</span><span class="p">,</span> <span class="n">windows</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+</span><span data-line="4"><span class="go">t.py::a ^"t.py::a b^"</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">shell_quote</span><span class="p">(</span><span class="s1">'app/(auth)/a&amp;b.ts'</span><span class="p">,</span> <span class="n">windows</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+</span><span data-line="6"><span class="go">^"app/^(auth^)/a^&amp;b.ts^"</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="mergeset.validation.staged_validation">
 <span class="sig-prename descclassname"><span class="pre">mergeset.validation.</span></span><span class="sig-name descname"><span class="pre">staged_validation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">stages</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">env</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inputs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/validation.html#staged_validation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.validation.staged_validation" title="Link to this definition">#</a></dt>
 <dd><p>Run an ordered list of <a class="reference internal" href="#mergeset.validation.ValidationStage" title="mergeset.validation.ValidationStage"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValidationStage</span></code></a> steps, reporting which one failed.</p>
@@ -808,7 +836,7 @@ contents join the fingerprint (see <a class="reference internal" href="#mergeset
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=5c6fbccc"></script>
+      <script src="../_static/documentation_options.js?v=f81738d5"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

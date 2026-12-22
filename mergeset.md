@@ -1,4 +1,4 @@
-> built 2026-12-22 07:50 UTC from dfa3e90 (main) · mergeset 0.0.80. Details: build_info.json
+> built 2026-12-22 08:03 UTC from 012edec (main) · mergeset 0.0.81. Details: build_info.json
 
 # index.html.md
 
@@ -9663,6 +9663,7 @@ gave (i2mint/mergeset#39).
 | [`recorded_fingerprint`](_autosummary/mergeset.validation.html.md#mergeset.validation.recorded_fingerprint)(validate)                     | The fingerprint a log row records for `validate`: never `None`.                                                            |
 | [`rerun_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.rerun_validation)(validate, \*[, tests, ...])       | `validate` running only `tests`, `files` and whole `stages`; `None` if it cannot.                                          |
 | [`run_tree`](_autosummary/mergeset.validation.html.md#mergeset.validation.run_tree)(cmd, \*, cwd, timeout[, env, shell, ...]) | Run `cmd` and return `(output, returncode, timed_out)`, stdout then stderr.                                                |
+| [`shell_quote`](_autosummary/mergeset.validation.html.md#mergeset.validation.shell_quote)(argument, \*[, windows])               | `argument` as one word of a shell command, for the shell stages run in.                                                    |
 | [`staged_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.staged_validation)(stages, \*[, env, inputs])       | Run an ordered list of [`ValidationStage`](_autosummary/mergeset.validation.html.md#mergeset.validation.ValidationStage) steps, reporting which one failed. |
 
 ### Classes
@@ -10038,6 +10039,28 @@ A timed-out run’s `returncode` is -1.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int), [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
+### mergeset.validation.shell_quote(argument, `*`, windows=False)
+
+`argument` as one word of a shell command, for the shell stages run in.
+
+`cmd.exe` knows no single quotes. There the argument is quoted for the program that
+will split its own command line, then each character special to `cmd` is escaped.
+The double quotes that are left are for a program that is itself a `.cmd` file
+(`npx`, `pnpm`), which hands its arguments to `cmd` a second time; an argument
+with a double quote in it may still be cut there.
+
+```pycon
+>>> shell_quote('t.py::a b', windows=False)
+"'t.py::a b'"
+>>> print(shell_quote('t.py::a', windows=True), shell_quote('t.py::a b', windows=True))
+t.py::a ^"t.py::a b^"
+>>> print(shell_quote('app/(auth)/a&b.ts', windows=True))
+^"app/^(auth^)/a^&b.ts^"
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### mergeset.validation.staged_validation(stages, `*`, env=None, inputs=())
 
 Run an ordered list of [`ValidationStage`](_autosummary/mergeset.validation.html.md#mergeset.validation.ValidationStage) steps, reporting which one failed.
@@ -10107,16 +10130,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 07:50 UTC** from commit dfa3e90 on branch main, for **mergeset 0.0.80** (from pyproject.toml).
+This documentation was built on **2026-12-22 08:03 UTC** from commit 012edec on branch main, for **mergeset 0.0.81** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.81) is behind the latest release on PyPI (0.0.82): `pip install mergeset` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | dfa3e900c9a7545b79a3a484c1663fd235f1e5b6 |
+| Commit              | 012edecff6e92159e86ccc85686967b13e45a07a |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10127,9 +10152,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51003542862                                                                   |
+| Run          | 51005507639                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | dfa3e900c9a7545b79a3a484c1663fd235f1e5b6 (in the history of the built commit) |
+| Event commit | 012edecff6e92159e86ccc85686967b13e45a07a (in the history of the built commit) |
 
 ## Tools
 
@@ -10154,13 +10179,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.80, the same as the documented version.
+Latest release: 0.0.82, newer than the documented version (0.0.81).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout dfa3e900c9a7545b79a3a484c1663fd235f1e5b6
+git checkout 012edecff6e92159e86ccc85686967b13e45a07a
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

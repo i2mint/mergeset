@@ -38,6 +38,7 @@ mergeset.validation
       recorded_fingerprint
       rerun_validation
       run_tree
+      shell_quote
       staged_validation
    
    .. rubric:: Classes
