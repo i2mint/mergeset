@@ -588,13 +588,33 @@ def rerun_validation(
     return rerun(tests=tests, files=files, stages=tuple(stages))
 
 
+#: What ``cmd.exe`` reads as more than a character, even between double quotes.
+_CMD_SPECIAL = re.compile(r'([()%!^"<>&|])')
+
+
+def shell_quote(argument: str, *, windows: bool = os.name == "nt") -> str:
+    """``argument`` as one word of a shell command, for the shell stages run in.
+
+    ``cmd.exe`` knows no single quotes. There the argument is quoted for the program that
+    will split its own command line, then each character special to ``cmd`` is escaped.
+
+    >>> shell_quote('t.py::a b', windows=False)
+    "'t.py::a b'"
+    >>> print(shell_quote('t.py::a b', windows=True), shell_quote('a&b', windows=True))
+    ^"t.py::a b^" a^&b
+    """
+    if not windows:
+        return shlex.quote(argument)
+    return _CMD_SPECIAL.sub(r"^\1", subprocess.list2cmdline([argument]))
+
+
 def _fill(
     template: str, *, tests: Sequence[str], files: Sequence[str]
 ) -> Optional[str]:
     """``template`` with ``{tests}`` and ``{files}`` filled, shell-quoted; ``None`` if one it names is empty.
 
-    >>> _fill('pytest {tests}', tests=['t.py::a b'], files=[])
-    "pytest 't.py::a b'"
+    >>> _fill('pytest {tests}', tests=['t.py::a', 't.py::b'], files=[])
+    'pytest t.py::a t.py::b'
     >>> _fill('vitest run {files}', tests=['x'], files=[]) is None
     True
     """
@@ -604,7 +624,7 @@ def _fill(
             return None
     return template.format(
         **{
-            name: " ".join(shlex.quote(i) for i in items)
+            name: " ".join(shell_quote(i) for i in items)
             for name, items in values.items()
         }
     )

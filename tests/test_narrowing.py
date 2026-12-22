@@ -167,6 +167,10 @@ def test_nothing_to_narrow_to_gives_none():
     )
 
 
+#: A test id made of what ``sh`` and ``cmd.exe`` read as more than a character.
+_HARD_TO_QUOTE = "t.py::c[%PATH% $HOME (x)&y|z<w>^ 'q' \"r s\" \\]"
+
+
 def test_a_command_template_is_filled_with_the_failing_tests(tmp_path):
     out = tmp_path / "ran.txt"
     record = py_command(
@@ -176,10 +180,10 @@ def test_a_command_template_is_filled_with_the_failing_tests(tmp_path):
     )
     full = command_validation("false", narrow=record + " {tests}")
     narrowed = narrowed_validation(
-        full, ValidationOutcome(False, failing_tests=["t.py::a b", "t.py::c"])
+        full, ValidationOutcome(False, failing_tests=["t.py::a b", _HARD_TO_QUOTE])
     )
     assert narrowed(str(tmp_path)).ok
-    assert out.read_text() == "t.py::a b t.py::c"
+    assert out.read_text() == f"t.py::a b {_HARD_TO_QUOTE}"
     assert fingerprint_of(narrowed).startswith("command-narrowed:")
 
 
