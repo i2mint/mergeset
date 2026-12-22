@@ -1464,13 +1464,16 @@ def note_oracle_rewrites(analysis: Analysis, *, also: Iterable[ChangeSet] = ()) 
                 f"base's version of them ({unused}) does not pass on its rewriting "
                 f"change's own code{at_tiers(unusable)}. That is what a deliberate "
                 "change of contract looks like, or a change that needs another one, and "
-                "it leaves nothing to check the set against there: read the edit."
+                "it leaves nothing to check the set against: read the edit."
             )
-        elif subset in others and (tiers := analysis.unguarded_tiers_of(subset)):
+        unchecked = [
+            tier for tier in analysis.unguarded_tiers_of(subset) if tier not in unusable
+        ]
+        if unchecked and subset in others:
             say(
                 f"ORACLE NOT GUARDED: {set_key(subset)} edits or removes tests, and "
                 "whether the base's version of them still passes was not checked"
-                f"{at_tiers(tiers)}: read the edit."
+                f"{at_tiers(unchecked)}: read the edit."
             )
         for found in analysis.weakenings_of(subset):
             one_of = "one of " if len(found.changes) > 1 else ""

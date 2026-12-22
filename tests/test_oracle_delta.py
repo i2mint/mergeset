@@ -26,7 +26,7 @@ from mergeset.oracle_delta import (
     git_oracle_deltas,
     rewriters,
 )
-from mergeset.report import markdown_report
+from mergeset.report import html_report, markdown_report
 from mergeset.sources import branch_changes
 from mergeset.validation import command_validation
 from conftest import py_command, run
@@ -786,21 +786,25 @@ def test_a_tier_that_does_not_run_the_rewritten_test_does_not_clear_the_plan(
     assert " — ORACLE WEAKENED" in report and "fails on this set at tier `unit`" in report
 
 
-def _guarded_by_tier(guards, *, rewriters):
-    """One plan, ``{b, c, d}``, that every tier passed: ``{tier: its guard}``."""
+def _guarded_by_tier(guards, *, rewriters, also=()):
+    """One plan, ``{b, c, d}``, that every tier passed: ``{tier: its guard}``.
+
+    Given ``also=["bcd"]``, the set is an answer beside the plans instead."""
     rows = {
         tier: Evaluation(frozenset("bcd"), Verdict.PASS, oracle_guard=guard)
         for tier, guard in guards.items()
     }
     analysis = _fabricated(
-        [next(iter(rows.values()))], rewriters=rewriters, maximal=["bcd"]
+        [next(iter(rows.values()))],
+        rewriters=rewriters,
+        maximal=[] if also else ["bcd"],
     )
     analysis.tier_logs = {
         tier: EvaluationLog(MemoryLines(), rewrites_oracle=rewriters) for tier in rows
     }
     for tier, row in rows.items():
         analysis.tier_logs[tier].record(row)
-    note_oracle_rewrites(analysis)
+    note_oracle_rewrites(analysis, also=map(frozenset, also))
     return analysis
 
 
@@ -865,14 +869,42 @@ def test_accepting_a_rewrite_does_not_hide_a_tier_that_was_not_guarded():
     assert "was not checked at tier `deep`." in markdown_report(analysis)
 
 
-def test_a_rewrite_is_said_whichever_tier_saw_the_smaller_set_fail():
-    """Shown to gate: read the first log alone in ``note_oracle_rewrites``."""
+@pytest.mark.parametrize("unchecked", ["unit", "deep"])
+def test_an_answer_without_a_plan_names_each_tier_that_did_not_check_it(unchecked):
+    """Shown to gate: say the second note only when there is no first one."""
+    skipped = OracleGuard(skipped=_TWO_REWRITERS, shown=True)
+    guards = {"unit": skipped, "deep": skipped, unchecked: None}
+    analysis = _guarded_by_tier(guards, rewriters=_TWO_REWRITERS, also=["bcd"])
+    nothing, not_checked = [n for n in analysis.notes if "NOT GUARDED" in n]
+    (other,) = {"unit", "deep"} - {unchecked}
+    assert f"own code at tier `{other}`." in nothing
+    assert f"was not checked at tier `{unchecked}`" in not_checked
+
+
+def test_the_html_report_is_given_what_its_two_flags_show():
+    failed = OracleGuard(
+        _TWO_REWRITERS, ok=False, failing_files=_TWO_REWRITERS["c"], shown=True
+    )
+    analysis = _guarded_by_tier(
+        {"unit": failed, "deep": None}, rewriters=_TWO_REWRITERS
+    )
+    html = html_report(analysis)
+    (plan,) = analysis.merge_plan()
+    for key in ("oracle_weakenings", "oracle_unguarded_at"):
+        assert plan[key] and json.dumps(plan[key]) in html
+    assert "NOT GUARDED" in html and "atTiers(p.oracle_unguarded_at)" in html
+    assert "p.oracle_weakenings.map(" in html and "atTiers(w.tiers)" in html
+
+
+@pytest.mark.parametrize("tier", ["unit", "deep"])
+def test_a_rewrite_is_said_whichever_tier_saw_the_smaller_set_fail(tier):
+    """Shown to gate: read one log alone in ``note_oracle_rewrites``."""
     held = OracleGuard(_TWO_REWRITERS, ok=True, shown=True)
     analysis = _guarded_by_tier(
         {"unit": held, "deep": held}, rewriters=_TWO_REWRITERS
     )
     assert not any(n.startswith("ORACLE REWRITE") for n in analysis.notes)
-    analysis.tier_logs["unit"].record(Evaluation(frozenset("bc"), Verdict.FAIL))
+    analysis.tier_logs[tier].record(Evaluation(frozenset("bc"), Verdict.FAIL))
     note_oracle_rewrites(analysis)
     (note,) = [n for n in analysis.notes if n.startswith("ORACLE REWRITE")]
     assert "('b', 'c') failed" in note
