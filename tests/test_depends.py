@@ -68,6 +68,51 @@ def test_examples_in_code_blocks_and_quotes_are_not_declarations():
     assert declared(text) == ()
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "- Depends-On: o/lib#1",
+        "* Depends-On: o/lib#1",
+        "2. Depends-On: o/lib#1",
+        "**Depends-On:** o/lib#1",
+        "**Depends-On**: o/lib#1",
+        "**Depends-On: o/lib#1**",
+        "- [ ] **Depends-On:** o/lib#1",
+        "- [x] __Depends-On:__ o/lib#1",
+        "- Needs:\n    - Depends-On: o/lib#1",  # an item in an item, not code
+        "- Needs:\n\n    Depends-On: o/lib#1",  # a paragraph of the item
+        "Depends-On:\n- o/lib#1",
+        "Depends-On:\n\n* [ ] https://github.com/o/lib/pull/1",
+        "- **Depends-On:**\n  - o/lib#1",
+    ],
+)
+def test_a_line_may_be_bold_or_in_a_list(text):
+    """Each was passed over in silence, so the change could land first."""
+    assert [str(r) for r in declared(text)] == ["o/lib#1"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "1. Write:\n\n       Depends-On: o/lib#1\n",  # code, inside the item
+        "1. Write:\n\n    ```\n    Depends-On: o/lib#1\n    ```\n",
+        "- > Depends-On: o/lib#1",
+        "- `Depends-On: o/lib#1` is how",
+        "- item\n\nThen:\n\n    Depends-On: o/lib#1",  # the list has ended
+        "- Depends-On:\n- Fixes: #3",  # an empty line of a template, and its neighbour
+        "Depends-On:\n- [ ] tests pass\n- closes o/lib#1",
+        "Depends-On:\n\nBody.\n- o/lib#1",
+    ],
+)
+def test_what_is_beside_a_declaration_or_shows_one_declares_nothing(text):
+    assert declared(text) == ()
+
+
+def test_an_item_that_names_a_change_among_other_words_refuses():
+    with pytest.raises(ValueError):
+        declared("Depends-On:\n- o/lib#1\n- the reader of o/lib#2")
+
+
 def test_a_reference_nobody_can_check_raises_rather_than_passing():
     with pytest.raises(ValueError):
         declared("Depends-On: the library change")
@@ -229,6 +274,61 @@ def test_a_closed_dependency_ends_the_wait_at_once():
 
     report = wait_until_ready(ask, timeout=1000, interval=10, sleep=sleep, clock=clock)
     assert report.blocked and clock() == 0
+
+
+# --- cycles -------------------------------------------------------------------------------
+
+
+def _one_forge(bodies, **states):
+    """Every change in one repository, open unless ``states`` says; ``asked`` counts reads."""
+    asked = []
+
+    def state_of(ref):
+        asked.append(ref.number)
+        if states.get(f"n{ref.number}") == "unreadable":
+            raise CapabilityError("no access")
+        return {
+            "state": states.get(f"n{ref.number}", "OPEN"),
+            "merge_commit": "c",
+            "body": bodies.get(ref.number, ""),
+        }
+
+    return state_of, asked
+
+
+@pytest.mark.parametrize(
+    "bodies, named",
+    [
+        ({5: "Depends-On: #6", 6: "Depends-On: #5"}, "o/a#5 -> o/a#6 -> o/a#5"),
+        ({5: "Depends-On: #5"}, "o/a#5 -> o/a#5"),
+        (
+            {5: "Depends-On: #6", 6: "Depends-On: #7", 7: "Depends-On: #6"},
+            "o/a#6 -> o/a#7 -> o/a#6",  # not in it, and held by it all the same
+        ),
+    ],
+)
+def test_a_change_held_by_a_cycle_is_blocked_and_the_cycle_named(bodies, named):
+    state_of, asked = _one_forge(bodies)
+    report = check_change(ChangeRef("o/a", 5), state_of=state_of)
+    (dep,) = report.blocked
+    assert not report.ready and f": {named} is a cycle" in dep.reason
+    assert named in describe(report)
+    assert len(asked) == len(set(asked))  # each change is read once
+
+
+@pytest.mark.parametrize("state", ["MERGED", "CLOSED", "unreadable"])
+def test_only_open_changes_make_a_cycle(state):
+    """6 waits for 7, which would close the cycle if what it declared still held."""
+    bodies = {5: "Depends-On: #6", 6: "Depends-On: #7", 7: "Depends-On: #5"}
+    state_of, _ = _one_forge(bodies, n7=state)
+    (dep,) = check_change(ChangeRef("o/a", 5), state_of=state_of).dependencies
+    assert (dep.status, dep.reason) == (WAITING, "still open")
+
+
+def test_two_ways_to_the_same_change_are_not_a_cycle():
+    bodies = {5: "Depends-On: #6, #7", 6: "Depends-On: #8", 7: "Depends-On: #8"}
+    report = check_change(ChangeRef("o/a", 5), state_of=_one_forge(bodies)[0])
+    assert [d.status for d in report.dependencies] == [WAITING, WAITING]
 
 
 # --- order --------------------------------------------------------------------------------

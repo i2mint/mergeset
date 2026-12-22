@@ -11,6 +11,7 @@ in its description per change it needs::
     Depends-On: owner/lib#12
     Depends-On: #12                       (this repository: landing is enough)
     Depends-On: owner/lib#12 (landed)     (merged is enough: no release needed)
+    - **Depends-On:** owner/lib#12        (bold, or a list item, a task included)
 
 A dependency is **ready** when it has landed and, where consumers install releases
 rather than the default branch, when a release contains it. That second half is what
@@ -25,8 +26,9 @@ Four facts are told apart, because each wants a different action:
 
 - **waiting**: open, or landed and not yet released. Time fixes it; land later
   (:func:`wait_until_ready`) or let a sweep come back.
-- **blocked**: closed without landing. Time will not fix it; a person re-points or
-  removes the line.
+- **blocked**: closed without landing, or in a cycle of open changes that wait for each
+  other (:func:`check_change` names it). Time will not fix it; a person re-points or
+  removes a line.
 - **unknown**: its state could not be read. Never taken as ready.
 - **ready**: landed (and released where that is asked).
 
@@ -60,6 +62,7 @@ from typing import (
     Callable,
     Dict,
     Iterable,
+    Iterator,
     Mapping,
     Optional,
     Sequence,
@@ -93,7 +96,15 @@ CALL_TIMEOUT = 30.0
 #: Default seconds between two looks in :func:`wait_until_ready`.
 POLL_SECONDS = 30.0
 
-_LINE = re.compile(rf"^\s*{TRAILER}\s*:\s*(?P<refs>.*?)\s*$", re.IGNORECASE)
+#: The line, bold or not: ``Depends-On: x``, ``**Depends-On:** x``, ``**Depends-On: x**``.
+_LINE = re.compile(
+    rf"^(?P<bold>[*_]{{0,3}}){TRAILER}(?P<closed>[*_]*\s*:\s*[*_]*)(?P<refs>.*?)\s*$",
+    re.IGNORECASE,
+)
+#: A bullet or a number, then maybe a checkbox: a box says nothing about landing, so a
+#: ticked one declares as much as an empty one.
+_ITEM = re.compile(r"(?P<marker>(?:[-*+]|\d{1,9}[.)])\s+)(?:\[[ xX]\]\s+)?")
+_NAMES_A_CHANGE = re.compile(r"#\d|/pull/\d")
 #: One piece of a ``Depends-On`` line: a reference, what it needs, or a separator.
 _TOKEN = re.compile(
     r"""\s*(?:
@@ -105,7 +116,7 @@ _TOKEN = re.compile(
     )""",
     re.IGNORECASE | re.VERBOSE,
 )
-_FENCE = re.compile(r"^ {0,3}(?P<fence>`{3,}|~{3,})")
+_FENCE = re.compile(r"(?P<fence>`{3,}|~{3,})")
 _COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
 #: Stronger asks win when one change is declared twice.
 _STRENGTH = {LANDED: 0, None: 1, RELEASED: 2}
@@ -193,12 +204,23 @@ def parse_ref(text: str, *, repo: Optional[str] = None) -> ChangeRef:
     return refs[0]
 
 
-def _declaring_lines(text: str):
+def _declaring_lines(text: str) -> Iterator[Tuple[int, bool, str]]:
     """The lines of a description a person meant as prose: not inside an HTML comment,
-    a fenced or indented code block, or a quote."""
+    a fenced or indented code block, or a quote. Each as ``(indent, whether it is a
+    list item, its text without the bullet or number and the checkbox)``."""
     fence = ""
-    for line in _COMMENT.sub("", text).splitlines():
-        m = _FENCE.match(line)
+    items: list = []  # where the text starts, for each list item this line is inside
+    for line in _COMMENT.sub("", text).expandtabs(4).splitlines():
+        prose = line.lstrip()
+        if not prose:
+            continue
+        indent = len(line) - len(prose)
+        if not fence:
+            while items and indent < items[-1]:
+                items.pop()
+        # Code is indented by four from the text it is in, a list item's included.
+        in_code = indent >= (items[-1] if items else 0) + 4
+        m = None if in_code else _FENCE.match(prose)
         if fence:
             if (
                 m
@@ -210,9 +232,32 @@ def _declaring_lines(text: str):
         if m:
             fence = m.group("fence")
             continue
-        if line.startswith(("    ", "\t")) or line.lstrip().startswith(">"):
+        if in_code or prose.startswith(">"):
             continue
-        yield line
+        item = _ITEM.match(prose)
+        if item:
+            items.append(indent + len(item.group("marker")))
+            prose = prose[item.end() :]
+        yield indent, bool(item), prose
+
+
+def _declarations(text: str) -> Iterator[str]:
+    """What each ``Depends-On`` line names: the rest of the line, or, when nothing
+    follows the colon, the list items under it that name a change."""
+    under = None  # the least indent of an item that belongs to an empty line above it
+    for indent, is_item, prose in _declaring_lines(text):
+        match = _LINE.match(prose)
+        if match:
+            refs, bold = match.group("refs"), match.group("bold")
+            if bold and not match.group("closed"):
+                refs = refs.removesuffix(bold[::-1]).rstrip()
+            under = None if refs else indent + is_item
+            yield refs
+        elif under is not None:
+            if is_item and indent >= under and _NAMES_A_CHANGE.search(prose):
+                yield prose
+            else:
+                under = None
 
 
 def declared(
@@ -223,8 +268,9 @@ def declared(
     ``repo`` (``owner/name``) is the repository the description belongs to, for ``#N``.
     A reference that cannot be read raises ``ValueError``: a declaration nobody can
     check must not pass as no declaration. Lines in HTML comments, code blocks and
-    quotes are examples, not declarations. Declared twice, a change keeps its
-    strongest ask.
+    quotes are examples, not declarations. A line may be bold or a list item, and an
+    empty one may be followed by a list of what it names. Declared twice, a change keeps
+    its strongest ask.
     A change in ``repo`` itself that asks nothing needs only to land
     (:func:`_in_place`): the declaring change is built on that repository's default
     branch. Without ``repo``, every dependency follows the release rule.
@@ -247,15 +293,18 @@ def declared(
     Traceback (most recent call last):
       ...
     ValueError: cannot read '(follows a/b#0)' in a Depends-On line: write a pull request url, owner/name#N or #N, optionally followed by (landed) or (released), one or more per line separated by commas
+    >>> [str(r) for r in declared("""- [ ] **Depends-On:** a/b#1
+    ... - Depends-On:
+    ...   - c/d#2
+    ...   - e/f#3
+    ... """)]
+    ['a/b#1', 'c/d#2', 'e/f#3']
     >>> declared(None)
     ()
     """
     refs: Dict[ChangeRef, ChangeRef] = {}
-    for line in _declaring_lines(text or ""):
-        match = _LINE.match(line)
-        if not match:
-            continue
-        for ref in _refs_in(match.group("refs"), repo=repo):
+    for line in _declarations(text or ""):
+        for ref in _refs_in(line, repo=repo):
             kept = refs.get(ref)
             if kept is None or _STRENGTH[ref.needs] > _STRENGTH[kept.needs]:
                 refs[ref] = ref
@@ -922,13 +971,68 @@ def check_change(
     >>> check_change(ChangeRef('o/app', 5), body='Depends-On: the library').errors
     ("cannot read 'the library' in a Depends-On line: write a pull request url, owner/name#N or #N, optionally followed by (landed) or (released), one or more per line separated by commas",)
     """
+    read: Dict[ChangeRef, Mapping] = {}
+
+    def read_once(change: ChangeRef) -> Mapping:
+        if change not in read:
+            read[change] = state_of(change)
+        return read[change]
+
     if body is None:
-        body = state_of(ref).get("body") or ""
+        body = read_once(ref).get("body") or ""
     try:
         refs = declared(body, repo=ref.repo)
     except ValueError as exc:
         return DependsReport(str(ref), (), (str(exc),))
-    return check(refs, change=str(ref), state_of=state_of, released=released)
+    report = check(refs, change=str(ref), state_of=read_once, released=released)
+    return _with_cycles_named(ref, report, state_of=read_once)
+
+
+def _with_cycles_named(
+    ref: ChangeRef, report: DependsReport, *, state_of: StateOf
+) -> DependsReport:
+    """``report`` with each dependency that waits on a cycle blocked, and the cycle named.
+
+    Only open changes are followed: what a landed one declared holds nothing any more.
+    A change that cannot be read ends its branch of the walk; it is waited for as before.
+    """
+    from dataclasses import replace
+
+    def needs(change: ChangeRef) -> Tuple[ChangeRef, ...]:
+        try:
+            info = state_of(change)
+            if info.get("state") != "OPEN":
+                return ()
+            return declared(info.get("body"), repo=change.repo)
+        except (CapabilityError, OSError, ValueError, KeyError):
+            return ()
+
+    free: set = set()  # followed to the end, no cycle met
+
+    def cycle(path: Tuple[ChangeRef, ...]) -> Tuple[ChangeRef, ...]:
+        for change in needs(path[-1]):
+            if change in path:
+                return (*path[path.index(change) :], change)
+            if change not in free and (found := cycle((*path, change))):
+                return found
+        free.add(path[-1])
+        return ()
+
+    def judged(dep: DependencyState) -> DependencyState:
+        if dep.status != WAITING:
+            return dep
+        found = (ref, ref) if dep.ref == ref else cycle((ref, dep.ref))
+        if not found:
+            return dep
+        named = " -> ".join(map(str, found))
+        return replace(
+            dep,
+            status=BLOCKED,
+            reason=f"{dep.reason}, and it never lands: {named} is a cycle. Remove one "
+            f"of its {TRAILER} lines",
+        )
+
+    return replace(report, dependencies=tuple(map(judged, report.dependencies)))
 
 
 def _in_place(dep: ChangeRef, repo: str) -> ChangeRef:
