@@ -49,6 +49,7 @@ import shlex
 import string
 import shutil
 import subprocess
+import tempfile
 import time
 import dataclasses
 from dataclasses import dataclass
@@ -728,8 +729,13 @@ def run_tree(
     env: Optional[dict] = None,
     shell: bool = False,
     grace: float = KILL_GRACE_S,
+    input: Optional[str] = None,
+    encoding: Optional[str] = None,
 ) -> "tuple[str, int, bool]":
     """Run ``cmd`` and return ``(output, returncode, timed_out)``, stdout then stderr.
+
+    ``input`` is what the command reads on its standard input (nothing by default), and
+    ``encoding`` the one of all three streams (the machine's own by default).
 
     The command runs in a process group of its own (a session on POSIX), and a
     timeout ends **the whole group**: SIGTERM, ``grace`` seconds, then SIGKILL.
@@ -758,15 +764,16 @@ def run_tree(
         cwd=cwd,
         env=env,
         shell=shell,
-        stdin=subprocess.DEVNULL,
+        stdin=subprocess.DEVNULL if input is None else subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        encoding=encoding,
         errors="replace",
         **group,
     )
     try:
-        out, err = proc.communicate(timeout=timeout)
+        out, err = proc.communicate(input, timeout=timeout)
         return (out or "") + (err or ""), proc.returncode, False
     except subprocess.TimeoutExpired:
         pass
@@ -920,6 +927,18 @@ def _windows_command(
     return line, True
 
 
+def run_program(
+    cmd: Sequence[str], *, cwd: str, env: Optional[dict] = None, **options: Any
+) -> "tuple[str, int, bool]":
+    """:func:`run_tree` for a program found by its name on every system: on Windows npm's
+    are ``.cmd`` files, which only a shell starts."""
+    in_shell = False
+    if os.name == "nt":
+        full_env = _environment(env)
+        cmd, in_shell = _windows_command(cmd, env=full_env, cwd=cwd)
+    return run_tree(cmd, cwd=cwd, env=env, shell=in_shell, **options)
+
+
 def _refuse_a_long_cmd_line(line: str, *, limit: int = _LONGEST_CMD_LINE) -> None:
     """Refuse what ``cmd.exe`` cannot take, before it reads as a failing check."""
     if len(line) > limit:
@@ -930,6 +949,33 @@ def _refuse_a_long_cmd_line(line: str, *, limit: int = _LONGEST_CMD_LINE) -> Non
         )
 
 
+#: How long a program gets to say its version. One that takes longer did start.
+_VERSION_TIMEOUT_S = 60.0
+
+
+def _why_it_does_not_run(program: str, *, env: dict, cwd: str) -> Optional[str]:
+    """What ``program --version`` says on Windows when it fails, or ``None``.
+
+    A launcher whose own program is gone (the ``pytest.exe`` of an environment whose Python
+    was moved, a ``.cmd`` file) starts there, and exits with 1 as a failing check does.
+    It is asked from an empty folder, where no change can make it fail; one that lives in
+    the check's own folder ``cwd`` is not asked, since a change may have broken it.
+    """
+    path = _windows_program(program, env=env, cwd=cwd)
+    own = os.path.join(os.path.realpath(cwd), "")
+    if path is None or os.path.realpath(path).startswith(own):
+        return None
+    with tempfile.TemporaryDirectory() as folder:
+        command, in_shell = _windows_command([path, "--version"], env=env, cwd=folder)
+        output, returncode, timed_out = run_tree(
+            command, cwd=folder, timeout=_VERSION_TIMEOUT_S, env=env, shell=in_shell
+        )
+    if returncode == 0 or timed_out:
+        return None
+    said = " ".join(output.split())[-300:] or f"exit code {returncode}"
+    return f"`{path}` does not run: `--version` fails too ({said})."
+
+
 def _run(
     cmd: Sequence[str],
     cwd: str,
@@ -937,8 +983,11 @@ def _run(
     timeout: Optional[float],
     env: Optional[dict],
     shell: bool = False,
+    has_version: bool = False,
     tail_chars: int = 4000,
 ) -> ValidationOutcome:
+    """Run a check. ``has_version``: the program knows ``--version``, so a failure that
+    names no test can be told from a program that does not run at all."""
     started = time.time()
     full_env = _environment(env)
     on_windows = os.name == "nt"
@@ -984,6 +1033,14 @@ def _run(
             "(e.g. `--validate-command 'make test'`)."
         ) from e
     failing = _failing_test_ids(output)
+    if on_windows and has_version and returncode != 0 and not (timed_out or failing):
+        why = _why_it_does_not_run(cmd[0], env=full_env, cwd=cwd)
+        if why is not None:
+            raise CapabilityError(
+                f"{why} Reinstall it (a moved or rebuilt virtual environment leaves such "
+                "a launcher), or pass a different validator "
+                "(e.g. `--validate-command 'make test'`)."
+            )
     return ValidationOutcome(
         ok=returncode == 0,
         failing_tests=failing,
@@ -1018,9 +1075,14 @@ def pytest_validation(
             (a shared ``conftest.py``, a plugin); see :func:`inputs_digest`.
     """
 
+    def run(arguments: Sequence[str], worktree: str) -> ValidationOutcome:
+        return _run(
+            ["pytest", *arguments], worktree, timeout=timeout, env=env, has_version=True
+        )
+
     def validate(worktree: str) -> ValidationOutcome:
         paths = list(select_paths(worktree)) if select_paths else []
-        return _run(["pytest", *args, *paths], worktree, timeout=timeout, env=env)
+        return run([*args, *paths], worktree)
 
     def only(kind: str, targets: Sequence[str]) -> Optional[Callable]:
         targets = list(dict.fromkeys(targets))
@@ -1032,7 +1094,7 @@ def pytest_validation(
             return None  # with that many failing tests there is nothing to narrow to
 
         def validate_some(worktree: str) -> ValidationOutcome:
-            return _run(["pytest", *args, *targets], worktree, timeout=timeout, env=env)
+            return run([*args, *targets], worktree)
 
         # pytest fails on a file it does not find, or finds no test in.
         setattr(validate_some, RUNS_WHAT_IT_NAMES, True)
@@ -1164,7 +1226,7 @@ def act_validation(
     def validate(worktree: str) -> ValidationOutcome:
         check_validation_capability(worktree, "act")
         cmd = ["act", "-q"] + (["-j", job] if job else [])
-        return _run(cmd, worktree, timeout=timeout, env=env)
+        return _run(cmd, worktree, timeout=timeout, env=env, has_version=True)
 
     return _fingerprinted(
         validate, "act", job=job, timeout=timeout, env=env, inputs=inputs

@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import subprocess
 import time
 from dataclasses import dataclass, replace
 from typing import Callable, Dict, Iterable, Mapping, Optional, Sequence, Tuple
@@ -53,7 +54,7 @@ from mergeset.oracle_delta import (
     run_overlaid,
 )
 from mergeset.stacks import Dependencies, tips
-from mergeset.validation import pytest_validation
+from mergeset.validation import pytest_validation, run_program
 
 #: Where a resolved merge commit is kept reachable (``<prefix><sha>``), so a
 #: log that outlives ``git gc``'s grace period can still be confirmed.
@@ -671,9 +672,10 @@ def claude_code_resolver(
     only (import blocks, changelog entries, adjacent independent edits, lockfile
     regeneration), and an explicit refusal whenever the resolution requires
     guessing intent. Anything it does resolve is flagged and its diff kept.
-    """
-    import subprocess
 
+    The prompt goes on standard input: on Windows npm installs ``claude`` as a ``.cmd``
+    file, and ``cmd.exe`` would cut it at its first line break.
+    """
     policy = (
         "You are resolving a git merge conflict inside a throwaway worktree.\n"
         "POLICY — follow exactly:\n"
@@ -689,19 +691,16 @@ def claude_code_resolver(
     )
 
     def resolve(worktree: str, files: Sequence[str]) -> Tuple[bool, str]:
-        proc = subprocess.run(
-            # As JSON: a line break in a name must not add a line to the policy.
-            [
-                command,
-                "-p",
-                policy.format(files=json.dumps(list(files), ensure_ascii=False)),
-            ],
+        output, _, timed_out = run_program(
+            [command, "-p"],
             cwd=worktree,
-            capture_output=True,
-            text=True,
             timeout=timeout,
+            # As JSON: a line break in a name must not add a line to the policy.
+            input=policy.format(files=json.dumps(list(files), ensure_ascii=False)),
+            encoding="utf-8",
         )
-        output = (proc.stdout or "") + (proc.stderr or "")
+        if timed_out:
+            raise subprocess.TimeoutExpired([command, "-p"], timeout, output)
         if "UNRESOLVED" in output or "RESOLVED" not in output:
             return False, output[-2000:]
         unmerged = git(
