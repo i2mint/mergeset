@@ -293,11 +293,11 @@ def declared(
     Traceback (most recent call last):
       ...
     ValueError: cannot read '(follows a/b#0)' in a Depends-On line: write a pull request url, owner/name#N or #N, optionally followed by (landed) or (released), one or more per line separated by commas
-    >>> [str(r) for r in declared("""- [ ] **Depends-On:** a/b#1
+    >>> [str(r) for r in declared('''- [ ] **Depends-On:** a/b#1
     ... - Depends-On:
     ...   - c/d#2
     ...   - e/f#3
-    ... """)]
+    ... ''')]
     ['a/b#1', 'c/d#2', 'e/f#3']
     >>> declared(None)
     ()
