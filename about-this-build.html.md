@@ -1,17 +1,15 @@
 # About this build
 
-This documentation was built on **2026-12-22 16:48 UTC** from commit ff65b10 on branch main, for **mergeset 0.0.84** (from pyproject.toml).
+This documentation was built on **2026-12-22 17:08 UTC** from commit de780ae on branch main, for **mergeset 0.0.85** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.84) is behind the latest release on PyPI (0.0.85): `pip install mergeset` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | ff65b1013b4d6c4af12ce0f9b437c4d6333787d7 |
+| Commit              | de780aec3cd42fc6eaaa13d1c172870077e521a8 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22,9 +20,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51113469034                                                                   |
+| Run          | 51117782128                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | ff65b1013b4d6c4af12ce0f9b437c4d6333787d7 (in the history of the built commit) |
+| Event commit | de780aec3cd42fc6eaaa13d1c172870077e521a8 (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +47,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.85, newer than the documented version (0.0.84).
+Latest release: 0.0.85, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout ff65b1013b4d6c4af12ce0f9b437c4d6333787d7
+git checkout de780aec3cd42fc6eaaa13d1c172870077e521a8
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

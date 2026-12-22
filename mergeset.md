@@ -1,4 +1,4 @@
-> built 2026-12-22 16:48 UTC from ff65b10 (main) · mergeset 0.0.84. Details: build_info.json
+> built 2026-12-22 17:08 UTC from de780ae (main) · mergeset 0.0.85. Details: build_info.json
 
 # index.html.md
 
@@ -57,7 +57,7 @@ Evaluating a subset means merging it and running a test suite. That is minutes, 
 
 **Search like a SAT solver, not like a loop** (the MARCO scheme [4]). A failure is shrunk to a minimal conflict by QuickXplain [5] (`O(k log(n/k))` evaluations instead of `O(n)`; about 6 instead of 15 for a 2-change conflict among 15 [6]), and the next candidate to try is the complement of the cheapest minimal hitting set of all conflicts found so far — Reiter’s hitting-set duality [7], which says exactly that complements of maximal good sets *are* the minimal hitting sets of the conflicts. Delta debugging [8] solves the same shrinking problem; it is the fallback when monotonicity fails. Once two changes were found broken on their own, the others are looked for all at once, by generalised binary splitting ([culpa](https://github.com/i2mint/culpa)): about 20% fewer runs when 30 changes are searched together and a fifth are broken, and no gain when they are searched in small groups. A failure that already gives a clue is not split, since following the clue is cheaper; nor is a set holding a change that edits existing tests, nor, by default, anything under `--fail-first`. A change that passes only beside another it needs is more often reported as failing alone, so stack such changes; `split_failures=False` turns splitting off.
 
-**Merge all, validate once, split only on failure.** This is group testing [9]: when failures are rare, one run of the union replaces many runs of single changes, and the union run is the only one that sees two changes that pass alone but fail together. Merge queues batch the same way (bors, GitLab merge trains, Uber’s SubmitQueue [10]); when batching pays, measured against real failure rates, is tracked in [#70](https://github.com/i2mint/mergeset/issues/70).
+**Merge all, validate once, split only on failure.** This is group testing [9]: when failures are rare, one run of the union replaces many runs of single changes, and the union run is the only one that sees two changes that pass alone but fail together. Merge queues batch the same way (bors, GitLab merge trains, Uber’s SubmitQueue [10]); when batching pays, measured against real failure rates, is in [the explainer](https://i2mint.github.io/mergeset/explainer/#mechanisms).
 
 **Weights mean “cost of dropping this”.** When something has to go, the tool drops the cheapest work, not the first thing it thought of.
 
@@ -1883,8 +1883,9 @@ Find the maximal sets of `changes` that merge and validate on `base`.
   * **batch_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Search at most this many changes together, then validate
     the batches’ answers as a whole (i2mint/mergeset#73). `None`
     (default) does not split. `'auto'` takes about
-    `1/sqrt(failure_rate)`, one at a time past the break-even
-    ([`mergeset.batching.batch_size_for()`](_autosummary/mergeset.batching.html.md#mergeset.batching.batch_size_for)). A stack is never cut.
+    `1/sqrt(failure_rate)`, cuts nothing below 5% (components are still
+    searched apart unless `decompose=False`), and goes one at a time past the
+    break-even ([`mergeset.batching.batch_size_for()`](_autosummary/mergeset.batching.html.md#mergeset.batching.batch_size_for)). A stack is never cut.
   * **failure_rate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – How often one change breaks the integration, for
     `batch_size='auto'`. Default: what the log has measured
     for this validator ([`mergeset.stats.log_statistics()`](_autosummary/mergeset.stats.html.md#mergeset.stats.log_statistics)); under
@@ -3652,8 +3653,9 @@ Find the maximal sets of `changes` that merge and validate on `base`.
   * **batch_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Search at most this many changes together, then validate
     the batches’ answers as a whole (i2mint/mergeset#73). `None`
     (default) does not split. `'auto'` takes about
-    `1/sqrt(failure_rate)`, one at a time past the break-even
-    ([`mergeset.batching.batch_size_for()`](_autosummary/mergeset.batching.html.md#mergeset.batching.batch_size_for)). A stack is never cut.
+    `1/sqrt(failure_rate)`, cuts nothing below 5% (components are still
+    searched apart unless `decompose=False`), and goes one at a time past the
+    break-even ([`mergeset.batching.batch_size_for()`](_autosummary/mergeset.batching.html.md#mergeset.batching.batch_size_for)). A stack is never cut.
   * **failure_rate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – How often one change breaks the integration, for
     `batch_size='auto'`. Default: what the log has measured
     for this validator ([`mergeset.stats.log_statistics()`](_autosummary/mergeset.stats.html.md#mergeset.stats.log_statistics)); under
@@ -4522,9 +4524,10 @@ A stable, hashable, JSON-friendly key for a change set.
 
 How many changes to search together, given how often integration fails.
 
-Searching a large candidate set in one go is cheap while failures are rare. As
-the failure rate *p* grows, most runs of a large set fail and have to be split,
-so smaller batches cost less: about `1/sqrt(p)` changes each (Dorfman
+Searching a large candidate set in one go is cheap while failures are rare: up to about
+5%, the cheapest or close to it (integration failures were measured at 0.7%,
+i2mint/mergeset#70). As the failure rate *p* grows, most runs of a large set fail and have
+to be split, so smaller batches cost less: about `1/sqrt(p)` changes each (Dorfman
 pooling), and one at a time past the break-even (i2mint/mergeset#73).
 
 That arithmetic counts runs, as if a failing run cost what a passing one does. With
@@ -10520,18 +10523,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 16:48 UTC** from commit ff65b10 on branch main, for **mergeset 0.0.84** (from pyproject.toml).
+This documentation was built on **2026-12-22 17:08 UTC** from commit de780ae on branch main, for **mergeset 0.0.85** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.84) is behind the latest release on PyPI (0.0.85): `pip install mergeset` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | ff65b1013b4d6c4af12ce0f9b437c4d6333787d7 |
+| Commit              | de780aec3cd42fc6eaaa13d1c172870077e521a8 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10542,9 +10543,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51113469034                                                                   |
+| Run          | 51117782128                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | ff65b1013b4d6c4af12ce0f9b437c4d6333787d7 (in the history of the built commit) |
+| Event commit | de780aec3cd42fc6eaaa13d1c172870077e521a8 (in the history of the built commit) |
 
 ## Tools
 
@@ -10569,13 +10570,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.85, newer than the documented version (0.0.84).
+Latest release: 0.0.85, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout ff65b1013b4d6c4af12ce0f9b437c4d6333787d7
+git checkout de780aec3cd42fc6eaaa13d1c172870077e521a8
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
