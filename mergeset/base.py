@@ -298,6 +298,9 @@ class OracleGuard:
     failing_tests: Sequence[str] = ()
     failing_files: Sequence[str] = ()
     detail: str = ""
+    #: Whether the run is known to have run the restored tests. Rows written before it
+    #: was looked at read ``False``: a check narrowed to them may have run nothing.
+    shown: bool = False
 
     def __post_init__(self):
         for name in ("restored", "skipped"):
@@ -331,6 +334,7 @@ class OracleGuard:
         return {
             "restored": {k: list(v) for k, v in self.restored.items()},
             "skipped": {k: list(v) for k, v in self.skipped.items()},
+            "shown": self.shown,
             "ok": self.ok,
             "failing_tests": list(self.failing_tests),
             "failing_files": list(self.failing_files),
@@ -348,6 +352,7 @@ class OracleGuard:
             failing_tests=d.get("failing_tests") or (),
             failing_files=d.get("failing_files") or (),
             detail=d.get("detail", ""),
+            shown=bool(d.get("shown", False)),
         )
 
 

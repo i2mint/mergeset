@@ -243,8 +243,7 @@ class Probing:
         text = (
             f"Fail-first: {self.runs} probe runs ({self.seconds:.0f} s) ran the checks "
             f"the failure history predicts before the full check; {len(self.caught)} "
-            "sets failed there, each without a full run (every conflict was still "
-            "confirmed by the full check)"
+            "sets failed there, each without a full run"
         )
         if self.caught_seconds:
             middle = sorted(self.caught_seconds)[len(self.caught_seconds) // 2]

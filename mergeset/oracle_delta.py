@@ -293,6 +293,11 @@ def focused(
     validator runs; so it does when the validator cannot narrow. Both are sound
     here: the trees this runs on passed the full validator without the overlay,
     so any new failure is the overlaid paths'.
+
+    A template belongs to one runner, and nothing says which files are its own: vitest
+    given a Python test finds nothing to run, and fails, or passes. So the narrower run
+    answers only when what it printed shows that it ran every path (:func:`_ran`), or
+    when its failure names one; else the full validator runs too, and answers.
     """
     from mergeset.validation import (
         fingerprint_of,
@@ -304,7 +309,7 @@ def focused(
     if tests and len(tests) == len(list(paths)):
         some = rerun_validation(validate, files=tests)
         if some is not None:
-            return some
+            return _or_in_full(some, validate, tests)
         as_ids = (fingerprint_of(validate) or "").startswith("pytest:")
         narrowed = narrowed_validation(
             validate,
@@ -313,8 +318,64 @@ def focused(
             ),
         )
         if narrowed is not None:
-            return narrowed
+            return _or_in_full(narrowed, validate, tests)
     return validate
+
+
+def _or_in_full(
+    some: Callable[[str], ValidationOutcome],
+    validate: Callable[[str], ValidationOutcome],
+    paths: Sequence[str],
+) -> Callable[[str], ValidationOutcome]:
+    """``some``, which should run only ``paths``; ``validate`` when it does not show it did."""
+
+    def check(worktree: str) -> ValidationOutcome:
+        outcome = some(worktree)
+        shown = _ran(outcome, paths) if outcome.ok else blamed_paths(outcome, paths)
+        return outcome if shown else validate(worktree)
+
+    return check
+
+
+#: What the test runners say when they were given nothing they could run.
+_NO_TESTS = re.compile(
+    r"\bno tests? (files? )?(were |was )?(found|ran|run|collected)", re.I
+)
+#: How pytest counts the tests that passed; it fails on a file it cannot run.
+_PASSED = re.compile(r"\b[1-9]\d* passed\b")
+
+
+def _ran(outcome: ValidationOutcome, paths: Sequence[str]) -> bool:
+    """Whether what a passing check printed shows that it ran the tests in ``paths``.
+
+    pytest prints how many passed, and not which files; the JavaScript runners print
+    each file. A line that a script runner echoes (``> vitest run a.test.ts``) shows
+    nothing. When in doubt, ``False``: the full check then costs a run.
+
+    >>> def ran(printed, *paths):
+    ...     return _ran(ValidationOutcome(True, stdout_tail=printed), paths)
+    >>> ran('..  [100%]\\n2 passed in 0.1s', 'tests/test_a.py')
+    True
+    >>> ran(' \u2713 src/a.test.ts (2 tests) 3ms', 'web/src/a.test.ts')
+    True
+    >>> ran(' \u2713 src/a.test.ts (2 tests) 3ms', 'web/src/a.test.ts', 'tests/test_a.py')
+    False
+    >>> ran('> vitest run tests/test_a.py\\nNo test files found, exiting with code 0',
+    ...     'tests/test_a.py')
+    False
+    """
+    printed = outcome.stdout_tail or ""
+    if _NO_TESTS.search(printed):
+        return False
+    if all(path.endswith(".py") for path in paths) and _PASSED.search(printed):
+        return True
+    words = {
+        word.strip("\"'`:,()[]").replace("\\", "/")
+        for line in printed.splitlines()
+        if not line.lstrip().startswith((">", "$", "+"))
+        for word in line.split()
+    }
+    return all(any(_same_path(path, word) for word in words) for path in paths)
 
 
 def blamed_paths(outcome: ValidationOutcome, paths: Iterable[str]) -> List[str]:

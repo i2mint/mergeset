@@ -29,6 +29,7 @@ from mergeset.base import (
     Verdict,
 )
 from mergeset.gitops import git
+from mergeset.history import FailureHistory
 from mergeset.log import EvaluationLog, MemoryLines
 from mergeset.oracle import git_oracle, oracle_resolving_as
 from mergeset.solve import find_maximal_good_sets
@@ -335,6 +336,62 @@ def test_analyze_narrows_confirms_and_keeps_the_logs_apart(repo, tmp_path, monke
     assert any(n.startswith("Narrowing:") for n in analysis.notes)
 
 
+def test_a_failure_in_a_file_that_a_change_adds_is_not_narrowed(
+    repo, tmp_path, monkeypatch
+):
+    """The base lacks the file: the narrowed check would fail there, and tell nothing."""
+    runs = tmp_path / "runs.txt"
+    monkeypatch.setenv("NARROW_LOG", str(runs))
+    check = py_command(tmp_path, "check", _CHECK.replace('"t.py::test_bd"', '"new-d.txt::t"'))
+    analysis = analyze(
+        repo,
+        list(branch_changes(repo, ["feat-a", "feat-b", "feat-d"], base="main")),
+        base="main",
+        validate=command_validation(check, narrow=check + " {tests}"),
+        log=EvaluationLog(MemoryLines()),
+        decompose=False,
+        narrow_to_failing=True,
+    )
+    assert [set(c) for c in analysis.conflicts] == [{"feat-b", "feat-d"}]
+    assert not runs.read_text().strip()
+    assert any("Narrowing skipped" in n and "new-d.txt" in n for n in analysis.notes)
+
+
+@pytest.mark.parametrize("budget", [2, None])
+def test_a_conflict_the_full_check_never_saw_is_not_called_confirmed(
+    repo, tmp_path, budget
+):
+    """Probes find the conflict; with a budget of 2, the full check never runs on it."""
+    (Path(repo) / "t.py").write_text("")
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "the file the failing test is in")
+    before = Evaluation(
+        frozenset({"feat-d"}),
+        Verdict.FAIL,
+        validation=ValidationOutcome(False, failing_tests=["t.py::test_bd"]),
+    )
+    check = py_command(tmp_path, "check", _CHECK)
+    analysis = analyze(
+        repo,
+        list(branch_changes(repo, ["feat-a", "feat-b", "feat-d"], base="main")),
+        base="main",
+        validate=command_validation(check, narrow=check + " {tests}"),
+        log=EvaluationLog(MemoryLines()),
+        decompose=False,
+        narrow_to_failing=True,
+        fail_first=True,
+        history=FailureHistory.from_rows([before] * 3),
+        max_evaluations=budget,
+    )
+    assert [set(c) for c in analysis.conflicts] == [{"feat-b", "feat-d"}]
+    row = analysis.log.exact(frozenset({"feat-b", "feat-d"}))
+    confirmed = row is not None and row.verdict is Verdict.FAIL
+    assert confirmed is (budget is None)
+    assert any(n.startswith("NOT CONFIRMED") for n in analysis.notes) is not confirmed
+    # Nothing else in the report says it was.
+    assert confirmed or "every conflict" not in " ".join(analysis.notes)
+
+
 def test_too_many_failing_tests_for_the_shell_is_no_narrowing_and_no_stop(
     repo, tmp_path, monkeypatch
 ):
@@ -432,6 +489,20 @@ def test_a_wrapper_with_its_own_fingerprint_does_not_inherit_narrowing():
     assert narrowed_validation(wrapper, failed) is not None  # same check
     setattr(wrapper, FINGERPRINT_ATTR, "mine:1")
     assert narrowed_validation(wrapper, failed) is None
+    # Nor when it is retried, though the retried check has a fingerprint of its own.
+    retried = flake_tolerant(wrapper, retries=1)
+    assert narrowed_validation(retried, failed) is None
+    assert validation.rerun_validation(retried, tests=["t.py::x"]) is None
+
+
+def test_more_failing_tests_than_the_system_takes_is_nothing_narrower():
+    """Linux takes 128 KiB for the command of ``sh -c``, and refuses to start a longer one."""
+    ids = [f"tests/test_module_{i:05d}.py::test_of_a_fairly_long_name" for i in range(2500)]
+    failed = ValidationOutcome(False, failing_tests=ids)
+    assert narrowed_validation(command_validation("t", narrow="t {tests}"), failed) is None
+    assert narrowed_validation(pytest_validation(), failed) is not None or os.name == "nt"
+    failed = ValidationOutcome(False, failing_tests=[f"{i}{t}" for t in ids for i in range(9)])
+    assert narrowed_validation(pytest_validation(), failed) is None
 
 
 def test_a_narrowed_stage_does_not_mark_the_full_stage_done(tmp_path):

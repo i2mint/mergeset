@@ -242,7 +242,7 @@ def git_oracle(
                 skipped[cid] = dropped
         paths = sorted({p for ps in restored.values() for p in ps})
         if not paths:
-            return OracleGuard(restored={}, skipped=skipped)
+            return OracleGuard(restored={}, skipped=skipped, shown=True)
         emit("oracle_guard", {"paths": paths})
         overlay(worktree, base, paths)
         result = focused(validate, paths, kinds)(worktree)
@@ -253,6 +253,7 @@ def git_oracle(
             failing_tests=result.failing_tests,
             failing_files=result.failing_files,
             detail="" if result.ok else (result.stdout_tail or "")[-1500:],
+            shown=True,  # `focused` answers with nothing else
         )
 
     def evaluate(subset: ChangeSet) -> Evaluation:

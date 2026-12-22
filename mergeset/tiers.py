@@ -81,6 +81,7 @@ from mergeset.analysis import (
     Analysis,
     analyze,
     direct_conflicts,
+    files_on_base,
     narrowing,
     note_narrowing,
     note_oracle_rewrites,
@@ -1141,6 +1142,7 @@ def analyze_tiered(
     # narrowed check can ask it, and shares its answers with the screen.
     narrowings: Dict[str, Callable] = {}
     if narrows:
+        has_on_base = files_on_base(repo, analysis.base_sha)
         for tier in tiers:
             narrowings[tier.name] = narrowing(
                 analysis,
@@ -1168,6 +1170,7 @@ def analyze_tiered(
                     trust_unpinned=analyze_kwargs.get("trust_unpinned"),
                     rewrites_oracle=rewritten_paths(analysis.oracle_deltas),
                 ),
+                on_base=has_on_base,
             )
     evaluators = [
         (
@@ -1439,7 +1442,7 @@ def analyze_tiered(
         sync_every_tier()
 
     sync_every_tier()  # a skipped tier's base check ran too
-    note_narrowing(analysis, *narrowings.values())
+    note_narrowing(analysis, *narrowings.values(), logs=list(logs.values()))
     # A cheaper tier runs, on the way to a deeper one, sets it had only
     # inferred from a passing superset (`_confirming_chain`); when one fails,
     # the monotone prior broke at that tier, and the reader must hear it.

@@ -14,6 +14,7 @@ import os
 import subprocess
 import sys
 import textwrap
+from dataclasses import replace
 
 import pytest
 
@@ -28,7 +29,7 @@ from mergeset.oracle_delta import (
 from mergeset.report import markdown_report
 from mergeset.sources import branch_changes
 from mergeset.validation import command_validation
-from conftest import run
+from conftest import py_command, run
 
 _PYTEST = f'"{sys.executable}" -m pytest -x -q -p no:cacheprovider'
 
@@ -451,6 +452,80 @@ def test_a_staged_validator_guards_only_the_overlaid_test_files(tmp_path):
     ]
     # a fixture among the paths affects tests it does not name: the whole gate
     assert focused(gate, [*paths, "test/helpers/h.ts"], {p: "test" for p in paths}) is gate
+
+
+#: Stands for a JavaScript runner: it runs only ``.test.ts`` files, and given none of
+#: them it fails, or passes when ``--passWithNoTests`` is among its arguments.
+_JS_RUNNER = """
+import sys
+given = sys.argv[1:]
+lenient = "--passWithNoTests" in given
+files = [f for f in given if not f.startswith("--")]
+if files and not any(f.endswith(".test.ts") for f in files):
+    print("No test files found, exiting with code", 0 if lenient else 1)
+    sys.exit(0 if lenient else 1)
+"""
+
+
+@pytest.mark.parametrize("option", ["", " --passWithNoTests"])
+def test_another_runners_template_does_not_silence_the_guard(tmp_path, option):
+    """The only template belongs to the JavaScript stage; the rewritten test is Python."""
+    from mergeset.validation import ValidationStage, staged_validation
+
+    js = py_command(tmp_path, "js", _JS_RUNNER) + option
+    repo = _repo(tmp_path, {"break-f": BREAK_F, "loosen-test": LOOSEN_TEST})
+    analysis = analyze(
+        repo,
+        list(branch_changes(repo, ["break-f", "loosen-test"], base="main")),
+        base="main",
+        validate=staged_validation(
+            [
+                ValidationStage("js", js, narrow=js + " {files}"),
+                ValidationStage("py", _PYTEST),
+            ]
+        ),
+        log=EvaluationLog(MemoryLines()),
+        worktree_root=str(tmp_path / "wt"),
+        decompose=False,
+    )
+    (plan,) = analysis.merge_plan()
+    assert plan["oracle_weakened"] == ["loosen-test"], plan
+
+
+def test_a_guard_that_did_not_show_its_tests_ran_is_run_again(weakened):
+    """A row from before that was asked: its guard may have run nothing."""
+    from mergeset.analysis import guard_unguarded
+
+    both = frozenset({"break-f", "loosen-test"})
+    row = weakened.log.exact(both)
+    assert row.oracle_guard.shown
+    asked = []
+
+    def oracle(subset):
+        asked.append(subset)
+        return row
+
+    for guard, again in [
+        (replace(row.oracle_guard, ok=True), []),
+        (replace(row.oracle_guard, ok=True, shown=False), [both]),
+        (replace(row.oracle_guard, ok=False, shown=False), []),
+    ]:
+        weakened.log.record(replace(row, oracle_guard=guard))
+        asked.clear()
+        guard_unguarded(weakened, weakened.log, oracle)
+        assert asked == again
+
+
+def test_a_set_with_nothing_to_guard_it_says_so():
+    guard = OracleGuard(skipped={"c": ("tests/test_x.py",)}, shown=True)
+    analysis = _fabricated(
+        [Evaluation(frozenset("bc"), Verdict.PASS, oracle_guard=guard)],
+        rewriters={"c": ("tests/test_x.py",)},
+        maximal=[frozenset("bc")],
+    )
+    note_oracle_rewrites(analysis, analysis.log)
+    (note,) = [n for n in analysis.notes if n.startswith("ORACLE NOT GUARDED")]
+    assert "tests/test_x.py" in note
 
 
 def test_a_classifier_answering_outside_the_vocabulary_is_refused():
