@@ -87,6 +87,7 @@ from mergeset.solve import (
     SHRINKS,
     SearchState,
     SplitFailures,
+    SPLIT_AFTER,
     as_split,
     combine_components,
     find_maximal_good_sets,
@@ -503,10 +504,10 @@ def analyze(
             both halves (i2mint/mergeset#74). With a ``risk``, any shrink splits
             the riskiest changes into the first half
             (:func:`~mergeset.solve.ordered`). With tiers, it is the screen's.
-        split_failures: Once one change was found failing on its own, look for the
+        split_failures: Once two changes were found failing on their own, look for the
             others all at once, by group testing the next failing set
             (:func:`~mergeset.solve.split_culprits`), instead of one conflict at a
-            time (i2mint/mergeset#127). About 30% fewer runs when 30 changes are
+            time (i2mint/mergeset#127). About 20% fewer runs when 30 changes are
             searched together and a fifth are broken; no gain when they are searched
             in small groups (``decompose``, ``batch_size``) or few are broken. What it
             saves is failing runs, so the default (``None``) is on, but off when
@@ -516,7 +517,8 @@ def analyze(
             runs more changes without the others, so one that passes only beside a
             change it needs is reported as failing alone more often than one at a
             time: stack such changes, or give ``False``. A callable replaces
-            ``split_culprits``. With tiers, it is every tier's.
+            ``split_culprits`` and is called like it (with ``risk=`` too, when there
+            is a ``risk``). With tiers, it is every tier's.
         risk: ``change -> probability that it breaks the integration`` (not
             ``weight``, which is the cost of dropping it). Changes at or above
             ``risk_threshold`` are run alone before the search, riskiest first,
@@ -1075,6 +1077,7 @@ def analyze(
             confirm=confirm,
             shrink=shrink,
             split=splitting,
+            split_after=SPLIT_AFTER,
             on_event=on_event,
         )
         analysis.searches.append(state)

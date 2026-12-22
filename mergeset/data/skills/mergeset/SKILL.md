@@ -81,7 +81,7 @@ python -m mergeset prs OWNER/REPO --repo . \
 
 - `--fail-first` runs, before each set's full check, the tests the evaluation log's history predicts will fail for that set (per change, per file, per test, and cheap stages that failed before). A set failing them fails in minutes; one passing them gets the full check. It needs a narrow template (or pytest).
 - `--risk-from-history` runs changes with a bad record alone first, and uses the records to decide how a failing set is cut up.
-- `--no-decompose` validates the whole pending set first. mergeset then searches only on failure, by recursive halving (QuickXplain; `--shrink halve` is plain bisection and costs the same); after the first broken change it looks for the others all at once. Do not cap the set from outside (a lander's fixed batch of 4 or 12): pass every ready change, and `--max-batch auto` if the measured failure rate is high.
+- `--no-decompose` validates the whole pending set first. mergeset then searches only on failure, by recursive halving (QuickXplain; `--shrink halve` is plain bisection and costs the same); after the second broken change it looks for the others all at once, except with `--fail-first`. Do not cap the set from outside (a lander's fixed batch of 4 or 12): pass every ready change, and `--max-batch auto` if the measured failure rate is high.
 
 The CLI refuses `--fail-first` with `--tier` for now.
 

@@ -1,12 +1,13 @@
 """``analyze(split_failures=)``: several broken changes are looked for at once (#127)."""
 
+from functools import partial
 from pathlib import Path
 
 import pytest
 
 from culpa.split import Split
 
-from conftest import run
+from conftest import py_command, run
 from mergeset import analyze
 from mergeset.base import Change, ValidationOutcome
 from mergeset.history import FailFirst
@@ -101,7 +102,7 @@ def test_a_strategy_of_ones_own_is_used(many, tmp_path):
         return split_culprits(items, evaluate, **kwargs)
 
     _analyze(many, tmp_path, "spy", split_failures=spy)
-    assert len(asked) == 1 and len(asked[0]) == 15  # after the first culprit
+    assert len(asked) == 1 and len(asked[0]) == 14  # after the second culprit
 
 
 def test_the_deeper_tiers_split_too(many, tmp_path):
@@ -124,7 +125,7 @@ def test_the_deeper_tiers_split_too(many, tmp_path):
         return found.maximal_sets, asked
 
     kept, asked = answer("spied")
-    assert asked == [15] and kept == [frozenset(c.id for c in _changes()) - BROKEN]
+    assert asked == [14] and kept == [frozenset(c.id for c in _changes()) - BROKEN]
     assert answer("off", split_failures=False) == (kept, [])
 
 
@@ -138,7 +139,7 @@ def _spy(asked):
 
 def test_the_risks_reach_the_split(many, tmp_path):
     asked = []
-    risk = {"c05": 0.3, "c00": None, "c01": 7}
+    risk = {"c05": 0.3, "c00": None, "c03": float("nan"), "c01": 7}
     analysis = _analyze(
         many,
         tmp_path,
@@ -199,7 +200,13 @@ def test_fail_first_turns_the_default_off(many, tmp_path, monkeypatch):
     """Splitting saves failing runs, which the probe already makes cheap."""
     asked = []
     monkeypatch.setattr("mergeset.solve.split_culprits", _spy(asked))
-    command = "! grep -rq broken src"
+    command = py_command(
+        tmp_path,
+        "check",
+        "import pathlib, sys\n"
+        "texts = [f.read_text() for f in pathlib.Path('src').glob('*.py')]\n"
+        "sys.exit('broken' in texts)\n",
+    )
     options = dict(validate=command_validation(command, narrow=command + " {files}"))
     _analyze(many, tmp_path, "default", **options)
     assert len(asked) == 1
@@ -213,3 +220,8 @@ def test_a_bad_value_is_refused_before_anything_runs(many, tmp_path):
     never = lambda worktree: pytest.fail("run")
     with pytest.raises(TypeError, match="split_failures is 'yes'"):
         _analyze(many, tmp_path, "bad", validate=never, split_failures="yes")
+
+
+def test_a_risk_of_the_strategys_own_wins():
+    mine = partial(split_culprits, risk={"a": 0.1})
+    assert as_split(mine, risk={"a": 0.3}) is mine

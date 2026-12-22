@@ -102,6 +102,7 @@ from mergeset.oracle import git_oracle, resolver_fingerprint_of
 from mergeset.solve import (
     confirm_conflict,
     SearchState,
+    SPLIT_AFTER,
     as_split,
     find_maximal_good_sets,
     minimal_hitting_sets,
@@ -1246,6 +1247,7 @@ def analyze_tiered(
                     analyze_kwargs.get("split_failures"),
                     whole=logs[tier.name].rewrites_oracle,
                 ),
+                split_after=SPLIT_AFTER,
                 on_event=on_event,
             )
             analysis.searches.append(state)
