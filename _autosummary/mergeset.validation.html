@@ -116,6 +116,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.validation.NARROW_ATTR"><code class="docutils literal notranslate"><span class="pre">NARROW_ATTR</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.RACY_SECONDS"><code class="docutils literal notranslate"><span class="pre">RACY_SECONDS</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.RERUN_ATTR"><code class="docutils literal notranslate"><span class="pre">RERUN_ATTR</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.validation.RUNS_WHAT_IT_NAMES"><code class="docutils literal notranslate"><span class="pre">RUNS_WHAT_IT_NAMES</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.ValidationStage"><code class="docutils literal notranslate"><span class="pre">ValidationStage</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.act_validation"><code class="docutils literal notranslate"><span class="pre">act_validation()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.callable_validation"><code class="docutils literal notranslate"><span class="pre">callable_validation()</span></code></a></li>
@@ -221,19 +222,22 @@ gave (i2mint/mergeset#39).</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.RERUN_ATTR" title="mergeset.validation.RERUN_ATTR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RERUN_ATTR</span></code></a></p></td>
 <td><p>The attribute a validator carries when it can run only some of its checks: <code class="docutils literal notranslate"><span class="pre">rerun(tests=...,</span> <span class="pre">files=...,</span> <span class="pre">stages=...)</span> <span class="pre">-&gt;</span> <span class="pre">validator</span> <span class="pre">or</span> <span class="pre">None</span></code> (i2mint/mergeset#81).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.FINGERPRINT_ATTR" title="mergeset.validation.FINGERPRINT_ATTR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FINGERPRINT_ATTR</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.RUNS_WHAT_IT_NAMES" title="mergeset.validation.RUNS_WHAT_IT_NAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RUNS_WHAT_IT_NAMES</span></code></a></p></td>
+<td><p>Set on a check that fails when it cannot run a file it was given, so that its PASS needs no other sign that it ran them (<a class="reference internal" href="mergeset.oracle_delta.html#mergeset.oracle_delta.focused" title="mergeset.oracle_delta.focused"><code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.oracle_delta.focused()</span></code></a>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.FINGERPRINT_ATTR" title="mergeset.validation.FINGERPRINT_ATTR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FINGERPRINT_ATTR</span></code></a></p></td>
 <td><p>The attribute a validator carries to say what it runs (i2mint/mergeset#32).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.RACY_SECONDS" title="mergeset.validation.RACY_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RACY_SECONDS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.RACY_SECONDS" title="mergeset.validation.RACY_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RACY_SECONDS</span></code></a></p></td>
 <td><p>How old a file's last change must be before its stat may vouch for its contents.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.MAX_CACHED_DIGESTS" title="mergeset.validation.MAX_CACHED_DIGESTS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_CACHED_DIGESTS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.MAX_CACHED_DIGESTS" title="mergeset.validation.MAX_CACHED_DIGESTS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_CACHED_DIGESTS</span></code></a></p></td>
 <td><p>How many file digests <a class="reference internal" href="#mergeset.validation.FILE_DIGESTS" title="mergeset.validation.FILE_DIGESTS"><code class="xref py py-data docutils literal notranslate"><span class="pre">FILE_DIGESTS</span></code></a> holds before it starts over: about 110 MiB, room for a large virtual environment.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.FILE_DIGESTS" title="mergeset.validation.FILE_DIGESTS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FILE_DIGESTS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.FILE_DIGESTS" title="mergeset.validation.FILE_DIGESTS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FILE_DIGESTS</span></code></a></p></td>
 <td><p>Content digests of input files, keyed by the file's path and stat (#42).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.KILL_GRACE_S" title="mergeset.validation.KILL_GRACE_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KILL_GRACE_S</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.KILL_GRACE_S" title="mergeset.validation.KILL_GRACE_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KILL_GRACE_S</span></code></a></p></td>
 <td><p>Seconds a timed-out command's process group gets between SIGTERM and SIGKILL, and again for its output pipes to close after the SIGKILL.</p></td>
 </tr>
 </tbody>
@@ -377,6 +381,13 @@ filesystem timestamps (FAT). Younger files are always read.</p>
 <code class="docutils literal notranslate"><span class="pre">tests</span></code> and <code class="docutils literal notranslate"><span class="pre">files</span></code> are sequences, or <code class="docutils literal notranslate"><span class="pre">{stage</span> <span class="pre">name:</span> <span class="pre">sequence}</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>: any
 stage); <code class="docutils literal notranslate"><span class="pre">stages</span></code> names whole stages of a staged validator to run. The fail-first
 probe (<code class="docutils literal notranslate"><span class="pre">analyze(fail_first=True)</span></code>) is built with it.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.validation.RUNS_WHAT_IT_NAMES">
+<span class="sig-prename descclassname"><span class="pre">mergeset.validation.</span></span><span class="sig-name descname"><span class="pre">RUNS_WHAT_IT_NAMES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'runs_what_it_names'</span></span><a class="headerlink" href="#mergeset.validation.RUNS_WHAT_IT_NAMES" title="Link to this definition">#</a></dt>
+<dd><p>Set on a check that fails when it cannot run a file it was given, so that its PASS
+needs no other sign that it ran them (<a class="reference internal" href="mergeset.oracle_delta.html#mergeset.oracle_delta.focused" title="mergeset.oracle_delta.focused"><code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.oracle_delta.focused()</span></code></a>).</p>
 </dd></dl>
 
 <dl class="py class">
@@ -838,7 +849,7 @@ contents join the fingerprint (see <a class="reference internal" href="#mergeset
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=04662272"></script>
+      <script src="../_static/documentation_options.js?v=97e62c01"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

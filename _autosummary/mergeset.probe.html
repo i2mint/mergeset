@@ -175,7 +175,7 @@ stage it ran unnarrowed failed. A runner that found no such test, a missing file
 failure the base shares: all are inconclusive, and the full check answers.</p></li>
 <li><p>Every conflict the search records is confirmed by a real run of the <strong>full</strong> check
 (<code class="docutils literal notranslate"><span class="pre">confirm_conflicts</span></code>), so a probe that fails a good set costs runs, never a wrong
-plan. A PASS always comes from the full check.</p></li>
+plan. One the budget left no run for is named in a <code class="docutils literal notranslate"><span class="pre">NOT</span> <span class="pre">CONFIRMED</span></code> note. A PASS always comes from the full check.</p></li>
 </ul>
 <p>Only paths that exist on the base and that no change in the set deletes are probed (a
 probe of a deleted test fails for want of the file), and a test the base fails in a
@@ -313,7 +313,7 @@ set (default: every path does).</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=04662272"></script>
+      <script src="../_static/documentation_options.js?v=97e62c01"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

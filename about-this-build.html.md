@@ -1,17 +1,19 @@
 # About this build
 
-This documentation was built on **2026-12-22 17:08 UTC** from commit de780ae on branch main, for **mergeset 0.0.85** (from pyproject.toml).
+This documentation was built on **2026-12-22 18:24 UTC** from commit 6466135 on branch main, for **mergeset 0.0.87** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.87) is ahead of the latest release on PyPI (0.0.86): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | de780aec3cd42fc6eaaa13d1c172870077e521a8 |
+| Commit              | 6466135a9b86cbfa495afd027748a8819188cff3 |
 | Branch              | main                                     |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.0.87                                   |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/i2mint/mergeset       |
 
@@ -20,9 +22,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51117782128                                                                   |
+| Run          | 51134633063                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | de780aec3cd42fc6eaaa13d1c172870077e521a8 (in the history of the built commit) |
+| Event commit | dd8da4dd5569fe1f527477c66253a6ae84edbb37 (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +49,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.85, the same as the documented version.
+Latest release: 0.0.86, older than the documented version (0.0.87).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout de780aec3cd42fc6eaaa13d1c172870077e521a8
+git checkout 6466135a9b86cbfa495afd027748a8819188cff3
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

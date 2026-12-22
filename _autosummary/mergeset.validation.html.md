@@ -40,15 +40,16 @@ gave (i2mint/mergeset#39).
 
 ### Module Attributes
 
-| [`DEFAULT_PYTEST_ARGS`](#mergeset.validation.DEFAULT_PYTEST_ARGS)   | the answer we need is a bit, and the first failure has it.                                                                                                            |
-|------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`NARROW_ATTR`](#mergeset.validation.NARROW_ATTR)           | The attribute a validator carries when it can narrow itself (#72).                                                                                                    |
-| [`RERUN_ATTR`](#mergeset.validation.RERUN_ATTR)            | The attribute a validator carries when it can run only some of its checks: `rerun(tests=..., files=..., stages=...) -> validator or None` (i2mint/mergeset#81).       |
-| [`FINGERPRINT_ATTR`](#mergeset.validation.FINGERPRINT_ATTR)      | The attribute a validator carries to say what it runs (i2mint/mergeset#32).                                                                                           |
-| [`RACY_SECONDS`](#mergeset.validation.RACY_SECONDS)          | How old a file's last change must be before its stat may vouch for its contents.                                                                                      |
-| [`MAX_CACHED_DIGESTS`](#mergeset.validation.MAX_CACHED_DIGESTS)    | How many file digests [`FILE_DIGESTS`](#mergeset.validation.FILE_DIGESTS) holds before it starts over: about 110 MiB, room for a large virtual environment. |
-| [`FILE_DIGESTS`](#mergeset.validation.FILE_DIGESTS)          | Content digests of input files, keyed by the file's path and stat (#42).                                                                                              |
-| [`KILL_GRACE_S`](#mergeset.validation.KILL_GRACE_S)          | Seconds a timed-out command's process group gets between SIGTERM and SIGKILL, and again for its output pipes to close after the SIGKILL.                              |
+| [`DEFAULT_PYTEST_ARGS`](#mergeset.validation.DEFAULT_PYTEST_ARGS)   | the answer we need is a bit, and the first failure has it.                                                                                                                                                                                |
+|------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`NARROW_ATTR`](#mergeset.validation.NARROW_ATTR)           | The attribute a validator carries when it can narrow itself (#72).                                                                                                                                                                        |
+| [`RERUN_ATTR`](#mergeset.validation.RERUN_ATTR)            | The attribute a validator carries when it can run only some of its checks: `rerun(tests=..., files=..., stages=...) -> validator or None` (i2mint/mergeset#81).                                                                           |
+| [`RUNS_WHAT_IT_NAMES`](#mergeset.validation.RUNS_WHAT_IT_NAMES)    | Set on a check that fails when it cannot run a file it was given, so that its PASS needs no other sign that it ran them ([`mergeset.oracle_delta.focused()`](mergeset.oracle_delta.html.md#mergeset.oracle_delta.focused)). |
+| [`FINGERPRINT_ATTR`](#mergeset.validation.FINGERPRINT_ATTR)      | The attribute a validator carries to say what it runs (i2mint/mergeset#32).                                                                                                                                                               |
+| [`RACY_SECONDS`](#mergeset.validation.RACY_SECONDS)          | How old a file's last change must be before its stat may vouch for its contents.                                                                                                                                                          |
+| [`MAX_CACHED_DIGESTS`](#mergeset.validation.MAX_CACHED_DIGESTS)    | How many file digests [`FILE_DIGESTS`](#mergeset.validation.FILE_DIGESTS) holds before it starts over: about 110 MiB, room for a large virtual environment.                                                                     |
+| [`FILE_DIGESTS`](#mergeset.validation.FILE_DIGESTS)          | Content digests of input files, keyed by the file's path and stat (#42).                                                                                                                                                                  |
+| [`KILL_GRACE_S`](#mergeset.validation.KILL_GRACE_S)          | Seconds a timed-out command's process group gets between SIGTERM and SIGKILL, and again for its output pipes to close after the SIGKILL.                                                                                                  |
 
 ### Functions
 
@@ -125,6 +126,11 @@ The attribute a validator carries when it can run only some of its checks:
 `tests` and `files` are sequences, or `{stage name: sequence}` (`""`: any
 stage); `stages` names whole stages of a staged validator to run. The fail-first
 probe (`analyze(fail_first=True)`) is built with it.
+
+### mergeset.validation.RUNS_WHAT_IT_NAMES *= 'runs_what_it_names'*
+
+Set on a check that fails when it cannot run a file it was given, so that its PASS
+needs no other sign that it ran them ([`mergeset.oracle_delta.focused()`](mergeset.oracle_delta.html.md#mergeset.oracle_delta.focused)).
 
 ### *class* mergeset.validation.ValidationStage(name, command, fingerprint=None, timeout=None, required=True, narrow=None)
 

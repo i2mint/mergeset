@@ -157,7 +157,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="17"><span class="sd">  failure the base shares: all are inconclusive, and the full check answers.</span>
 </span><span data-line="18"><span class="sd">- Every conflict the search records is confirmed by a real run of the **full** check</span>
 </span><span data-line="19"><span class="sd">  (``confirm_conflicts``), so a probe that fails a good set costs runs, never a wrong</span>
-</span><span data-line="20"><span class="sd">  plan. A PASS always comes from the full check.</span>
+</span><span data-line="20"><span class="sd">  plan. One the budget left no run for is named in a ``NOT CONFIRMED`` note. A PASS always comes from the full check.</span>
 </span><span data-line="21">
 </span><span data-line="22"><span class="sd">Only paths that exist on the base and that no change in the set deletes are probed (a</span>
 </span><span data-line="23"><span class="sd">probe of a deleted test fails for want of the file), and a test the base fails in a</span>
@@ -390,27 +390,26 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="243">        <span class="n">text</span> <span class="o">=</span> <span class="p">(</span>
 </span><span data-line="244">            <span class="sa">f</span><span class="s2">"Fail-first: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">runs</span><span class="si">}</span><span class="s2"> probe runs (</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">seconds</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> s) ran the checks "</span>
 </span><span data-line="245">            <span class="sa">f</span><span class="s2">"the failure history predicts before the full check; </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">caught</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
-</span><span data-line="246">            <span class="s2">"sets failed there, each without a full run (every conflict was still "</span>
-</span><span data-line="247">            <span class="s2">"confirmed by the full check)"</span>
-</span><span data-line="248">        <span class="p">)</span>
-</span><span data-line="249">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">caught_seconds</span><span class="p">:</span>
-</span><span data-line="250">            <span class="n">middle</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">caught_seconds</span><span class="p">)[</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">caught_seconds</span><span class="p">)</span> <span class="o">//</span> <span class="mi">2</span><span class="p">]</span>
-</span><span data-line="251">            <span class="n">text</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"; a failing probe took a median of </span><span class="si">{</span><span class="n">middle</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> s"</span>
-</span><span data-line="252">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">missed</span><span class="p">:</span>
-</span><span data-line="253">            <span class="n">text</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">missed</span><span class="si">}</span><span class="s2"> sets passed the probe and failed the full check"</span>
-</span><span data-line="254">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">inconclusive</span><span class="p">:</span>
-</span><span data-line="255">            <span class="n">text</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">inconclusive</span><span class="si">}</span><span class="s2"> probes failed without naming a predicted check, and the full check answered"</span>
-</span><span data-line="256">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_learned</span><span class="p">:</span>
-</span><span data-line="257">            <span class="n">text</span> <span class="o">+=</span> <span class="p">(</span>
-</span><span data-line="258">                <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_learned</span><span class="si">}</span><span class="s2"> full-check failures found during the search were "</span>
-</span><span data-line="259">                <span class="s2">"probed first from then on"</span>
-</span><span data-line="260">            <span class="p">)</span>
-</span><span data-line="261">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">set_aside</span><span class="p">:</span>
-</span><span data-line="262">            <span class="n">text</span> <span class="o">+=</span> <span class="p">(</span>
-</span><span data-line="263">                <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">set_aside</span><span class="p">)</span><span class="si">}</span><span class="s2"> tests failed on the base too and were set "</span>
-</span><span data-line="264">                <span class="s2">"aside"</span>
-</span><span data-line="265">            <span class="p">)</span>
-</span><span data-line="266">        <span class="k">return</span> <span class="p">[</span><span class="n">text</span> <span class="o">+</span> <span class="s2">"."</span><span class="p">]</span></div>
+</span><span data-line="246">            <span class="s2">"sets failed there, each without a full run"</span>
+</span><span data-line="247">        <span class="p">)</span>
+</span><span data-line="248">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">caught_seconds</span><span class="p">:</span>
+</span><span data-line="249">            <span class="n">middle</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">caught_seconds</span><span class="p">)[</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">caught_seconds</span><span class="p">)</span> <span class="o">//</span> <span class="mi">2</span><span class="p">]</span>
+</span><span data-line="250">            <span class="n">text</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"; a failing probe took a median of </span><span class="si">{</span><span class="n">middle</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> s"</span>
+</span><span data-line="251">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">missed</span><span class="p">:</span>
+</span><span data-line="252">            <span class="n">text</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">missed</span><span class="si">}</span><span class="s2"> sets passed the probe and failed the full check"</span>
+</span><span data-line="253">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">inconclusive</span><span class="p">:</span>
+</span><span data-line="254">            <span class="n">text</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">inconclusive</span><span class="si">}</span><span class="s2"> probes failed without naming a predicted check, and the full check answered"</span>
+</span><span data-line="255">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_learned</span><span class="p">:</span>
+</span><span data-line="256">            <span class="n">text</span> <span class="o">+=</span> <span class="p">(</span>
+</span><span data-line="257">                <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_learned</span><span class="si">}</span><span class="s2"> full-check failures found during the search were "</span>
+</span><span data-line="258">                <span class="s2">"probed first from then on"</span>
+</span><span data-line="259">            <span class="p">)</span>
+</span><span data-line="260">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">set_aside</span><span class="p">:</span>
+</span><span data-line="261">            <span class="n">text</span> <span class="o">+=</span> <span class="p">(</span>
+</span><span data-line="262">                <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">set_aside</span><span class="p">)</span><span class="si">}</span><span class="s2"> tests failed on the base too and were set "</span>
+</span><span data-line="263">                <span class="s2">"aside"</span>
+</span><span data-line="264">            <span class="p">)</span>
+</span><span data-line="265">        <span class="k">return</span> <span class="p">[</span><span class="n">text</span> <span class="o">+</span> <span class="s2">"."</span><span class="p">]</span></div>
 </div>
 
 </span></pre></div>
@@ -440,7 +439,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=04662272"></script>
+      <script src="../../_static/documentation_options.js?v=97e62c01"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

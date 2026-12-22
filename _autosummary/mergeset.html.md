@@ -1583,7 +1583,8 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     a `narrow` template, a staged validator with a `narrow` stage);
     otherwise a note says so and nothing changes. A probe only steers
     the search: its FAILs are kept in their own log (never the full
-    check’s), and every conflict is confirmed by the full check. A set
+    check’s), and every conflict is confirmed by the full check, or
+    named in a `NOT CONFIRMED` note when the budget ran out first. A set
     caught by a probe counts as one evaluation against
     `max_evaluations` (probe runs are reported apart, in
     [`Analysis.probing`](#mergeset.Analysis.probing)); `max_seconds` sees every run. Off,

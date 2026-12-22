@@ -2485,7 +2485,8 @@ validator that can rerun some of its checks (pytest, a command with
 a <code class="docutils literal notranslate"><span class="pre">narrow</span></code> template, a staged validator with a <code class="docutils literal notranslate"><span class="pre">narrow</span></code> stage);
 otherwise a note says so and nothing changes. A probe only steers
 the search: its FAILs are kept in their own log (never the full
-check’s), and every conflict is confirmed by the full check. A set
+check’s), and every conflict is confirmed by the full check, or
+named in a <code class="docutils literal notranslate"><span class="pre">NOT</span> <span class="pre">CONFIRMED</span></code> note when the budget ran out first. A set
 caught by a probe counts as one evaluation against
 <code class="docutils literal notranslate"><span class="pre">max_evaluations</span></code> (probe runs are reported apart, in
 <a class="reference internal" href="#mergeset.Analysis.probing" title="mergeset.Analysis.probing"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Analysis.probing</span></code></a>); <code class="docutils literal notranslate"><span class="pre">max_seconds</span></code> sees every run. Off,
@@ -4168,7 +4169,7 @@ exists to prevent — so both halves of the key are slugified.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=04662272"></script>
+      <script src="../_static/documentation_options.js?v=97e62c01"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

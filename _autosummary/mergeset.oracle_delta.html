@@ -222,7 +222,7 @@ pass your own for a repository whose tests live elsewhere.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#mergeset.oracle_delta.git_oracle_deltas" title="mergeset.oracle_delta.git_oracle_deltas"><code class="xref py py-obj docutils literal notranslate"><span class="pre">git_oracle_deltas</span></code></a>(repo, base, heads, *[, ...])</p></td>
 <td><p>Each change's oracle delta, from <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">diff</span> <span class="pre">--name-status</span> <span class="pre">base...head</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.oracle_delta.guard_paths" title="mergeset.oracle_delta.guard_paths"><code class="xref py py-obj docutils literal notranslate"><span class="pre">guard_paths</span></code></a>(run, candidates, kinds)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.oracle_delta.guard_paths" title="mergeset.oracle_delta.guard_paths"><code class="xref py py-obj docutils literal notranslate"><span class="pre">guard_paths</span></code></a>(run, candidates, kinds, *[, ...])</p></td>
 <td><p>Split a change's rewritten paths into <code class="docutils literal notranslate"><span class="pre">(guardable,</span> <span class="pre">skipped)</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#mergeset.oracle_delta.oracle_delta" title="mergeset.oracle_delta.oracle_delta"><code class="xref py py-obj docutils literal notranslate"><span class="pre">oracle_delta</span></code></a>(name_status, *[, classify])</p></td>
@@ -406,6 +406,11 @@ configuration or fixture file affects tests it does not name, so the full
 validator runs; so it does when the validator cannot narrow. Both are sound
 here: the trees this runs on passed the full validator without the overlay,
 so any new failure is the overlaid paths’.</p>
+<p>A template belongs to one runner, and nothing says which files are its own: vitest
+given a Python test finds nothing to run, and fails, or passes. So the narrower run
+answers only when it is pytest itself, which fails on a file it cannot run, when
+what it printed shows that it ran every path (<code class="xref py py-func docutils literal notranslate"><span class="pre">_ran()</span></code>), or when its failure
+names one; else the full validator runs too, and answers.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <a class="reference internal" href="mergeset.base.html#mergeset.base.ValidationOutcome" title="mergeset.base.ValidationOutcome"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValidationOutcome</span></code></a>]</span></p>
@@ -426,7 +431,7 @@ so any new failure is the overlaid paths’.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="mergeset.oracle_delta.guard_paths">
-<span class="sig-prename descclassname"><span class="pre">mergeset.oracle_delta.</span></span><span class="sig-name descname"><span class="pre">guard_paths</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">run</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidates</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kinds</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/oracle_delta.html#guard_paths"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.oracle_delta.guard_paths" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">mergeset.oracle_delta.</span></span><span class="sig-name descname"><span class="pre">guard_paths</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">run</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidates</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kinds</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">passes_alone</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">&lt;lambda&gt;&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/oracle_delta.html#guard_paths"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.oracle_delta.guard_paths" title="Link to this definition">#</a></dt>
 <dd><p>Split a change’s rewritten paths into <code class="docutils literal notranslate"><span class="pre">(guardable,</span> <span class="pre">skipped)</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">run(paths)</span></code> judges the base’s version of <code class="docutils literal notranslate"><span class="pre">paths</span></code> on the change’s own
 code (base + the change). A path whose base version fails there is a
@@ -437,6 +442,10 @@ set’s doing.</p>
 <p>Paths are dropped as the failures name them; a failure that names none of
 them drops the non-test paths first (a restored fixture or config breaking
 the change’s own new tests), then everything. At most one run per path.</p>
+<p>A failure that names none of them may not be theirs at all: a change that needs
+another one fails by itself. <code class="docutils literal notranslate"><span class="pre">passes_alone</span></code> says whether it passes with nothing
+restored; it is asked once, and only then. If it does not, nothing was learned of
+the paths left, and they are kept: a larger set is still checked against them.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="n">paths</span><span class="p">):</span>  <span class="c1"># the base's test_b fails on this change's code</span>
 </span><span data-line="2"><span class="gp">... </span>    <span class="n">bad</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">paths</span> <span class="k">if</span> <span class="n">p</span> <span class="o">==</span> <span class="s1">'tests/test_b.py'</span><span class="p">]</span>
 </span><span data-line="3"><span class="gp">... </span>    <span class="k">return</span> <span class="n">ValidationOutcome</span><span class="p">(</span><span class="ow">not</span> <span class="n">bad</span><span class="p">,</span> <span class="n">failing_files</span><span class="o">=</span><span class="n">bad</span><span class="p">)</span>
@@ -566,7 +575,7 @@ restored raises: a guard run on an unrestored tree would pass for nothing.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=04662272"></script>
+      <script src="../_static/documentation_options.js?v=97e62c01"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

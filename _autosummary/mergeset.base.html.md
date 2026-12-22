@@ -278,7 +278,7 @@ Base class for errors this package raises deliberately.
 What a row records as its resolver when conflicts were left unresolved
 (i2mint/mergeset#34).
 
-### *class* mergeset.base.OracleGuard(restored=dict(), skipped=dict(), ok=True, failing_tests=(), failing_files=(), detail='')
+### *class* mergeset.base.OracleGuard(restored=dict(), skipped=dict(), ok=True, failing_tests=(), failing_files=(), detail='', shown=False, unjudged=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -312,6 +312,11 @@ Inverse of [`to_jdict()`](#mergeset.base.OracleGuard.to_jdict).
 
 Rewriting change -> the paths whose base version was put back.
 
+#### shown *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Whether the run is known to have run the restored tests. Rows written before it
+was looked at read `False`: a check narrowed to them may have run nothing.
+
 #### skipped *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Sequence](https://docs.python.org/3/library/typing.html#typing.Sequence)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
 their base version fails on that
@@ -326,6 +331,11 @@ JSON-able view.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+#### unjudged *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Sequence](https://docs.python.org/3/library/typing.html#typing.Sequence)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
+
+Rewriting change -> the restored paths whose base version was not judged on that
+change’s own code, which fails by itself (it needs another change).
 
 #### *property* weakened_by *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)*
 

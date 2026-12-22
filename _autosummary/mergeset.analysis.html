@@ -147,6 +147,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.analysis.analyze"><code class="docutils literal notranslate"><span class="pre">analyze()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.analysis.base_failure_of"><code class="docutils literal notranslate"><span class="pre">base_failure_of()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.analysis.direct_conflicts"><code class="docutils literal notranslate"><span class="pre">direct_conflicts()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.analysis.files_on_base"><code class="docutils literal notranslate"><span class="pre">files_on_base()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.analysis.green_ci_changes"><code class="docutils literal notranslate"><span class="pre">green_ci_changes()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.analysis.guard_unguarded"><code class="docutils literal notranslate"><span class="pre">guard_unguarded()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.analysis.narrowing"><code class="docutils literal notranslate"><span class="pre">narrowing()</span></code></a></li>
@@ -237,22 +238,25 @@ piece stays replaceable by one keyword argument.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.analysis.direct_conflicts" title="mergeset.analysis.direct_conflicts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">direct_conflicts</span></code></a>(analysis, log, validate, *)</p></td>
 <td><p>Give each conflict found by <code class="docutils literal notranslate"><span class="pre">log</span></code>'s validator its direction (ADR 0046).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.analysis.green_ci_changes" title="mergeset.analysis.green_ci_changes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">green_ci_changes</span></code></a>(repo, changes, *, base, ...)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.analysis.files_on_base" title="mergeset.analysis.files_on_base"><code class="xref py py-obj docutils literal notranslate"><span class="pre">files_on_base</span></code></a>(repo, base_sha)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(path,</span> <span class="pre">changed</span> <span class="pre">files)</span> <span class="pre">-&gt;</span> <span class="pre">whether</span> <span class="pre">the</span> <span class="pre">base</span> <span class="pre">has</span> <span class="pre">that</span> <span class="pre">file</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.analysis.green_ci_changes" title="mergeset.analysis.green_ci_changes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">green_ci_changes</span></code></a>(repo, changes, *, base, ...)</p></td>
 <td><p>The changes whose green forge CI judged the tree this analysis would build.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.analysis.guard_unguarded" title="mergeset.analysis.guard_unguarded"><code class="xref py py-obj docutils literal notranslate"><span class="pre">guard_unguarded</span></code></a>(analysis, log, oracle)</p></td>
-<td><p>Run once more, guarded, each recommended set whose PASS carries no guard.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.analysis.guard_unguarded" title="mergeset.analysis.guard_unguarded"><code class="xref py py-obj docutils literal notranslate"><span class="pre">guard_unguarded</span></code></a>(analysis, log, oracle)</p></td>
+<td><p>Run once more, guarded, each recommended set whose PASS carries no guard to rely on.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.analysis.narrowing" title="mergeset.analysis.narrowing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">narrowing</span></code></a>(analysis, validate, *, log, ...[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.analysis.narrowing" title="mergeset.analysis.narrowing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">narrowing</span></code></a>(analysis, validate, *, log, ...[, ...])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(failed</span> <span class="pre">evaluation,</span> <span class="pre">set)</span> <span class="pre">-&gt;</span> <span class="pre">a</span> <span class="pre">cached</span> <span class="pre">oracle</span> <span class="pre">running</span> <span class="pre">only</span> <span class="pre">the</span> <span class="pre">failing</span> <span class="pre">check</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.analysis.note_narrowing" title="mergeset.analysis.note_narrowing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">note_narrowing</span></code></a>(analysis, *narrowings)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.analysis.note_narrowing" title="mergeset.analysis.note_narrowing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">note_narrowing</span></code></a>(analysis, *narrowings, logs)</p></td>
 <td><p>Say how many runs checked only the failing tests, replacing what was said before.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.analysis.note_oracle_rewrites" title="mergeset.analysis.note_oracle_rewrites"><code class="xref py py-obj docutils literal notranslate"><span class="pre">note_oracle_rewrites</span></code></a>(analysis, log)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.analysis.note_oracle_rewrites" title="mergeset.analysis.note_oracle_rewrites"><code class="xref py py-obj docutils literal notranslate"><span class="pre">note_oracle_rewrites</span></code></a>(analysis, log)</p></td>
 <td><p>Say where a recommended set passes only under tests its changes rewrote.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.analysis.unmatched_log_notes" title="mergeset.analysis.unmatched_log_notes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unmatched_log_notes</span></code></a>(log, *[, label])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.analysis.unmatched_log_notes" title="mergeset.analysis.unmatched_log_notes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unmatched_log_notes</span></code></a>(log, *[, label])</p></td>
 <td><p>Say how many rows a pinned log is keeping but not using, and why.</p></td>
 </tr>
 </tbody>
@@ -687,7 +691,8 @@ validator that can rerun some of its checks (pytest, a command with
 a <code class="docutils literal notranslate"><span class="pre">narrow</span></code> template, a staged validator with a <code class="docutils literal notranslate"><span class="pre">narrow</span></code> stage);
 otherwise a note says so and nothing changes. A probe only steers
 the search: its FAILs are kept in their own log (never the full
-check’s), and every conflict is confirmed by the full check. A set
+check’s), and every conflict is confirmed by the full check, or
+named in a <code class="docutils literal notranslate"><span class="pre">NOT</span> <span class="pre">CONFIRMED</span></code> note when the budget ran out first. A set
 caught by a probe counts as one evaluation against
 <code class="docutils literal notranslate"><span class="pre">max_evaluations</span></code> (probe runs are reported apart, in
 <a class="reference internal" href="#mergeset.analysis.Analysis.probing" title="mergeset.analysis.Analysis.probing"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Analysis.probing</span></code></a>); <code class="docutils literal notranslate"><span class="pre">max_seconds</span></code> sees every run. Off,
@@ -762,12 +767,26 @@ base check <a class="reference internal" href="#mergeset.analysis.analyze" title
 <p>A conflict whose failing tests belong to one change’s oracle delta reads
 “A’s test fails on B’s code”. A’s version of those tests is then run on
 base+B and, if it fails there, on the base, so the report can say whether
-B breaks it, or the test needs A’s own code. At most two narrowed runs
-per directed conflict; the base run is shared by conflicts with the same
+B breaks it, or the test needs A’s own code. At most two checks
+per directed conflict, narrowed where the validator can, each followed by a full run
+when the narrowed one does not show what it ran; the base run is shared by conflicts with the same
 owner and tests. Appended to <a class="reference internal" href="#mergeset.analysis.Analysis.directions" title="mergeset.analysis.Analysis.directions"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Analysis.directions</span></code></a> and returned.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference internal" href="mergeset.attribution.html#mergeset.attribution.Direction" title="mergeset.attribution.Direction"><code class="xref py py-class docutils literal notranslate"><span class="pre">Direction</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.analysis.files_on_base">
+<span class="sig-prename descclassname"><span class="pre">mergeset.analysis.</span></span><span class="sig-name descname"><span class="pre">files_on_base</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base_sha</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/analysis.html#files_on_base"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.analysis.files_on_base" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(path,</span> <span class="pre">changed</span> <span class="pre">files)</span> <span class="pre">-&gt;</span> <span class="pre">whether</span> <span class="pre">the</span> <span class="pre">base</span> <span class="pre">has</span> <span class="pre">that</span> <span class="pre">file</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">path</span></code> as a runner prints it, which may be from a package’s directory. The file a
+change names in full is that very file; else any file of the base that ends so counts.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]], <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -793,11 +812,13 @@ of their own anyway (stacked ones, and those that rewrite tests, ADR 0045).</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="mergeset.analysis.guard_unguarded">
 <span class="sig-prename descclassname"><span class="pre">mergeset.analysis.</span></span><span class="sig-name descname"><span class="pre">guard_unguarded</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">analysis</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">oracle</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/analysis.html#guard_unguarded"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.analysis.guard_unguarded" title="Link to this definition">#</a></dt>
-<dd><p>Run once more, guarded, each recommended set whose PASS carries no guard.</p>
+<dd><p>Run once more, guarded, each recommended set whose PASS carries no guard to rely on.</p>
 <p>A row written without the guard (an older release, a run with
 <code class="docutils literal notranslate"><span class="pre">oracle_classifier=None</span></code>) still matches the pins, so the cache answers
 with it and the guard never runs. Re-running the set through the
 uncached <code class="docutils literal notranslate"><span class="pre">oracle</span></code> records a guarded row, which answers from then on.
+So does a row whose guard held without showing that it ran the restored tests
+(<code class="docutils literal notranslate"><span class="pre">OracleGuard.shown</span></code>), as every row did before that was asked.
 One run per such plan, once. Returns the sets re-run.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -808,10 +829,11 @@ One run per such plan, once. Returns the sets re-run.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="mergeset.analysis.narrowing">
-<span class="sig-prename descclassname"><span class="pre">mergeset.analysis.</span></span><span class="sig-name descname"><span class="pre">narrowing</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">analysis</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">validate</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">log</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">oracle</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pins</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">checker</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'the</span> <span class="pre">validator'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/analysis.html#narrowing"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.analysis.narrowing" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">mergeset.analysis.</span></span><span class="sig-name descname"><span class="pre">narrowing</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">analysis</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">validate</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">log</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">oracle</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pins</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">checker</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'the</span> <span class="pre">validator'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on_base</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/analysis.html#narrowing"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.analysis.narrowing" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">(failed</span> <span class="pre">evaluation,</span> <span class="pre">set)</span> <span class="pre">-&gt;</span> <span class="pre">a</span> <span class="pre">cached</span> <span class="pre">oracle</span> <span class="pre">running</span> <span class="pre">only</span> <span class="pre">the</span> <span class="pre">failing</span> <span class="pre">check</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
 <p>One cached oracle per distinct narrowed check, answered from its own
-pinned view of <code class="docutils literal notranslate"><span class="pre">log</span></code>; <code class="docutils literal notranslate"><span class="pre">checker</span></code> names the validator in notes. The search decides whether
+pinned view of <code class="docutils literal notranslate"><span class="pre">log</span></code>; <code class="docutils literal notranslate"><span class="pre">checker</span></code> names the validator in notes; <code class="docutils literal notranslate"><span class="pre">on_base</span></code> says whether
+the base has a file (<a class="reference internal" href="#mergeset.analysis.files_on_base" title="mergeset.analysis.files_on_base"><code class="xref py py-func docutils literal notranslate"><span class="pre">files_on_base()</span></code></a>). The search decides whether
 to use it (it must fail on the set and pass on the base, both counted
 against the budget) and confirms what it finds with the full check; see
 <a class="reference internal" href="mergeset.solve.html#mergeset.solve.find_maximal_good_sets" title="mergeset.solve.find_maximal_good_sets"><code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.solve.find_maximal_good_sets()</span></code></a>.</p>
@@ -826,9 +848,10 @@ be told apart from another narrowed check’s in the log.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="mergeset.analysis.note_narrowing">
-<span class="sig-prename descclassname"><span class="pre">mergeset.analysis.</span></span><span class="sig-name descname"><span class="pre">note_narrowing</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">analysis</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">narrowings</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/analysis.html#note_narrowing"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.analysis.note_narrowing" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">mergeset.analysis.</span></span><span class="sig-name descname"><span class="pre">note_narrowing</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">analysis</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">narrowings</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">logs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/analysis.html#note_narrowing"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.analysis.note_narrowing" title="Link to this definition">#</a></dt>
 <dd><p>Say how many runs checked only the failing tests, replacing what was said before.</p>
-<p><code class="docutils literal notranslate"><span class="pre">narrowings</span></code>: what <a class="reference internal" href="#mergeset.analysis.narrowing" title="mergeset.analysis.narrowing"><code class="xref py py-func docutils literal notranslate"><span class="pre">narrowing()</span></code></a> made, for the failures it left uncounted.</p>
+<p><code class="docutils literal notranslate"><span class="pre">narrowings</span></code>: what <a class="reference internal" href="#mergeset.analysis.narrowing" title="mergeset.analysis.narrowing"><code class="xref py py-func docutils literal notranslate"><span class="pre">narrowing()</span></code></a> made, for the failures it left uncounted.
+<code class="docutils literal notranslate"><span class="pre">logs</span></code>: of the full checks, which say what conflicts they confirmed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
@@ -906,7 +929,7 @@ either: a re-run that is suddenly slow should say it is because heads moved.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=04662272"></script>
+      <script src="../_static/documentation_options.js?v=97e62c01"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

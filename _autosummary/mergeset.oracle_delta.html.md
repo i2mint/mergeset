@@ -38,7 +38,7 @@ pass your own for a repository whose tests live elsewhere.
 | [`default_oracle_classifier`](#mergeset.oracle_delta.default_oracle_classifier)(path)                 | What `path` is to the test suite, by the common runners' conventions.       |
 | [`focused`](#mergeset.oracle_delta.focused)(validate, paths, kinds)                 | The cheapest run that judges `paths`: only those test files, or everything. |
 | [`git_oracle_deltas`](#mergeset.oracle_delta.git_oracle_deltas)(repo, base, heads, \*[, ...]) | Each change's oracle delta, from `git diff --name-status base...head`.      |
-| [`guard_paths`](#mergeset.oracle_delta.guard_paths)(run, candidates, kinds)             | Split a change's rewritten paths into `(guardable, skipped)`.               |
+| [`guard_paths`](#mergeset.oracle_delta.guard_paths)(run, candidates, kinds, \*[, ...])  | Split a change's rewritten paths into `(guardable, skipped)`.               |
 | [`oracle_delta`](#mergeset.oracle_delta.oracle_delta)(name_status, \*[, classify])       | The oracle delta of a diff given as `(status, path)` rows (`A`/`M`/`D`).    |
 | [`overlay`](#mergeset.oracle_delta.overlay)(worktree, commit, paths)                | Make each of `paths` in `worktree` what it is in `commit`.                  |
 | [`rewriters`](#mergeset.oracle_delta.rewriters)(deltas)                               | The changes whose absence leaves a set judged by different base tests.      |
@@ -174,6 +174,12 @@ validator runs; so it does when the validator cannot narrow. Both are sound
 here: the trees this runs on passed the full validator without the overlay,
 so any new failure is the overlaid paths’.
 
+A template belongs to one runner, and nothing says which files are its own: vitest
+given a Python test finds nothing to run, and fails, or passes. So the narrower run
+answers only when it is pytest itself, which fails on a file it cannot run, when
+what it printed shows that it ran every path (`_ran()`), or when its failure
+names one; else the full validator runs too, and answers.
+
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
@@ -184,7 +190,7 @@ Each change’s oracle delta, from `git diff --name-status base...head`.
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`OracleDelta`](#mergeset.oracle_delta.OracleDelta)]
 
-### mergeset.oracle_delta.guard_paths(run, candidates, kinds)
+### mergeset.oracle_delta.guard_paths(run, candidates, kinds, \*, passes_alone=<function <lambda>>)
 
 Split a change’s rewritten paths into `(guardable, skipped)`.
 
@@ -198,6 +204,11 @@ set’s doing.
 Paths are dropped as the failures name them; a failure that names none of
 them drops the non-test paths first (a restored fixture or config breaking
 the change’s own new tests), then everything. At most one run per path.
+
+A failure that names none of them may not be theirs at all: a change that needs
+another one fails by itself. `passes_alone` says whether it passes with nothing
+restored; it is asked once, and only then. If it does not, nothing was learned of
+the paths left, and they are kept: a larger set is still checked against them.
 
 ```pycon
 >>> def run(paths):  # the base's test_b fails on this change's code

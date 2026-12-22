@@ -20,6 +20,7 @@ mergeset.analysis
       analyze
       base_failure_of
       direct_conflicts
+      files_on_base
       green_ci_changes
       guard_unguarded
       narrowing

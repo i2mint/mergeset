@@ -1,4 +1,4 @@
-> built 2026-12-22 17:08 UTC from de780ae (main) · mergeset 0.0.85. Details: build_info.json
+> built 2026-12-22 18:24 UTC from 6466135 (main) · mergeset 0.0.87. Details: build_info.json
 
 # index.html.md
 
@@ -281,7 +281,7 @@ A full validation can spend most of an hour on builds before it reaches the test
 - **per changed file**: the test files the changes edit, and failing tests named like a changed source file;
 - **per stage**: a cheap stage (median under 5 minutes) that failed before runs whole.
 
-The probe only steers the search. A set that fails it fails there, in the time of those tests, when the run names one of the predicted tests as failing and the same probe passes on the base; anything else (a runner that found no such test, a failure the base shares) is inconclusive and the full check answers. Only files that exist on the base and that the set does not delete are probed, a staged probe runs every stage the full check runs before the tests (an install, a build), and a test the base fails too is set aside. A set that passes the probe gets the full check. The probes’ verdicts go to their own log, never the full check’s, and every conflict is confirmed by a real run of the full check before it is recorded: a wrong probe costs runs, never a wrong plan.
+The probe only steers the search. A set that fails it fails there, in the time of those tests, when the run names one of the predicted tests as failing and the same probe passes on the base; anything else (a runner that found no such test, a failure the base shares) is inconclusive and the full check answers. Only files that exist on the base and that the set does not delete are probed, a staged probe runs every stage the full check runs before the tests (an install, a build), and a test the base fails too is set aside. A set that passes the probe gets the full check. The probes’ verdicts go to their own log, never the full check’s, and every conflict is confirmed by a real run of the full check before it is recorded: a wrong probe costs runs, never a wrong plan. When the budget runs out before that, a `NOT CONFIRMED` note names the conflict.
 
 ```bash
 python -m mergeset prs OWNER/REPO --repo . \
@@ -1936,7 +1936,8 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     a `narrow` template, a staged validator with a `narrow` stage);
     otherwise a note says so and nothing changes. A probe only steers
     the search: its FAILs are kept in their own log (never the full
-    check’s), and every conflict is confirmed by the full check. A set
+    check’s), and every conflict is confirmed by the full check, or
+    named in a `NOT CONFIRMED` note when the budget ran out first. A set
     caught by a probe counts as one evaluation against
     `max_evaluations` (probe runs are reported apart, in
     [`Analysis.probing`](_autosummary/mergeset.html.md#mergeset.Analysis.probing)); `max_seconds` sees every run. Off,
@@ -3349,10 +3350,11 @@ The order of operations is the whole point, because it is the order of *cost*:
 |------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
 | [`base_failure_of`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.base_failure_of)(evaluate)                           | Run `evaluate` on the base alone (the empty change set).                                 |
 | [`direct_conflicts`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.direct_conflicts)(analysis, log, validate, \*)       | Give each conflict found by `log`'s validator its direction (ADR 0046).                  |
+| [`files_on_base`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.files_on_base)(repo, base_sha)                       | `(path, changed files) -> whether the base has that file`.                               |
 | [`green_ci_changes`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.green_ci_changes)(repo, changes, \*, base, ...)      | The changes whose green forge CI judged the tree this analysis would build.              |
-| [`guard_unguarded`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.guard_unguarded)(analysis, log, oracle)              | Run once more, guarded, each recommended set whose PASS carries no guard.                |
+| [`guard_unguarded`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.guard_unguarded)(analysis, log, oracle)              | Run once more, guarded, each recommended set whose PASS carries no guard to rely on.     |
 | [`narrowing`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.narrowing)(analysis, validate, \*, log, ...[, ...])  | `(failed evaluation, set) -> a cached oracle running only the failing check`, or `None`. |
-| [`note_narrowing`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.note_narrowing)(analysis, \*narrowings)              | Say how many runs checked only the failing tests, replacing what was said before.        |
+| [`note_narrowing`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.note_narrowing)(analysis, \*narrowings, logs)        | Say how many runs checked only the failing tests, replacing what was said before.        |
 | [`note_oracle_rewrites`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.note_oracle_rewrites)(analysis, log)                 | Say where a recommended set passes only under tests its changes rewrote.                 |
 | [`unmatched_log_notes`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.                        |
 
@@ -3706,7 +3708,8 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     a `narrow` template, a staged validator with a `narrow` stage);
     otherwise a note says so and nothing changes. A probe only steers
     the search: its FAILs are kept in their own log (never the full
-    check’s), and every conflict is confirmed by the full check. A set
+    check’s), and every conflict is confirmed by the full check, or
+    named in a `NOT CONFIRMED` note when the budget ran out first. A set
     caught by a probe counts as one evaluation against
     `max_evaluations` (probe runs are reported apart, in
     [`Analysis.probing`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis.probing)); `max_seconds` sees every run. Off,
@@ -3772,12 +3775,23 @@ Give each conflict found by `log`’s validator its direction (ADR 0046).
 A conflict whose failing tests belong to one change’s oracle delta reads
 “A’s test fails on B’s code”. A’s version of those tests is then run on
 base+B and, if it fails there, on the base, so the report can say whether
-B breaks it, or the test needs A’s own code. At most two narrowed runs
-per directed conflict; the base run is shared by conflicts with the same
+B breaks it, or the test needs A’s own code. At most two checks
+per directed conflict, narrowed where the validator can, each followed by a full run
+when the narrowed one does not show what it ran; the base run is shared by conflicts with the same
 owner and tests. Appended to [`Analysis.directions`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.Analysis.directions) and returned.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Direction`](_autosummary/mergeset.attribution.html.md#mergeset.attribution.Direction)]
+
+### mergeset.analysis.files_on_base(repo, base_sha)
+
+`(path, changed files) -> whether the base has that file`.
+
+`path` as a runner prints it, which may be from a package’s directory. The file a
+change names in full is that very file; else any file of the base that ends so counts.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
 ### mergeset.analysis.green_ci_changes(repo, changes, `*`, base, base_sha, head_shas, skip=frozenset({}), required=())
 
@@ -3796,23 +3810,26 @@ of their own anyway (stacked ones, and those that rewrite tests, ADR 0045).
 
 ### mergeset.analysis.guard_unguarded(analysis, log, oracle)
 
-Run once more, guarded, each recommended set whose PASS carries no guard.
+Run once more, guarded, each recommended set whose PASS carries no guard to rely on.
 
 A row written without the guard (an older release, a run with
 `oracle_classifier=None`) still matches the pins, so the cache answers
 with it and the guard never runs. Re-running the set through the
 uncached `oracle` records a guarded row, which answers from then on.
+So does a row whose guard held without showing that it ran the restored tests
+(`OracleGuard.shown`), as every row did before that was asked.
 One run per such plan, once. Returns the sets re-run.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.analysis.narrowing(analysis, validate, `*`, log, oracle, pins, checker='the validator')
+### mergeset.analysis.narrowing(analysis, validate, `*`, log, oracle, pins, checker='the validator', on_base=None)
 
 `(failed evaluation, set) -> a cached oracle running only the failing check`, or `None`.
 
 One cached oracle per distinct narrowed check, answered from its own
-pinned view of `log`; `checker` names the validator in notes. The search decides whether
+pinned view of `log`; `checker` names the validator in notes; `on_base` says whether
+the base has a file ([`files_on_base()`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.files_on_base)). The search decides whether
 to use it (it must fail on the set and pass on the base, both counted
 against the budget) and confirms what it finds with the full check; see
 [`mergeset.solve.find_maximal_good_sets()`](_autosummary/mergeset.solve.html.md#mergeset.solve.find_maximal_good_sets).
@@ -3823,11 +3840,12 @@ be told apart from another narrowed check’s in the log.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Evaluation`](_autosummary/mergeset.base.html.md#mergeset.base.Evaluation), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)]]
 
-### mergeset.analysis.note_narrowing(analysis, \*narrowings)
+### mergeset.analysis.note_narrowing(analysis, \*narrowings, logs)
 
 Say how many runs checked only the failing tests, replacing what was said before.
 
 `narrowings`: what [`narrowing()`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.narrowing) made, for the failures it left uncounted.
+`logs`: of the full checks, which say what conflicts they confirmed.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -4329,7 +4347,7 @@ Base class for errors this package raises deliberately.
 What a row records as its resolver when conflicts were left unresolved
 (i2mint/mergeset#34).
 
-### *class* mergeset.base.OracleGuard(restored=dict(), skipped=dict(), ok=True, failing_tests=(), failing_files=(), detail='')
+### *class* mergeset.base.OracleGuard(restored=dict(), skipped=dict(), ok=True, failing_tests=(), failing_files=(), detail='', shown=False, unjudged=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -4363,6 +4381,11 @@ Inverse of [`to_jdict()`](_autosummary/mergeset.base.html.md#mergeset.base.Oracl
 
 Rewriting change -> the paths whose base version was put back.
 
+#### shown *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Whether the run is known to have run the restored tests. Rows written before it
+was looked at read `False`: a check narrowed to them may have run nothing.
+
 #### skipped *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Sequence](https://docs.python.org/3/library/typing.html#typing.Sequence)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
 their base version fails on that
@@ -4377,6 +4400,11 @@ JSON-able view.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+#### unjudged *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Sequence](https://docs.python.org/3/library/typing.html#typing.Sequence)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
+
+Rewriting change -> the restored paths whose base version was not judged on that
+change’s own code, which fails by itself (it needs another change).
 
 #### *property* weakened_by *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)*
 
@@ -7381,7 +7409,7 @@ pass your own for a repository whose tests live elsewhere.
 | [`default_oracle_classifier`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.default_oracle_classifier)(path)                 | What `path` is to the test suite, by the common runners' conventions.       |
 | [`focused`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.focused)(validate, paths, kinds)                 | The cheapest run that judges `paths`: only those test files, or everything. |
 | [`git_oracle_deltas`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.git_oracle_deltas)(repo, base, heads, \*[, ...]) | Each change's oracle delta, from `git diff --name-status base...head`.      |
-| [`guard_paths`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.guard_paths)(run, candidates, kinds)             | Split a change's rewritten paths into `(guardable, skipped)`.               |
+| [`guard_paths`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.guard_paths)(run, candidates, kinds, \*[, ...])  | Split a change's rewritten paths into `(guardable, skipped)`.               |
 | [`oracle_delta`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.oracle_delta)(name_status, \*[, classify])       | The oracle delta of a diff given as `(status, path)` rows (`A`/`M`/`D`).    |
 | [`overlay`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.overlay)(worktree, commit, paths)                | Make each of `paths` in `worktree` what it is in `commit`.                  |
 | [`rewriters`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.rewriters)(deltas)                               | The changes whose absence leaves a set judged by different base tests.      |
@@ -7517,6 +7545,12 @@ validator runs; so it does when the validator cannot narrow. Both are sound
 here: the trees this runs on passed the full validator without the overlay,
 so any new failure is the overlaid paths’.
 
+A template belongs to one runner, and nothing says which files are its own: vitest
+given a Python test finds nothing to run, and fails, or passes. So the narrower run
+answers only when it is pytest itself, which fails on a file it cannot run, when
+what it printed shows that it ran every path (`_ran()`), or when its failure
+names one; else the full validator runs too, and answers.
+
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
@@ -7527,7 +7561,7 @@ Each change’s oracle delta, from `git diff --name-status base...head`.
 * **Return type:**
   [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`OracleDelta`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.OracleDelta)]
 
-### mergeset.oracle_delta.guard_paths(run, candidates, kinds)
+### mergeset.oracle_delta.guard_paths(run, candidates, kinds, \*, passes_alone=<function <lambda>>)
 
 Split a change’s rewritten paths into `(guardable, skipped)`.
 
@@ -7541,6 +7575,11 @@ set’s doing.
 Paths are dropped as the failures name them; a failure that names none of
 them drops the non-test paths first (a restored fixture or config breaking
 the change’s own new tests), then everything. At most one run per path.
+
+A failure that names none of them may not be theirs at all: a change that needs
+another one fails by itself. `passes_alone` says whether it passes with nothing
+restored; it is asked once, and only then. If it does not, nothing was learned of
+the paths left, and they are kept: a larger set is still checked against them.
 
 ```pycon
 >>> def run(paths):  # the base's test_b fails on this change's code
@@ -7635,7 +7674,7 @@ The probe only **steers the search**; it never decides a conflict:
   failure the base shares: all are inconclusive, and the full check answers.
 - Every conflict the search records is confirmed by a real run of the **full** check
   (`confirm_conflicts`), so a probe that fails a good set costs runs, never a wrong
-  plan. A PASS always comes from the full check.
+  plan. One the budget left no run for is named in a `NOT CONFIRMED` note. A PASS always comes from the full check.
 
 Only paths that exist on the base and that no change in the set deletes are probed (a
 probe of a deleted test fails for want of the file), and a test the base fails in a
@@ -10025,15 +10064,16 @@ gave (i2mint/mergeset#39).
 
 ### Module Attributes
 
-| [`DEFAULT_PYTEST_ARGS`](_autosummary/mergeset.validation.html.md#mergeset.validation.DEFAULT_PYTEST_ARGS)   | the answer we need is a bit, and the first failure has it.                                                                                                            |
-|------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`NARROW_ATTR`](_autosummary/mergeset.validation.html.md#mergeset.validation.NARROW_ATTR)           | The attribute a validator carries when it can narrow itself (#72).                                                                                                    |
-| [`RERUN_ATTR`](_autosummary/mergeset.validation.html.md#mergeset.validation.RERUN_ATTR)            | The attribute a validator carries when it can run only some of its checks: `rerun(tests=..., files=..., stages=...) -> validator or None` (i2mint/mergeset#81).       |
-| [`FINGERPRINT_ATTR`](_autosummary/mergeset.validation.html.md#mergeset.validation.FINGERPRINT_ATTR)      | The attribute a validator carries to say what it runs (i2mint/mergeset#32).                                                                                           |
-| [`RACY_SECONDS`](_autosummary/mergeset.validation.html.md#mergeset.validation.RACY_SECONDS)          | How old a file's last change must be before its stat may vouch for its contents.                                                                                      |
-| [`MAX_CACHED_DIGESTS`](_autosummary/mergeset.validation.html.md#mergeset.validation.MAX_CACHED_DIGESTS)    | How many file digests [`FILE_DIGESTS`](_autosummary/mergeset.validation.html.md#mergeset.validation.FILE_DIGESTS) holds before it starts over: about 110 MiB, room for a large virtual environment. |
-| [`FILE_DIGESTS`](_autosummary/mergeset.validation.html.md#mergeset.validation.FILE_DIGESTS)          | Content digests of input files, keyed by the file's path and stat (#42).                                                                                              |
-| [`KILL_GRACE_S`](_autosummary/mergeset.validation.html.md#mergeset.validation.KILL_GRACE_S)          | Seconds a timed-out command's process group gets between SIGTERM and SIGKILL, and again for its output pipes to close after the SIGKILL.                              |
+| [`DEFAULT_PYTEST_ARGS`](_autosummary/mergeset.validation.html.md#mergeset.validation.DEFAULT_PYTEST_ARGS)   | the answer we need is a bit, and the first failure has it.                                                                                                                                                                                |
+|------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`NARROW_ATTR`](_autosummary/mergeset.validation.html.md#mergeset.validation.NARROW_ATTR)           | The attribute a validator carries when it can narrow itself (#72).                                                                                                                                                                        |
+| [`RERUN_ATTR`](_autosummary/mergeset.validation.html.md#mergeset.validation.RERUN_ATTR)            | The attribute a validator carries when it can run only some of its checks: `rerun(tests=..., files=..., stages=...) -> validator or None` (i2mint/mergeset#81).                                                                           |
+| [`RUNS_WHAT_IT_NAMES`](_autosummary/mergeset.validation.html.md#mergeset.validation.RUNS_WHAT_IT_NAMES)    | Set on a check that fails when it cannot run a file it was given, so that its PASS needs no other sign that it ran them ([`mergeset.oracle_delta.focused()`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.focused)). |
+| [`FINGERPRINT_ATTR`](_autosummary/mergeset.validation.html.md#mergeset.validation.FINGERPRINT_ATTR)      | The attribute a validator carries to say what it runs (i2mint/mergeset#32).                                                                                                                                                               |
+| [`RACY_SECONDS`](_autosummary/mergeset.validation.html.md#mergeset.validation.RACY_SECONDS)          | How old a file's last change must be before its stat may vouch for its contents.                                                                                                                                                          |
+| [`MAX_CACHED_DIGESTS`](_autosummary/mergeset.validation.html.md#mergeset.validation.MAX_CACHED_DIGESTS)    | How many file digests [`FILE_DIGESTS`](_autosummary/mergeset.validation.html.md#mergeset.validation.FILE_DIGESTS) holds before it starts over: about 110 MiB, room for a large virtual environment.                                                                     |
+| [`FILE_DIGESTS`](_autosummary/mergeset.validation.html.md#mergeset.validation.FILE_DIGESTS)          | Content digests of input files, keyed by the file's path and stat (#42).                                                                                                                                                                  |
+| [`KILL_GRACE_S`](_autosummary/mergeset.validation.html.md#mergeset.validation.KILL_GRACE_S)          | Seconds a timed-out command's process group gets between SIGTERM and SIGKILL, and again for its output pipes to close after the SIGKILL.                                                                                                  |
 
 ### Functions
 
@@ -10110,6 +10150,11 @@ The attribute a validator carries when it can run only some of its checks:
 `tests` and `files` are sequences, or `{stage name: sequence}` (`""`: any
 stage); `stages` names whole stages of a staged validator to run. The fail-first
 probe (`analyze(fail_first=True)`) is built with it.
+
+### mergeset.validation.RUNS_WHAT_IT_NAMES *= 'runs_what_it_names'*
+
+Set on a check that fails when it cannot run a file it was given, so that its PASS
+needs no other sign that it ran them ([`mergeset.oracle_delta.focused()`](_autosummary/mergeset.oracle_delta.html.md#mergeset.oracle_delta.focused)).
 
 ### *class* mergeset.validation.ValidationStage(name, command, fingerprint=None, timeout=None, required=True, narrow=None)
 
@@ -10523,18 +10568,20 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 17:08 UTC** from commit de780ae on branch main, for **mergeset 0.0.85** (from pyproject.toml).
+This documentation was built on **2026-12-22 18:24 UTC** from commit 6466135 on branch main, for **mergeset 0.0.87** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.87) is ahead of the latest release on PyPI (0.0.86): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | de780aec3cd42fc6eaaa13d1c172870077e521a8 |
+| Commit              | 6466135a9b86cbfa495afd027748a8819188cff3 |
 | Branch              | main                                     |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.0.87                                   |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/i2mint/mergeset       |
 
@@ -10543,9 +10590,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51117782128                                                                   |
+| Run          | 51134633063                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | de780aec3cd42fc6eaaa13d1c172870077e521a8 (in the history of the built commit) |
+| Event commit | dd8da4dd5569fe1f527477c66253a6ae84edbb37 (in the history of the built commit) |
 
 ## Tools
 
@@ -10570,13 +10617,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.85, the same as the documented version.
+Latest release: 0.0.86, older than the documented version (0.0.87).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout de780aec3cd42fc6eaaa13d1c172870077e521a8
+git checkout 6466135a9b86cbfa495afd027748a8819188cff3
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

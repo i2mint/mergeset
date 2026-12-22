@@ -28,10 +28,11 @@ The order of operations is the whole point, because it is the order of *cost*:
 |------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
 | [`base_failure_of`](#mergeset.analysis.base_failure_of)(evaluate)                           | Run `evaluate` on the base alone (the empty change set).                                 |
 | [`direct_conflicts`](#mergeset.analysis.direct_conflicts)(analysis, log, validate, \*)       | Give each conflict found by `log`'s validator its direction (ADR 0046).                  |
+| [`files_on_base`](#mergeset.analysis.files_on_base)(repo, base_sha)                       | `(path, changed files) -> whether the base has that file`.                               |
 | [`green_ci_changes`](#mergeset.analysis.green_ci_changes)(repo, changes, \*, base, ...)      | The changes whose green forge CI judged the tree this analysis would build.              |
-| [`guard_unguarded`](#mergeset.analysis.guard_unguarded)(analysis, log, oracle)              | Run once more, guarded, each recommended set whose PASS carries no guard.                |
+| [`guard_unguarded`](#mergeset.analysis.guard_unguarded)(analysis, log, oracle)              | Run once more, guarded, each recommended set whose PASS carries no guard to rely on.     |
 | [`narrowing`](#mergeset.analysis.narrowing)(analysis, validate, \*, log, ...[, ...])  | `(failed evaluation, set) -> a cached oracle running only the failing check`, or `None`. |
-| [`note_narrowing`](#mergeset.analysis.note_narrowing)(analysis, \*narrowings)              | Say how many runs checked only the failing tests, replacing what was said before.        |
+| [`note_narrowing`](#mergeset.analysis.note_narrowing)(analysis, \*narrowings, logs)        | Say how many runs checked only the failing tests, replacing what was said before.        |
 | [`note_oracle_rewrites`](#mergeset.analysis.note_oracle_rewrites)(analysis, log)                 | Say where a recommended set passes only under tests its changes rewrote.                 |
 | [`unmatched_log_notes`](#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.                        |
 
@@ -385,7 +386,8 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     a `narrow` template, a staged validator with a `narrow` stage);
     otherwise a note says so and nothing changes. A probe only steers
     the search: its FAILs are kept in their own log (never the full
-    check’s), and every conflict is confirmed by the full check. A set
+    check’s), and every conflict is confirmed by the full check, or
+    named in a `NOT CONFIRMED` note when the budget ran out first. A set
     caught by a probe counts as one evaluation against
     `max_evaluations` (probe runs are reported apart, in
     [`Analysis.probing`](#mergeset.analysis.Analysis.probing)); `max_seconds` sees every run. Off,
@@ -451,12 +453,23 @@ Give each conflict found by `log`’s validator its direction (ADR 0046).
 A conflict whose failing tests belong to one change’s oracle delta reads
 “A’s test fails on B’s code”. A’s version of those tests is then run on
 base+B and, if it fails there, on the base, so the report can say whether
-B breaks it, or the test needs A’s own code. At most two narrowed runs
-per directed conflict; the base run is shared by conflicts with the same
+B breaks it, or the test needs A’s own code. At most two checks
+per directed conflict, narrowed where the validator can, each followed by a full run
+when the narrowed one does not show what it ran; the base run is shared by conflicts with the same
 owner and tests. Appended to [`Analysis.directions`](#mergeset.analysis.Analysis.directions) and returned.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Direction`](mergeset.attribution.html.md#mergeset.attribution.Direction)]
+
+### mergeset.analysis.files_on_base(repo, base_sha)
+
+`(path, changed files) -> whether the base has that file`.
+
+`path` as a runner prints it, which may be from a package’s directory. The file a
+change names in full is that very file; else any file of the base that ends so counts.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
 ### mergeset.analysis.green_ci_changes(repo, changes, `*`, base, base_sha, head_shas, skip=frozenset({}), required=())
 
@@ -475,23 +488,26 @@ of their own anyway (stacked ones, and those that rewrite tests, ADR 0045).
 
 ### mergeset.analysis.guard_unguarded(analysis, log, oracle)
 
-Run once more, guarded, each recommended set whose PASS carries no guard.
+Run once more, guarded, each recommended set whose PASS carries no guard to rely on.
 
 A row written without the guard (an older release, a run with
 `oracle_classifier=None`) still matches the pins, so the cache answers
 with it and the guard never runs. Re-running the set through the
 uncached `oracle` records a guarded row, which answers from then on.
+So does a row whose guard held without showing that it ran the restored tests
+(`OracleGuard.shown`), as every row did before that was asked.
 One run per such plan, once. Returns the sets re-run.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.analysis.narrowing(analysis, validate, `*`, log, oracle, pins, checker='the validator')
+### mergeset.analysis.narrowing(analysis, validate, `*`, log, oracle, pins, checker='the validator', on_base=None)
 
 `(failed evaluation, set) -> a cached oracle running only the failing check`, or `None`.
 
 One cached oracle per distinct narrowed check, answered from its own
-pinned view of `log`; `checker` names the validator in notes. The search decides whether
+pinned view of `log`; `checker` names the validator in notes; `on_base` says whether
+the base has a file ([`files_on_base()`](#mergeset.analysis.files_on_base)). The search decides whether
 to use it (it must fail on the set and pass on the base, both counted
 against the budget) and confirms what it finds with the full check; see
 [`mergeset.solve.find_maximal_good_sets()`](mergeset.solve.html.md#mergeset.solve.find_maximal_good_sets).
@@ -502,11 +518,12 @@ be told apart from another narrowed check’s in the log.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Evaluation`](mergeset.base.html.md#mergeset.base.Evaluation), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)]]
 
-### mergeset.analysis.note_narrowing(analysis, \*narrowings)
+### mergeset.analysis.note_narrowing(analysis, \*narrowings, logs)
 
 Say how many runs checked only the failing tests, replacing what was said before.
 
 `narrowings`: what [`narrowing()`](#mergeset.analysis.narrowing) made, for the failures it left uncounted.
+`logs`: of the full checks, which say what conflicts they confirmed.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)

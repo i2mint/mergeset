@@ -483,7 +483,7 @@ data-aria-dark="Switch to auto color mode">
 <li><p><strong>per changed file</strong>: the test files the changes edit, and failing tests named like a changed source file;</p></li>
 <li><p><strong>per stage</strong>: a cheap stage (median under 5 minutes) that failed before runs whole.</p></li>
 </ul>
-<p>The probe only steers the search. A set that fails it fails there, in the time of those tests, when the run names one of the predicted tests as failing and the same probe passes on the base; anything else (a runner that found no such test, a failure the base shares) is inconclusive and the full check answers. Only files that exist on the base and that the set does not delete are probed, a staged probe runs every stage the full check runs before the tests (an install, a build), and a test the base fails too is set aside. A set that passes the probe gets the full check. The probes’ verdicts go to their own log, never the full check’s, and every conflict is confirmed by a real run of the full check before it is recorded: a wrong probe costs runs, never a wrong plan.</p>
+<p>The probe only steers the search. A set that fails it fails there, in the time of those tests, when the run names one of the predicted tests as failing and the same probe passes on the base; anything else (a runner that found no such test, a failure the base shares) is inconclusive and the full check answers. Only files that exist on the base and that the set does not delete are probed, a staged probe runs every stage the full check runs before the tests (an install, a build), and a test the base fails too is set aside. A set that passes the probe gets the full check. The probes’ verdicts go to their own log, never the full check’s, and every conflict is confirmed by a real run of the full check before it is recorded: a wrong probe costs runs, never a wrong plan. When the budget runs out before that, a <code class="docutils literal notranslate"><span class="pre">NOT</span> <span class="pre">CONFIRMED</span></code> note names the conflict.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">python<span class="w"> </span>-m<span class="w"> </span>mergeset<span class="w"> </span>prs<span class="w"> </span>OWNER/REPO<span class="w"> </span>--repo<span class="w"> </span>.<span class="w"> </span><span class="se">\</span>
 </span><span data-line="2"><span class="w">    </span>--validate-stage<span class="w"> </span><span class="s1">'setup:npm ci'</span><span class="w"> </span><span class="s1">'gate:npm run gate'</span><span class="w"> </span><span class="se">\</span>
 </span><span data-line="3"><span class="w">    </span>--validate-fingerprint<span class="w"> </span><span class="s1">'setup:package-lock.json'</span><span class="w"> </span><span class="se">\</span>
@@ -548,7 +548,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 17:08 UTC from <a href="https://github.com/i2mint/mergeset/commit/de780aec3cd42fc6eaaa13d1c172870077e521a8">de780ae</a> (main) · mergeset 0.0.85 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 18:24 UTC from <a href="https://github.com/i2mint/mergeset/commit/6466135a9b86cbfa495afd027748a8819188cff3">6466135</a> (main) · mergeset 0.0.87 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -583,7 +583,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=04662272"></script>
+      <script src="_static/documentation_options.js?v=97e62c01"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

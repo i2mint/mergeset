@@ -148,8 +148,10 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.base.OracleGuard"><code class="docutils literal notranslate"><span class="pre">OracleGuard</span></code></a><ul>
 <li><a class="reference internal" href="#mergeset.base.OracleGuard.from_jdict"><code class="docutils literal notranslate"><span class="pre">OracleGuard.from_jdict()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.base.OracleGuard.restored"><code class="docutils literal notranslate"><span class="pre">OracleGuard.restored</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.base.OracleGuard.shown"><code class="docutils literal notranslate"><span class="pre">OracleGuard.shown</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.base.OracleGuard.skipped"><code class="docutils literal notranslate"><span class="pre">OracleGuard.skipped</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.base.OracleGuard.to_jdict"><code class="docutils literal notranslate"><span class="pre">OracleGuard.to_jdict()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.base.OracleGuard.unjudged"><code class="docutils literal notranslate"><span class="pre">OracleGuard.unjudged</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.base.OracleGuard.weakened_by"><code class="docutils literal notranslate"><span class="pre">OracleGuard.weakened_by</span></code></a></li>
 </ul>
 </li>
@@ -604,7 +606,7 @@ before #30 build <code class="docutils literal notranslate"><span class="pre">Me
 
 <dl class="py class">
 <dt class="sig sig-object py" id="mergeset.base.OracleGuard">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.base.</span></span><span class="sig-name descname"><span class="pre">OracleGuard</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">restored</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skipped</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ok</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">failing_tests</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">failing_files</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detail</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/base.html#OracleGuard"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.base.OracleGuard" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">mergeset.base.</span></span><span class="sig-name descname"><span class="pre">OracleGuard</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">restored</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skipped</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ok</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">failing_tests</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">failing_files</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detail</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shown</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unjudged</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/base.html#OracleGuard"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.base.OracleGuard" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>The base’s version of rewritten tests, run on a merged tree that passed.</p>
 <p>A change that edits or removes a test changes the oracle that judges every
@@ -642,6 +644,13 @@ tests: the rewriting change may be weakening a test the others need.</p>
 </dd></dl>
 
 <dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.base.OracleGuard.shown">
+<span class="sig-name descname"><span class="pre">shown</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#mergeset.base.OracleGuard.shown" title="Link to this definition">#</a></dt>
+<dd><p>Whether the run is known to have run the restored tests. Rows written before it
+was looked at read <code class="docutils literal notranslate"><span class="pre">False</span></code>: a check narrowed to them may have run nothing.</p>
+</dd></dl>
+
+<dl class="py attribute">
 <dt class="sig sig-object py" id="mergeset.base.OracleGuard.skipped">
 <span class="sig-name descname"><span class="pre">skipped</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Sequence" title="(in Python v3.15)"><span class="pre">Sequence</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#mergeset.base.OracleGuard.skipped" title="Link to this definition">#</a></dt>
 <dd><p>their base version fails on that
@@ -662,6 +671,13 @@ change’s own code, so the change meant to change what they check.</p>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.base.OracleGuard.unjudged">
+<span class="sig-name descname"><span class="pre">unjudged</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Sequence" title="(in Python v3.15)"><span class="pre">Sequence</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#mergeset.base.OracleGuard.unjudged" title="Link to this definition">#</a></dt>
+<dd><p>Rewriting change -&gt; the restored paths whose base version was not judged on that
+change’s own code, which fails by itself (it needs another change).</p>
 </dd></dl>
 
 <dl class="py property">
@@ -886,7 +902,7 @@ The same enum as <code class="docutils literal notranslate"><span class="pre">cu
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=04662272"></script>
+      <script src="../_static/documentation_options.js?v=97e62c01"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -11,6 +11,7 @@ mergeset.validation
       DEFAULT_PYTEST_ARGS
       NARROW_ATTR
       RERUN_ATTR
+      RUNS_WHAT_IT_NAMES
       FINGERPRINT_ATTR
       RACY_SECONDS
       MAX_CACHED_DIGESTS
