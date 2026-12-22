@@ -248,7 +248,7 @@ python -m mergeset prs OWNER/REPO --repo . \
     --narrow-to-failing
 ```
 
-With `--validate-command`, give one template. In the library: `analyze(..., narrow_to_failing=True)`, with the template on `ValidationStage(..., narrow=...)` or `command_validation(..., narrow=...)`; `narrowed_validation` builds the narrowed check from a failed outcome. With `--tier`, every tier that can narrow (the default pytest validator, or one with a template) shrinks its own failures that way, which pays most where a run is dearest; a tier with a command takes its template by name (`--tier unit "e2e:pnpm e2e" --validate-narrow "e2e:pnpm e2e {files}"`). `--merge-only` alone has nothing to narrow, `--validate-narrow` without `--narrow-to-failing` is refused, and with `--resolver` a narrowed check merges each set as the full check does, so no conflict is paid for twice.
+With `--validate-command`, give one template. In the library: `analyze(..., narrow_to_failing=True)`, with the template on `ValidationStage(..., narrow=...)` or `command_validation(..., narrow=...)`; `narrowed_validation` builds the narrowed check from a failed outcome. With `--tier`, every tier that can narrow (the default pytest validator, or one with a template) shrinks its own failures that way, which pays most where a run is dearest; a tier with a command takes its template by name (`--tier unit "e2e:pnpm e2e" --validate-narrow "e2e:pnpm e2e {files}"`). `--merge-only` alone has nothing to narrow, `--validate-narrow` without `--narrow-to-failing` is refused, and with `--resolver` a narrowed check shares the resolver's answers with the full check, so a run asks about each conflict once.
 
 ## Fail first: run the likeliest failures before the full check
 
