@@ -7,14 +7,17 @@ import textwrap
 
 import pytest
 
-from mergeset.analysis import analyze
+from mergeset.analysis import _presence, analyze
 from mergeset.base import Verdict
+from mergeset.cli import _egress
 from mergeset.gitops import (
     changed_files,
+    changed_paths_status,
     check_git_capability,
     merge_sequence,
     merged_worktree,
     pairwise_textual_conflicts,
+    printable,
     singleton_textual_conflicts,
     textual_conflict,
 )
@@ -206,7 +209,10 @@ def test_evaluation_log_makes_a_second_run_free(repo, tmp_path):
 
 NAMES = [
     "café.txt".encode(),
-    b'a "quoted" name.txt',
+    pytest.param(
+        b'a "quoted"\r\n## name.txt',
+        marks=pytest.mark.skipif(os.name == "nt", reason="no such name there"),
+    ),
     pytest.param(
         b"caf\xe9.txt",
         marks=pytest.mark.skipif(
@@ -214,17 +220,14 @@ NAMES = [
         ),
     ),
 ]
-if os.name == "nt":  # no quote in a file name there
-    del NAMES[1]
 
 
-@pytest.mark.parametrize("name", NAMES)
-def test_a_conflicting_file_is_named_as_it_is(tmp_path, name):
-    """Git quotes such a name unless asked not to, and the last one is not UTF-8, which
-    stopped the run (i2mint/mergeset#133)."""
-    repo = str(tmp_path / "repo")
+def _clash(repo, name):
+    """A repository whose branches ``a`` and ``b`` clash in the file ``name``."""
     os.mkdir(repo)
     run(repo, "init", "-q", "-b", "main")
+    run(repo, "config", "user.email", "t@example.com")
+    run(repo, "config", "user.name", "T")
     path = os.path.join(repo, os.fsdecode(name))
 
     def commit(text):
@@ -238,6 +241,14 @@ def test_a_conflicting_file_is_named_as_it_is(tmp_path, name):
         run(repo, "checkout", "-q", "-b", branch, "main")
         commit(f"{branch}\n")
     run(repo, "checkout", "-q", "main")
+    return repo, path
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_conflicting_file_is_named_as_it_is(tmp_path, name, capsys):
+    """Git quotes such a name unless asked not to, and the last one is not UTF-8, which
+    stopped the run (i2mint/mergeset#133)."""
+    repo, path = _clash(str(tmp_path / "repo"), name)
 
     assert [
         os.path.join(repo, f) for f in textual_conflict(repo, "main", "a", "b")
@@ -245,6 +256,9 @@ def test_a_conflicting_file_is_named_as_it_is(tmp_path, name):
     assert [os.path.join(repo, f) for f in changed_files(repo, "main", "a")] == [path]
     merged = merge_sequence(repo, "main", [("a", "a"), ("b", "b")])
     assert "CONFLICT (content)" in merged.detail
+    (listed,) = changed_files(repo, "main", "a")
+    assert changed_paths_status(repo, "main", "a") == [("M", listed)]
+    assert _presence(repo, "main", {"a": "a"})(frozenset("a"))(listed)
 
     log = EvaluationLog(MemoryLines())
     for pairwise in (True, False):
@@ -259,4 +273,35 @@ def test_a_conflicting_file_is_named_as_it_is(tmp_path, name):
         assert [sorted(c) for c in analysis.conflicts] == [["a", "b"]]
         for report in (markdown_report(analysis), html_report(analysis)):
             report.encode("utf-8")
-        assert name.decode("utf-8", "backslashreplace") in markdown_report(analysis)
+        assert "\\udc" not in html_report(analysis)
+        text = name.decode("utf-8", "backslashreplace")
+        shown = text.replace("\r", "\\r").replace("\n", "\\n")
+        assert f"`{shown}`" in markdown_report(analysis)
+
+    # What the command adds after the report, such as a merge that failed, prints too.
+    assert _egress(merged.detail) == 0
+    capsys.readouterr().out.encode("utf-8")
+
+
+def test_a_resolver_is_given_paths_it_can_open(tmp_path):
+    repo, path = _clash(str(tmp_path / "repo"), "café.txt".encode())
+    given = []
+
+    def resolver(worktree, files):
+        given.extend(os.path.exists(os.path.join(worktree, f)) for f in files)
+        return False, ""
+
+    changes = list(branch_changes(repo, ["a", "b"], base="main"))
+    analyze(
+        repo,
+        changes,
+        base="main",
+        validate=merge_only_validation(),
+        resolver=resolver,
+        pairwise_preoracle=False,
+    )
+    assert given and all(given)
+
+
+def test_half_a_character_is_printable():
+    assert printable("ok \ud83d \udce9") == "ok \\ud83d \\xe9"

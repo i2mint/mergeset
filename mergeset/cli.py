@@ -20,7 +20,7 @@ from typing import Callable, Mapping, Optional, Sequence
 
 from mergeset.analysis import analyze as _analyze
 from mergeset.base import NO_RESOLVER, CapabilityError, MergesetError, Verdict
-from mergeset.gitops import create_integration_branch, git
+from mergeset.gitops import create_integration_branch, git, printable
 from mergeset.oracle import claude_code_resolver
 from mergeset.solve import SHRINKS
 from mergeset.log import EvaluationLog, rewriters_recorded
@@ -1441,7 +1441,8 @@ def _egress(result, *, out=None, err=None) -> int:
     """cw's default egress, with the exit status an aborted or not-ready report carries."""
     import cw
 
-    status = cw.ARGH.egress(result, out=out, err=err)
+    shown = printable(result) if isinstance(result, str) else result
+    status = cw.ARGH.egress(shown, out=out, err=err)
     if isinstance(result, AbortedReport):
         return EXIT_ABORTED
     return EXIT_NOT_READY if isinstance(result, NotReadyReport) else status

@@ -54,6 +54,7 @@ from mergeset.gitops import (
     merge_sequence,
     printable,
     resolve,
+    shown_name,
 )
 from mergeset.sources import fetch_pull_requests, pr_changes
 
@@ -462,7 +463,7 @@ def describe(report: CollisionReport, *, max_files: int = 5) -> str:
         return f"{name} ({title})" if title else name
 
     def paths(files: Sequence[str]) -> str:
-        shown = ", ".join(files[:max_files])
+        shown = ", ".join(map(shown_name, files[:max_files]))
         more = len(files) - max_files
         return shown + (f" and {more} more" if more > 0 else "")
 
@@ -486,5 +487,6 @@ def describe(report: CollisionReport, *, max_files: int = 5) -> str:
 
 
 def report_json(report: CollisionReport) -> str:
-    """The report as a JSON string."""
+    """The report as a JSON string. A byte that is not UTF-8 in a file name is a lone
+    surrogate there (``\\udce9``), from which Python makes the same name again."""
     return json.dumps(report.to_jdict(), indent=2)

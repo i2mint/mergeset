@@ -49,6 +49,7 @@ from mergeset.gitops import (
     changed_files,
     changed_paths_status,
     git,
+    git_names,
     singleton_textual_conflicts,
     check_git_capability,
     is_ancestor,
@@ -1930,8 +1931,9 @@ def _presence(repo: str, base_sha: str, head_shas: Mapping[ChangeId, str]):
 
     def base_files() -> set:
         if not on_base:
-            listed = git(repo, "ls-tree", "-r", "--name-only", base_sha)
-            on_base.append(set(listed.stdout.splitlines()) if listed.ok else set())
+            on_base.append(
+                set(git_names(repo, "ls-tree", "-r", "--name-only", base_sha))
+            )
         return on_base[0]
 
     def deleted_by(cid: ChangeId) -> set:

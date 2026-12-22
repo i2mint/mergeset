@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import itertools
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -46,20 +47,17 @@ def git(
 ) -> GitResult:
     """Run ``git -C repo *args`` and capture its output.
 
-    A file name can hold bytes that are not UTF-8: they come back as lone surrogates, and
-    are the same bytes again in a path or an argument (:func:`printable` before writing).
+    The output is git's own, line endings included. A file name can hold bytes that are not
+    UTF-8: they come back as lone surrogates, and are the same bytes again in a path or an
+    argument (:func:`shown_name` or :func:`printable` before writing one).
 
     >>> git('.', 'rev-parse', '--git-dir').ok in (True, False)
     True
     """
     proc = subprocess.run(
-        ["git", "-C", str(repo), *args],
-        capture_output=True,
-        encoding="utf-8",
-        errors="surrogateescape",
-        timeout=timeout,
+        ["git", "-C", str(repo), *args], capture_output=True, timeout=timeout
     )
-    result = GitResult(proc.returncode, proc.stdout, proc.stderr)
+    result = GitResult(proc.returncode, _text(proc.stdout), _text(proc.stderr))
     if check and not result.ok:
         raise CapabilityError(
             f"git {' '.join(args)} failed in {repo}:\n{result.stderr.strip()}"
@@ -79,18 +77,40 @@ def git_names(repo: str, *args: str) -> List[str]:
     )
     if proc.returncode:
         return []
-    names = proc.stdout.decode("utf-8", "surrogateescape").split("\0")
-    return [name for name in names if name]
+    return [name for name in _text(proc.stdout).split("\0") if name]
+
+
+def _text(output: bytes) -> str:
+    return output.decode("utf-8", "surrogateescape")
 
 
 def printable(text: str) -> str:
     """``text`` as any UTF-8 file or terminal takes it: a byte that was not UTF-8 in a
-    file name (see :func:`git`) is written ``\\xe9``.
+    file name (see :func:`git`) is written ``\\xe9``, any other half of a character
+    ``\\ud83d``.
 
     >>> print(printable(b'caf\\xe9 or caf\\xc3\\xa9'.decode('utf-8', 'surrogateescape')))
     caf\\xe9 or café
     """
-    return text.encode("utf-8", "surrogateescape").decode("utf-8", "backslashreplace")
+    text = re.sub("[\udc80-\udcff]", lambda m: f"\\x{ord(m[0]) - 0xDC00:02x}", text)
+    return text.encode("utf-8", "backslashreplace").decode("utf-8")
+
+
+def shown_name(name: str) -> str:
+    """A file name for a person to read, on one line: :func:`printable`, and what a
+    terminal or a page would obey rather than show (a newline, an escape) is escaped.
+
+    >>> print(shown_name('café.txt'), shown_name('a\\n## b\\x1b[2J.txt'))
+    café.txt a\\n## b\\x1b[2J.txt
+    """
+    return "".join(
+        c
+        if c.isprintable()
+        else printable(c)
+        if "\ud800" <= c <= "\udfff"
+        else c.encode("unicode_escape").decode("ascii")
+        for c in name
+    )
 
 
 def git_version() -> Tuple[int, ...]:
