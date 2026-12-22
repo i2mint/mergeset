@@ -236,7 +236,7 @@ The artifact-store key of the narrowed checks’ log. Not a valid tier name
 
 The artifact-store key of the fail-first probes’ log (`analyze(fail_first=...)`).
 
-### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, shrink=<function quickxplain>, risk=None, risk_threshold=0.3, fail_first=None, history=None, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, shrink=<function quickxplain>, split_failures=None, risk=None, risk_threshold=0.3, fail_first=None, history=None, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -335,6 +335,21 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     both halves (i2mint/mergeset#74). With a `risk`, any shrink splits
     the riskiest changes into the first half
     ([`ordered()`](mergeset.solve.html.md#mergeset.solve.ordered)). With tiers, it is the screen’s.
+  * **split_failures** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), `Split`]]) – Once two changes were found failing on their own, look for the
+    others all at once, by group testing the next failing set
+    ([`split_culprits()`](mergeset.solve.html.md#mergeset.solve.split_culprits)), instead of one conflict at a
+    time (i2mint/mergeset#127). About 20% fewer runs when 30 changes are
+    searched together and a fifth are broken; no gain when they are searched
+    in small groups (`decompose`, `batch_size`) or few are broken. What it
+    saves is failing runs, so the default (`None`) is on, but off when
+    `fail_first` makes those cheap. Not split: a failure with a clue to
+    follow (`narrow_to_failing`, or, except in a deeper tier, output that
+    names suspects), and a set with a change that rewrites tests. Splitting
+    runs more changes without the others, so one that passes only beside a
+    change it needs is reported as failing alone more often than one at a
+    time: stack such changes, or give `False`. A callable replaces
+    `split_culprits` and is called like it (with `risk=` too, when there
+    is a `risk`). With tiers, it is every tier’s.
   * **risk** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Change`](mergeset.base.html.md#mergeset.base.Change)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `change -> probability that it breaks the integration` (not
     `weight`, which is the cost of dropping it). Changes at or above
     `risk_threshold` are run alone before the search, riskiest first,

@@ -174,8 +174,8 @@ Find maximal mergeable sets among the given branches.
   * **shrink** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – How a failing set is searched for its culprit: quickxplain
     (default), halve (bisect it, as a merge queue does), or linear.
   * **risk_from_history** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Give each change the failure prior its history in
-    the evaluation log says: risky ones run alone first, and a failing set
-    is split with them in its first half.
+    the evaluation log says: risky ones run alone first, and it
+    decides how a failing set is cut up.
   * **no_oracle_delta** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Judge every set with one test suite: do not treat the
     tests a change adds, edits or removes as part of it, so no base
     version of rewritten tests is run beside it.
@@ -314,8 +314,8 @@ Find maximal mergeable sets among a repository’s open pull requests.
   * **shrink** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – How a failing set is searched for its culprit: quickxplain
     (default), halve (bisect it, as a merge queue does), or linear.
   * **risk_from_history** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Give each change the failure prior its history in
-    the evaluation log says: risky ones run alone first, and a failing set
-    is split with them in its first half.
+    the evaluation log says: risky ones run alone first, and it
+    decides how a failing set is cut up.
   * **no_oracle_delta** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Judge every set with one test suite: do not treat the
     tests a change adds, edits or removes as part of it, so no base
     version of rewritten tests is run beside it.

@@ -372,8 +372,8 @@ template.</p></li>
 <li><p><strong>shrink</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – How a failing set is searched for its culprit: quickxplain
 (default), halve (bisect it, as a merge queue does), or linear.</p></li>
 <li><p><strong>risk_from_history</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Give each change the failure prior its history in
-the evaluation log says: risky ones run alone first, and a failing set
-is split with them in its first half.</p></li>
+the evaluation log says: risky ones run alone first, and it
+decides how a failing set is cut up.</p></li>
 <li><p><strong>no_oracle_delta</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Judge every set with one test suite: do not treat the
 tests a change adds, edits or removes as part of it, so no base
 version of rewritten tests is run beside it.</p></li>
@@ -537,8 +537,8 @@ template.</p></li>
 <li><p><strong>shrink</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – How a failing set is searched for its culprit: quickxplain
 (default), halve (bisect it, as a merge queue does), or linear.</p></li>
 <li><p><strong>risk_from_history</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Give each change the failure prior its history in
-the evaluation log says: risky ones run alone first, and a failing set
-is split with them in its first half.</p></li>
+the evaluation log says: risky ones run alone first, and it
+decides how a failing set is cut up.</p></li>
 <li><p><strong>no_oracle_delta</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Judge every set with one test suite: do not treat the
 tests a change adds, edits or removes as part of it, so no base
 version of rewritten tests is run beside it.</p></li>
@@ -612,7 +612,7 @@ batching policy needs. Every row in the file counts; none is matched to pins.</p
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=461c1127"></script>
+      <script src="../_static/documentation_options.js?v=0a7e36fc"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

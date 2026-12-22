@@ -4,10 +4,18 @@ mergeset.solve
 .. automodule:: mergeset.solve
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SPLIT_AFTER
+      SplitFailures
+   
    .. rubric:: Functions
 
    .. autosummary::
    
+      as_split
       combine_components
       confirm_conflict
       find_maximal_good_sets
@@ -17,6 +25,7 @@ mergeset.solve
       ordered
       quickxplain
       shrink_linear
+      split_culprits
    
    .. rubric:: Classes
 

@@ -1,4 +1,4 @@
-> built 2026-12-20 17:59 UTC from 0b9a445 (main) · mergeset 0.0.76. Details: build_info.json
+> built 2026-12-22 03:39 UTC from a3cddfb (main) · mergeset 0.0.78. Details: build_info.json
 
 # index.html.md
 
@@ -55,7 +55,7 @@ Evaluating a subset means merging it and running a test suite. That is minutes, 
 
 **Never evaluate the same set twice.** Every evaluation is appended to `~/.local/share/mergeset/evaluations/<repo>.jsonl`, which is the single source of truth. Each row records the base and head shas it was merged at, and only rows about the current commits are reused, so rewriting a branch never answers from its old tree. Re-running is nearly free, a crashed run resumes, and reports regenerate without re-running anything. The log also propagates monotonicity: a passing set marks all its subsets good, a failing set marks all its supersets bad.
 
-**Search like a SAT solver, not like a loop** (the MARCO scheme [4]). A failure is shrunk to a minimal conflict by QuickXplain [5] (`O(k log(n/k))` evaluations instead of `O(n)`; about 6 instead of 15 for a 2-change conflict among 15 [6]), and the next candidate to try is the complement of the cheapest minimal hitting set of all conflicts found so far — Reiter’s hitting-set duality [7], which says exactly that complements of maximal good sets *are* the minimal hitting sets of the conflicts. Delta debugging [8] solves the same shrinking problem; it is the fallback when monotonicity fails.
+**Search like a SAT solver, not like a loop** (the MARCO scheme [4]). A failure is shrunk to a minimal conflict by QuickXplain [5] (`O(k log(n/k))` evaluations instead of `O(n)`; about 6 instead of 15 for a 2-change conflict among 15 [6]), and the next candidate to try is the complement of the cheapest minimal hitting set of all conflicts found so far — Reiter’s hitting-set duality [7], which says exactly that complements of maximal good sets *are* the minimal hitting sets of the conflicts. Delta debugging [8] solves the same shrinking problem; it is the fallback when monotonicity fails. Once two changes were found broken on their own, the others are looked for all at once, by generalised binary splitting ([culpa](https://github.com/i2mint/culpa)): about 20% fewer runs when 30 changes are searched together and a fifth are broken, and no gain when they are searched in small groups. A failure that already gives a clue is not split, since following the clue is cheaper; nor is a set holding a change that edits existing tests, nor, by default, anything under `--fail-first`. A change that passes only beside another it needs is more often reported as failing alone, so stack such changes; `split_failures=False` turns splitting off.
 
 **Merge all, validate once, split only on failure.** This is group testing [9]: when failures are rare, one run of the union replaces many runs of single changes, and the union run is the only one that sees two changes that pass alone but fail together. Merge queues batch the same way (bors, GitLab merge trains, Uber’s SubmitQueue [10]); when batching pays, measured against real failure rates, is tracked in [#70](https://github.com/i2mint/mergeset/issues/70).
 
@@ -1771,7 +1771,7 @@ A validator that runs the repository’s GitHub Actions locally with `act`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, shrink=<function quickxplain>, risk=None, risk_threshold=0.3, fail_first=None, history=None, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, shrink=<function quickxplain>, split_failures=None, risk=None, risk_threshold=0.3, fail_first=None, history=None, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -1870,6 +1870,21 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     both halves (i2mint/mergeset#74). With a `risk`, any shrink splits
     the riskiest changes into the first half
     ([`ordered()`](_autosummary/mergeset.solve.html.md#mergeset.solve.ordered)). With tiers, it is the screen’s.
+  * **split_failures** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), `Split`]]) – Once two changes were found failing on their own, look for the
+    others all at once, by group testing the next failing set
+    ([`split_culprits()`](_autosummary/mergeset.solve.html.md#mergeset.solve.split_culprits)), instead of one conflict at a
+    time (i2mint/mergeset#127). About 20% fewer runs when 30 changes are
+    searched together and a fifth are broken; no gain when they are searched
+    in small groups (`decompose`, `batch_size`) or few are broken. What it
+    saves is failing runs, so the default (`None`) is on, but off when
+    `fail_first` makes those cheap. Not split: a failure with a clue to
+    follow (`narrow_to_failing`, or, except in a deeper tier, output that
+    names suspects), and a set with a change that rewrites tests. Splitting
+    runs more changes without the others, so one that passes only beside a
+    change it needs is reported as failing alone more often than one at a
+    time: stack such changes, or give `False`. A callable replaces
+    `split_culprits` and is called like it (with `risk=` too, when there
+    is a `risk`). With tiers, it is every tier’s.
   * **risk** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Change`](_autosummary/mergeset.base.html.md#mergeset.base.Change)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `change -> probability that it breaks the integration` (not
     `weight`, which is the cost of dropping it). Changes at or above
     `risk_threshold` are run alone before the search, riskiest first,
@@ -2539,7 +2554,7 @@ The canonical use is a lockfile: install dependencies again only when
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, on_event=None)
+### mergeset.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
 
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
@@ -2586,6 +2601,17 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     searched afresh (if that passes too, it is a good set; if it fails
     again the failure was real and is shrunk with fresh runs). `None`
     (the default here) records a conflict on its first failure.
+  * **split** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), `Split`]]) – How to look for several broken changes at once:
+    `culpa.split.split_culprits()`, a `partial` of it with another
+    `pool_size=`, or any function that takes the items, the oracle, and
+    `depends_on`, `suspects`, `confirm`, `max_runs`, `max_seconds` and
+    `on_event` by name, and returns a `culpa.split.Split`. The first failure after
+    `split_after` changes were found failing on their own is split, once, and
+    what is left is searched as usual. A failure that `suspects` or `narrow`
+    has a clue for is not: following the clue is cheaper. `None` (default): one
+    conflict at a time.
+  * **split_after** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many changes the search must have found failing on their own
+    before it splits (default 1, so one broken change costs what it did).
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback.
 * **Return type:**
   [`SearchState`](_autosummary/mergeset.solve.html.md#mergeset.solve.SearchState)
@@ -3468,7 +3494,7 @@ The artifact-store key of the narrowed checks’ log. Not a valid tier name
 
 The artifact-store key of the fail-first probes’ log (`analyze(fail_first=...)`).
 
-### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, shrink=<function quickxplain>, risk=None, risk_threshold=0.3, fail_first=None, history=None, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, shrink=<function quickxplain>, split_failures=None, risk=None, risk_threshold=0.3, fail_first=None, history=None, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -3567,6 +3593,21 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     both halves (i2mint/mergeset#74). With a `risk`, any shrink splits
     the riskiest changes into the first half
     ([`ordered()`](_autosummary/mergeset.solve.html.md#mergeset.solve.ordered)). With tiers, it is the screen’s.
+  * **split_failures** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), `Split`]]) – Once two changes were found failing on their own, look for the
+    others all at once, by group testing the next failing set
+    ([`split_culprits()`](_autosummary/mergeset.solve.html.md#mergeset.solve.split_culprits)), instead of one conflict at a
+    time (i2mint/mergeset#127). About 20% fewer runs when 30 changes are
+    searched together and a fifth are broken; no gain when they are searched
+    in small groups (`decompose`, `batch_size`) or few are broken. What it
+    saves is failing runs, so the default (`None`) is on, but off when
+    `fail_first` makes those cheap. Not split: a failure with a clue to
+    follow (`narrow_to_failing`, or, except in a deeper tier, output that
+    names suspects), and a set with a change that rewrites tests. Splitting
+    runs more changes without the others, so one that passes only beside a
+    change it needs is reported as failing alone more often than one at a
+    time: stack such changes, or give `False`. A callable replaces
+    `split_culprits` and is called like it (with `risk=` too, when there
+    is a `risk`). With tiers, it is every tier’s.
   * **risk** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Change`](_autosummary/mergeset.base.html.md#mergeset.base.Change)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `change -> probability that it breaks the integration` (not
     `weight`, which is the cost of dropping it). Changes at or above
     `risk_threshold` are run alone before the search, riskiest first,
@@ -4623,8 +4664,8 @@ Find maximal mergeable sets among the given branches.
   * **shrink** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – How a failing set is searched for its culprit: quickxplain
     (default), halve (bisect it, as a merge queue does), or linear.
   * **risk_from_history** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Give each change the failure prior its history in
-    the evaluation log says: risky ones run alone first, and a failing set
-    is split with them in its first half.
+    the evaluation log says: risky ones run alone first, and it
+    decides how a failing set is cut up.
   * **no_oracle_delta** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Judge every set with one test suite: do not treat the
     tests a change adds, edits or removes as part of it, so no base
     version of rewritten tests is run beside it.
@@ -4763,8 +4804,8 @@ Find maximal mergeable sets among a repository’s open pull requests.
   * **shrink** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – How a failing set is searched for its culprit: quickxplain
     (default), halve (bisect it, as a merge queue does), or linear.
   * **risk_from_history** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Give each change the failure prior its history in
-    the evaluation log says: risky ones run alone first, and a failing set
-    is split with them in its first half.
+    the evaluation log says: risky ones run alone first, and it
+    decides how a failing set is cut up.
   * **no_oracle_delta** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Judge every set with one test suite: do not treat the
     tests a change adds, edits or removes as part of it, so no base
     version of rewritten tests is run beside it.
@@ -7682,25 +7723,39 @@ set (an MUS); a **maximal good set** cannot be grown (an MSS); by Reiter’s
 hitting-set duality, the complement of a maximal good set is a minimal hitting
 set of the conflicts.
 
+### Module Attributes
+
+| [`SPLIT_AFTER`](_autosummary/mergeset.solve.html.md#mergeset.solve.SPLIT_AFTER)   | How many changes a search must have found failing alone before it splits.   |
+|----------------------------------------------------------------|-----------------------------------------------------------------------------|
+| [`SplitFailures`](_autosummary/mergeset.solve.html.md#mergeset.solve.SplitFailures) | the default, on, off, or a function.                                        |
+
 ### Functions
 
-| [`combine_components`](_autosummary/mergeset.solve.html.md#mergeset.solve.combine_components)(per_component)                  | Cartesian-combine per-component maximal sets into global ones.                       |
-|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
-| [`confirm_conflict`](_autosummary/mergeset.solve.html.md#mergeset.solve.confirm_conflict)(conflict, candidate, \*, ...)     | `conflict` if it fails again when run for real, else what to record.                 |
-| [`find_maximal_good_sets`](_autosummary/mergeset.solve.html.md#mergeset.solve.find_maximal_good_sets)(changes, evaluate, \*)      | Enumerate maximal good subsets of `changes`, cheapest-dropped first.                 |
-| [`halve_first`](_autosummary/mergeset.solve.html.md#mergeset.solve.halve_first)(evaluate, candidates, \*[, ...])       | Shrink a known-bad set by halving; QuickXplain only for a failure across the halves. |
-| [`independent_components`](_autosummary/mergeset.solve.html.md#mergeset.solve.independent_components)(changes, files_of)          | Split changes into groups that cannot possibly interact via files.                   |
-| [`minimal_hitting_sets`](_autosummary/mergeset.solve.html.md#mergeset.solve.minimal_hitting_sets)(conflicts, \*[, weight, ...]) | Yield minimal hitting sets of `conflicts`, cheapest total weight first.              |
-| [`ordered`](_autosummary/mergeset.solve.html.md#mergeset.solve.ordered)(shrink, key)                               | `shrink` with its candidates sorted by `key` first: the order seam.                  |
-| [`quickxplain`](_autosummary/mergeset.solve.html.md#mergeset.solve.quickxplain)(evaluate, candidates, \*[, ...])       | Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.           |
-| [`shrink_linear`](_autosummary/mergeset.solve.html.md#mergeset.solve.shrink_linear)(evaluate, candidates, \*[, ...])     | One-at-a-time conflict shrinking: `n` evaluations, dead simple.                      |
+| [`as_split`](_autosummary/mergeset.solve.html.md#mergeset.solve.as_split)(split_failures, \*[, default, risk, ...])   | The strategy `split_failures` asks for, or `None` for no splitting.                  |
+|-------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| [`combine_components`](_autosummary/mergeset.solve.html.md#mergeset.solve.combine_components)(per_component)                    | Cartesian-combine per-component maximal sets into global ones.                       |
+| [`confirm_conflict`](_autosummary/mergeset.solve.html.md#mergeset.solve.confirm_conflict)(conflict, candidate, \*, ...)       | `conflict` if it fails again when run for real, else what to record.                 |
+| [`find_maximal_good_sets`](_autosummary/mergeset.solve.html.md#mergeset.solve.find_maximal_good_sets)(changes, evaluate, \*)        | Enumerate maximal good subsets of `changes`, cheapest-dropped first.                 |
+| [`halve_first`](_autosummary/mergeset.solve.html.md#mergeset.solve.halve_first)(evaluate, candidates, \*[, ...])         | Shrink a known-bad set by halving; QuickXplain only for a failure across the halves. |
+| [`independent_components`](_autosummary/mergeset.solve.html.md#mergeset.solve.independent_components)(changes, files_of)            | Split changes into groups that cannot possibly interact via files.                   |
+| [`minimal_hitting_sets`](_autosummary/mergeset.solve.html.md#mergeset.solve.minimal_hitting_sets)(conflicts, \*[, weight, ...])   | Yield minimal hitting sets of `conflicts`, cheapest total weight first.              |
+| [`ordered`](_autosummary/mergeset.solve.html.md#mergeset.solve.ordered)(shrink, key)                                 | `shrink` with its candidates sorted by `key` first: the order seam.                  |
+| [`quickxplain`](_autosummary/mergeset.solve.html.md#mergeset.solve.quickxplain)(evaluate, candidates, \*[, ...])         | Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.           |
+| [`shrink_linear`](_autosummary/mergeset.solve.html.md#mergeset.solve.shrink_linear)(evaluate, candidates, \*[, ...])       | One-at-a-time conflict shrinking: `n` evaluations, dead simple.                      |
+| [`split_culprits`](_autosummary/mergeset.solve.html.md#mergeset.solve.split_culprits)(items, evaluate, \*[, p, ...])        | Find the items of `items` that fail on their own, by generalised binary splitting.   |
 
 ### Classes
 
 | [`SearchState`](_autosummary/mergeset.solve.html.md#mergeset.solve.SearchState)([conflicts, maximal_good_sets, ...])   | Everything the search accumulated.   |
 |-----------------------------------------------------------------------------------------------------|--------------------------------------|
 
-### *class* mergeset.solve.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, stopped_because='', error='', suspected_flakes=list())
+### mergeset.solve.SPLIT_AFTER *= 2*
+
+How many changes a search must have found failing alone before it splits. One broken
+change says little about the others; after two, splitting costs no more runs than going
+one at a time when few are broken, and drops fewer changes that need another (#127).
+
+### *class* mergeset.solve.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, maximality_proven=True, stopped_because='', error='', suspected_flakes=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -7719,6 +7774,11 @@ Set when an evaluation could not be performed at all. The results below
 are not wrong so much as unfinished, and must not be presented as an
 answer: “we could not run the experiment” is not “the experiment failed”.
 
+#### maximality_proven *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+False when the search stopped before it knew whether its last good set could
+still grow (possible with `depends_on` only).
+
 #### narrowed_evaluations *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
 
 Of `evaluations`, how many ran a narrowed check (only the failing
@@ -7732,6 +7792,37 @@ have hidden. Each is also in the log as a pass after a fail.
 
 * **Type:**
   Failing sets that did not fail when run again (`confirm`)
+
+### mergeset.solve.SplitFailures
+
+the default, on, off, or a function.
+
+* **Type:**
+  How `split_failures=` names a strategy
+
+alias of [`None`](https://docs.python.org/3/builtins/constants.html#None) | [`bool`](https://docs.python.org/3/builtins/functions.html#bool) | `Callable`[[…], `Split`]
+
+### mergeset.solve.as_split(split_failures, `*`, default=True, risk=None, whole=frozenset({}))
+
+The strategy `split_failures` asks for, or `None` for no splitting.
+
+`default` is what `None` stands for. `risk` (`change -> probability that it
+is broken`) is handed to the strategy when it says anything, unless the strategy is
+a [`functools.partial()`](https://docs.python.org/3/library/functools.html#functools.partial) that already has one. A failing set holding
+a change of `whole` is left in one piece: changes that rewrite tests, whose
+absence from a pool changes what judges the others.
+
+```pycon
+>>> as_split(None) is split_culprits, as_split(None, default=False), as_split(False)
+(True, None, None)
+>>> as_split('yes')
+Traceback (most recent call last):
+...
+TypeError: split_failures is 'yes': give None, True, False or a function called like culpa.split_culprits.
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), `Split`]]
 
 ### mergeset.solve.combine_components(per_component)
 
@@ -7772,7 +7863,7 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.solve.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, on_event=None)
+### mergeset.solve.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
 
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
@@ -7819,6 +7910,17 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     searched afresh (if that passes too, it is a good set; if it fails
     again the failure was real and is shrunk with fresh runs). `None`
     (the default here) records a conflict on its first failure.
+  * **split** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), `Split`]]) – How to look for several broken changes at once:
+    `culpa.split.split_culprits()`, a `partial` of it with another
+    `pool_size=`, or any function that takes the items, the oracle, and
+    `depends_on`, `suspects`, `confirm`, `max_runs`, `max_seconds` and
+    `on_event` by name, and returns a `culpa.split.Split`. The first failure after
+    `split_after` changes were found failing on their own is split, once, and
+    what is left is searched as usual. A failure that `suspects` or `narrow`
+    has a clue for is not: following the clue is cheaper. `None` (default): one
+    conflict at a time.
+  * **split_after** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many changes the search must have found failing on their own
+    before it splits (default 1, so one broken change costs what it did).
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback.
 * **Return type:**
   [`SearchState`](_autosummary/mergeset.solve.html.md#mergeset.solve.SearchState)
@@ -7970,6 +8072,66 @@ is not actually slower.
 
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### mergeset.solve.split_culprits(items, evaluate, `*`, p=None, pool_size=None, risk=None, background=frozenset({}), depends_on=None, suspects=None, confirm_singles=True, confirm=None, max_runs=None, max_seconds=None, on_event=None)
+
+Find the items of `items` that fail on their own, by generalised binary splitting.
+
+* **Parameters:**
+  * **items** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – The candidates.
+  * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], `OutcomeLike`]) – The oracle. Each test is `evaluate(background | pool)`.
+  * **p** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Prior probability that an item is broken. `None`: estimated as it goes.
+  * **pool_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`PoolState`], [`int`](https://docs.python.org/3/builtins/functions.html#int)]]) – How big the next pool is, when `p` is not known: a name of
+    `culpa.pooling.POOL_SIZES` (`'estimated'`, the default;
+    `'zigzag'`; `'gallop'`) or a function of a
+    `culpa.pooling.PoolState`.
+  * **risk** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> probability it is broken` (see `check_risk()`). Items at
+    or above `ALONE_FROM` are tested alone; the rest are pooled, least
+    risky first.
+  * **background** ([`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)) – Items always present (already known good).
+  * **depends_on** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – `item -> the item it needs`. A pool is run with everything it
+    needs, an item is tested after what it needs, and one that needs a culprit
+    is not tested at all: it goes to `Split.blocked`.
+  * **suspects** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`OutcomeLike`, [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]]) – `(failed evaluation, the set) -> the items it implicates`. They are
+    tested first, in place of the first half. A wrong hint costs one run. An
+    outcome’s own `suspects` attribute is tried before.
+  * **confirm_singles** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Run an item the halving only *deduced* (its half was never
+    seen failing on its own) before calling it a culprit (default True).
+    Without it an interaction inside a pool is misreported as a culprit; with
+    it, the last set seen failing is reported as unexplained.
+  * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], `OutcomeLike`]]) – An oracle that really runs a set again (for flaky oracles). When
+    given, every culprit, deduced or seen, is run alone once more through it
+    before it is believed; one that passes there is reported as unexplained.
+  * **max_runs** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; the answer so far is returned when one trips.
+  * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets; the answer so far is returned when one trips.
+  * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback: `'split_run'` after
+    each run, `'culprit'` and `'unexplained'` as they are found.
+* **Return type:**
+  `Split`
+
+```pycon
+>>> from culpa.base import as_oracle
+>>> pair = {'a', 'b'}                     # fail only together
+>>> s = split_culprits('abcdefgh', as_oracle(lambda x: not pair <= x), p=0.1)
+>>> s.culprits, [set_key(u) for u in s.unexplained]
+([], [('a', 'b')])
+```
+
+A culprit next to an interaction is still found:
+
+```pycon
+>>> s = split_culprits('abcdefgh', as_oracle(lambda x: not (pair <= x or 'g' in x)), p=0.01)
+>>> s.culprits
+['g']
+```
+
+An item that needs a culprit is not run:
+
+```pycon
+>>> s = split_culprits('abc', as_oracle(lambda x: 'a' not in x), depends_on={'b': 'a'})
+>>> s.culprits, s.blocked, s.cleared
+(['a'], ['b'], ['c'])
+```
 
 
 # _autosummary/mergeset.sources.html.md
@@ -9844,7 +10006,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-20 17:59 UTC** from commit 0b9a445 on branch main, for **mergeset 0.0.76** (from pyproject.toml).
+This documentation was built on **2026-12-22 03:39 UTC** from commit a3cddfb on branch main, for **mergeset 0.0.78** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9853,9 +10015,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 0b9a4458211166ac252c5042dddb445135ee5cba |
+| Commit              | a3cddfb277f88109fe09df3c224c0baeb377db71 |
 | Branch              | main                                     |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.0.78                                   |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/i2mint/mergeset       |
 
@@ -9864,9 +10026,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 50659814775                                                                   |
+| Run          | 50964466400                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 0b9a4458211166ac252c5042dddb445135ee5cba (in the history of the built commit) |
+| Event commit | ee97d0f3625e37131f1551288177385a37a918e2 (in the history of the built commit) |
 
 ## Tools
 
@@ -9891,13 +10053,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.76, the same as the documented version.
+Latest release: 0.0.78, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 0b9a4458211166ac252c5042dddb445135ee5cba
+git checkout a3cddfb277f88109fe09df3c224c0baeb377db71
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
