@@ -249,7 +249,7 @@ def _declarations(text: str) -> Iterator[str]:
         match = _LINE.match(prose)
         if match:
             refs, bold = match.group("refs"), match.group("bold")
-            if bold and not match.group("closed"):
+            if bold and not match.group("closed").strip(" :"):
                 refs = refs.removesuffix(bold[::-1]).rstrip()
             under = None if refs else indent + is_item
             yield refs
