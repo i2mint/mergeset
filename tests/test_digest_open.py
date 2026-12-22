@@ -12,6 +12,7 @@ import mergeset.validation as validation
 from mergeset.base import CapabilityError
 from mergeset.validation import inputs_digest, pytest_validation
 
+from conftest import py_command
 from test_cli_tiers import _captured
 
 
@@ -43,7 +44,9 @@ def test_a_file_replaced_by_a_fifo_between_stat_and_open_does_not_block(
 def test_the_cache_key_is_the_opened_files_own_stat(tmp_path, monkeypatch):
     path = tmp_path / "check.py"
     path.write_text("print(1)")
-    monkeypatch.setattr(validation, "RACY_SECONDS", 0.0)  # trust it at once
+    # Below zero, not zero: Windows' clock moves in steps of about 16 ms, so a file
+    # written in the same step as its read is not *older* than that read.
+    monkeypatch.setattr(validation, "RACY_SECONDS", -60.0)
     cache = {}
     inputs_digest([str(path)], cache=cache)
     (key,) = cache
@@ -70,6 +73,34 @@ def test_a_missing_pytest_is_a_refusal_not_a_traceback(tmp_path):
         validate(str(tmp_path))
 
 
+def test_a_program_is_looked_up_on_the_path_the_check_is_given(tmp_path):
+    """Windows would look on this process's own PATH."""
+    here = os.path.dirname(sys.executable)
+    program = os.path.basename(sys.executable)
+    (found, flag) = validation._found_on_path([program, "-V"], {"PATH": here})
+    assert os.path.dirname(found) == here and flag == "-V"
+    with pytest.raises(FileNotFoundError):
+        validation._found_on_path([program], {"PATH": str(tmp_path)})
+    assert validation._found_on_path([sys.executable], {}) == [sys.executable]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows has .cmd programs")
+def test_a_program_that_is_a_cmd_file_is_run_with_its_arguments_whole(tmp_path):
+    bin_dir = tmp_path / "with space"
+    bin_dir.mkdir()
+    code = "import sys; print(repr(sys.argv[1:]))"
+    record = py_command(tmp_path, "record", code)
+    (bin_dir / "recorder.cmd").write_text(f"@{record} %*\n")
+    arguments = ["-q", "t.py::a b", "t.py::c[x&y|z>w^2]", "back\\"]
+    outcome = validation._run(
+        ["recorder", *arguments],
+        str(tmp_path),
+        timeout=60,
+        env={"Path": str(bin_dir)},  # Windows' own spelling
+    )
+    assert outcome.ok and outcome.stdout_tail.strip() == repr(arguments)
+
+
 def test_a_vanished_worktree_is_still_an_error(tmp_path):
     with pytest.raises(FileNotFoundError):
         validation._run(
@@ -83,7 +114,10 @@ def test_a_vanished_worktree_is_still_an_error(tmp_path):
 def test_the_cli_refuses_when_pytest_is_missing(repo, tmp_path, monkeypatch):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    (bin_dir / "git").symlink_to(shutil.which("git"))  # git yes, pytest no
+    if os.name == "nt":  # git needs what is installed beside it
+        bin_dir = os.path.dirname(shutil.which("git"))
+    else:
+        (bin_dir / "git").symlink_to(shutil.which("git"))  # git yes, pytest no
     monkeypatch.setenv("PATH", str(bin_dir))
     # Hermetic: the user's global git config (LFS filters, a hooks path of
     # scripts that need tools missing from this PATH) must not break the worktree.
@@ -101,11 +135,13 @@ def test_two_bare_tiers_are_refused_before_a_validator_is_built(repo, monkeypatc
     assert built == []
 
 
-def test_an_installed_program_with_a_dead_interpreter_is_a_refusal(tmp_path):
+@pytest.mark.parametrize("content", ["#!/gone/venv/bin/python\n", "no program\n"])
+def test_an_installed_program_that_cannot_start_is_a_refusal(tmp_path, content):
+    """A dead interpreter, or none. On Windows both are a file that is no program."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    script = bin_dir / "pytest"
-    script.write_text("#!/gone/venv/bin/python\n")
+    script = bin_dir / ("pytest.exe" if os.name == "nt" else "pytest")
+    script.write_text(content)
     script.chmod(0o755)
     validate = pytest_validation(env={"PATH": str(bin_dir)})
     with pytest.raises(CapabilityError, match="found but could not be started"):

@@ -39,6 +39,7 @@ gave (i2mint/mergeset#39).
 
 from __future__ import annotations
 
+import errno
 import functools
 import hashlib
 import json
@@ -52,7 +53,7 @@ import time
 import dataclasses
 from dataclasses import dataclass
 from stat import S_ISDIR, S_ISREG
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 from mergeset.base import (
     UNKNOWN_FINGERPRINT,
@@ -807,6 +808,66 @@ def _only_zombies(pgid: int) -> bool:
     return bool(mine) and all(state.startswith("Z") for state in mine)
 
 
+#: Windows' errors for a file that is no program: ``ERROR_BAD_EXE_FORMAT``, and
+#: ``ERROR_EXE_MACHINE_TYPE_MISMATCH``.
+_NOT_A_WINDOWS_PROGRAM = (193, 216)
+
+
+def _could_not_start(error: OSError) -> bool:
+    """Whether ``error`` says that the program is missing, or is not one.
+
+    >>> _could_not_start(FileNotFoundError()), _could_not_start(PermissionError())
+    (True, False)
+    """
+    return (
+        isinstance(error, FileNotFoundError)
+        or error.errno == errno.ENOEXEC  # a script with no `#!` line
+        or getattr(error, "winerror", None) in _NOT_A_WINDOWS_PROGRAM
+    )
+
+
+def _environment(env: Optional[dict], *, windows: bool = os.name == "nt") -> dict:
+    """This process's environment, with ``env`` on top.
+
+    On Windows names have no case, and ``os.environ`` holds them in capitals.
+
+    >>> _environment({'Path': 'x'}, windows=True)['PATH']
+    'x'
+    """
+    own = {(k.upper() if windows else k): v for k, v in (env or {}).items()}
+    return {**os.environ, **own}
+
+
+def _found_on_path(cmd: Sequence[str], env: dict) -> List[str]:
+    """``cmd``, its program looked up on the ``PATH`` of ``env``, as POSIX does.
+
+    Windows looks on the ``PATH`` of the *calling* process, whatever the ``env`` given to
+    the new one, and finds only ``.exe`` files: a ``pytest.cmd`` would be missed.
+    """
+    program = cmd[0]
+    if not os.path.dirname(program):
+        program = shutil.which(program, path=env.get("PATH"))
+        if program is None:
+            raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), cmd[0])
+    return [program, *cmd[1:]]
+
+
+def _windows_command(
+    cmd: Sequence[str], env: dict
+) -> Tuple[Union[str, List[str]], bool]:
+    """What to give :func:`run_tree` for ``cmd`` on Windows, and whether it is for a shell.
+
+    ``cmd.exe`` runs a ``.cmd`` or ``.bat`` file, started from a shell or not, so its
+    arguments are quoted for that. The program's own quotes are not escaped: they hold
+    the spaces of its path.
+    """
+    program, *arguments = _found_on_path(cmd, env)
+    if not program.lower().endswith((".cmd", ".bat")):
+        return [program, *arguments], False
+    words = [shell_quote(a, windows=True) for a in arguments]
+    return " ".join([f'"{program}"', *words]), True
+
+
 def _run(
     cmd: Sequence[str],
     cwd: str,
@@ -817,24 +878,27 @@ def _run(
     tail_chars: int = 4000,
 ) -> ValidationOutcome:
     started = time.time()
-    full_env = {**os.environ, **(env or {})}
+    full_env = _environment(env)
+    on_windows = os.name == "nt"
     try:
+        command, in_shell = (" ".join(cmd) if shell else cmd), shell
+        if on_windows and not shell:
+            command, in_shell = _windows_command(cmd, full_env)
         output, returncode, timed_out = run_tree(
-            cmd if not shell else " ".join(cmd),
-            cwd=cwd,
-            timeout=timeout,
-            env=full_env,
-            shell=shell,
+            command, cwd=cwd, timeout=timeout, env=full_env, shell=in_shell
         )
         if timed_out:
             output += f"\n[mergeset] timed out after {timeout}s"
-    except FileNotFoundError as e:
+    except OSError as e:
         # A program that cannot be started is a refusal with a fix, not a
         # traceback (ADR 0023) -- and not a FAIL: it says nothing about the
         # changes (ADR 0017). CPython names the directory when it is the
         # `chdir` that failed (a vanished worktree, a different error), and
-        # the program when the `exec` did.
-        if shell or e.filename == cwd:
+        # the program when the `exec` did; Windows names neither, and has errors of
+        # its own for a missing directory and for a file that is no program.
+        if on_windows and not os.path.isdir(cwd):
+            raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), cwd) from e
+        if shell or not _could_not_start(e) or e.filename == cwd:
             raise
         found = shutil.which(cmd[0], path=full_env.get("PATH"))
         if found is None:
@@ -844,7 +908,9 @@ def _run(
             )
             why = f"`{cmd[0]}` is not on PATH, so the validator cannot run."
         else:
-            fix = "Reinstall it, or fix its `#!` interpreter (a rebuilt virtual environment)"
+            fix = "Reinstall it"
+            if not on_windows:
+                fix += ", or fix its `#!` interpreter (a rebuilt virtual environment)"
             why = f"`{found}` was found but could not be started."
         raise CapabilityError(
             f"{why} {fix}, or pass a different validator "
