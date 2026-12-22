@@ -1438,6 +1438,26 @@ class NotReadyReport(str):
     :data:`EXIT_NOT_READY` on it."""
 
 
+def _in_encoding(text: str, encoding: str) -> str:
+    """``text`` with what ``encoding`` cannot hold escaped, one character at a time.
+
+    Encoding and decoding the whole is not enough: ``euc-kr`` does not read back all it
+    writes.
+
+    >>> _in_encoding('日 café', 'latin-1')
+    '\\\\u65e5 café'
+    """
+
+    def shown(c: str) -> str:
+        try:
+            c.encode(encoding)
+        except UnicodeEncodeError:
+            return c.encode("ascii", "backslashreplace").decode("ascii")
+        return c
+
+    return "".join(map(shown, text))
+
+
 def _egress(result, *, out=None, err=None) -> int:
     """cw's default egress, with the exit status an aborted or not-ready report carries.
 
@@ -1448,7 +1468,7 @@ def _egress(result, *, out=None, err=None) -> int:
     shown = result
     if isinstance(result, str):
         encoding = getattr(out or sys.stdout, "encoding", None) or "utf-8"
-        shown = printable(result).encode(encoding, "backslashreplace").decode(encoding)
+        shown = _in_encoding(printable(result), encoding)
     status = cw.ARGH.egress(shown, out=out, err=err)
     if isinstance(result, AbortedReport):
         return EXIT_ABORTED

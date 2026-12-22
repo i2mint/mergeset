@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 import time
 from dataclasses import dataclass, replace
@@ -663,6 +664,18 @@ def _remove_worktree(repo, path) -> None:
         remove_if_empty(parent)
 
 
+def _names_on_one_line(files: Iterable[str]) -> str:
+    """``files`` as a JSON list with no line break of any kind: one in a name must not add
+    a line to the policy it is written in.
+
+    >>> print(_names_on_one_line(['café', 'a\\nb', 'c\\u2028d']))
+    ["café", "a\\nb", "c\\u2028d"]
+    """
+    listed = json.dumps(list(files), ensure_ascii=False)
+    # JSON escapes the breaks below U+0020; these three are the others.
+    return re.sub("[\x85\u2028\u2029]", lambda m: f"\\u{ord(m[0]):04x}", listed)
+
+
 def claude_code_resolver(
     *, timeout: float = 300.0, command: str = "claude"
 ) -> Resolver:
@@ -696,8 +709,7 @@ def claude_code_resolver(
             [command, "-p"],
             cwd=worktree,
             timeout=timeout,
-            # As JSON: a line break in a name must not add a line to the policy.
-            input=policy.format(files=json.dumps(list(files), ensure_ascii=False)),
+            input=policy.format(files=_names_on_one_line(files)),
             encoding="utf-8",
         )
         if timed_out:
