@@ -191,7 +191,7 @@ def test_a_command_template_is_filled_with_the_failing_tests(tmp_path):
     record, out = _record_arguments(tmp_path)
     tests = ["t.py::a b", "t.py::c", _HARD_TO_QUOTE]
     narrowed = _run_narrowed(record, tests=tests, cwd=tmp_path)
-    assert out.read_text() == repr(tests)
+    assert out.read_text() == repr(sorted(tests))
     assert fingerprint_of(narrowed).startswith("command-narrowed:")
 
 
@@ -201,9 +201,15 @@ def test_a_command_that_is_a_cmd_file_gets_the_failing_tests_too(tmp_path):
     record, out = _record_arguments(tmp_path)
     shim = tmp_path / "shim.cmd"
     shim.write_text(f"@IF 1==1 (\n  {record} %*\n) ELSE (\n  exit 1\n)\n")
-    tests = ["app/(auth)/a&b.ts", "t.py::a b", "t.py::c[x|y>z^2]", "back\\", "t.py::d"]
+    tests = [
+        "app/(auth)/a&b.ts",
+        "t.py::a b",
+        "t.py::c[x|y>z^2]",
+        "a back\\",
+        "t.py::d",
+    ]
     _run_narrowed(f'"{shim}"', tests=tests, cwd=tmp_path)
-    assert out.read_text() == repr(tests)
+    assert out.read_text() == repr(sorted(tests))
 
 
 def test_a_staged_check_narrows_to_the_stages_up_to_the_failing_one(tmp_path):
