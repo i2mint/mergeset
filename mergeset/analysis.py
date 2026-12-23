@@ -1125,7 +1125,7 @@ def analyze(
 
     batches = analysis.components
     if batch_size is not None:
-        sizes = [batch_size] * len(analysis.components)
+        rate, sizes = None, [batch_size] * len(analysis.components)
         if batch_size == AUTO:
             rate = failure_rate
             if rate is None:
@@ -1135,11 +1135,31 @@ def analyze(
                 )
                 if measured.changes_searched >= MIN_CHANGES_MEASURED:
                     rate = measured.p_hat
-            sizes = [
-                None if rate is None else batch_size_for(rate, n=len(component))
+            # What is excluded already (red on its own, say, or stacked on what is)
+            # costs no run.
+            dead = {
+                c
+                for conflict in known_conflicts
+                if len(conflict) == 1
+                for c in conflict
+            }
+            live = [
+                sum(not dead & close_down({c}, analysis.stacks) for c in component)
                 for component in analysis.components
             ]
-            cut = [size for size in sizes if size is not None]
+            sizes = [
+                batch_size_for(rate, n=n) if rate is not None and n else None
+                for n in live
+            ]
+        by_component = [
+            [component]
+            if size is None
+            else split_into_batches([component], size, depends_on=analysis.stacks)
+            for component, size in zip(analysis.components, sizes)
+        ]
+        batches = [batch for cut in by_component for batch in cut]
+        if batch_size == AUTO:
+            cut = [size for size, parts in zip(sizes, by_component) if len(parts) > 1]
             of = f" in {len(cut)} of {len(sizes)} components"
             analysis.notes.append(
                 "batch_size='auto': too little is measured to know a failure rate, "
@@ -1152,15 +1172,6 @@ def analyze(
                     else "no split."
                 )
             )
-        batches = [
-            batch
-            for component, size in zip(analysis.components, sizes)
-            for batch in (
-                [component]
-                if size is None
-                else split_into_batches([component], size, depends_on=analysis.stacks)
-            )
-        ]
     # A component cut into batches was never searched whole, so no declaration
     # that components cannot interact covers combining its batches.
     split = len(batches) > len(analysis.components)
@@ -1207,7 +1218,16 @@ def analyze(
         )
         analysis.searches.append(state)
         analysis.conflicts.extend(state.conflicts)
-        per_component.append(state.maximal_good_sets or [frozenset()])
+        found = [s for s in state.maximal_good_sets or () if s]
+        if not found and not split and not state.exhausted:
+            found = _established_within(component, log)[:max_sets]
+            if found:
+                analysis.notes.append(
+                    f"The search of {len(component)} changes stopped before it had an "
+                    "answer, so what it found is the largest sets the log records as "
+                    "*passing*: re-run with a larger budget."
+                )
+        per_component.append(found or [frozenset()])
 
     # Built only when read: a cartesian product over many batches is large.
     # When split there are too many of them to be worth a fallback: the log's
@@ -1768,6 +1788,18 @@ def _fallback_sets(
             "the budget, not the maximal answer — re-run with a larger budget."
         )
     return established
+
+
+def _established_within(
+    component: AbstractSet[ChangeId], log: EvaluationLog
+) -> List[ChangeSet]:
+    """The largest sets of ``component``'s changes the log records as passing, if any."""
+    passing = [s for s in log.passing if s and s <= component]
+    return [
+        s
+        for s in dict.fromkeys(passing)
+        if log.known(s).verdict is Verdict.PASS and not any(s < t for t in passing)
+    ]
 
 
 def green_ci_changes(

@@ -105,6 +105,71 @@ def test_auto_sizes_each_component_by_its_own_number_of_changes(four, tmp_path):
     assert "no split." in notes(10)[0]
 
 
+@pytest.mark.parametrize("batch_size", [None, "auto"])
+def test_a_search_cut_short_answers_with_what_passed(four, tmp_path, batch_size):
+    """Batches fell back on the log's passing sets; a set searched whole said nothing."""
+    options = dict(batch_size=batch_size, split_failures=True)
+    if batch_size:
+        options["failure_rate"] = 0.2
+    fell_back = []
+    for budget in range(1, 6):
+        (tmp_path / str(budget)).mkdir()
+        result = _analyze(
+            four, tmp_path / str(budget), max_evaluations=budget, **options
+        )
+        largest = max(map(len, result.maximal_sets), default=0)
+        assert largest == max(map(len, result.log.passing), default=0)
+        if any("stopped before it had an answer" in n for n in result.notes):
+            assert largest and not result.exhausted
+            fell_back.append(budget)
+    assert fell_back
+
+
+def test_auto_counts_only_the_changes_still_in_play(four, tmp_path):
+    """Four changes at 28% are cut in twos; with one excluded for free, three are not."""
+    changes = [
+        Change(id=c, head=c, base="main", meta={"ci": "failure"} if c == "b" else {})
+        for c in "abcd"
+    ]
+    result = analyze(
+        four,
+        changes,
+        base="main",
+        validate=command_validation("true"),
+        decompose=False,
+        log_path=str(tmp_path / "log.jsonl"),
+        batch_size="auto",
+        failure_rate=0.28,
+    )
+    assert _first_tried(result) == ("a", "c", "d")
+    assert any("no split." in n for n in result.notes)
+
+
+def test_a_number_cuts_every_component(four, tmp_path):
+    """Two components of two changes each, sharing a file: all four are tried alone."""
+    for pair in ("ab", "cd"):
+        for change in pair:
+            run(four, "checkout", "-q", change)
+            with open(os.path.join(four, f"shared-{pair}-{change}"), "w") as f:
+                f.write("x")
+            with open(os.path.join(four, "base-" + pair), "w") as f:
+                f.write(pair)
+            run(four, "add", "-A")
+            run(four, "commit", "-qm", "m")
+    run(four, "checkout", "-q", "main")
+    result = analyze(
+        four,
+        [Change(id=c, head=c, base="main") for c in "abcd"],
+        base="main",
+        validate=command_validation("true"),
+        log_path=str(tmp_path / "log.jsonl"),
+        batch_size=1,
+    )
+    assert sorted(map(len, result.components)) == [2, 2]
+    tried = {set_key(e.subset) for e in result.log}
+    assert {("a",), ("b",), ("c",), ("d",), ("a", "b", "c", "d")} <= tried
+
+
 def test_auto_with_nothing_measured_does_not_split(four, tmp_path):
     result = _analyze(four, tmp_path, batch_size="auto")
     assert _first_tried(result) == ("a", "b", "c", "d")

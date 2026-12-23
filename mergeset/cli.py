@@ -630,7 +630,7 @@ def branches(
         quiet: Suppress progress output.
         max_batch: Search at most this many changes together, then check the
             batches' answers as one set; ``auto`` sizes them from the failure
-            rate. Default: no split.
+            rate and each component's number of changes. Default: no split.
         failure_rate: With --max-batch auto, how often one change breaks the
             integration (0 to 1). Default: what the evaluation log measured.
         fail_first: Before each set's full validation, run the tests the
@@ -795,7 +795,7 @@ def prs(
             markdown and html. ``pdf`` needs ``pip install 'mergeset[pdf]'``.
         max_batch: Search at most this many changes together, then check the
             batches' answers as one set; ``auto`` sizes them from the failure
-            rate. Default: no split.
+            rate and each component's number of changes. Default: no split.
         failure_rate: With --max-batch auto, how often one change breaks the
             integration (0 to 1). Default: what the evaluation log measured.
         fail_first: Before each set's full validation, run the tests the
