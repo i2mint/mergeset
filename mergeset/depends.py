@@ -993,7 +993,13 @@ def gh_release_contains(
         rf"[\"'`]?v?(?:{said})(?!\w)(?![.+-]\S){NO_NEXT_NUMBER}",
         re.IGNORECASE,
     )
-    return _bump_contains(ref.repo, merge_commit, "pyproject.toml", bump.search)
+    return _bump_contains(
+        ref.repo,
+        merge_commit,
+        "pyproject.toml",
+        bump.search,
+        may_be_bump=bump.search,  # its revert may be all that is left of it
+    )
 
 
 #: Not before another number that the subject goes on to: ``1.0.1 to 1.0.2``, ``1.0.1 =>

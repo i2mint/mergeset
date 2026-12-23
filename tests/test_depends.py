@@ -1376,3 +1376,13 @@ def test_a_root_package_with_only_pre_releases_and_no_tag_waits():
     seams, _ = _registry((), tags=None)
     answer = registry_release(LIB, "sha12", **seams)
     assert not answer and answer is not None and "no stable version on PyPI" in answer.what
+
+
+def test_the_revert_of_a_root_bump_alone_denies_and_never_confirms(monkeypatch):
+    from mergeset.depends import gh_release_contains
+
+    commits = (("undo", 'Revert "Bump version to 1.0.1"'),)
+    _fake_gh(monkeypatch, commits=commits)
+    assert gh_release_contains(LIB, "sha12", "1.0.1") is False
+    _fake_gh(monkeypatch, commits=commits, ahead=("undo",))
+    assert gh_release_contains(LIB, "sha12", "1.0.1") is None
