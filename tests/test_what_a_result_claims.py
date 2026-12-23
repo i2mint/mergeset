@@ -19,39 +19,107 @@ CONFLICT = "test ! -e a || test ! -e c"
 # --- a search whose budget ran out --------------------------------------------------------
 
 
-@pytest.mark.parametrize("finished", [True, False])
+NONE_IS_GOOD = "test ! -e a && test ! -e b && test ! -e c && test ! -e d"
+
+
+def _changes(ids, *, red=()):
+    """The changes ``ids``; the own CI of those in ``red`` failed."""
+    return [
+        Change(id=c, head=c, base="main", meta={"ci": "failure"} if c in red else {})
+        for c in ids
+    ]
+
+
+def _pages(result):
+    return markdown_report(result), html_report(result)
+
+
+@pytest.mark.parametrize("decompose", [True, False])
+@pytest.mark.parametrize("budget", [None, 0, 1, 3])
 def test_only_a_search_that_finished_says_that_nothing_is_good(
-    four, tmp_path, finished
+    four, tmp_path, budget, decompose
 ):  # noqa: F811
-    result = _analyze(four, tmp_path, **({} if finished else {"max_evaluations": 0}))
-    result.maximal_sets = []
-    for page in (markdown_report(result), html_report(result)):
-        assert ("Every candidate conflicts." in page) == finished
-        assert ("this is not a finding." in page) != finished
+    result = analyze(
+        four,
+        _changes("abcd"),
+        base="main",
+        validate=command_validation(NONE_IS_GOOD),
+        log_path=str(tmp_path / "log.jsonl"),
+        max_evaluations=budget,
+        decompose=decompose,
+    )
+    assert not any(result.maximal_sets)
+    for page in _pages(result):
+        assert ("Every candidate conflicts." in page) == result.answered
+        assert ("this is not a finding." in page) != result.answered
+        assert "Plan 1" not in page.split("<script>")[0]
+    assert result.answered or budget is not None
 
 
-def test_what_is_left_of_a_good_set_is_offered(four, tmp_path):  # noqa: F811
-    """``{a, b}`` passed; then a's own CI went red. That ``{b}`` passes is known."""
+def test_a_base_that_fails_blames_no_change(four, tmp_path):  # noqa: F811
+    result = analyze(
+        four,
+        _changes("ab"),
+        base="main",
+        validate=command_validation("false"),
+        log_path=str(tmp_path / "log.jsonl"),
+        base_failure="report",
+    )
+    for page in _pages(result):
+        assert "the base fails by itself, so no change is blamed." in page
+        assert "Every candidate conflicts." not in page
 
-    def result(ids, *, red=(), budget):
-        changes = [
-            Change(
-                id=c, head=c, base="main", meta={"ci": "failure"} if c in red else {}
-            )
-            for c in ids
-        ]
+
+def test_a_page_with_a_plan_does_not_say_there_is_none(four, tmp_path):  # noqa: F811
+    for page in _pages(_analyze(four, tmp_path)):
+        assert "No good set" not in page and "No set was judged" not in page
+
+
+@pytest.fixture
+def rerun(four, tmp_path):  # noqa: F811
+    """``rerun(ids, ...)``: an analysis of these changes over one log, by default with no
+    budget: what it says then rests on the log."""
+
+    def run(ids, *, red=(), check=CONFLICT, budget=0, **options):
         return analyze(
             four,
-            changes,
+            _changes(ids, red=red),
             base="main",
-            validate=command_validation(CONFLICT),
+            validate=command_validation(check),
             log_path=str(tmp_path / "log.jsonl"),
             max_evaluations=budget,
+            **options,
         )
 
-    assert _keys(result("ab", budget=1).maximal_sets) == [("a", "b")]
-    after = result("abd", red="a", budget=0)
+    return run
+
+
+@pytest.mark.parametrize("decompose", [True, False])
+def test_what_is_left_of_a_good_set_is_offered(rerun, decompose):
+    """``{a, b, d}`` passed; then a's own CI went red. ``{b, d}`` is known to pass."""
+    assert _keys(
+        rerun("abd", budget=1, decompose=False, check="true").maximal_sets
+    ) == [("a", "b", "d")]
+    after = rerun("abd", red="a", decompose=decompose, check="true")
+    assert _keys(after.maximal_sets) == [("b", "d")]
+    assert _keys(after.unverified_sets) == [("b", "d")]  # no run of its own
+
+
+def test_a_set_that_ran_is_offered_before_one_that_did_not(rerun):
+    rerun("b", budget=None, check="true")
+    rerun("abd", budget=1, decompose=False, check="true")
+    after = rerun("abd", red="a", decompose=False, check="true")
     assert _keys(after.maximal_sets) == [("b",)] and not after.unverified_sets
+
+
+@pytest.mark.parametrize("decompose", [True, False])
+def test_what_is_left_is_not_offered_when_a_part_of_it_failed(rerun, decompose):
+    """``a`` fixes ``b``: ``{a, b, d}`` passes, and ``{b}`` does not."""
+    fixed = "test ! -e b || test -e a"
+    rerun("abd", budget=1, decompose=False, check=fixed)
+    rerun("b", budget=None, check=fixed)
+    after = rerun("abd", red="a", decompose=decompose, check=fixed)
+    assert not any("b" in s for s in after.maximal_sets)
 
 
 def test_batches_that_were_not_combined_are_not_called_refuted(four, tmp_path):  # noqa: F811
@@ -122,3 +190,25 @@ def test_a_tier_tells_a_guess_from_a_contradiction(four, tmp_path, guessed):  # 
     assert ("Tier `deep`: 1 set(s) that ran only on a guess" in notes) == guessed
     assert ("MONOTONICITY VIOLATION at tier `deep`" in notes) != guessed
     assert ("not fully trustworthy" in notes) != guessed
+
+
+def test_a_pair_that_becomes_a_contradiction_at_a_later_tier_is_called_one(
+    four, tmp_path
+):  # noqa: F811
+    """``a`` fails on a guess at the first tier, and again when the deeper one needs it."""
+    needs_b = "(test ! -e a || test -e b)"
+    tiers = [
+        Tier(
+            "screen", command_validation(f"{needs_b} && (test ! -e c || test ! -e d)")
+        ),
+        Tier("deep", command_validation("test ! -e a || test ! -e b")),
+    ]
+    found = analyze_tiered(
+        four, _changes("abcd"), base="main", tiers=tiers, at_once=2, decompose=False
+    )
+    log = found.logs["screen"]
+    real, guessed = log.violations_by_weight()
+    notes = found.analysis.notes
+    assert bool(real) == any("MONOTONICITY VIOLATION" in n for n in notes)
+    assert bool(guessed) == any("ran only on a guess" in n for n in notes)
+    assert real, "the deeper tier needed {a}, and it failed"

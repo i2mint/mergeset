@@ -1253,8 +1253,9 @@ def show_log(
     lines += ["Minimal failing sets (conflicts):"]
     lines += [f"  {', '.join(sorted(s))}" for s in log.minimal_failing_sets()]
     # One line per pair: the log lists a pair once per row on each side.
-    violations, guessed = judged.violations_by_weight()
-    for good, bad in violations + guessed:
+    violations, on_a_guess = judged.violations_by_weight()
+    guessed = set(on_a_guess)
+    for good, bad in violations + on_a_guess:
         apart = _resolved_apart(log, good, bad)
         if apart:
             lines.append(

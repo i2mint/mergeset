@@ -388,6 +388,14 @@ class Analysis:
         return all(s.exhausted for s in self.searches) if self.searches else False
 
     @property
+    def answered(self) -> bool:
+        """Whether the search that gives the answer finished: the one across the batches
+        when there was one, whatever the searches before it."""
+        if self.searches and not self.components_combined:
+            return self.searches[-1].exhausted
+        return self.exhausted
+
+    @property
     def aborted(self) -> Optional[str]:
         """Why a search stopped on an ``ERROR``, or ``None``.
 
@@ -1858,17 +1866,18 @@ def _fallback_sets(
             "that sees the whole repository."
         )
     surviving = [s for s in combined if s not in refuted]
-    if surviving:
+    if any(surviving) or (surviving and not established):
         return surviving
     # Nothing combinable survives. Rather than report nothing, report what was
     # actually established: the largest sets the log knows to pass. They
     # are smaller than the answer, and they are true, which is the right trade.
     if established:
-        why = (
-            "Every combined set was refuted"
-            if combined
-            else "The search across the batches found no set in time"
-        )
+        if refuted:
+            why = "Every combined set was refuted"
+        elif combined:
+            why = "No search had an answer in time"
+        else:
+            why = "The search across the batches found no set in time"
         analysis.notes.append(
             f"{why}, so the sets below are the largest known to pass. They are what was "
             "established within the budget, not the maximal answer — re-run with a "
@@ -1887,8 +1896,11 @@ def _established(
 ) -> List[ChangeSet]:
     """The largest sets of changes ``within`` that the log records as passing and that may
     be recommended: none holds a conflict (a change excluded since, say) or a stacked
-    change without its parent. With ``inferred``, also what is left of one without the
-    changes excluded since, and those stacked on them, when it is known to pass.
+    change without its parent. Largest first.
+
+    With ``inferred``, when none is left: what is left of one without the changes excluded
+    since, and those stacked on them. It is known to pass because a larger set did, so not
+    when a set inside it failed.
 
     >>> log = EvaluationLog(MemoryLines())
     >>> for passed in ("ab", "bc", "c", "e"):
@@ -1901,28 +1913,40 @@ def _established(
     [('a', 'b'), ('b', 'c'), ('e',)]
     >>> sets(conflicts=[frozenset("b")], parents={"e": "a"})
     [('c',)]
-    >>> sorted(sets(conflicts=[frozenset("b")], inferred=True))
-    [('a',), ('c',), ('e',)]
+    >>> sets(conflicts=[frozenset("b"), frozenset("c"), frozenset("e")], inferred=True)
+    [('a',)]
     """
     conflicts = list(conflicts)
-    excluded = {c for conflict in conflicts if len(conflict) == 1 for c in conflict}
-
-    def left_of(passed: ChangeSet) -> ChangeSet:
-        return frozenset(c for c in passed if not excluded & close_down({c}, parents))
-
-    candidates = list(log.passing)
-    if inferred:
-        candidates += map(left_of, log.passing)
-    passing = [
-        s
-        for s in dict.fromkeys(candidates)
-        if s
-        and s <= within
-        and log.known(s).verdict is Verdict.PASS
-        and close_down(s, parents) == s
-        and not any(conflict <= s for conflict in conflicts)
+    passed = [
+        s for s in dict.fromkeys(log.passing) if log.exact(s).verdict is Verdict.PASS
     ]
-    return [s for s in passing if not any(s < other for other in passing)]
+
+    def largest(candidates: Iterable[ChangeSet]) -> List[ChangeSet]:
+        offered = [
+            s
+            for s in dict.fromkeys(candidates)
+            if s
+            and s <= within
+            and close_down(s, parents) == s
+            and not any(conflict <= s for conflict in conflicts)
+        ]
+        offered = [s for s in offered if not any(s < other for other in offered)]
+        return sorted(offered, key=len, reverse=True)
+
+    exact = largest(passed)
+    if exact or not inferred:
+        return exact
+    excluded = {c for conflict in conflicts if len(conflict) == 1 for c in conflict}
+    left = (
+        frozenset(c for c in s if not excluded & close_down({c}, parents))
+        for s in passed
+    )
+    failing = log.failing
+    return largest(
+        s
+        for s in left
+        if log.known(s).verdict is Verdict.PASS and not any(bad <= s for bad in failing)
+    )
 
 
 def green_ci_changes(
