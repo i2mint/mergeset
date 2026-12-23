@@ -28,6 +28,7 @@ mergeset.validation
       check_validation_capability
       command_validation
       detect_runner
+      ended_by
       file_fingerprint
       fingerprint_of
       flake_tolerant
@@ -47,5 +48,6 @@ mergeset.validation
 
    .. autosummary::
    
+      Stop
       ValidationStage
    

@@ -23,7 +23,8 @@ failed the set is run again for real, and its row is recorded in its own log
 (it replaces the one it contradicts, the log reading the most recent exact row).
 A stage that passed the set keeps its exact PASS, and one whose FAIL this run did
 not see for real (`ran`) is not run again: the run that made it confirmed or
-adopted it, so a rerun over an old log stays free. A stage with no exact answer
+adopted it, so a rerun over an old log stays free (but one it only guessed at,
+[`mergeset.base.Evaluation.guessed`](mergeset.base.html.md#mergeset.base.Evaluation.guessed), is run). A stage with no exact answer
 is run, as the chain would.
 
 `stages` pairs each tier’s log with its oracle, in tier order, and is read when

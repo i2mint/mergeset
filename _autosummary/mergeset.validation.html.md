@@ -60,6 +60,7 @@ gave (i2mint/mergeset#39).
 | [`check_validation_capability`](#mergeset.validation.check_validation_capability)(path[, runner])        | Raise a *fixable* error if `runner` cannot work on `path`.                                                                                                                 |
 | [`command_validation`](#mergeset.validation.command_validation)(command, \*[, timeout, ...])    | A validator that runs an arbitrary shell command in the merged worktree.                                                                                                   |
 | [`detect_runner`](#mergeset.validation.detect_runner)(path)                                | Guess how this project is tested; `None` if nothing is recognizable.                                                                                                       |
+| [`ended_by`](#mergeset.validation.ended_by)(stop)                                     | Commands run in this block end, as by Ctrl-C, once `stop` is asked for.                                                                                                    |
 | [`file_fingerprint`](#mergeset.validation.file_fingerprint)(\*paths)                          | A fingerprint function over the contents of the given repo-relative files.                                                                                                 |
 | [`fingerprint_of`](#mergeset.validation.fingerprint_of)(validate)                           | What `validate` runs, as a short string -- or `None` when it cannot say.                                                                                                   |
 | [`flake_tolerant`](#mergeset.validation.flake_tolerant)(validate, \*[, retries])            | Re-run a failing validation `retries` times before believing it.                                                                                                           |
@@ -77,8 +78,9 @@ gave (i2mint/mergeset#39).
 
 ### Classes
 
-| [`ValidationStage`](#mergeset.validation.ValidationStage)(name, command[, ...])   | One step of a staged validation.   |
-|------------------------------------------------------------------------------------------|------------------------------------|
+| [`Stop`](#mergeset.validation.Stop)()                                | Says to the commands of other threads that they must end ([`ended_by()`](#mergeset.validation.ended_by)).   |
+|----------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
+| [`ValidationStage`](#mergeset.validation.ValidationStage)(name, command[, ...]) | One step of a staged validation.                                                                                          |
 
 ### mergeset.validation.DEFAULT_PYTEST_ARGS *= ('-x', '-q', '--tb=short', '-p', 'no:cacheprovider')*
 
@@ -132,6 +134,14 @@ probe (`analyze(fail_first=True)`) is built with it.
 
 Set on a check that fails when it cannot run a file it was given, so that its PASS
 needs no other sign that it ran them ([`mergeset.oracle_delta.focused()`](mergeset.oracle_delta.html.md#mergeset.oracle_delta.focused)).
+
+### *class* mergeset.validation.Stop
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Says to the commands of other threads that they must end ([`ended_by()`](#mergeset.validation.ended_by)).
+
+`asked`: end as by Ctrl-C, with the usual grace. `now`: the grace is over too.
 
 ### *class* mergeset.validation.ValidationStage(name, command, fingerprint=None, timeout=None, required=True, narrow=None)
 
@@ -242,6 +252,24 @@ True
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.validation.ended_by(stop)
+
+Commands run in this block end, as by Ctrl-C, once `stop` is asked for.
+
+For [`run_tree()`](#mergeset.validation.run_tree) in a thread: Python interrupts the main thread only. Within
+another such block, either one ends them.
+
+```pycon
+>>> stop = Stop()
+>>> stop.asked.set()
+>>> try:
+...     with ended_by(stop):
+...         run_tree("sleep 60", cwd=".", timeout=None, shell=True)
+... except KeyboardInterrupt:
+...     print("ended")
+ended
+```
 
 ### mergeset.validation.file_fingerprint(\*paths)
 

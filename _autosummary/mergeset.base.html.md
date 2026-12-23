@@ -94,7 +94,7 @@ A copy of this change carrying `weight`.
 * **Return type:**
   [`Change`](#mergeset.base.Change)
 
-### *class* mergeset.base.Evaluation(subset, verdict, stage=None, merge=None, validation=None, duration=0.0, at=None, note='', base_sha=None, heads=dict(), validator=None, resolver=None, oracle_guard=None, cached=False)
+### *class* mergeset.base.Evaluation(subset, verdict, stage=None, merge=None, validation=None, duration=0.0, at=None, note='', base_sha=None, heads=dict(), validator=None, resolver=None, oracle_guard=None, guessed=False, cached=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -127,6 +127,12 @@ Inverse of [`to_jdict()`](#mergeset.base.Evaluation.to_jdict).
 
 * **Return type:**
   [`Evaluation`](#mergeset.base.Evaluation)
+
+#### guessed *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+True on the failure of a set run only because the search might have asked for it
+next (`at_once`). Nobody ran it again, so it speaks for this very set and not for
+larger ones, and it is run again before a conflict is made of it.
 
 #### heads *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 

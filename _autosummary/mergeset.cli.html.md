@@ -64,7 +64,7 @@ Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 A `depends` report saying the change must not land yet; the CLI exits
 [`EXIT_NOT_READY`](#mergeset.cli.EXIT_NOT_READY) on it.
 
-### mergeset.cli.branches(branch, `*`, repo='.', base='HEAD', validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False, max_batch=None, failure_rate=None, fail_first=False, shrink='quickxplain', risk_from_history=False, no_oracle_delta=False)
+### mergeset.cli.branches(branch, `*`, repo='.', base='HEAD', validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False, at_once=1, max_batch=None, failure_rate=None, fail_first=False, shrink='quickxplain', risk_from_history=False, no_oracle_delta=False)
 
 Find maximal mergeable sets among the given branches.
 
@@ -162,6 +162,10 @@ Find maximal mergeable sets among the given branches.
     the resolver once, up front, instead of excluding it.
   * **no_decompose** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Do not split into independent file-overlap components.
   * **quiet** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Suppress progress output.
+  * **at_once** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many sets may be validated at the same time, each in a
+    worktree of its own (with –tier, in the first tier). Fewer waits, more
+    runs. Default 1: only you know that two runs of the validation do not
+    disturb each other (a port, a database, the machine’s memory).
   * **max_batch** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Search at most this many changes together, then check the
     batches’ answers as one set; `auto` sizes them from the failure
     rate and each component’s number of changes. Default: no split.
@@ -247,7 +251,7 @@ merges the declarations on top.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### mergeset.cli.prs(repo_spec, `*`, repo='.', author=None, updated_within_hours=None, base=None, include_drafts=False, validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False, trust_green_ci=False, green_check=None, max_batch=None, failure_rate=None, fail_first=False, shrink='quickxplain', risk_from_history=False, no_oracle_delta=False)
+### mergeset.cli.prs(repo_spec, `*`, repo='.', author=None, updated_within_hours=None, base=None, include_drafts=False, validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False, trust_green_ci=False, green_check=None, at_once=1, max_batch=None, failure_rate=None, fail_first=False, shrink='quickxplain', risk_from_history=False, no_oracle_delta=False)
 
 Find maximal mergeable sets among a repository’s open pull requests.
 
@@ -304,6 +308,10 @@ Find maximal mergeable sets among a repository’s open pull requests.
     the run before it.
   * **report_format** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)) – Repeatable — `markdown`, `html`, `pdf`. Default:
     markdown and html. `pdf` needs `pip install 'mergeset[pdf]'`.
+  * **at_once** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many sets may be validated at the same time, each in a
+    worktree of its own (with –tier, in the first tier). Fewer waits, more
+    runs. Default 1: only you know that two runs of the validation do not
+    disturb each other (a port, a database, the machine’s memory).
   * **max_batch** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Search at most this many changes together, then check the
     batches’ answers as one set; `auto` sizes them from the failure
     rate and each component’s number of changes. Default: no split.

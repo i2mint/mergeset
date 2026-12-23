@@ -140,4 +140,5 @@
    stats
    storage
    tiers
+   together
    validation

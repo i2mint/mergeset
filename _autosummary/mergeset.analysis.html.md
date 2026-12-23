@@ -315,7 +315,7 @@ The paths whose base version was put back.
 
 The tiers that found it, deepest first; `("",)` when not tiered.
 
-### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, narrowed_log=None, shrink=<function quickxplain>, split_failures=None, risk=None, risk_threshold=0.3, fail_first=None, history=None, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analysis.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, narrowed_log=None, shrink=<function quickxplain>, split_failures=None, risk=None, risk_threshold=0.3, fail_first=None, history=None, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, at_once=1, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -479,6 +479,18 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     always returned. Narrowed runs count against them.
   * **max_sets** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; partial results are
     always returned. Narrowed runs count against them.
+  * **at_once** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many sets may be validated at the same time, each in a
+    worktree of its own. While a failure is shrunk to a conflict, the sets
+    that may be needed next are run together: fewer waits, more runs, the
+    same conflict (a budget may end on runs that were not needed). It helps
+    most with `decompose=False`; everything but that shrinking still runs
+    one at a time. Default 1, since only you know that two runs of
+    `validate` do not disturb each other (a port, a database, the
+    machine’s memory). `validate` and `on_event` are then called from
+    several threads, and an interrupt waits for a `validate` that starts its
+    programs other than through [`mergeset.validation.run_tree()`](mergeset.validation.html.md#mergeset.validation.run_tree). One at a
+    time in any case, with a note, with `reuse_worktree`, a `resolver` or
+    `fail_first`.
   * **reuse_worktree** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Reuse one worktree for every evaluation instead of a
     fresh one, so an expensive setup step (`npm install`, a build
     cache) is paid once rather than per evaluation. Pair it with

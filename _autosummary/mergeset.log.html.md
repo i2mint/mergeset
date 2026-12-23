@@ -138,7 +138,16 @@ cheapest witness (the largest passing superset, the smallest failing
 subset). A passing superset is a witness only when every change it
 holds beyond `subset` leaves the oracle alone: leaving out a change
 that edits or removes tests brings back the base’s version of them,
-which `good` was never judged by (ADR 0044).
+which `good` was never judged by (ADR 0044). A failing subset is one only
+when the search needed it: a set run on a guess may have failed by chance,
+and nothing was built on it that would have shown so.
+
+```pycon
+>>> log = EvaluationLog(MemoryLines())
+>>> _ = log.record(Evaluation(frozenset("a"), Verdict.FAIL, guessed=True))
+>>> log.known(frozenset("a")).verdict.value, log.known(frozenset("ab")).verdict
+('fail', None)
+```
 
 * **Return type:**
   [`Known`](#mergeset.log.Known)
@@ -156,7 +165,9 @@ Recorded failing sets with no recorded failing proper subset.
 
 These are the *conflicts* the solver hits. They are minimal with respect
 to what has been observed, which is not necessarily globally minimal —
-the solver shrinks them further with QuickXplain as it goes.
+the solver shrinks them further with QuickXplain as it goes. A set run on a
+guess that failed inside one that passed is left out: a chance failure, which
+nobody had a reason to run again.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]

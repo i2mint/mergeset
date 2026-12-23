@@ -15,6 +15,7 @@ mergeset.gitops
 
    .. autosummary::
    
+      add_worktree
       changed_files
       changed_paths_status
       check_git_capability
@@ -30,6 +31,7 @@ mergeset.gitops
       persistent_worktree
       printable
       remove_if_empty
+      remove_worktree
       resolve
       shown_name
       singleton_textual_conflicts

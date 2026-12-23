@@ -87,6 +87,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.stats.html">mergeset.stats</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.storage.html">mergeset.storage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.tiers.html">mergeset.tiers</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.together.html">mergeset.together</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/mergeset.validation.html">mergeset.validation</a></li>
 </ul>
 </li>
@@ -627,197 +628,203 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="431">    <span class="c1">#: merged tree after it passed (ADR 0045). ``None`` when nothing was</span>
 </span><span data-line="432">    <span class="c1">#: rewritten, the set failed, or the row predates the guard.</span>
 </span><span data-line="433">    <span class="n">oracle_guard</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">OracleGuard</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="434">    <span class="c1">#: True when this came from the log rather than from a real run. Not</span>
-</span><span data-line="435">    <span class="c1">#: serialized: it is a fact about *this* lookup, not about the evaluation.</span>
-</span><span data-line="436">    <span class="n">cached</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span data-line="437">
-</span><span data-line="438">    <span class="nd">@property</span>
-</span><span data-line="439">    <span class="k">def</span><span class="w"> </span><span class="nf">ok</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="440"><span class="w">        </span><span class="sd">"""True iff the set evaluated as good."""</span>
-</span><span data-line="441">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span>
-</span><span data-line="442">
-</span><span data-line="443">    <span class="nd">@property</span>
-</span><span data-line="444">    <span class="k">def</span><span class="w"> </span><span class="nf">suspects</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ChangeSet</span><span class="p">]:</span>
-</span><span data-line="445"><span class="w">        </span><span class="sd">"""The changes a failed merge names, which the search shrinks within first.</span>
+</span><span data-line="434">    <span class="c1">#: True on the failure of a set run only because the search might have asked for it</span>
+</span><span data-line="435">    <span class="c1">#: next (``at_once``). Nobody ran it again, so it speaks for this very set and not for</span>
+</span><span data-line="436">    <span class="c1">#: larger ones, and it is run again before a conflict is made of it.</span>
+</span><span data-line="437">    <span class="n">guessed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="438">    <span class="c1">#: True when this came from the log rather than from a real run. Not</span>
+</span><span data-line="439">    <span class="c1">#: serialized: it is a fact about *this* lookup, not about the evaluation.</span>
+</span><span data-line="440">    <span class="n">cached</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="441">
+</span><span data-line="442">    <span class="nd">@property</span>
+</span><span data-line="443">    <span class="k">def</span><span class="w"> </span><span class="nf">ok</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="444"><span class="w">        </span><span class="sd">"""True iff the set evaluated as good."""</span>
+</span><span data-line="445">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span>
 </span><span data-line="446">
-</span><span data-line="447"><span class="sd">        A textual merge failure stops at the change it choked on: ``merge.order``</span>
-</span><span data-line="448"><span class="sd">        holds the changes merged up to it. The generic search (``culpa``) reads this</span>
-</span><span data-line="449"><span class="sd">        attribute from any outcome that has it.</span>
-</span><span data-line="450"><span class="sd">        """</span>
-</span><span data-line="451">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span><span class="o">.</span><span class="n">ok</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span><span class="o">.</span><span class="n">order</span><span class="p">:</span>
-</span><span data-line="452">            <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">merge</span><span class="o">.</span><span class="n">order</span><span class="p">)</span>
-</span><span data-line="453">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="454">
+</span><span data-line="447">    <span class="nd">@property</span>
+</span><span data-line="448">    <span class="k">def</span><span class="w"> </span><span class="nf">suspects</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ChangeSet</span><span class="p">]:</span>
+</span><span data-line="449"><span class="w">        </span><span class="sd">"""The changes a failed merge names, which the search shrinks within first.</span>
+</span><span data-line="450">
+</span><span data-line="451"><span class="sd">        A textual merge failure stops at the change it choked on: ``merge.order``</span>
+</span><span data-line="452"><span class="sd">        holds the changes merged up to it. The generic search (``culpa``) reads this</span>
+</span><span data-line="453"><span class="sd">        attribute from any outcome that has it.</span>
+</span><span data-line="454"><span class="sd">        """</span>
+</span><span data-line="455">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span><span class="o">.</span><span class="n">ok</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span><span class="o">.</span><span class="n">order</span><span class="p">:</span>
+</span><span data-line="456">            <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">merge</span><span class="o">.</span><span class="n">order</span><span class="p">)</span>
+</span><span data-line="457">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="458">
 <div class="viewcode-block" id="Evaluation.to_jdict">
 <a class="viewcode-back" href="../../_autosummary/mergeset.base.html#mergeset.Evaluation.to_jdict">[docs]</a>
-</span><span data-line="455">    <span class="k">def</span><span class="w"> </span><span class="nf">to_jdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="456"><span class="w">        </span><span class="sd">"""JSON-able view; ``subset`` becomes a sorted list."""</span>
-</span><span data-line="457">        <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="458">            <span class="s2">"subset"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">set_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">subset</span><span class="p">)),</span>
-</span><span data-line="459">            <span class="s2">"verdict"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">verdict</span><span class="o">.</span><span class="n">value</span><span class="p">,</span>
-</span><span data-line="460">            <span class="s2">"stage"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">stage</span><span class="o">.</span><span class="n">value</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">stage</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="461">            <span class="s2">"merge"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">()</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="462">            <span class="s2">"validation"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_validation_jdict</span><span class="p">(),</span>
-</span><span data-line="463">            <span class="c1"># Beside ``validation``, not inside it: releases before #17 build</span>
-</span><span data-line="464">            <span class="c1"># ``ValidationOutcome(**validation)`` and would refuse the whole log</span>
-</span><span data-line="465">            <span class="c1"># over one unknown key, while they ignore unknown top-level keys.</span>
-</span><span data-line="466">            <span class="c1"># Beside ``merge`` for the same reason (see MergeOutcome).</span>
-</span><span data-line="467">            <span class="s2">"merge_resolved_commit"</span><span class="p">:</span> <span class="p">(</span>
-</span><span data-line="468">                <span class="bp">self</span><span class="o">.</span><span class="n">merge</span><span class="o">.</span><span class="n">resolved_commit</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="469">            <span class="p">),</span>
-</span><span data-line="470">            <span class="s2">"validation_stages"</span><span class="p">:</span> <span class="p">(</span>
-</span><span data-line="471">                <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">()</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">stages</span><span class="p">]</span>
-</span><span data-line="472">                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">validation</span>
-</span><span data-line="473">                <span class="k">else</span> <span class="p">[]</span>
-</span><span data-line="474">            <span class="p">),</span>
-</span><span data-line="475">            <span class="s2">"duration"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">duration</span><span class="p">,</span>
-</span><span data-line="476">            <span class="s2">"at"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">at</span><span class="p">,</span>
-</span><span data-line="477">            <span class="s2">"note"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">note</span><span class="p">,</span>
-</span><span data-line="478">            <span class="s2">"base_sha"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">base_sha</span><span class="p">,</span>
-</span><span data-line="479">            <span class="s2">"heads"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">heads</span><span class="o">.</span><span class="n">items</span><span class="p">())),</span>
-</span><span data-line="480">            <span class="s2">"validator"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">validator</span><span class="p">,</span>
-</span><span data-line="481">            <span class="s2">"resolver"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">resolver</span><span class="p">,</span>
-</span><span data-line="482">            <span class="s2">"oracle_guard"</span><span class="p">:</span> <span class="p">(</span>
-</span><span data-line="483">                <span class="bp">self</span><span class="o">.</span><span class="n">oracle_guard</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">()</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">oracle_guard</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="484">            <span class="p">),</span>
-</span><span data-line="485">        <span class="p">}</span></div>
+</span><span data-line="459">    <span class="k">def</span><span class="w"> </span><span class="nf">to_jdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="460"><span class="w">        </span><span class="sd">"""JSON-able view; ``subset`` becomes a sorted list."""</span>
+</span><span data-line="461">        <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="462">            <span class="s2">"subset"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">set_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">subset</span><span class="p">)),</span>
+</span><span data-line="463">            <span class="s2">"verdict"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">verdict</span><span class="o">.</span><span class="n">value</span><span class="p">,</span>
+</span><span data-line="464">            <span class="s2">"stage"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">stage</span><span class="o">.</span><span class="n">value</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">stage</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="465">            <span class="s2">"merge"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">()</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="466">            <span class="s2">"validation"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_validation_jdict</span><span class="p">(),</span>
+</span><span data-line="467">            <span class="c1"># Beside ``validation``, not inside it: releases before #17 build</span>
+</span><span data-line="468">            <span class="c1"># ``ValidationOutcome(**validation)`` and would refuse the whole log</span>
+</span><span data-line="469">            <span class="c1"># over one unknown key, while they ignore unknown top-level keys.</span>
+</span><span data-line="470">            <span class="c1"># Beside ``merge`` for the same reason (see MergeOutcome).</span>
+</span><span data-line="471">            <span class="s2">"merge_resolved_commit"</span><span class="p">:</span> <span class="p">(</span>
+</span><span data-line="472">                <span class="bp">self</span><span class="o">.</span><span class="n">merge</span><span class="o">.</span><span class="n">resolved_commit</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="473">            <span class="p">),</span>
+</span><span data-line="474">            <span class="s2">"validation_stages"</span><span class="p">:</span> <span class="p">(</span>
+</span><span data-line="475">                <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">()</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">stages</span><span class="p">]</span>
+</span><span data-line="476">                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">validation</span>
+</span><span data-line="477">                <span class="k">else</span> <span class="p">[]</span>
+</span><span data-line="478">            <span class="p">),</span>
+</span><span data-line="479">            <span class="s2">"duration"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">duration</span><span class="p">,</span>
+</span><span data-line="480">            <span class="s2">"at"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">at</span><span class="p">,</span>
+</span><span data-line="481">            <span class="s2">"note"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">note</span><span class="p">,</span>
+</span><span data-line="482">            <span class="s2">"base_sha"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">base_sha</span><span class="p">,</span>
+</span><span data-line="483">            <span class="s2">"heads"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">heads</span><span class="o">.</span><span class="n">items</span><span class="p">())),</span>
+</span><span data-line="484">            <span class="s2">"validator"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">validator</span><span class="p">,</span>
+</span><span data-line="485">            <span class="s2">"resolver"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">resolver</span><span class="p">,</span>
+</span><span data-line="486">            <span class="s2">"oracle_guard"</span><span class="p">:</span> <span class="p">(</span>
+</span><span data-line="487">                <span class="bp">self</span><span class="o">.</span><span class="n">oracle_guard</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">()</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">oracle_guard</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="488">            <span class="p">),</span>
+</span><span data-line="489">            <span class="o">**</span><span class="p">({</span><span class="s2">"guessed"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">guessed</span> <span class="k">else</span> <span class="p">{}),</span>
+</span><span data-line="490">        <span class="p">}</span></div>
 
-</span><span data-line="486">
-</span><span data-line="487">    <span class="k">def</span><span class="w"> </span><span class="nf">_validation_jdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="488">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">validation</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="489">            <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="490">        <span class="n">jdict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">()</span>
-</span><span data-line="491">        <span class="k">del</span> <span class="n">jdict</span><span class="p">[</span><span class="s2">"stages"</span><span class="p">]</span>  <span class="c1"># stored beside it; see ``to_jdict``</span>
-</span><span data-line="492">        <span class="k">return</span> <span class="n">jdict</span>
-</span><span data-line="493">
+</span><span data-line="491">
+</span><span data-line="492">    <span class="k">def</span><span class="w"> </span><span class="nf">_validation_jdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="493">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">validation</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="494">            <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="495">        <span class="n">jdict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">validation</span><span class="o">.</span><span class="n">to_jdict</span><span class="p">()</span>
+</span><span data-line="496">        <span class="k">del</span> <span class="n">jdict</span><span class="p">[</span><span class="s2">"stages"</span><span class="p">]</span>  <span class="c1"># stored beside it; see ``to_jdict``</span>
+</span><span data-line="497">        <span class="k">return</span> <span class="n">jdict</span>
+</span><span data-line="498">
 <div class="viewcode-block" id="Evaluation.from_jdict">
 <a class="viewcode-back" href="../../_autosummary/mergeset.base.html#mergeset.Evaluation.from_jdict">[docs]</a>
-</span><span data-line="494">    <span class="nd">@classmethod</span>
-</span><span data-line="495">    <span class="k">def</span><span class="w"> </span><span class="nf">from_jdict</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">d</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="s2">"Evaluation"</span><span class="p">:</span>
-</span><span data-line="496"><span class="w">        </span><span class="sd">"""Inverse of :meth:`to_jdict`."""</span>
-</span><span data-line="497">        <span class="n">merge</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"merge"</span><span class="p">)</span>
-</span><span data-line="498">        <span class="n">validation</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"validation"</span><span class="p">)</span>
-</span><span data-line="499">        <span class="k">if</span> <span class="n">validation</span> <span class="ow">and</span> <span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"validation_stages"</span><span class="p">):</span>
-</span><span data-line="500">            <span class="n">validation</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">validation</span><span class="p">,</span> <span class="s2">"stages"</span><span class="p">:</span> <span class="n">d</span><span class="p">[</span><span class="s2">"validation_stages"</span><span class="p">]}</span>
-</span><span data-line="501">        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
-</span><span data-line="502">            <span class="n">subset</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s2">"subset"</span><span class="p">]),</span>
-</span><span data-line="503">            <span class="n">verdict</span><span class="o">=</span><span class="n">Verdict</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s2">"verdict"</span><span class="p">]),</span>
-</span><span data-line="504">            <span class="n">stage</span><span class="o">=</span><span class="n">Stage</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s2">"stage"</span><span class="p">])</span> <span class="k">if</span> <span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"stage"</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="505">            <span class="n">merge</span><span class="o">=</span><span class="p">(</span>
-</span><span data-line="506">                <span class="n">MergeOutcome</span><span class="p">(</span><span class="o">**</span><span class="n">merge</span><span class="p">,</span> <span class="n">resolved_commit</span><span class="o">=</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"merge_resolved_commit"</span><span class="p">))</span>
-</span><span data-line="507">                <span class="k">if</span> <span class="n">merge</span>
-</span><span data-line="508">                <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="509">            <span class="p">),</span>
-</span><span data-line="510">            <span class="n">validation</span><span class="o">=</span><span class="n">ValidationOutcome</span><span class="o">.</span><span class="n">from_jdict</span><span class="p">(</span><span class="n">validation</span><span class="p">)</span> <span class="k">if</span> <span class="n">validation</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="511">            <span class="n">duration</span><span class="o">=</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"duration"</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span>
-</span><span data-line="512">            <span class="n">at</span><span class="o">=</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">),</span>
-</span><span data-line="513">            <span class="n">note</span><span class="o">=</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"note"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="514">            <span class="c1"># Absent on rows written before pinning: they read back unpinned,</span>
-</span><span data-line="515">            <span class="c1"># never dropped (i2mint/mergeset#23).</span>
-</span><span data-line="516">            <span class="n">base_sha</span><span class="o">=</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"base_sha"</span><span class="p">),</span>
-</span><span data-line="517">            <span class="n">heads</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"heads"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}),</span>
-</span><span data-line="518">            <span class="c1"># Absent on rows written before i2mint/mergeset#32: read back as</span>
-</span><span data-line="519">            <span class="c1"># judged by an unknown validator, never dropped.</span>
-</span><span data-line="520">            <span class="n">validator</span><span class="o">=</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"validator"</span><span class="p">),</span>
-</span><span data-line="521">            <span class="c1"># Absent on rows written before i2mint/mergeset#34.</span>
-</span><span data-line="522">            <span class="n">resolver</span><span class="o">=</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"resolver"</span><span class="p">),</span>
-</span><span data-line="523">            <span class="c1"># Absent on rows written before the oracle guard (ADR 0045).</span>
-</span><span data-line="524">            <span class="n">oracle_guard</span><span class="o">=</span><span class="p">(</span>
-</span><span data-line="525">                <span class="n">OracleGuard</span><span class="o">.</span><span class="n">from_jdict</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s2">"oracle_guard"</span><span class="p">])</span>
-</span><span data-line="526">                <span class="k">if</span> <span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"oracle_guard"</span><span class="p">)</span>
-</span><span data-line="527">                <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="528">            <span class="p">),</span>
-</span><span data-line="529">        <span class="p">)</span></div>
+</span><span data-line="499">    <span class="nd">@classmethod</span>
+</span><span data-line="500">    <span class="k">def</span><span class="w"> </span><span class="nf">from_jdict</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">d</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="s2">"Evaluation"</span><span class="p">:</span>
+</span><span data-line="501"><span class="w">        </span><span class="sd">"""Inverse of :meth:`to_jdict`."""</span>
+</span><span data-line="502">        <span class="n">merge</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"merge"</span><span class="p">)</span>
+</span><span data-line="503">        <span class="n">validation</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"validation"</span><span class="p">)</span>
+</span><span data-line="504">        <span class="k">if</span> <span class="n">validation</span> <span class="ow">and</span> <span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"validation_stages"</span><span class="p">):</span>
+</span><span data-line="505">            <span class="n">validation</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">validation</span><span class="p">,</span> <span class="s2">"stages"</span><span class="p">:</span> <span class="n">d</span><span class="p">[</span><span class="s2">"validation_stages"</span><span class="p">]}</span>
+</span><span data-line="506">        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
+</span><span data-line="507">            <span class="n">subset</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s2">"subset"</span><span class="p">]),</span>
+</span><span data-line="508">            <span class="n">verdict</span><span class="o">=</span><span class="n">Verdict</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s2">"verdict"</span><span class="p">]),</span>
+</span><span data-line="509">            <span class="n">stage</span><span class="o">=</span><span class="n">Stage</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s2">"stage"</span><span class="p">])</span> <span class="k">if</span> <span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"stage"</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="510">            <span class="n">merge</span><span class="o">=</span><span class="p">(</span>
+</span><span data-line="511">                <span class="n">MergeOutcome</span><span class="p">(</span><span class="o">**</span><span class="n">merge</span><span class="p">,</span> <span class="n">resolved_commit</span><span class="o">=</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"merge_resolved_commit"</span><span class="p">))</span>
+</span><span data-line="512">                <span class="k">if</span> <span class="n">merge</span>
+</span><span data-line="513">                <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="514">            <span class="p">),</span>
+</span><span data-line="515">            <span class="n">validation</span><span class="o">=</span><span class="n">ValidationOutcome</span><span class="o">.</span><span class="n">from_jdict</span><span class="p">(</span><span class="n">validation</span><span class="p">)</span> <span class="k">if</span> <span class="n">validation</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="516">            <span class="n">duration</span><span class="o">=</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"duration"</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span>
+</span><span data-line="517">            <span class="n">at</span><span class="o">=</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">),</span>
+</span><span data-line="518">            <span class="n">note</span><span class="o">=</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"note"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="519">            <span class="c1"># Absent on rows written before pinning: they read back unpinned,</span>
+</span><span data-line="520">            <span class="c1"># never dropped (i2mint/mergeset#23).</span>
+</span><span data-line="521">            <span class="n">base_sha</span><span class="o">=</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"base_sha"</span><span class="p">),</span>
+</span><span data-line="522">            <span class="n">heads</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"heads"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}),</span>
+</span><span data-line="523">            <span class="c1"># Absent on rows written before i2mint/mergeset#32: read back as</span>
+</span><span data-line="524">            <span class="c1"># judged by an unknown validator, never dropped.</span>
+</span><span data-line="525">            <span class="n">validator</span><span class="o">=</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"validator"</span><span class="p">),</span>
+</span><span data-line="526">            <span class="c1"># Absent on rows written before i2mint/mergeset#34.</span>
+</span><span data-line="527">            <span class="n">resolver</span><span class="o">=</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"resolver"</span><span class="p">),</span>
+</span><span data-line="528">            <span class="c1"># Absent on rows written before the oracle guard (ADR 0045).</span>
+</span><span data-line="529">            <span class="n">oracle_guard</span><span class="o">=</span><span class="p">(</span>
+</span><span data-line="530">                <span class="n">OracleGuard</span><span class="o">.</span><span class="n">from_jdict</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s2">"oracle_guard"</span><span class="p">])</span>
+</span><span data-line="531">                <span class="k">if</span> <span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"oracle_guard"</span><span class="p">)</span>
+</span><span data-line="532">                <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="533">            <span class="p">),</span>
+</span><span data-line="534">            <span class="n">guessed</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"guessed"</span><span class="p">)),</span>
+</span><span data-line="535">        <span class="p">)</span></div>
 
-</span><span data-line="530">
-</span><span data-line="531">    <span class="nd">@property</span>
-</span><span data-line="532">    <span class="k">def</span><span class="w"> </span><span class="nf">merge_dependent</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="533"><span class="w">        </span><span class="sd">"""True iff how conflicts were resolved decided this row's outcome.</span>
-</span><span data-line="534">
-</span><span data-line="535"><span class="sd">        An assisted merge exists only because a resolver resolved it; a</span>
-</span><span data-line="536"><span class="sd">        textual conflict stands only because none did. A clean merge is the</span>
-</span><span data-line="537"><span class="sd">        same tree whatever the resolver, so its verdict answers any of them.</span>
-</span><span data-line="538">
-</span><span data-line="539"><span class="sd">        &gt;&gt;&gt; Evaluation(frozenset('a'), Verdict.PASS).merge_dependent</span>
-</span><span data-line="540"><span class="sd">        False</span>
-</span><span data-line="541"><span class="sd">        &gt;&gt;&gt; Evaluation(frozenset('a'), Verdict.PASS,</span>
-</span><span data-line="542"><span class="sd">        ...            merge=MergeOutcome(True, assisted=True)).merge_dependent</span>
-</span><span data-line="543"><span class="sd">        True</span>
-</span><span data-line="544"><span class="sd">        &gt;&gt;&gt; Evaluation(frozenset('ab'), Verdict.FAIL,</span>
-</span><span data-line="545"><span class="sd">        ...            merge=MergeOutcome(False, 'conflict')).merge_dependent</span>
-</span><span data-line="546"><span class="sd">        True</span>
-</span><span data-line="547"><span class="sd">        """</span>
-</span><span data-line="548">        <span class="n">assisted</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span><span class="o">.</span><span class="n">assisted</span>
-</span><span data-line="549">        <span class="k">return</span> <span class="n">assisted</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">unresolved_conflict</span>
-</span><span data-line="550">
-</span><span data-line="551">    <span class="nd">@property</span>
-</span><span data-line="552">    <span class="k">def</span><span class="w"> </span><span class="nf">unresolved_conflict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="553"><span class="w">        </span><span class="sd">"""True iff the row is a textual conflict that no resolver resolved."""</span>
-</span><span data-line="554">        <span class="n">merge</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span>
-</span><span data-line="555">        <span class="k">return</span> <span class="n">merge</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">merge</span><span class="o">.</span><span class="n">ok</span> <span class="ow">and</span> <span class="n">merge</span><span class="o">.</span><span class="n">reason</span> <span class="o">==</span> <span class="s2">"conflict"</span>
+</span><span data-line="536">
+</span><span data-line="537">    <span class="nd">@property</span>
+</span><span data-line="538">    <span class="k">def</span><span class="w"> </span><span class="nf">merge_dependent</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="539"><span class="w">        </span><span class="sd">"""True iff how conflicts were resolved decided this row's outcome.</span>
+</span><span data-line="540">
+</span><span data-line="541"><span class="sd">        An assisted merge exists only because a resolver resolved it; a</span>
+</span><span data-line="542"><span class="sd">        textual conflict stands only because none did. A clean merge is the</span>
+</span><span data-line="543"><span class="sd">        same tree whatever the resolver, so its verdict answers any of them.</span>
+</span><span data-line="544">
+</span><span data-line="545"><span class="sd">        &gt;&gt;&gt; Evaluation(frozenset('a'), Verdict.PASS).merge_dependent</span>
+</span><span data-line="546"><span class="sd">        False</span>
+</span><span data-line="547"><span class="sd">        &gt;&gt;&gt; Evaluation(frozenset('a'), Verdict.PASS,</span>
+</span><span data-line="548"><span class="sd">        ...            merge=MergeOutcome(True, assisted=True)).merge_dependent</span>
+</span><span data-line="549"><span class="sd">        True</span>
+</span><span data-line="550"><span class="sd">        &gt;&gt;&gt; Evaluation(frozenset('ab'), Verdict.FAIL,</span>
+</span><span data-line="551"><span class="sd">        ...            merge=MergeOutcome(False, 'conflict')).merge_dependent</span>
+</span><span data-line="552"><span class="sd">        True</span>
+</span><span data-line="553"><span class="sd">        """</span>
+</span><span data-line="554">        <span class="n">assisted</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span><span class="o">.</span><span class="n">assisted</span>
+</span><span data-line="555">        <span class="k">return</span> <span class="n">assisted</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">unresolved_conflict</span>
 </span><span data-line="556">
 </span><span data-line="557">    <span class="nd">@property</span>
-</span><span data-line="558">    <span class="k">def</span><span class="w"> </span><span class="nf">pinned</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="559"><span class="w">        </span><span class="sd">"""True iff the row records which commits it was evaluated against."""</span>
-</span><span data-line="560">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">base_sha</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span></div>
-
-</span><span data-line="561">
+</span><span data-line="558">    <span class="k">def</span><span class="w"> </span><span class="nf">unresolved_conflict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="559"><span class="w">        </span><span class="sd">"""True iff the row is a textual conflict that no resolver resolved."""</span>
+</span><span data-line="560">        <span class="n">merge</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">merge</span>
+</span><span data-line="561">        <span class="k">return</span> <span class="n">merge</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">merge</span><span class="o">.</span><span class="n">ok</span> <span class="ow">and</span> <span class="n">merge</span><span class="o">.</span><span class="n">reason</span> <span class="o">==</span> <span class="s2">"conflict"</span>
 </span><span data-line="562">
+</span><span data-line="563">    <span class="nd">@property</span>
+</span><span data-line="564">    <span class="k">def</span><span class="w"> </span><span class="nf">pinned</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="565"><span class="w">        </span><span class="sd">"""True iff the row records which commits it was evaluated against."""</span>
+</span><span data-line="566">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">base_sha</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span></div>
+
+</span><span data-line="567">
+</span><span data-line="568">
 <div class="viewcode-block" id="Evaluator">
 <a class="viewcode-back" href="../../_autosummary/mergeset.base.html#mergeset.Evaluator">[docs]</a>
-</span><span data-line="563"><span class="nd">@runtime_checkable</span>
-</span><span data-line="564"><span class="k">class</span><span class="w"> </span><span class="nc">Evaluator</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
-</span><span data-line="565"><span class="w">    </span><span class="sd">"""Callable that decides whether a change set is good.</span>
-</span><span data-line="566">
-</span><span data-line="567"><span class="sd">    This is *the* expensive seam: one call is typically a merge plus a test run.</span>
-</span><span data-line="568"><span class="sd">    """</span>
-</span><span data-line="569">
-</span><span data-line="570">    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">subset</span><span class="p">:</span> <span class="n">ChangeSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Evaluation</span><span class="p">:</span>
-</span><span data-line="571"><span class="w">        </span><span class="sd">"""Evaluate ``subset`` and return the full record, not just a bit."""</span>
-</span><span data-line="572">        <span class="o">...</span></div>
+</span><span data-line="569"><span class="nd">@runtime_checkable</span>
+</span><span data-line="570"><span class="k">class</span><span class="w"> </span><span class="nc">Evaluator</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
+</span><span data-line="571"><span class="w">    </span><span class="sd">"""Callable that decides whether a change set is good.</span>
+</span><span data-line="572">
+</span><span data-line="573"><span class="sd">    This is *the* expensive seam: one call is typically a merge plus a test run.</span>
+</span><span data-line="574"><span class="sd">    """</span>
+</span><span data-line="575">
+</span><span data-line="576">    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">subset</span><span class="p">:</span> <span class="n">ChangeSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Evaluation</span><span class="p">:</span>
+</span><span data-line="577"><span class="w">        </span><span class="sd">"""Evaluate ``subset`` and return the full record, not just a bit."""</span>
+</span><span data-line="578">        <span class="o">...</span></div>
 
-</span><span data-line="573">
-</span><span data-line="574">
-</span><span data-line="575"><span class="c1">#: A merge function: (changes to merge, in order) -&gt; outcome + a tree to validate.</span>
-</span><span data-line="576"><span class="n">MergeFn</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">MergeOutcome</span><span class="p">]</span>
-</span><span data-line="577">
-</span><span data-line="578"><span class="c1">#: A validation function: (path to a merged worktree) -&gt; outcome.</span>
-</span><span data-line="579"><span class="n">ValidateFn</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">ValidationOutcome</span><span class="p">]</span>
+</span><span data-line="579">
 </span><span data-line="580">
-</span><span data-line="581">
+</span><span data-line="581"><span class="c1">#: A merge function: (changes to merge, in order) -&gt; outcome + a tree to validate.</span>
+</span><span data-line="582"><span class="n">MergeFn</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">MergeOutcome</span><span class="p">]</span>
+</span><span data-line="583">
+</span><span data-line="584"><span class="c1">#: A validation function: (path to a merged worktree) -&gt; outcome.</span>
+</span><span data-line="585"><span class="n">ValidateFn</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">ValidationOutcome</span><span class="p">]</span>
+</span><span data-line="586">
+</span><span data-line="587">
 <div class="viewcode-block" id="MergesetError">
 <a class="viewcode-back" href="../../_autosummary/mergeset.base.html#mergeset.MergesetError">[docs]</a>
-</span><span data-line="582"><span class="k">class</span><span class="w"> </span><span class="nc">MergesetError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
-</span><span data-line="583"><span class="w">    </span><span class="sd">"""Base class for errors this package raises deliberately."""</span></div>
+</span><span data-line="588"><span class="k">class</span><span class="w"> </span><span class="nc">MergesetError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+</span><span data-line="589"><span class="w">    </span><span class="sd">"""Base class for errors this package raises deliberately."""</span></div>
 
-</span><span data-line="584">
-</span><span data-line="585">
+</span><span data-line="590">
+</span><span data-line="591">
 <div class="viewcode-block" id="EvaluationAborted">
 <a class="viewcode-back" href="../../_autosummary/mergeset.base.html#mergeset.EvaluationAborted">[docs]</a>
-</span><span data-line="586"><span class="k">class</span><span class="w"> </span><span class="nc">EvaluationAborted</span><span class="p">(</span><span class="n">MergesetError</span><span class="p">):</span>
-</span><span data-line="587"><span class="w">    </span><span class="sd">"""An evaluation could not be performed (``Verdict.ERROR``, ADR 0017).</span>
-</span><span data-line="588">
-</span><span data-line="589"><span class="sd">    Raised by searches that return a plain answer and so have no room to say</span>
-</span><span data-line="590"><span class="sd">    "unfinished" (``best_set_including``): returning ``None`` there would read</span>
-</span><span data-line="591"><span class="sd">    as a finding ("no set keeps X") when the experiment never ran. ``why`` is</span>
-</span><span data-line="592"><span class="sd">    the evaluation's note; ``conflicts`` are the (sound) conflicts established</span>
-</span><span data-line="593"><span class="sd">    before it.</span>
-</span><span data-line="594"><span class="sd">    """</span>
-</span><span data-line="595">
-</span><span data-line="596">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">why</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">conflicts</span><span class="o">=</span><span class="p">(),</span> <span class="n">best_so_far</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-</span><span data-line="597">        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">why</span><span class="p">)</span>
-</span><span data-line="598">        <span class="bp">self</span><span class="o">.</span><span class="n">why</span> <span class="o">=</span> <span class="n">why</span>
-</span><span data-line="599">        <span class="bp">self</span><span class="o">.</span><span class="n">conflicts</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">conflicts</span><span class="p">)</span>
-</span><span data-line="600">        <span class="c1">#: A set that was validated before the abort (and keeps what was asked),</span>
-</span><span data-line="601">        <span class="c1">#: not proven the heaviest; ``None`` when there is none.</span>
-</span><span data-line="602">        <span class="bp">self</span><span class="o">.</span><span class="n">best_so_far</span> <span class="o">=</span> <span class="n">best_so_far</span></div>
+</span><span data-line="592"><span class="k">class</span><span class="w"> </span><span class="nc">EvaluationAborted</span><span class="p">(</span><span class="n">MergesetError</span><span class="p">):</span>
+</span><span data-line="593"><span class="w">    </span><span class="sd">"""An evaluation could not be performed (``Verdict.ERROR``, ADR 0017).</span>
+</span><span data-line="594">
+</span><span data-line="595"><span class="sd">    Raised by searches that return a plain answer and so have no room to say</span>
+</span><span data-line="596"><span class="sd">    "unfinished" (``best_set_including``): returning ``None`` there would read</span>
+</span><span data-line="597"><span class="sd">    as a finding ("no set keeps X") when the experiment never ran. ``why`` is</span>
+</span><span data-line="598"><span class="sd">    the evaluation's note; ``conflicts`` are the (sound) conflicts established</span>
+</span><span data-line="599"><span class="sd">    before it.</span>
+</span><span data-line="600"><span class="sd">    """</span>
+</span><span data-line="601">
+</span><span data-line="602">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">why</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">conflicts</span><span class="o">=</span><span class="p">(),</span> <span class="n">best_so_far</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+</span><span data-line="603">        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">why</span><span class="p">)</span>
+</span><span data-line="604">        <span class="bp">self</span><span class="o">.</span><span class="n">why</span> <span class="o">=</span> <span class="n">why</span>
+</span><span data-line="605">        <span class="bp">self</span><span class="o">.</span><span class="n">conflicts</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">conflicts</span><span class="p">)</span>
+</span><span data-line="606">        <span class="c1">#: A set that was validated before the abort (and keeps what was asked),</span>
+</span><span data-line="607">        <span class="c1">#: not proven the heaviest; ``None`` when there is none.</span>
+</span><span data-line="608">        <span class="bp">self</span><span class="o">.</span><span class="n">best_so_far</span> <span class="o">=</span> <span class="n">best_so_far</span></div>
 
-</span><span data-line="603">
-</span><span data-line="604">
+</span><span data-line="609">
+</span><span data-line="610">
 <div class="viewcode-block" id="CapabilityError">
 <a class="viewcode-back" href="../../_autosummary/mergeset.base.html#mergeset.CapabilityError">[docs]</a>
-</span><span data-line="605"><span class="k">class</span><span class="w"> </span><span class="nc">CapabilityError</span><span class="p">(</span><span class="n">MergesetError</span><span class="p">):</span>
-</span><span data-line="606"><span class="w">    </span><span class="sd">"""A required external capability is missing; the message says how to fix it."""</span></div>
+</span><span data-line="611"><span class="k">class</span><span class="w"> </span><span class="nc">CapabilityError</span><span class="p">(</span><span class="n">MergesetError</span><span class="p">):</span>
+</span><span data-line="612"><span class="w">    </span><span class="sd">"""A required external capability is missing; the message says how to fix it."""</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -846,7 +853,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=60a9f236"></script>
+      <script src="../../_static/documentation_options.js?v=5751785c"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

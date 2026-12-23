@@ -90,6 +90,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="mergeset.stats.html">mergeset.stats</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.storage.html">mergeset.storage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.tiers.html">mergeset.tiers</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.together.html">mergeset.together</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.validation.html">mergeset.validation</a></li>
 </ul>
 </li>
@@ -360,7 +361,15 @@ cheapest witness (the largest passing superset, the smallest failing
 subset). A passing superset is a witness only when every change it
 holds beyond <code class="docutils literal notranslate"><span class="pre">subset</span></code> leaves the oracle alone: leaving out a change
 that edits or removes tests brings back the base’s version of them,
-which <code class="docutils literal notranslate"><span class="pre">good</span></code> was never judged by (ADR 0044).</p>
+which <code class="docutils literal notranslate"><span class="pre">good</span></code> was never judged by (ADR 0044). A failing subset is one only
+when the search needed it: a set run on a guess may have failed by chance,
+and nothing was built on it that would have shown so.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">log</span> <span class="o">=</span> <span class="n">EvaluationLog</span><span class="p">(</span><span class="n">MemoryLines</span><span class="p">())</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">log</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">Evaluation</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="s2">"a"</span><span class="p">),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">,</span> <span class="n">guessed</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">log</span><span class="o">.</span><span class="n">known</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="s2">"a"</span><span class="p">))</span><span class="o">.</span><span class="n">verdict</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">log</span><span class="o">.</span><span class="n">known</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="s2">"ab"</span><span class="p">))</span><span class="o">.</span><span class="n">verdict</span>
+</span><span data-line="4"><span class="go">('fail', None)</span>
+</span></pre></div>
+</div>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#mergeset.log.Known" title="mergeset.log.Known"><code class="xref py py-class docutils literal notranslate"><span class="pre">Known</span></code></a></span></p>
@@ -385,7 +394,9 @@ which <code class="docutils literal notranslate"><span class="pre">good</span></
 <dd><p>Recorded failing sets with no recorded failing proper subset.</p>
 <p>These are the <em>conflicts</em> the solver hits. They are minimal with respect
 to what has been observed, which is not necessarily globally minimal —
-the solver shrinks them further with QuickXplain as it goes.</p>
+the solver shrinks them further with QuickXplain as it goes. A set run on a
+guess that failed inside one that passed is left out: a chance failure, which
+nobody had a reason to run again.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>]</span></p>
@@ -853,7 +864,7 @@ passed with a rewriter in it carries a guard, which is the side that counts.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=60a9f236"></script>
+      <script src="../_static/documentation_options.js?v=5751785c"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

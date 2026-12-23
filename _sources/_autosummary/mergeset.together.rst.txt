@@ -1,0 +1,12 @@
+mergeset.together
+=================
+
+.. automodule:: mergeset.together
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      run_together
+   

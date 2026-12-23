@@ -90,6 +90,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="mergeset.stats.html">mergeset.stats</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.storage.html">mergeset.storage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.tiers.html">mergeset.tiers</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mergeset.together.html">mergeset.together</a></li>
 <li class="toctree-l3"><a class="reference internal" href="mergeset.validation.html">mergeset.validation</a></li>
 </ul>
 </li>
@@ -175,7 +176,8 @@ failed the set is run again for real, and its row is recorded in its own log
 (it replaces the one it contradicts, the log reading the most recent exact row).
 A stage that passed the set keeps its exact PASS, and one whose FAIL this run did
 not see for real (<code class="docutils literal notranslate"><span class="pre">ran</span></code>) is not run again: the run that made it confirmed or
-adopted it, so a rerun over an old log stays free. A stage with no exact answer
+adopted it, so a rerun over an old log stays free (but one it only guessed at,
+<a class="reference internal" href="mergeset.base.html#mergeset.base.Evaluation.guessed" title="mergeset.base.Evaluation.guessed"><code class="xref py py-attr docutils literal notranslate"><span class="pre">mergeset.base.Evaluation.guessed</span></code></a>, is run). A stage with no exact answer
 is run, as the chain would.</p>
 <p><code class="docutils literal notranslate"><span class="pre">stages</span></code> pairs each tier’s log with its oracle, in tier order, and is read when
 called, so it holds every tier entered so far. <code class="docutils literal notranslate"><span class="pre">ran</span></code> maps tier names (in the
@@ -233,7 +235,7 @@ against any budget.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=60a9f236"></script>
+      <script src="../_static/documentation_options.js?v=5751785c"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

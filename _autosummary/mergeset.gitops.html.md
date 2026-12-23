@@ -19,8 +19,9 @@ Two very different costs live here, and keeping them apart is the point:
 
 ### Functions
 
-| [`changed_files`](#mergeset.gitops.changed_files)(repo, base, head)                  | Files a change touches, as `git diff --name-only base...head`.                                                                                                                                                  |
+| [`add_worktree`](#mergeset.gitops.add_worktree)(repo, path, commit, \*[, check])    | A detached worktree of `commit` at `path`; [`git()`](#mergeset.gitops.git)'s result.                                                                                                     |
 |---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`changed_files`](#mergeset.gitops.changed_files)(repo, base, head)                  | Files a change touches, as `git diff --name-only base...head`.                                                                                                                                                  |
 | [`changed_paths_status`](#mergeset.gitops.changed_paths_status)(repo, base, head)           | `(status, path)` for each file a change touches: `A`, `M` or `D`.                                                                                                                                               |
 | [`check_git_capability`](#mergeset.gitops.check_git_capability)()                           | Raise a fixable error if git is missing or too old for `merge-tree`.                                                                                                                                            |
 | [`create_integration_branch`](#mergeset.gitops.create_integration_branch)(repo, name, base, ...) | Create a local branch holding `base` + all heads, for manual testing.                                                                                                                                           |
@@ -35,6 +36,7 @@ Two very different costs live here, and keeping them apart is the point:
 | [`persistent_worktree`](#mergeset.gitops.persistent_worktree)(repo, base, path)            | Create (once) a worktree meant to be reused across many evaluations.                                                                                                                                            |
 | [`printable`](#mergeset.gitops.printable)(text)                                  | `text` as any UTF-8 file or terminal takes it: a byte that was not UTF-8 in a file name (see [`git()`](#mergeset.gitops.git)) is written `\xe9`, any other half of a character `\ud83d`. |
 | [`remove_if_empty`](#mergeset.gitops.remove_if_empty)(folder)                          | Remove `folder` if nothing is in it; leave it alone otherwise.                                                                                                                                                  |
+| [`remove_worktree`](#mergeset.gitops.remove_worktree)(repo, path)                      | Remove the worktree at `path`, and what git keeps about it.                                                                                                                                                     |
 | [`resolve`](#mergeset.gitops.resolve)(repo, rev)                               | Full sha of `rev`.                                                                                                                                                                                              |
 | [`shown_name`](#mergeset.gitops.shown_name)(name)                                 | A file name for a person to read, on one line: [`printable()`](#mergeset.gitops.printable), and what a terminal or a page would obey rather than show (a newline, an escape) is escaped.       |
 | [`singleton_textual_conflicts`](#mergeset.gitops.singleton_textual_conflicts)(repo, base, heads)   | Yield `(id, files)` for every change that will not even merge onto base.                                                                                                                                        |
@@ -77,6 +79,10 @@ The changes merged so far; the last one is the one that conflicted.
 ### mergeset.gitops.TEMP_ROOT_PREFIX *= 'mergeset-'*
 
 Prefix of the temporary folder made to hold one worktree.
+
+### mergeset.gitops.add_worktree(repo, path, commit, `*`, check=False)
+
+A detached worktree of `commit` at `path`; [`git()`](#mergeset.gitops.git)’s result.
 
 ### mergeset.gitops.changed_files(repo, base, head)
 
@@ -254,6 +260,13 @@ caf\xe9 or café
 ### mergeset.gitops.remove_if_empty(folder)
 
 Remove `folder` if nothing is in it; leave it alone otherwise.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### mergeset.gitops.remove_worktree(repo, path)
+
+Remove the worktree at `path`, and what git keeps about it.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)

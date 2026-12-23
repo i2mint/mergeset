@@ -600,7 +600,7 @@ Upper estimate, in seconds. Used to *admit* work against a budget.
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
-### *class* mergeset.Evaluation(subset, verdict, stage=None, merge=None, validation=None, duration=0.0, at=None, note='', base_sha=None, heads=dict(), validator=None, resolver=None, oracle_guard=None, cached=False)
+### *class* mergeset.Evaluation(subset, verdict, stage=None, merge=None, validation=None, duration=0.0, at=None, note='', base_sha=None, heads=dict(), validator=None, resolver=None, oracle_guard=None, guessed=False, cached=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -633,6 +633,12 @@ Inverse of [`to_jdict()`](#mergeset.Evaluation.to_jdict).
 
 * **Return type:**
   [`Evaluation`](mergeset.base.html.md#mergeset.base.Evaluation)
+
+#### guessed *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+True on the failure of a set run only because the search might have asked for it
+next (`at_once`). Nobody ran it again, so it speaks for this very set and not for
+larger ones, and it is run again before a conflict is made of it.
 
 #### heads *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
@@ -815,7 +821,16 @@ cheapest witness (the largest passing superset, the smallest failing
 subset). A passing superset is a witness only when every change it
 holds beyond `subset` leaves the oracle alone: leaving out a change
 that edits or removes tests brings back the base’s version of them,
-which `good` was never judged by (ADR 0044).
+which `good` was never judged by (ADR 0044). A failing subset is one only
+when the search needed it: a set run on a guess may have failed by chance,
+and nothing was built on it that would have shown so.
+
+```pycon
+>>> log = EvaluationLog(MemoryLines())
+>>> _ = log.record(Evaluation(frozenset("a"), Verdict.FAIL, guessed=True))
+>>> log.known(frozenset("a")).verdict.value, log.known(frozenset("ab")).verdict
+('fail', None)
+```
 
 * **Return type:**
   [`Known`](mergeset.log.html.md#mergeset.log.Known)
@@ -833,7 +848,9 @@ Recorded failing sets with no recorded failing proper subset.
 
 These are the *conflicts* the solver hits. They are minimal with respect
 to what has been observed, which is not necessarily globally minimal —
-the solver shrinks them further with QuickXplain as it goes.
+the solver shrinks them further with QuickXplain as it goes. A set run on a
+guess that failed inside one that passed is left out: a chance failure, which
+nobody had a reason to run again.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
@@ -1488,7 +1505,7 @@ A validator that runs the repository’s GitHub Actions locally with `act`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](mergeset.base.html.md#mergeset.base.ValidationOutcome)]
 
-### mergeset.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, narrowed_log=None, shrink=<function quickxplain>, split_failures=None, risk=None, risk_threshold=0.3, fail_first=None, history=None, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
+### mergeset.analyze(repo, changes, \*, base=None, validate=None, resolver=None, log=None, log_path=None, trust_unpinned=None, artifacts=None, weight=None, pairwise_preoracle=None, decompose=True, batch_size=None, failure_rate=None, component_local=None, use_ci_status=True, trust_green_ci=False, check_base=True, base_failure='raise', narrow_to_failing=False, narrowed_log=None, shrink=<function quickxplain>, split_failures=None, risk=None, risk_threshold=0.3, fail_first=None, history=None, confirm_conflicts=True, max_evaluations=None, max_seconds=None, max_sets=None, at_once=1, worktree_root=None, reuse_worktree=None, oracle_classifier=<function default_oracle_classifier>, on_event=None)
 
 Find the maximal sets of `changes` that merge and validate on `base`.
 
@@ -1652,6 +1669,18 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     always returned. Narrowed runs count against them.
   * **max_sets** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; partial results are
     always returned. Narrowed runs count against them.
+  * **at_once** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many sets may be validated at the same time, each in a
+    worktree of its own. While a failure is shrunk to a conflict, the sets
+    that may be needed next are run together: fewer waits, more runs, the
+    same conflict (a budget may end on runs that were not needed). It helps
+    most with `decompose=False`; everything but that shrinking still runs
+    one at a time. Default 1, since only you know that two runs of
+    `validate` do not disturb each other (a port, a database, the
+    machine’s memory). `validate` and `on_event` are then called from
+    several threads, and an interrupt waits for a `validate` that starts its
+    programs other than through [`mergeset.validation.run_tree()`](mergeset.validation.html.md#mergeset.validation.run_tree). One at a
+    time in any case, with a note, with `reuse_worktree`, a `resolver` or
+    `fail_first`.
   * **reuse_worktree** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Reuse one worktree for every evaluation instead of a
     fresh one, so an expensive setup step (`npm install`, a build
     cache) is paid once rather than per evaluation. Pair it with
@@ -3031,4 +3060,5 @@ Merging these brings the rest along for free.
 | [`stats`](mergeset.stats.html.md#module-mergeset.stats)               | Statistics of an evaluation log: the inputs a batching policy needs, measured.                                |
 | [`storage`](mergeset.storage.html.md#module-mergeset.storage)           | Where mergeset's artifacts live, and how code reaches them.                                                   |
 | [`tiers`](mergeset.tiers.html.md#module-mergeset.tiers)               | Tiered validation: a cheap oracle screens, an expensive one confirms.                                         |
+| [`together`](mergeset.together.html.md#module-mergeset.together)         | Several checks at the same time, each in a working copy of its own.                                           |
 | [`validation`](mergeset.validation.html.md#module-mergeset.validation)     | Validation functions: does this merged tree actually work?                                                    |
