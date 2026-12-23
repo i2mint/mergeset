@@ -11,6 +11,7 @@ in its description per change it needs::
     Depends-On: owner/lib#12
     Depends-On: #12                       (this repository: landing is enough)
     Depends-On: owner/lib#12 (landed)     (merged is enough: no release needed)
+    - **Depends-On:** owner/lib#12        (bold, or a list item, a task included)
 
 A dependency is **ready** when it has landed and, where consumers install releases
 rather than the default branch, when a release contains it. That second half is what
@@ -25,8 +26,10 @@ Four facts are told apart, because each wants a different action:
 
 - **waiting**: open, or landed and not yet released. Time fixes it; land later
   (:func:`wait_until_ready`) or let a sweep come back.
-- **blocked**: closed without landing. Time will not fix it; a person re-points or
-  removes the line.
+- **blocked**: closed without landing, or waiting in turn for the change that declares it
+  (:func:`check_change` names the cycle). Time will not fix it; a person re-points or
+  removes a line. A dependency held by a cycle of other changes is waiting, and its
+  reason names that cycle.
 - **unknown**: its state could not be read. Never taken as ready.
 - **ready**: landed (and released where that is asked).
 
@@ -60,6 +63,7 @@ from typing import (
     Callable,
     Dict,
     Iterable,
+    Iterator,
     Mapping,
     Optional,
     Sequence,
@@ -90,10 +94,33 @@ UNKNOWN = "unknown"
 #: Seconds one ``gh`` call may take.
 CALL_TIMEOUT = 30.0
 
+#: How many changes, besides a change's own dependencies, are read to find a cycle: each is
+#: a ``gh`` call, and the answer without them is already "not yet".
+FOLLOW = 20
+
 #: Default seconds between two looks in :func:`wait_until_ready`.
 POLL_SECONDS = 30.0
 
-_LINE = re.compile(rf"^\s*{TRAILER}\s*:\s*(?P<refs>.*?)\s*$", re.IGNORECASE)
+#: The line, bold or not: ``Depends-On: x``, ``**Depends-On:** x``, ``**Depends-On: x**``.
+_LINE = re.compile(
+    rf"(?P<open>[*_`]{{0,3}}){TRAILER}(?P<close>[*_`]*\s*(?P<colon>:?)\s*[*_`]*)(?P<refs>.*)",
+    re.IGNORECASE,
+)
+#: A bullet or a number; and a checkbox, which says nothing about landing, so a ticked one
+#: declares as much as an empty one.
+_BULLET = re.compile(r"(?:[-*+]|\d{1,9}[.)])(?:\s+|$)")
+_CHECKBOX = re.compile(r"\[[ xX]\](?:\s+|$)")
+_HEADING = re.compile(r"#{1,6}(?:\s+|$)")
+_RULE = re.compile(r"([-*_])(?:\s*\1){2,}\s*")
+#: Under a line of text, either makes it a heading.
+_UNDERLINE = re.compile(r"=+|-+")
+_NAMES_A_CHANGE = re.compile(r"#\d|/(?:pull|issues)/\d")
+#: What begins with a change, or a link to one, whatever comes after.
+_LEADS_WITH_A_CHANGE = re.compile(
+    r"(?:<|\[(?:[^\]]*\]\()?)?(?:https?://\S+/(?:pull|issues)/\d|(?:[\w.-]+/[\w.-]+)?#\d)"
+)
+#: How a template's line is filled in when there is nothing to name.
+_NOTHING = frozenset({"", "none", "nothing", "no", "n/a", "na"})
 #: One piece of a ``Depends-On`` line: a reference, what it needs, or a separator.
 _TOKEN = re.compile(
     r"""\s*(?:
@@ -105,8 +132,7 @@ _TOKEN = re.compile(
     )""",
     re.IGNORECASE | re.VERBOSE,
 )
-_FENCE = re.compile(r"^ {0,3}(?P<fence>`{3,}|~{3,})")
-_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+_FENCE = re.compile(r"`{3,}|~{3,}")
 #: Stronger asks win when one change is declared twice.
 _STRENGTH = {LANDED: 0, None: 1, RELEASED: 2}
 
@@ -193,26 +219,286 @@ def parse_ref(text: str, *, repo: Optional[str] = None) -> ChangeRef:
     return refs[0]
 
 
-def _declaring_lines(text: str):
-    """The lines of a description a person meant as prose: not inside an HTML comment,
-    a fenced or indented code block, or a quote."""
-    fence = ""
-    for line in _COMMENT.sub("", text).splitlines():
-        m = _FENCE.match(line)
-        if fence:
-            if (
-                m
-                and m.group("fence")[0] == fence[0]
-                and len(m.group("fence")) >= len(fence)
-            ):
+@dataclass(frozen=True)
+class _Prose:
+    """A line of a description that a person meant as text."""
+
+    #: Without its bullet or number, its checkbox and its ``##``.
+    text: str
+    indent: int
+    is_item: bool = False
+    #: A heading, or a rule: what is under it is another part of the description.
+    is_break: bool = False
+    #: Right under a line of text, with no blank line between.
+    adjacent: bool = False
+
+    @property
+    def wraps(self) -> bool:
+        """Whether it goes on with the paragraph above it."""
+        return self.adjacent and not (self.is_item or self.is_break)
+
+
+def _code_spans_and_comments(text: str) -> Iterator[Tuple[int, int]]:
+    """Where each ``<!--`` that is not in a code span of ``text`` starts, and its comment
+    ends: -1 when it is not closed there."""
+    marks = list(re.finditer(r"`+|<!--", text))
+    last = {m.group(): m.start() for m in marks}  # of each length of backticks
+    code, upto = "", 0
+    for mark in marks:
+        if mark.start() < upto:
+            continue
+        if code:
+            code = "" if mark.group() == code else code
+        elif mark.group() != "<!--":
+            code = mark.group() if last[mark.group()] > mark.start() else ""
+        else:
+            end = text.find("-->", mark.start())
+            upto = end + len("-->") if end >= 0 else 0
+            yield mark.start(), upto or -1
+
+
+def _without_comments(
+    text: str, *, closed_below: bool, in_text: bool = False
+) -> Tuple[str, bool]:
+    """A line without its HTML comments, and whether one goes on below it.
+
+    One that begins the line hides all until it is closed. One in a line of text, or in a
+    line that only goes on with one (``in_text``), must be closed in the same paragraph
+    (``closed_below``), and is text otherwise.
+
+    >>> _without_comments('a <!-- b --> c, `<!--` d', closed_below=False)
+    ('a  c, `<!--` d', False)
+    >>> _without_comments('- <!-- a', closed_below=False)
+    ('- ', True)
+    >>> _without_comments('a <!-- b', closed_below=False)
+    ('a <!-- b', False)
+    """
+    kept, at = [], 0
+    for start, end in _code_spans_and_comments(text):
+        if end < 0:
+            before = "".join([*kept, text[at:start]])
+            rest = before
+            while bullet := _BULLET.match(rest):
+                rest = rest[bullet.end() :]
+            if closed_below or not (in_text or rest.strip()):
+                return before, True
+            break
+        kept.append(text[at:start])
+        at = end
+    return "".join([*kept, text[at:]]), False
+
+
+def _starts_a_block(text: str) -> bool:
+    """Whether a line of ``text`` cannot go on with the paragraph above it."""
+    return text.startswith((">", "<!--")) or any(
+        kind.match(text) for kind in (_BULLET, _FENCE, _HEADING)
+    )
+
+
+def _prose(description: str) -> Iterator[_Prose]:
+    """The lines of a description that are not in an HTML comment, a fenced or indented
+    code block, or a quote, as GitHub reads them.
+
+    A block taken for open hides every line after it, so its ends are those of CommonMark:
+    a fence or a comment closes with the list item it is in, a fence may open on the line
+    of the bullet, and a ``<!--`` in a fence is text.
+    """
+    lines = description.expandtabs(4).splitlines()
+    closed_below = [False] * (len(lines) + 1)  # a comment, before the paragraph ends
+    for at in range(len(lines) - 1, -1, -1):
+        closed_below[at] = "-->" in lines[at] or (
+            bool(lines[at].strip()) and closed_below[at + 1]
+        )
+    fence, in_comment = "", False
+    fenced_from = comment_from = 0  # the least indent of a line that is still in it
+    items: list = []  # where the text starts, for each list item this line is inside
+    in_paragraph, depth = False, 0  # and how many items that paragraph is in
+    for at, line in enumerate(lines):
+        indent = len(line) - len(line.lstrip())
+        if in_comment and line.strip() and indent < comment_from:
+            in_comment = False  # with the list item it is in
+        was_comment = in_comment
+        if in_comment:
+            _, closed, line = line.partition("-->")
+            in_comment = not closed
+        text = line.strip()
+        if not text:
+            in_paragraph = in_paragraph and was_comment
+            continue
+        indent = len(line) - len(line.lstrip())
+        if fence and indent >= fenced_from:
+            closes = set(text) == {fence[0]} and len(text) >= len(fence)
+            if closes and indent < fenced_from + 4:
                 fence = ""
             continue
-        if m:
-            fence = m.group("fence")
+        fence = ""
+        adjacent, in_paragraph = in_paragraph, False
+        if not adjacent or _starts_a_block(text) or _RULE.fullmatch(text):
+            while items and indent < items[-1]:
+                items.pop()
+        inside = items[-1] if items else 0
+        # Indented by four from the text it is in, a line is code, or goes on with the
+        # line of text above it: it opens no block.
+        deep = indent >= inside + 4
+        if deep and not adjacent or text.startswith(">") and not deep:
             continue
-        if line.startswith(("    ", "\t")) or line.lstrip().startswith(">"):
+        underlines = adjacent and len(items) == depth and indent >= inside
+        if underlines and not deep and _UNDERLINE.fullmatch(text):
             continue
-        yield line
+        if _RULE.fullmatch(text) and not deep:
+            yield _Prose("", indent, is_break=True, adjacent=adjacent)
+            continue
+        text, in_comment = _without_comments(
+            text, closed_below=closed_below[at + 1], in_text=deep
+        )
+        starts, is_item = indent, False
+        while bullet := _BULLET.match(text):
+            text = text[bullet.end() :]
+            alone = not text and not bullet.group()[-1].isspace()
+            is_item, starts = True, starts + bullet.end() + alone
+            if not deep:
+                items.append(starts)
+        text = text.strip()
+        comment_from = items[-1] if items and not text else 0
+        opens = _FENCE.match(text)
+        # Backticks that close on their own line are code in a line of text.
+        if opens and not deep and not (text[0] == "`" and "`" in text[opens.end() :]):
+            fence, fenced_from = opens.group(), items[-1] if items else 0
+            continue
+        if text.startswith(">") or not (text or is_item):
+            in_paragraph = adjacent and deep
+            continue
+        if box := is_item and _CHECKBOX.match(text):
+            text = text[box.end() :]
+        heading = _HEADING.match(text)
+        if heading:
+            text = text[heading.end() :]
+            closers = text.rstrip("#")
+            text = closers.rstrip() if closers[-1:] in ("", " ") else text
+        in_paragraph, depth = bool(text) and not heading, len(items)
+        yield _Prose(text, indent, is_item, is_break=bool(heading), adjacent=adjacent)
+
+
+def _plain(refs: str) -> str:
+    """``refs`` without the marks of bold and code: neither is in a reference."""
+    return re.sub("[*`]", "", refs).strip()
+
+
+def _only_refs(text: str, *, after: str = "") -> bool:
+    """Whether nothing but references is in ``text``, which follows ``after``."""
+    try:
+        return bool(_plain(text) and _refs_in(after + _plain(text), repo="any/repo"))
+    except ValueError:
+        return False
+
+
+def _says_nothing(text: str) -> bool:
+    """Whether a template's line was filled in to say that there is nothing to name.
+
+    >>> [_says_nothing(t) for t in ('None (docs only)', '_n/a_.', 'none of the others')]
+    [True, True, False]
+    """
+    around = " _.()-\u2013\u2014"
+    said = text.casefold().strip(around)
+    word, _, remark = said.partition("(")
+    return said in _NOTHING or (
+        word.strip(around) in _NOTHING - {""} and not _NAMES_A_CHANGE.search(remark)
+    )
+
+
+def _named_on(line: _Prose) -> Optional[str]:
+    """What a ``Depends-On`` line names, maybe nothing; ``None`` when it is not one.
+
+    In code it is an example, unless only the word is and references follow. The colon may
+    be missing when only references follow, or nothing does.
+    """
+    match = _LINE.match(line.text)
+    if not match:
+        return None
+    refs, marks = match.group("refs").strip(), match.group("open")
+    if "`" in marks and not ("`" in match.group("close") and _only_refs(refs)):
+        return None
+    if marks and not match.group("close").strip(" :"):
+        refs = refs.removesuffix(marks[::-1])
+    if not match.group("colon") and not _only_refs(refs):
+        in_a_sentence = line.wraps and not marks
+        if refs.strip() or in_a_sentence:
+            return None
+    return _plain(refs)
+
+
+def _declarations(description: str) -> Iterator[Tuple[str, bool]]:
+    """What each ``Depends-On`` line names, and whether something under it does.
+
+    The two errors do not cost the same. A declaration passed over in silence lets a
+    change land before what it needs; a line refused holds it back with a message. So
+    under a line with nothing after its colon, or after its last comma:
+
+    - what is only references is read, in any shape;
+    - a list item that names a change and says more is refused, and so is a paragraph
+      that begins with one; an item that names none is skipped;
+    - a heading, or another paragraph that is not in the list, ends it.
+
+    Right under a line that does name something, only references alone are read.
+    """
+    lines = list(_prose(description))
+    at = 0
+
+    def with_what_wraps(line: _Prose, named: str, *, deeper: bool) -> str:
+        """``named`` and the lines that go on with it: more references, one that leads
+        with a change where more is expected, or, ``deeper``, what is indented under it."""
+        nonlocal at
+        parts = [named] if named else []
+        while at < len(lines) and lines[at].wraps and _named_on(lines[at]) is None:
+            text = _plain(lines[at].text)
+            more = deeper or not named or parts[-1].endswith(",")
+            if not (
+                _only_refs(text, after="any/repo#1 ")
+                or (more and _LEADS_WITH_A_CHANGE.match(text))
+                or (deeper and lines[at].indent > line.indent)
+            ):
+                break
+            parts.append(text)
+            at += 1
+        return " ".join(parts)
+
+    head: Optional[_Prose] = None  # the last ``Depends-On`` line, while it goes on
+    is_open = False  # whether that line leaves something to name
+    list_from = 0  # the least indent of an item of its list
+    any_read = False
+    while at < len(lines):
+        line, at = lines[at], at + 1
+        named = _named_on(line)
+        if named is not None:
+            whole = with_what_wraps(line, named, deeper=False)
+            if whole and _says_nothing(whole):
+                head = None
+                continue
+            head, is_open = line, not named or whole.endswith(",")
+            list_from, any_read = line.indent + line.is_item, bool(whole)
+            if whole:
+                yield whole, whole != named
+            continue
+        if head is None:
+            continue
+        whole = with_what_wraps(line, _plain(line.text), deeper=line.is_item)
+        if _only_refs(line.text) and (is_open or line.adjacent):
+            list_from = min(list_from, line.indent)
+        elif not is_open or line.is_break:
+            head = None
+            continue
+        elif line.is_item:
+            if line.indent < list_from:
+                head = None
+                continue
+            if not _NAMES_A_CHANGE.search(whole):
+                continue
+        elif any_read or not _LEADS_WITH_A_CHANGE.match(whole):
+            if line.indent <= head.indent:
+                head = None
+            continue
+        any_read = True
+        yield whole, True
 
 
 def declared(
@@ -223,8 +509,9 @@ def declared(
     ``repo`` (``owner/name``) is the repository the description belongs to, for ``#N``.
     A reference that cannot be read raises ``ValueError``: a declaration nobody can
     check must not pass as no declaration. Lines in HTML comments, code blocks and
-    quotes are examples, not declarations. Declared twice, a change keeps its
-    strongest ask.
+    quotes are examples, not declarations. A line may be bold or a list item, and an
+    empty one may be followed by a list of what it names. Declared twice, a change keeps
+    its strongest ask.
     A change in ``repo`` itself that asks nothing needs only to land
     (:func:`_in_place`): the declaring change is built on that repository's default
     branch. Without ``repo``, every dependency follows the release rule.
@@ -247,15 +534,27 @@ def declared(
     Traceback (most recent call last):
       ...
     ValueError: cannot read '(follows a/b#0)' in a Depends-On line: write a pull request url, owner/name#N or #N, optionally followed by (landed) or (released), one or more per line separated by commas
+    >>> [str(r) for r in declared('''- [ ] **Depends-On:** a/b#1
+    ... - Depends-On:
+    ...   - c/d#2
+    ...   - e/f#3
+    ... ''')]
+    ['a/b#1', 'c/d#2', 'e/f#3']
     >>> declared(None)
     ()
     """
     refs: Dict[ChangeRef, ChangeRef] = {}
-    for line in _declaring_lines(text or ""):
-        match = _LINE.match(line)
-        if not match:
-            continue
-        for ref in _refs_in(match.group("refs"), repo=repo):
+    for named, under in _declarations(text or ""):
+        try:
+            found = _refs_in(named, repo=repo)
+        except ValueError as exc:
+            if not under:
+                raise
+            raise ValueError(
+                f"{exc}. {named!r} is read as named by the {TRAILER} line above it; if it "
+                f"is not, put a heading between them, or remove that {TRAILER} line"
+            ) from None
+        for ref in found:
             kept = refs.get(ref)
             if kept is None or _STRENGTH[ref.needs] > _STRENGTH[kept.needs]:
                 refs[ref] = ref
@@ -911,6 +1210,7 @@ def check_change(
     body: Optional[str] = None,
     state_of: StateOf = gh_state,
     released: Released = default_released,
+    follow: int = FOLLOW,
 ) -> DependsReport:
     """Read change ``ref``'s description (or take ``body``) and check what it declares:
     the one entry point a lander asks.
@@ -919,16 +1219,110 @@ def check_change(
     unreadable change means. A declaration that cannot be read is in the report's
     ``errors``, and the report is not ready.
 
+    A dependency that is still open may wait for ``ref`` in turn. To see it, what the open
+    changes declare is read too, each once: those of the report, ``ref``, and at most
+    ``follow`` others.
+
     >>> check_change(ChangeRef('o/app', 5), body='Depends-On: the library').errors
     ("cannot read 'the library' in a Depends-On line: write a pull request url, owner/name#N or #N, optionally followed by (landed) or (released), one or more per line separated by commas",)
     """
+    read: Dict[ChangeRef, Union[Mapping, Exception]] = {}
+
+    def read_once(change: ChangeRef) -> Mapping:
+        if change not in read:
+            try:
+                read[change] = state_of(change)
+            except (CapabilityError, OSError) as exc:
+                read[change] = exc  # it may have taken half a minute to fail
+        if isinstance(read[change], Exception):
+            raise read[change]
+        return read[change]
+
     if body is None:
-        body = state_of(ref).get("body") or ""
+        body = read_once(ref).get("body") or ""
     try:
         refs = declared(body, repo=ref.repo)
     except ValueError as exc:
         return DependsReport(str(ref), (), (str(exc),))
-    return check(refs, change=str(ref), state_of=state_of, released=released)
+    report = check(refs, change=str(ref), state_of=read_once, released=released)
+    return _with_cycles_named(ref, refs, report, state_of=read_once, follow=follow)
+
+
+def _with_cycles_named(
+    ref: ChangeRef,
+    declares: Tuple[ChangeRef, ...],
+    report: DependsReport,
+    *,
+    state_of: StateOf,
+    follow: int,
+) -> DependsReport:
+    """``report`` with the cycles its waiting dependencies are held by named.
+
+    A dependency that waits for ``ref`` in turn is blocked: only a person ends that. One
+    held by a cycle of others is still waiting, for them. Only open changes are followed:
+    what a landed one declared holds nothing any more. One that cannot be read ends its
+    branch, as does the limit ``follow``: nothing is named that was not seen.
+    """
+    from dataclasses import replace
+
+    def needs(change: ChangeRef) -> Tuple[ChangeRef, ...]:
+        try:
+            info = state_of(change)
+            if info.get("state") != "OPEN":
+                return ()
+            if change == ref:
+                return declares
+            return declared(info.get("body"), repo=change.repo)
+        except (CapabilityError, OSError, ValueError, KeyError):
+            return ()
+
+    waiting = [dep.ref for dep in report.dependencies if dep.status == WAITING]
+    already_read = {ref, *(dep.ref for dep in report.dependencies)}
+    graph: Dict[ChangeRef, Tuple[ChangeRef, ...]] = {}
+    ahead = list(waiting)
+    for change in ahead:  # grows as it goes: the nearest first
+        if change in graph:
+            continue
+        if change not in already_read:
+            if follow <= 0:
+                continue
+            follow -= 1
+        graph[change] = needs(change)
+        ahead += graph[change]
+
+    def cycle(start: ChangeRef) -> Tuple[ChangeRef, ...]:
+        """The shortest one through ``start`` and ``ref``, else any that holds ``start``."""
+        came_from = {start: start}
+        reached = [start]
+        for change in reached:
+            for need in graph.get(change, ()):
+                if need not in came_from:
+                    came_from[need] = change
+                    reached.append(need)
+        if ref in came_from and graph.get(ref):
+            path = [ref]
+            while path[-1] != start:
+                path.append(came_from[path[-1]])
+            return (ref, *reversed(path))
+        try:
+            TopologicalSorter({c: graph.get(c, ()) for c in reached}).prepare()
+        except CycleError as exc:
+            return tuple(reversed(exc.args[1]))
+        return ()
+
+    def judged(dep: DependencyState) -> DependencyState:
+        found = cycle(dep.ref) if dep.status == WAITING else ()
+        if not found:
+            return dep
+        never = f"{' -> '.join(map(str, found))} is a cycle, so none of these can land"
+        return replace(
+            dep,
+            status=BLOCKED if ref in found else WAITING,
+            reason=f"{dep.reason}, and {never} until one of their {TRAILER} lines is "
+            "removed",
+        )
+
+    return replace(report, dependencies=tuple(map(judged, report.dependencies)))
 
 
 def _in_place(dep: ChangeRef, repo: str) -> ChangeRef:
@@ -963,7 +1357,7 @@ def wait_until_ready(
     """Ask again every ``interval`` seconds until ready, blocked, or ``timeout``.
 
     A blocked dependency ends the wait at once: no amount of time lands a change that
-    was closed. The last report is returned either way; read its ``ready``.
+    was closed, or waits for the change in turn. The last report is returned either way; read its ``ready``.
 
     >>> answers = iter([False, False, True])
     >>> ask = lambda: DependsReport('x', (DependencyState(
