@@ -120,7 +120,7 @@ _NAMES_A_CHANGE = re.compile(r"#\d|/(?:pull|issues)/\d")
 #: said before it.
 _LEADS_WITH_A_CHANGE = re.compile(
     r"(?:and\s+)?(?:(?:PRs?|pull requests?)[\s:]*)?\(?(?:<|\[(?:[^\]]*\]\()?)?"
-    r"(?:(?:https?://|github\.com/)\S+/(?:pull|issues)/\d|(?:[\w.-]+/[\w.-]+)?#\d)",
+    r"(?:(?:https?://|(?:www\.)?github\.com/)\S+/(?:pull|issues)/\d|(?:[\w.-]+/[\w.-]+)?#\d)",
     re.IGNORECASE,
 )
 #: How a template's line is filled in when there is nothing to name.
@@ -444,8 +444,8 @@ def _declarations(description: str) -> Iterator[Tuple[str, bool]]:
     - a heading, or another paragraph that is not in the list, ends it.
 
     Right under a line that does name something, references alone are read, and so are
-    the other items of a list of them; what begins with one and says more is refused,
-    but for an item that is beside that line or further out.
+    the items after them, up to one that is no change; what begins with one and says more
+    is refused, but for an item that is beside that line or further out.
     """
     lines = list(_prose(description))
     at = 0
@@ -494,7 +494,7 @@ def _declarations(description: str) -> Iterator[Tuple[str, bool]]:
             list_from, in_list = min(list_from, line.indent), line.is_item
         elif (
             under
-            and (within or not line.is_item)
+            and (within or is_open or not line.is_item)
             and not line.is_break
             and _LEADS_WITH_A_CHANGE.match(whole)
         ):

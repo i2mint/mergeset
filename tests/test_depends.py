@@ -183,6 +183,8 @@ def test_what_is_beside_a_declaration_or_shows_one_declares_nothing(text):
         "Depends-On:\nPR#1",
         "Depends-On:\n(o/lib#1)",
         "Depends-On:\ngithub.com/o/lib/pull/1",
+        "Depends-On:\nwww.github.com/o/lib/pull/1",
+        "- Depends-On:\n- o/lib#1 (the docs)",
         "Depends-On: o/lib#1\n- PR#2",
         "Depends-On: o/lib#1\nand o/lib#2 (the docs)",
         "Depends-On: o/lib#1\n- o/lib#2\n\n- o/lib#3 (the docs)",
