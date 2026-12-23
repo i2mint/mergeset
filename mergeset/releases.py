@@ -17,8 +17,8 @@ next Python release. :func:`package_release`, the default ``released=`` of
    ``gitHead`` name, else the version's tag; when none can be read, the publication time
    decides;
 3. a Python package in a folder of its own is judged by PyPI in the same way, when PyPI
-   knows the name in its ``pyproject.toml`` and points back to this repository: a tag that
-   names the package, else its bump commit, else the upload time;
+   knows the name in its ``pyproject.toml`` and points back to this repository: a tag of
+   the version that is the package's, else its bump commit, else the upload time;
 4. everything else is judged by ``elsewhere`` (:func:`registry_release`): the Python
    package at the root, or the repository's tags.
 
@@ -250,11 +250,131 @@ def gh_npm_contains(
 def gh_python_contains(
     ref: ChangeRef, merge_commit: str, package: PythonPackage, version: str
 ) -> Optional[bool]:
-    """:func:`~mergeset.depends.gh_release_contains`, for a package that is not at the
-    root of its repository."""
-    return _depends.gh_release_contains(
-        ref, merge_commit, version, name=package.name, folder=package.folder
+    """Whether ``version`` of ``package``, which is not at the root of its repository, was
+    built from a commit that contains the merge.
+
+    1. The tags of the version that name the package: ``name-v1.2.0``, ``name==1.2.0``,
+       ``name@1.2.0``... or, failing the name, its folder (:func:`_called`).
+    2. A bare ``v1.2.0`` may be another package's: it counts when the package's own
+       ``pyproject.toml`` there says ``version``, or says none (it is set when building)
+       and the tag does not contain the merge.
+    3. The oldest of the latest commits to that file whose subject is a bump to
+       ``version`` (:func:`_is_bump_of`).
+
+    ``None`` when none of these exists: the repository cannot say.
+    """
+
+    def contains(commit: str) -> Optional[bool]:
+        return _depends._is_ahead(ref.repo, merge_commit, commit)
+
+    tags = [(tag, _tag_prefix(tag, version)) for tag in gh_tags_of(ref.repo, version)]
+    called = _called(package)
+    for name in called:
+        named = [tag for tag, prefix in tags if prefix and _plain(prefix) == name]
+        verdicts = [v for v in map(contains, named) if v is not None]
+        if verdicts:
+            return all(verdicts)
+    for tag in (tag for tag, prefix in tags if prefix == ""):
+        text = gh_read_file_at(ref.repo, package.manifest, tag)
+        there = _depends._project_field(text or "", "version")
+        if text is None or there not in (None, version):
+            continue
+        verdict = contains(tag)
+        if verdict is False or there == version:
+            return verdict
+    return _depends._bump_contains(
+        ref.repo,
+        merge_commit,
+        package.manifest,
+        lambda subject: _is_bump_of(subject, version, called),
     )
+
+
+_TAGS = """
+query($owner: String!, $name: String!, $version: String!, $after: String!) {
+  repository(owner: $owner, name: $name) {
+    refs(refPrefix: "refs/tags/", query: $version, first: 100, after: $after) {
+      nodes { name }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}
+"""
+
+
+def gh_tags_of(repo: str, version: str) -> Sequence[str]:
+    """The tags of ``repo`` whose name holds ``version``."""
+    owner, name = repo.split("/", 1)
+    tags, after = [], ""
+    while True:
+        page = _depends._graphql(
+            _TAGS, owner=owner, name=name, version=version, after=after
+        )
+        refs = (page.get("repository") or {}).get("refs") or {}
+        tags += [node["name"] for node in refs.get("nodes") or ()]
+        info = refs.get("pageInfo") or {}
+        if not info.get("hasNextPage"):
+            return tags
+        after = info["endCursor"]
+
+
+def _tag_prefix(tag: str, version: str) -> Optional[str]:
+    """What ``tag`` says before ``version``, or ``None`` when it is not a tag of it.
+
+    >>> [_tag_prefix(t, '1.2.0') for t in ('lib-core==1.2.0', 'lib/v1.2.0', 'v1.2.0')]
+    ['lib-core', 'lib', '']
+    >>> [_tag_prefix(t, '1.2.0') for t in ('lib-11.2.0', 'lib-1.2.0rc1', 'lib-1.2.0.1')]
+    [None, None, None]
+    """
+    found = re.fullmatch(rf"(?:(.*?)[-_.@/=]+)?v?{re.escape(version)}", tag)
+    return (found.group(1) or "") if found else None
+
+
+def _plain(name: str) -> str:
+    """``name`` as PyPI compares names, a folder's slashes taken for dashes.
+
+    >>> _plain('My_Pkg.core'), _plain('providers/amazon')
+    ('my-pkg-core', 'providers-amazon')
+    """
+    return re.sub(r"[-_./]+", "-", name).strip("-").lower()
+
+
+def _called(package: Package) -> Sequence[str]:
+    """What the marks of a release may call ``package``, the surest first: its name, its
+    folder's path, its folder's name.
+
+    >>> _called(Package('langchain-core', 'libs/core', Registry()))
+    ('langchain-core', 'libs-core', 'core')
+    """
+    names = (package.name, package.folder, basename(package.folder))
+    return tuple(dict.fromkeys(map(_plain, names)))
+
+
+def _is_bump_of(subject: str, version: str, called: Sequence[str]) -> bool:
+    """Whether a commit to a package's manifest releases ``version`` of it, by its subject:
+    it speaks of a version or a release, and names the package or no name at all.
+
+    >>> called = ('langchain-core', 'libs-core', 'core')
+    >>> [_is_bump_of(s, '1.9.6', called) for s in (
+    ...     'release(core): 1.9.6', '**CI** langchain_core version 1.9.6 [skip ci]',
+    ...     'Bump version to 1.9.6 (#12)', 'Release v1.9.6')]
+    [True, True, True, True]
+    >>> [_is_bump_of(s, '1.9.6', called) for s in (
+    ...     'Bump requests from 1.9.5 to 1.9.6', 'Require core 1.9.6', 'release(core): 1.9.60',
+    ...     'langchain-core-extra version 1.9.6', 'release(openai): 1.9.6')]
+    [False, False, False, False, False]
+    """
+    said = re.search(rf"(?<![\w.])v?{re.escape(version)}(?!\w)(?![.+-]\S)", subject)
+    if not said:
+        return False
+    words = _plain(subject[: said.start()])
+    act = r"(?:version|releas(?:e|ed|ing)|bump(?:s|ed)?|publish(?:ed)?)"
+    if not re.search(rf"\b{act}\b", words):
+        return False
+    if any(re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", words) for n in called):
+        return True
+    filler = rf"(?:{act}|ci|chore|build|formatted|code|updated?|set|the|new|to|a)"
+    return not re.sub(rf"\b{filler}\b|[\W_]+", "", words)
 
 
 #: What a ``package.json`` says when its version is set only on publishing.

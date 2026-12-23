@@ -876,11 +876,15 @@ def pypi_registry(name: str, *, timeout: float = CALL_TIMEOUT) -> Optional[Regis
 
 
 def _project_name(pyproject: str) -> Optional[str]:
-    """``[project].name`` of a ``pyproject.toml`` text, or ``None``.
+    return _project_field(pyproject, "name")
 
-    >>> _project_name('[build-system]\\nrequires = []\\n[project]\\nname = "my-pkg"\\n')
+
+def _project_field(pyproject: str, key: str) -> Optional[str]:
+    """``[project].<key>`` of a ``pyproject.toml`` text, when it is a text, or ``None``.
+
+    >>> _project_field('[build-system]\\nrequires = []\\n[project]\\nname = "my-pkg"\\n', 'name')
     'my-pkg'
-    >>> _project_name('[tool.x]\\nname = "no"\\n') is None
+    >>> _project_field('[tool.x]\\nname = "no"\\n', 'name') is None
     True
     """
     try:
@@ -892,12 +896,11 @@ def _project_name(pyproject: str) -> Optional[str]:
             tomllib = None
     if tomllib is not None:
         try:
-            name = (tomllib.loads(pyproject.lstrip("\ufeff")).get("project") or {}).get(
-                "name"
-            )
+            project = tomllib.loads(pyproject.lstrip("\ufeff")).get("project") or {}
+            value = project.get(key)
         except (ValueError, AttributeError):
             return None
-        return name if isinstance(name, str) and name else None
+        return value if isinstance(value, str) and value else None
     match = re.search(
         r"^\[project\]\s*(?:#.*)?$(?P<body>(?:(?!^\[).*\n?)*)",
         pyproject.lstrip("\ufeff"),
@@ -905,10 +908,10 @@ def _project_name(pyproject: str) -> Optional[str]:
     )
     if not match:
         return None
-    name = re.search(
-        r"^\s*name\s*=\s*[\"']([^\"']+)[\"']", match.group("body"), re.MULTILINE
+    value = re.search(
+        rf"^\s*{key}\s*=\s*[\"']([^\"']+)[\"']", match.group("body"), re.MULTILINE
     )
-    return name.group(1) if name else None
+    return value.group(1) if value else None
 
 
 def _is_ahead(repo: str, base: str, head: str) -> Optional[bool]:
@@ -926,12 +929,7 @@ def _is_ahead(repo: str, base: str, head: str) -> Optional[bool]:
 
 
 def gh_release_contains(
-    ref: ChangeRef,
-    merge_commit: str,
-    version: str,
-    *,
-    name: str = "",
-    folder: str = "",
+    ref: ChangeRef, merge_commit: str, version: str
 ) -> Optional[bool]:
     """Whether release ``version`` contains the merge, from the repository's own marks of
     that release, strongest first.
@@ -942,38 +940,36 @@ def gh_release_contains(
     2. Failing a tag, the oldest of the latest commits touching ``pyproject.toml`` whose
        subject is a bump to ``X`` (``Updated version to X``, ``Bump version to X``).
 
-    For the package ``name`` that lives in ``folder``, not at the root, its tags are those
-    that name it (``name-vX``, ``name@X``...), and its bump may say ``name version X``: a
-    bare ``vX`` there is the root package's.
-
     ``None`` when neither exists: the repository cannot say.
     """
-    tags = (
-        [f"{name}{mark}{version}" for mark in ("-v", "@", "-", "/v", "/")]
-        if folder
-        else [version, f"v{version}"]
-    )
-    for tag in tags:
+    for tag in (version, f"v{version}"):
         verdict = _is_ahead(ref.repo, merge_commit, tag)
         if verdict is not None:
             return verdict
-    says = r"\b(?:updated|bump(?:ed)?)\s+(?:the\s+)?version\s+(?:to\s+)?"
-    if folder:
-        says = rf"(?:{says}|(?<![\w.-]){re.escape(name)}\s+(?:version\s+)?(?:to\s+)?)"
-    bump = re.compile(rf"{says}v?{re.escape(version)}(?!\w)(?![.+-]\S)", re.IGNORECASE)
-    path = f"{folder}/pyproject.toml" if folder else "pyproject.toml"
+    bump = re.compile(
+        rf"\b(?:updated|bump(?:ed)?)\s+(?:the\s+)?version\s+(?:to\s+)?v?{re.escape(version)}(?!\w)(?![.+-]\S)",
+        re.IGNORECASE,
+    )
+    return _bump_contains(ref.repo, merge_commit, "pyproject.toml", bump.search)
+
+
+def _bump_contains(
+    repo: str, merge_commit: str, path: str, is_bump: Callable[[str], object]
+) -> Optional[bool]:
+    """Whether the oldest of the latest commits touching ``path`` whose subject
+    ``is_bump`` contains the merge; ``None`` when there is none."""
     out = _gh(
         "api",
-        f"repos/{ref.repo}/commits?path={quote(path)}&per_page=100",
+        f"repos/{repo}/commits?path={quote(path)}&per_page=100",
         "--jq",
         '.[] | [.sha, (.commit.message | split("\\n")[0])] | @tsv',
     )
     found = [
         line.partition("\t")[0]
         for line in out.splitlines()
-        if bump.search(line.partition("\t")[2])
+        if is_bump(line.partition("\t")[2])
     ]
-    return _is_ahead(ref.repo, merge_commit, found[-1]) if found else None  # oldest
+    return _is_ahead(repo, merge_commit, found[-1]) if found else None
 
 
 def registry_release(
@@ -1055,16 +1051,48 @@ def first_release_since(
     uploads: Iterable[Tuple[str, "datetime"]],
     contains: Callable[[str], Optional[bool]],
 ) -> Union[str, bool]:
-    """The first version uploaded at or after ``merged_at`` that ``contains`` does not
-    deny; ``False`` when there is none.
+    """The first version uploaded at or after ``merged_at`` that contains the merge;
+    ``False`` when there is none.
 
-    >>> first_release_since(3, [('1.2', 5), ('1.1', 4), ('1.0', 1)], {'1.1': False}.get)
-    '1.2'
+    A version nobody can place (``contains`` answers ``None``) is taken to contain it,
+    unless a higher one was out already at the merge: it is then a fix of an older line,
+    built from a branch of its own. Only the versions of the last :data:`STALE_TAG_DAYS`
+    days before the merge, or the last one, are compared, so that a package that starts
+    its numbers again is not held for ever.
+
+    >>> from datetime import datetime
+    >>> day = lambda n: datetime(2026, 1, n)
+    >>> uploads = [('2.1', day(6)), ('1.9', day(5)), ('2.0', day(1)), ('1.8', day(2))]
+    >>> first_release_since(day(3), uploads, {}.get)
+    '2.1'
+    >>> first_release_since(day(3), uploads, {'1.9': True}.get)
+    '1.9'
+    >>> first_release_since(day(3), uploads, {'2.1': False}.get)
+    False
     """
-    for _at, version in sorted((at, v) for v, at in uploads if at >= merged_at):
-        if contains(version) is not False:
+    uploads = sorted((at, version) for version, at in uploads)
+    before = [(at, version) for at, version in uploads if at < merged_at]
+    recent = [v for at, v in before if at >= merged_at - timedelta(days=STALE_TAG_DAYS)]
+    out_already = [_numbers(v) for v in recent or [v for _at, v in before[-1:]]]
+    for _at, version in uploads[len(before) :]:
+        verdict = contains(version)
+        if verdict or (
+            verdict is None and _numbers(version) >= max(out_already, default=())
+        ):
             return version
     return False
+
+
+def _numbers(version: str) -> Tuple[int, ...]:
+    """
+    >>> _numbers('v1.10.0-rc.1'), _numbers('dev')
+    ((1, 10), ())
+    """
+    numbers = re.match(r"v?(\d+(?:\.\d+)*)", version)
+    values = [int(n) for n in numbers.group(1).split(".")] if numbers else []
+    while values and not values[-1]:
+        values.pop()
+    return tuple(values)
 
 
 def is_home_of(registry: Registry, repo: str) -> bool:

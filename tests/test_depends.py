@@ -882,9 +882,7 @@ def test_the_project_name_is_read_from_real_toml(text, name):
 # --- gh_release_contains and the registry parsing, over a fake `gh` ------------------
 
 
-def _fake_gh(
-    monkeypatch, *, tags=(), commits=(), ahead=(), manifest="pyproject.toml"
-):
+def _fake_gh(monkeypatch, *, tags=(), commits=(), ahead=()):
     """``tags``: names that exist; ``commits``: ``(sha, subject)`` newest first; ``ahead``:
     the refs (tag names or shas) that contain the merge. Records the compare calls."""
     from mergeset import depends
@@ -901,7 +899,7 @@ def _fake_gh(
                     "`gh api repos/x/compare` failed: gh: Not Found (HTTP 404)"
                 )
             return "ahead\n" if head in ahead else "diverged\n"
-        assert f"/commits?path={manifest}&" in path
+        assert "/commits?path=pyproject.toml&" in path
         return "".join(f"{sha}\t{subject}\n" for sha, subject in commits)
 
     monkeypatch.setattr(depends, "_gh", gh)
@@ -940,28 +938,6 @@ def test_without_a_tag_the_oldest_bump_commit_decides_not_a_later_mention(monkey
     )
     assert gh_release_contains(LIB, "sha12", "1.0.1") is True
     assert gh_release_contains(LIB, "sha12", "1.0.10") is None  # not a prefix match
-
-
-@pytest.mark.parametrize(
-    "marks, contained",
-    [
-        ({"tags": ("v1.0.1", "sub-v1.0.1"), "ahead": ("sub-v1.0.1",)}, True),
-        ({"tags": ("v1.0.1", "sub@1.0.1"), "ahead": ("v1.0.1",)}, False),
-        ({"tags": ("v1.0.1",), "ahead": ("v1.0.1",)}, None),  # the root's
-        ({"commits": (("b", "**CI** sub version 1.0.1 [skip ci]"),)}, False),
-        ({"commits": (("b", "Bump version to 1.0.1"),), "ahead": ("b",)}, True),
-        ({"commits": (("b", "x-sub version 1.0.1"),), "ahead": ("b",)}, None),
-        ({"commits": (("b", "sub version 1.0.10"),), "ahead": ("b",)}, None),
-    ],
-)
-def test_a_package_in_a_folder_has_marks_of_its_own(monkeypatch, marks, contained):
-    from mergeset.depends import gh_release_contains
-
-    _fake_gh(monkeypatch, manifest="py/sub/pyproject.toml", **marks)
-    assert (
-        gh_release_contains(LIB, "sha12", "1.0.1", name="sub", folder="py/sub")
-        is contained
-    )
 
 
 def test_a_release_the_repository_cannot_place_is_none(monkeypatch):

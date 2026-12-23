@@ -3,6 +3,7 @@
 import base64
 import io
 import json
+import re
 import urllib.error
 from datetime import datetime, timedelta, timezone
 
@@ -19,7 +20,7 @@ from mergeset.depends import (
     Unreleased,
     dependency_state,
 )
-from mergeset.releases import NpmPackage, package_release
+from mergeset.releases import NpmPackage, PythonPackage, package_release
 
 LIB = ChangeRef("o/lib", 12)
 MERGED = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
@@ -161,11 +162,151 @@ def test_a_folder_that_holds_an_npm_and_a_python_package_waits_for_both():
         assert answer == (expected or Unreleased("lib-sub")) and not asked
 
 
+def _marks(monkeypatch, *, tags={}, commits=(), ahead=()):
+    """GitHub, behind the one function that calls it. ``tags``: tag -> the version that
+    ``py/lib.sub/pyproject.toml`` says there (``None``: it is not there; ``""``: it says
+    none); ``commits``: ``(sha, subject)`` to that file, newest first; ``ahead``: the tags
+    and commits that contain the merge."""
+    calls, manifest = [], "py/lib.sub/pyproject.toml"
+
+    def gh(*args):
+        path = args[1]
+        calls.append(path)
+        if path == "graphql":
+            asked = dict(a.split("=", 1) for a in args if re.match(r"\w+=", a))
+            assert (asked["owner"], asked["name"]) == ("o", "lib")
+            found = [tag for tag in tags if asked["version"] in tag]
+            start = int(asked["after"] or 0)  # a page holds one tag here
+            info = {"hasNextPage": start + 1 < len(found), "endCursor": str(start + 1)}
+            nodes = [{"name": tag} for tag in found[start : start + 1]]
+            refs = {"nodes": nodes, "pageInfo": info}
+            return json.dumps({"data": {"repository": {"refs": refs}}})
+        if "/compare/" in path:
+            head = path.split("...")[1].split("?")[0]
+            assert head in tags or head in dict(commits)
+            return "ahead\n" if head in ahead else "diverged\n"
+        if "/contents/" in path:
+            name, tag = path.split("/contents/")[1].split("?ref=")
+            assert name == manifest
+            if tags[tag] is None:
+                raise CapabilityError("`gh api x` failed: gh: Not Found (HTTP 404)")
+            said = f'version = "{tags[tag]}"\n' if tags[tag] else ""
+            return base64.b64encode((_pyproject("Lib_Sub") + said).encode()).decode()
+        assert f"/commits?path={manifest}&" in path
+        return "".join(f"{sha}\t{subject}\n" for sha, subject in commits)
+
+    monkeypatch.setattr(depends, "_gh", gh)
+    return calls
+
+
+SUB = PythonPackage("Lib_Sub", "py/lib.sub", pypi())
+
+
+@pytest.mark.parametrize(
+    "tag",
+    [
+        "lib-sub==1.0.1",  # langchain
+        "lib-sub_1.0.1",  # azure
+        "lib_sub-v1.0.1",
+        "Lib.Sub@1.0.1",
+        "lib-sub/v1.0.1",
+        "py-lib-sub/1.0.1",  # its folder's path, as airflow
+        "lib-sub-1.0.1",
+    ],
+)
+def test_a_tag_that_names_the_package_says_what_its_release_holds(monkeypatch, tag):
+    others = {"v1.0.1": "9.9", "other-v1.0.1": None, "lib-sub-1.0.10": None}
+    for ahead, expected in [((tag,), True), (("v1.0.1", "other-v1.0.1"), False)]:
+        _marks(monkeypatch, tags={**others, tag: None}, ahead=ahead)
+        assert releases.gh_python_contains(LIB, SHA, SUB, "1.0.1") is expected
+
+
+def test_the_name_is_surer_than_the_folder(monkeypatch):
+    package = PythonPackage("lib-core", "libs/core", pypi())
+    tags = {"core-v1.0.1": None, "lib-core-v1.0.1": None}
+    _marks(monkeypatch, tags=tags, ahead=("core-v1.0.1",))
+    assert releases.gh_python_contains(LIB, SHA, package, "1.0.1") is False
+    _marks(monkeypatch, tags={"core-v1.0.1": None}, ahead=("core-v1.0.1",))
+    assert releases.gh_python_contains(LIB, SHA, package, "1.0.1") is True
+
+
+@pytest.mark.parametrize(
+    "said, ahead, expected",
+    [
+        ("1.0.1", ("v1.0.1",), True),
+        ("1.0.1", (), False),
+        ("0.3.0", ("v1.0.1",), None),  # another package's
+        ("0.3.0", (), None),
+        (None, (), None),  # before the package was there
+        ("", (), False),  # its version is set when building
+        ("", ("v1.0.1",), None),
+    ],
+)
+def test_a_bare_tag_counts_when_the_package_s_own_file_agrees(
+    monkeypatch, said, ahead, expected
+):
+    _marks(monkeypatch, tags={"v1.0.1": said}, ahead=ahead)
+    assert releases.gh_python_contains(LIB, SHA, SUB, "1.0.1") is expected
+
+
+def test_without_a_tag_the_oldest_bump_of_the_package_decides(monkeypatch):
+    commits = (
+        ("later", "lib.sub version 1.0.1, again"),
+        ("bump", "**CI** lib-sub version 1.0.1 [skip ci]"),
+        ("other", "Bump requests from 1.0.0 to 1.0.1"),
+    )
+    calls = _marks(monkeypatch, commits=commits, ahead=("later", "bump"))
+    assert releases.gh_python_contains(LIB, SHA, SUB, "1.0.1") is True
+    assert len(calls) == 3  # the tags, the commits, one comparison
+    _marks(monkeypatch, commits=commits, ahead=("later",))
+    assert releases.gh_python_contains(LIB, SHA, SUB, "1.0.1") is False
+    _marks(monkeypatch, commits=commits[2:], ahead=("other",))
+    assert releases.gh_python_contains(LIB, SHA, SUB, "1.0.1") is None
+
+
+def test_a_release_of_an_older_line_does_not_hold_the_change(monkeypatch):
+    """Gates #130 as langchain-core 0.3.81 showed it: out an hour after a merge that
+    1.2.6, days later, was the first to contain. With its tag, and with no mark at all."""
+    uploads = [("0.3.80", -900), ("1.2.5", -50), ("0.3.81", 1)]
+    world = dict(manifests=IN_FOLDERS, on_npm={}, files=["py/sub/lib_sub/core.py"])
+    for tags in ({"lib-sub==0.3.81": None}, {}):
+        _marks(monkeypatch, tags=tags)
+        if not tags:  # nothing names the commit: no bump either
+            monkeypatch.setattr(depends, "_bump_contains", lambda *a: None)
+        else:
+            monkeypatch.setattr(depends, "_bump_contains", None)  # the tag decides
+        for extra, expected in [
+            ([], Unreleased("lib-sub")),
+            ([("1.2.6", 9 * 24)], "lib-sub@1.2.6"),
+        ]:
+            if tags and extra:
+                _marks(
+                    monkeypatch,
+                    tags={**tags, "lib-sub==1.2.6": None},
+                    ahead=("lib-sub==1.2.6",),
+                )
+            answer, _ = ask(
+                on_pypi={"lib-sub": pypi(*uploads, *extra)},
+                python_contains=releases.gh_python_contains,
+                **world,
+            )
+            assert answer == expected
+
+
+def test_a_package_that_starts_its_numbers_again_is_not_held_for_ever():
+    uploads = [("2024.1", -24 * 90), ("1.0.0", -24 * 2), ("1.0.1", 3)]
+    answer, _ = ask(
+        ["py/sub/a.py"],
+        manifests=IN_FOLDERS,
+        on_npm={},
+        on_pypi={"lib-sub": pypi(*uploads)},
+    )
+    assert answer == "lib-sub@1.0.1"
+
+
 def test_a_subpackage_that_has_not_published_for_long_says_what_to_do():
     on_pypi = {"lib-sub": pypi(("0.1.0", -24 * 90))}
-    answer, _ = ask(
-        ["py/sub/a.py"], manifests=IN_FOLDERS, on_npm={}, on_pypi=on_pypi
-    )
+    answer, _ = ask(["py/sub/a.py"], manifests=IN_FOLDERS, on_npm={}, on_pypi=on_pypi)
     assert answer.what.startswith("lib-sub (last on PyPI on 2026-03-03: ")
 
 
