@@ -1179,7 +1179,7 @@ def if_never_released(index: str, registry: Registry) -> str:
 def first_release_since(
     merged_at: "datetime",
     uploads: Iterable[Tuple[str, "datetime"]],
-    contains: Callable[[str], Optional[bool]],
+    contains: Callable[[str], Union[bool, None, Unreleased]],
 ) -> Union[str, bool, Unreleased]:
     """The first version uploaded at or after ``merged_at`` that contains the merge;
     ``False`` when there is none, or an :class:`Unreleased` that says which one was passed
@@ -1187,7 +1187,8 @@ def first_release_since(
 
     A version nobody can place (``contains`` answers ``None``) is taken to contain it,
     unless it continues an older line (:func:`_continues_an_older_line`), which is built
-    from a branch of its own.
+    from a branch of its own. ``contains`` can also answer an :class:`Unreleased`: no, as
+    far as it can tell, with what to say of it.
 
     >>> uploads = [('2.0', 2), ('1.8', 1), ('1.9', 5), ('2.1', 6)]
     >>> first_release_since(3, uploads, {}.get)
@@ -1198,6 +1199,8 @@ def first_release_since(
     ' (1.9 is out, but reads as a fix of an older line: if it holds the change, write (landed) after the reference)'
     >>> first_release_since(3, uploads, {'1.9': False, '2.1': False}.get)
     False
+    >>> first_release_since(3, uploads, {'1.9': False, '2.1': Unreleased(' (?)')}.get)
+    Unreleased(what=' (?)')
     """
     passed_over = None
     uploads = sorted((at, version) for version, at in uploads)
@@ -1205,30 +1208,33 @@ def first_release_since(
         if at < merged_at:
             continue
         verdict = contains(version)
-        if verdict is None and _continues_an_older_line(
+        if isinstance(verdict, Unreleased):
+            passed_over = verdict
+        elif verdict is None and _continues_an_older_line(
             version, [earlier for _at, earlier in uploads[:i]]
         ):
-            passed_over = version
+            passed_over = Unreleased(
+                f" ({version} is out, but reads as a fix of an older line: if it holds "
+                "the change, write (landed) after the reference)"
+            )
         elif verdict is not False:
             return version
-    if passed_over is None:
-        return False
-    return Unreleased(
-        f" ({passed_over} is out, but reads as a fix of an older line: if it holds the "
-        "change, write (landed) after the reference)"
-    )
+    return False if passed_over is None else passed_over
 
 
 def _continues_an_older_line(version: str, before: Sequence[str]) -> bool:
     """Whether ``version`` fixes an older line, given those out ``before`` it, in order:
     a higher one is out, and its own line (the same first number) is older than that one.
     A package that starts its numbers again, with a first number it never had, has no
-    such line.
+    such line; one that then goes back to its old numbers has. That is not told apart from
+    a fix, which would be read as a release that holds the merge.
 
     >>> _continues_an_older_line('0.3.81', ['0.3.79', '1.2.5', '0.3.80'])
     True
     >>> _continues_an_older_line('1.0.1', ['2024.1', '1.0.0'])
     False
+    >>> _continues_an_older_line('1.1', ['1.0', '2024.1'])
+    True
     >>> _continues_an_older_line('1.10', ['1.8', '1.9'])
     False
     """
