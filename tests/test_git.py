@@ -340,7 +340,7 @@ def test_a_resolver_is_given_paths_it_can_open(tmp_path):
 
 @pytest.mark.parametrize("encoding", ["cp1252", "ascii", "utf-8"])
 def test_the_command_prints_a_name_the_console_lacks(encoding):
-    out = io.TextIOWrapper(io.BytesIO(), encoding=encoding)
+    out = io.TextIOWrapper(io.BytesIO(), encoding=encoding, newline="")
     assert _egress("日本.txt \udce9", out=out) == 0
     out.seek(0)
     shown = "日本.txt" if encoding == "utf-8" else "\\u65e5\\u672c.txt"
@@ -349,7 +349,7 @@ def test_the_command_prints_a_name_the_console_lacks(encoding):
 
 def test_the_command_prints_what_its_encoding_cannot_read_back():
     """Gates #143: ``euc-kr`` writes U+3164 and does not read it."""
-    out = io.TextIOWrapper(io.BytesIO(), encoding="euc-kr")
+    out = io.TextIOWrapper(io.BytesIO(), encoding="euc-kr", newline="")
     assert _egress("a\u3164\u00e9 \ud55c", out=out) == 0
     out.flush()
     assert out.buffer.getvalue().split(b"\\xe9") == [
@@ -360,7 +360,7 @@ def test_the_command_prints_what_its_encoding_cannot_read_back():
 
 def test_a_character_that_only_ascii_has_is_escaped_too():
     """cp864 has no ``%``, which ``show-log --stats`` prints."""
-    out = io.TextIOWrapper(io.BytesIO(), encoding="cp864")
+    out = io.TextIOWrapper(io.BytesIO(), encoding="cp864", newline="")
     assert _egress("100% of it", out=out) == 0
     out.flush()
     assert out.buffer.getvalue() == b"100\\x25 of it\n"
@@ -368,7 +368,7 @@ def test_a_character_that_only_ascii_has_is_escaped_too():
 
 def test_two_characters_that_an_encoding_holds_as_one_are_kept():
     text = "\u00ca\u0304"
-    out = io.TextIOWrapper(io.BytesIO(), encoding="big5hkscs")
+    out = io.TextIOWrapper(io.BytesIO(), encoding="big5hkscs", newline="")
     assert _egress(text, out=out) == 0
     out.flush()
     assert out.buffer.getvalue() == (text + "\n").encode("big5hkscs")

@@ -122,11 +122,9 @@ def test_an_interrupt_ends_what_was_running(tmp_path, command, timeout, interrup
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, before)
-        if pid_file.exists():
-            try:
-                os.kill(int(pid_file.read_text()), signal.SIGKILL)
-            except (ProcessLookupError, ValueError):
-                pass
+        if pid_file.exists() and (pid := pid_file.read_text().strip()):
+            if _alive(int(pid)):
+                os.kill(int(pid), signal.SIGKILL)
 
 
 @posix_only
