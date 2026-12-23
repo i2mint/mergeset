@@ -26,7 +26,7 @@ from mergeset.oracle_delta import (
     git_oracle_deltas,
     rewriters,
 )
-from mergeset.report import markdown_report
+from mergeset.report import html_report, markdown_report
 from mergeset.sources import branch_changes
 from mergeset.validation import command_validation
 from conftest import py_command, run
@@ -379,7 +379,7 @@ def test_a_rewrite_explains_only_failures_of_the_tests_it_rewrote():
         maximal=["bc"],
     )
     assert analysis.log.monotonicity_violations() == []
-    note_oracle_rewrites(analysis, analysis.log)
+    note_oracle_rewrites(analysis)
     assert any(n.startswith("ORACLE REWRITE") for n in analysis.notes)
 
     unrelated = _fabricated(
@@ -709,7 +709,7 @@ def test_a_set_with_nothing_to_guard_it_says_so():
         rewriters={"c": ("tests/test_x.py",)},
         maximal=[frozenset("bc")],
     )
-    note_oracle_rewrites(analysis, analysis.log)
+    note_oracle_rewrites(analysis)
     (note,) = [n for n in analysis.notes if n.startswith("ORACLE NOT GUARDED")]
     assert "tests/test_x.py" in note
 
@@ -723,7 +723,7 @@ def test_the_deepest_tier_guards_the_plan_it_vouches_for(tmp_path):
     """Gates the tier wiring: the confirming tier's rows carry the guard.
 
     Shown to gate: drop ``oracle_deltas=`` from ``_tier_oracle``, and the
-    plan, read from the deepest tier, is unguarded rather than weakened.
+    note names the unit tier alone.
     """
     from mergeset.tiers import Tier, analyze_tiered
 
@@ -744,4 +744,203 @@ def test_the_deepest_tier_guards_the_plan_it_vouches_for(tmp_path):
     )
     (plan,) = tiered.analysis.merge_plan()
     assert plan["oracle_weakened"] == ["loosen-test"], plan
-    assert sum(n.startswith("ORACLE WEAKENED") for n in tiered.analysis.notes) == 1
+    # both tiers found the same thing: said once, naming both
+    (note,) = [n for n in tiered.analysis.notes if n.startswith("ORACLE WEAKENED")]
+    assert "at tier `full`, `unit`" in note
+
+
+@pytest.mark.parametrize("order", [("unit", "deep"), ("deep", "unit")])
+def test_a_tier_that_does_not_run_the_rewritten_test_does_not_clear_the_plan(
+    tmp_path, order
+):
+    """Only the unit tier runs the test that ``loosen-test`` rewrote (#145).
+
+    Shown to gate: read the deepest tier's guard alone in ``merge_plan``, and with the
+    unit tier as the screen the plan is clean.
+    """
+    from mergeset.tiers import Tier, analyze_tiered
+
+    checks = {
+        "unit": _validator(),
+        "deep": command_validation(py_command(tmp_path, "deep", "print(1)\n")),
+    }
+    repo = _repo(tmp_path, {"break-f": BREAK_F, "loosen-test": LOOSEN_TEST})
+    analysis = analyze_tiered(
+        repo,
+        list(branch_changes(repo, ["break-f", "loosen-test"], base="main")),
+        tiers=[Tier(name, checks[name]) for name in order],
+        base="main",
+        worktree_root=str(tmp_path / "wt"),
+        decompose=False,
+    ).analysis
+    (plan,) = analysis.merge_plan()
+    assert len(plan["changes"]) == 2 and plan["verified"]
+    guards = analysis.oracle_guards_of(frozenset(plan["changes"]))
+    assert guards["deep"].ok  # it held, for a test it does not run
+    assert plan["oracle_weakened"] == ["loosen-test"]
+    assert [w["tiers"] for w in plan["oracle_weakenings"]] == [["unit"]]
+    assert not plan["oracle_guard"]["ok"]
+    (note,) = [n for n in analysis.notes if n.startswith("ORACLE WEAKENED")]
+    assert "at tier `unit`" in note
+    report = markdown_report(analysis)
+    assert " — ORACLE WEAKENED" in report and "fails on this set at tier `unit`" in report
+
+
+def _guarded_by_tier(guards, *, rewriters, also=()):
+    """One plan, ``{b, c, d}``, that every tier passed: ``{tier: its guard}``.
+
+    Given ``also=["bcd"]``, the set is an answer beside the plans instead."""
+    rows = {
+        tier: Evaluation(frozenset("bcd"), Verdict.PASS, oracle_guard=guard)
+        for tier, guard in guards.items()
+    }
+    analysis = _fabricated(
+        [next(iter(rows.values()))],
+        rewriters=rewriters,
+        maximal=[] if also else ["bcd"],
+    )
+    analysis.tier_logs = {
+        tier: EvaluationLog(MemoryLines(), rewrites_oracle=rewriters) for tier in rows
+    }
+    for tier, row in rows.items():
+        analysis.tier_logs[tier].record(row)
+    note_oracle_rewrites(analysis, also=map(frozenset, also))
+    return analysis
+
+
+_TWO_REWRITERS = {"c": ("tests/test_x.py",), "d": ("e2e/test_y.py",)}
+
+
+def test_two_tiers_can_each_find_a_test_that_was_weakened():
+    restored = _TWO_REWRITERS
+    analysis = _guarded_by_tier(
+        {
+            "unit": OracleGuard(restored, ok=False, failing_files=restored["c"]),
+            "deep": OracleGuard(restored, ok=False, failing_files=restored["d"]),
+        },
+        rewriters=restored,
+    )
+    (plan,) = analysis.merge_plan()
+    assert plan["oracle_weakened"] == ["c", "d"]
+    assert plan["oracle_weakenings"] == [
+        {"changes": ["d"], "paths": ["e2e/test_y.py"], "tiers": ["deep"]},
+        {"changes": ["c"], "paths": ["tests/test_x.py"], "tiers": ["unit"]},
+    ]
+    said = [n for n in analysis.notes if n.startswith("ORACLE WEAKENED")]
+    assert ["tests/test_x.py" in n for n in said] == [False, True]
+    report = markdown_report(analysis)
+    for who, tier in [("c", "unit"), ("d", "deep")]:
+        (said,) = [x for x in report.splitlines() if f"the tests `{who}` rewrote" in x]
+        assert f"fails on this set at tier `{tier}`" in said
+
+
+@pytest.mark.parametrize("unit_guard", [None, OracleGuard(_TWO_REWRITERS, ok=True)])
+def test_a_tier_that_was_not_guarded_is_not_covered_by_a_deeper_one(unit_guard):
+    """The unit row is from before guards, or its guard never showed what it ran."""
+    held = OracleGuard(_TWO_REWRITERS, ok=True, shown=True)
+    guards = {"unit": unit_guard, "deep": held}
+    (plan,) = _guarded_by_tier(guards, rewriters=_TWO_REWRITERS).merge_plan()
+    assert plan["oracle_unguarded"] and not plan["oracle_weakened"]
+    guards["unit"] = held
+    (plan,) = _guarded_by_tier(guards, rewriters=_TWO_REWRITERS).merge_plan()
+    assert not plan["oracle_unguarded"]
+
+
+@pytest.mark.parametrize("shown", [True, False])  # an old row does not say
+def test_the_tier_where_nothing_could_be_restored_is_named(shown):
+    skipped = OracleGuard(skipped=_TWO_REWRITERS, shown=shown)
+    held = OracleGuard(_TWO_REWRITERS, ok=True, shown=True)
+    analysis = _guarded_by_tier(
+        {"unit": skipped, "deep": held}, rewriters=_TWO_REWRITERS
+    )
+    (note,) = [n for n in analysis.notes if n.startswith("ORACLE NOT GUARDED")]
+    assert "own code at tier `unit`." in note
+    (plan,) = analysis.merge_plan()
+    assert not plan["oracle_unguarded"]  # said once, by the note
+
+
+def test_accepting_a_rewrite_does_not_hide_a_tier_that_was_not_guarded():
+    failed = OracleGuard(
+        _TWO_REWRITERS, ok=False, failing_files=_TWO_REWRITERS["c"], shown=True
+    )
+    analysis = _guarded_by_tier(
+        {"unit": failed, "deep": None}, rewriters=_TWO_REWRITERS
+    )
+    (plan,) = analysis.merge_plan()
+    assert plan["oracle_weakened"] == ["c"]
+    assert plan["oracle_unguarded"] and plan["oracle_unguarded_at"] == ["deep"]
+    assert "was not checked at tier `deep`." in markdown_report(analysis)
+    # The plan says it: a note is for a set without one.
+    assert not any("NOT GUARDED" in n for n in analysis.notes)
+
+
+@pytest.mark.parametrize("unchecked", ["unit", "deep"])
+def test_an_answer_without_a_plan_names_each_tier_that_did_not_check_it(unchecked):
+    """Shown to gate: say the second note only when there is no first one."""
+    skipped = OracleGuard(skipped=_TWO_REWRITERS)  # an old row: ``shown`` is not set
+    guards = {"unit": skipped, "deep": skipped, unchecked: None}
+    analysis = _guarded_by_tier(guards, rewriters=_TWO_REWRITERS, also=["bcd"])
+    nothing, not_checked = [n for n in analysis.notes if "NOT GUARDED" in n]
+    (other,) = {"unit", "deep"} - {unchecked}
+    assert f"own code at tier `{other}`." in nothing
+    assert f"was not checked at tier `{unchecked}`:" in not_checked
+
+
+def test_the_html_report_is_given_what_its_two_flags_show():
+    failed = OracleGuard(
+        _TWO_REWRITERS, ok=False, failing_files=_TWO_REWRITERS["c"], shown=True
+    )
+    analysis = _guarded_by_tier(
+        {"unit": failed, "deep": None}, rewriters=_TWO_REWRITERS
+    )
+    html = html_report(analysis)
+    (plan,) = analysis.merge_plan()
+    for key in ("oracle_weakenings", "oracle_unguarded_at"):
+        assert plan[key] and json.dumps(plan[key]) in html
+    assert "NOT GUARDED" in html and "atTiers(p.oracle_unguarded_at)" in html
+    assert "p.oracle_weakenings.map(" in html and "atTiers(w.tiers)" in html
+
+
+@pytest.mark.parametrize("tier", ["unit", "deep"])
+def test_a_rewrite_is_said_whichever_tier_saw_the_smaller_set_fail(tier):
+    """Shown to gate: read one log alone in ``note_oracle_rewrites``."""
+    held = OracleGuard(_TWO_REWRITERS, ok=True, shown=True)
+    analysis = _guarded_by_tier(
+        {"unit": held, "deep": held}, rewriters=_TWO_REWRITERS
+    )
+    assert not any(n.startswith("ORACLE REWRITE") for n in analysis.notes)
+    analysis.tier_logs[tier].record(Evaluation(frozenset("bc"), Verdict.FAIL))
+    note_oracle_rewrites(analysis)
+    (note,) = [n for n in analysis.notes if n.startswith("ORACLE REWRITE")]
+    assert "('b', 'c') failed" in note
+
+
+def test_an_answer_that_keeps_a_given_change_is_judged_too(tmp_path):
+    """``must_include`` can recommend a set that is not maximal, so has no plan card.
+
+    Shown to gate: call ``note_oracle_rewrites`` without ``also=``.
+    """
+    from mergeset.tiers import Tier, analyze_tiered
+
+    changes = {
+        "break-f": {**BREAK_F, "c.txt": "one\n"},
+        "loosen-test": LOOSEN_TEST,
+        "other": {"c.txt": "two\n"},
+    }
+    repo = _repo(tmp_path, changes)
+    tiered = analyze_tiered(
+        repo,
+        list(branch_changes(repo, list(changes), base="main")),
+        tiers=[Tier("unit", _validator()), Tier("deep", _validator())],
+        base="main",
+        worktree_root=str(tmp_path / "wt"),
+        decompose=False,
+        confirm_max_sets=1,
+        weight=lambda c: 0.1 if c.id == "break-f" else 1.0,
+        must_include=["break-f"],
+    )
+    best = tiered.best_including
+    assert best == {"break-f", "loosen-test"}
+    assert best not in tiered.analysis.maximal_sets
+    (note,) = [n for n in tiered.analysis.notes if n.startswith("ORACLE WEAKENED")]
+    assert "('break-f', 'loosen-test')" in note
