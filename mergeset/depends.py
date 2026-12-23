@@ -980,14 +980,16 @@ def gh_release_contains(
     ``None`` when neither exists: the repository cannot say.
     """
     spellings = version_spellings(version)
-    for tag in (tag for said in spellings for tag in (said, f"v{said}")):
+    # A branch may be named as a date is: `refs/tags/` keeps to the tags.
+    dated = [f"refs/tags/{v}{said}" for said in spellings[1:] for v in ("", "v")]
+    for tag in (version, f"v{version}", *dated):
         verdict = _is_ahead(ref.repo, merge_commit, tag)
         if verdict is not None:
             return verdict
     said = "|".join(map(re.escape, spellings))
     bump = re.compile(
         r"\b(?:updated|bump(?:ed)?)\s+(?:the\s+)?version:?\s+"
-        r"(?:(?:from\s+)?\S*\d\S*\s+(?:to|[-=]>|\u2192)\s+(?:version\s+)?|to\s+)?"
+        r"(?:(?:from\s+)?[\"'`]?v?\d\S*\s+(?:to|[-=]>|\u2192)\s+(?:version\s+)?|to\s+)?"
         rf"[\"'`]?v?(?:{said})(?!\w)(?![.+-]\S){NO_NEXT_NUMBER}",
         re.IGNORECASE,
     )
@@ -1003,7 +1005,7 @@ NO_NEXT_NUMBER = (
 
 def version_spellings(version: str) -> Tuple[str, ...]:
     """How a repository may write a ``version`` of its index, as it is there first: PyPI
-    drops the zeros that a date is written with.
+    drops the zeros that a date (a year and a month) is written with.
 
     >>> version_spellings('1.2.0')
     ('1.2.0',)
@@ -1011,10 +1013,12 @@ def version_spellings(version: str) -> Tuple[str, ...]:
     ('2026.1.3', '2026.01.3', '2026.1.03', '2026.01.03')
     >>> version_spellings('2026.11.3'), version_spellings('24.4')
     (('2026.11.3', '2026.11.03'), ('24.4', '24.04'))
+    >>> version_spellings('75.3.2'), version_spellings('26.0.1')
+    (('75.3.2',), ('26.0.1',))
     """
     parts = version.split(".")
-    if not (parts[0].isdigit() and (len(parts[0]) == 4 or 20 <= int(parts[0]) <= 99)):
-        return (version,)  # no year, no date
+    if not re.match(r"(?:(?:19|20)\d\d|[23]\d)\.(?:[1-9]|1[0-2])(?:\.|$)", version):
+        return (version,)
     dated = [i for i in (1, 2) if i < len(parts) and re.fullmatch("[1-9]", parts[i])]
     spellings = [parts]
     for i in dated:
@@ -1023,8 +1027,8 @@ def version_spellings(version: str) -> Tuple[str, ...]:
 
 
 def same_version(one: str, other: str) -> bool:
-    """Whether two texts are one version to an index: zeros before a number, or at the
-    end, and a ``v`` say nothing.
+    """Whether two texts say the same numbers: zeros before a number, or at the end, and
+    a ``v`` say nothing. What follows the numbers (``rc1``, ``.post1``) is compared as text.
 
     >>> same_version('2026.01.1', '2026.1.1'), same_version('v1.2', '1.2.0')
     (True, True)
@@ -1043,30 +1047,45 @@ def same_version(one: str, other: str) -> bool:
 
 
 def _bump_contains(
-    repo: str, merge_commit: str, path: str, is_bump: Callable[[str], object]
+    repo: str,
+    merge_commit: str,
+    path: str,
+    is_bump: Callable[[str], object],
+    *,
+    may_be_bump: Callable[[str], object] = lambda subject: False,
 ) -> Optional[bool]:
     """Whether the oldest of the latest commits touching ``path`` whose subject
     ``is_bump`` contains the merge; ``None`` when there is none. A bump that was reverted
-    before another one released nothing, or not what was released in the end."""
+    before another one released nothing, or not what was released in the end.
+
+    Without one, a commit whose subject only ``may_be_bump`` rules the release out when it
+    does not contain the merge, and never in."""
     out = _gh(
         "api",
         f"repos/{repo}/commits?path={quote(path)}&per_page=100",
         "--jq",
         '.[] | [.sha, (.commit.message | split("\\n")[0])] | @tsv',
     )
-    found = None
+    found = perhaps = None
     for line in out.splitlines():  # the newest first
         sha, _, subject = line.partition("\t")
         undone = 0
-        while reverted := re.match(r'Revert "(.*)"', subject):
-            undone, subject = undone + 1, reverted.group(1)
+        while quoted := re.fullmatch(
+            r'(Revert|Reapply) "(.*)"(?:\s*\(#\d+\))*\s*', subject
+        ):
+            undone, subject = undone + (quoted[1] == "Revert"), quoted[2]
+        if may_be_bump(subject):
+            perhaps = sha
         if not is_bump(subject):
             continue
         if not undone % 2:
             found = sha
         elif found:
             break
-    return _is_ahead(repo, merge_commit, found) if found else None
+    if found:
+        return _is_ahead(repo, merge_commit, found)
+    denied = perhaps and _is_ahead(repo, merge_commit, perhaps) is False
+    return False if denied else None
 
 
 def registry_release(

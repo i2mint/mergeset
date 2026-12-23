@@ -320,20 +320,26 @@ def gh_python_contains(
         merge_commit,
         package.manifest,
         lambda subject: any(_is_bump_of(subject, v, called) for v in spellings),
+        may_be_bump=lambda subject: any(
+            _is_bump_of(subject, v, called, or_notes=True) for v in spellings
+        ),
     )
     if bumped is not None:
         return bumped
     if any(contains(tag) is False for tag in doubtful[:_MAX_TAGS_COMPARED]):
         return False
-    # With more of them than are compared, the package's own may be one that is not.
-    few = 0 < len(unknown) <= _MAX_TAGS_COMPARED
-    if few and all(contains(tag) is False for tag in unknown):
+    unknown = unknown[:_MAX_UNKNOWN_TAGS]
+    if unknown and all(contains(tag) is False for tag in unknown):
         return False
     return None
 
 
 #: How many tags of one version are compared with the merge, a call for each.
 _MAX_TAGS_COMPARED = 10
+
+#: The same for tags of names that are not the package's: any of them may be its own, and
+#: the first that contains the merge ends the search.
+_MAX_UNKNOWN_TAGS = 50
 
 #: How many files one GraphQL query reads.
 _FILES_IN_A_QUERY = 50
@@ -438,9 +444,12 @@ def _called(package: Package) -> Sequence[str]:
     return tuple(dict.fromkeys(map(_plain, names)))
 
 
-def _is_bump_of(subject: str, version: str, called: Sequence[str]) -> bool:
+def _is_bump_of(
+    subject: str, version: str, called: Sequence[str], *, or_notes: bool = False
+) -> bool:
     """Whether a commit to a package's manifest releases ``version`` of it, by its subject:
-    up to the version it says nothing but that, with the package's name or without.
+    up to the version it says nothing but that, with the package's name or without. One
+    about the version's notes does not, unless ``or_notes``.
 
     >>> called = ('langchain-core', 'libs-core', 'core')
     >>> [_is_bump_of(s, '1.9.6', called) for s in (
@@ -461,7 +470,7 @@ def _is_bump_of(subject: str, version: str, called: Sequence[str]) -> bool:
     notes = r"(?!\s+(?:release\s+)?(?:notes?|changelog|changes|docs?|documentation)\b)"
     said = re.search(
         rf"(?<![\w.])v?{re.escape(version)}(?!\w)(?![.+-]\S)"
-        rf"{_depends.NO_NEXT_NUMBER}(?i:{notes})",
+        rf"{_depends.NO_NEXT_NUMBER}{'' if or_notes else f'(?i:{notes})'}",
         subject,
     )
     if not said:

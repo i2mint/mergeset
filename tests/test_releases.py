@@ -1269,19 +1269,33 @@ def test_a_bump_that_was_reverted_before_the_release_does_not_decide(monkeypatch
     # Reverted after the release, or the revert reverted: it is the release's still.
     _marks(monkeypatch, commits=commits[1:], ahead=("undo",))
     assert _holds() is False
-    commits[0] = ("again", f'Revert "Revert "{subject}""')
-    _marks(monkeypatch, commits=commits, ahead=("again",))
-    assert _holds() is True
+    for again in (f'Revert "Revert "{subject}" (#7)" (#8)', f'Reapply "{subject}"'):
+        commits[0] = ("again", again)
+        _marks(monkeypatch, commits=commits, ahead=("again",))
+        assert _holds() is True
 
 
-def test_more_tags_of_unknown_names_than_are_compared_deny_nothing(monkeypatch):
-    tags = {f"x{i}-1.0.1": "" for i in range(11)}
-    calls = _marks(monkeypatch, tags=tags)
+def test_the_package_s_own_tag_may_be_the_eleventh_of_unknown_names(monkeypatch):
+    tags = {f"x{i}-1.0.1": "" for i in range(12)}
+    calls = _marks(monkeypatch, tags=tags, ahead=("x10-1.0.1",))
     assert _holds() is None
-    assert not [call for call in calls if "/compare/" in call]
-    del tags["x3-1.0.1"]
+    assert sum("/compare/" in call for call in calls) == 11
     _marks(monkeypatch, tags=tags)
     assert _holds() is False
+    monkeypatch.setattr(releases, "_MAX_UNKNOWN_TAGS", 10)
+    _marks(monkeypatch, tags=tags, ahead=("x10-1.0.1",))
+    assert _holds() is False  # it waits, rather than being released too early
+
+
+def test_a_commit_about_the_notes_of_a_version_denies_and_never_confirms(monkeypatch):
+    notes = ("notes", "Prepare 1.0.1 release notes")
+    _marks(monkeypatch, commits=(notes,), ahead=("notes",))
+    assert _holds() is None
+    _marks(monkeypatch, commits=(notes,))
+    assert _holds() is False
+    bump = ("bump", "Bump version to 1.0.1")
+    _marks(monkeypatch, commits=(bump, notes), ahead=("bump",))
+    assert _holds() is True
 
 
 @pytest.mark.parametrize("said, answer", [("1.0.1", True), ("0.3.0", None)])

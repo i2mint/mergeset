@@ -1315,9 +1315,34 @@ def test_the_name_of_now_is_read_with_the_state(monkeypatch):
 def test_a_root_package_s_date_may_be_tagged_with_its_zeros(monkeypatch, tag):
     from mergeset.depends import gh_release_contains
 
-    _fake_gh(monkeypatch, tags=(tag,), ahead=(tag,))
+    named = f"refs/tags/{tag}"  # a branch may have the bare name
+    _fake_gh(monkeypatch, tags=(named,), ahead=(named,))
     assert gh_release_contains(LIB, "sha12", "2026.1.3") is True
     assert gh_release_contains(LIB, "sha12", "2026.1.30") is None
+    commits = (("bump", f"Bump version to {tag}"),)
+    _fake_gh(monkeypatch, commits=commits, ahead=("bump",))
+    assert gh_release_contains(LIB, "sha12", "2026.1.3") is True
+
+
+def test_a_subject_that_reverts_and_bumps_is_a_bump(monkeypatch):
+    from mergeset.depends import gh_release_contains
+
+    commits = (("bump", 'Revert "feat: x" and bump version to 1.0.1 (#12)'),)
+    _fake_gh(monkeypatch, commits=commits)
+    assert gh_release_contains(LIB, "sha12", "1.0.1") is False
+
+
+def test_a_bump_of_something_else_is_not_the_package_s_and_is_read_fast(monkeypatch):
+    import time
+
+    from mergeset.depends import gh_release_contains
+
+    subjects = ("Bump version boto3 to 1.0.1", "bump version " + "1" * 30_000)
+    commits = tuple((f"c{i}", subject) for i, subject in enumerate(subjects))
+    _fake_gh(monkeypatch, commits=commits, ahead=("c0", "c1"))
+    start = time.perf_counter()
+    assert gh_release_contains(LIB, "sha12", "1.0.1") is None
+    assert time.perf_counter() - start < 1
 
 
 @pytest.mark.parametrize(
