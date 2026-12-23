@@ -241,12 +241,12 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="2"><span class="n">mergeset</span> <span class="n">depends</span> <span class="n">owner</span><span class="o">/</span><span class="n">app</span><span class="c1">#5 --wait 1800  # ask every 30 s for up to 30 minutes</span>
 </span></pre></div>
 </div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChangeRef</span><span class="p">,</span> <span class="n">check_dependencies</span><span class="p">,</span> <span class="n">declared_dependencies</span><span class="p">,</span> <span class="n">landing_order</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">mergeset</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChangeRef</span><span class="p">,</span> <span class="n">check_change_dependencies</span><span class="p">,</span> <span class="n">landing_order</span>
 </span><span data-line="2">
-</span><span data-line="3"><span class="n">refs</span> <span class="o">=</span> <span class="n">declared_dependencies</span><span class="p">(</span><span class="n">pr_body</span><span class="p">,</span> <span class="n">repo</span><span class="o">=</span><span class="s2">"owner/app"</span><span class="p">)</span>
-</span><span data-line="4"><span class="n">report</span> <span class="o">=</span> <span class="n">check_dependencies</span><span class="p">(</span><span class="n">refs</span><span class="p">,</span> <span class="n">change</span><span class="o">=</span><span class="s2">"owner/app#5"</span><span class="p">)</span>
+</span><span data-line="3"><span class="n">changes</span> <span class="o">=</span> <span class="p">[</span><span class="n">ChangeRef</span><span class="p">(</span><span class="s2">"owner/app"</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="n">ChangeRef</span><span class="p">(</span><span class="s2">"owner/lib"</span><span class="p">,</span> <span class="mi">12</span><span class="p">)]</span>
+</span><span data-line="4"><span class="n">reports</span> <span class="o">=</span> <span class="p">[</span><span class="n">check_change_dependencies</span><span class="p">(</span><span class="n">change</span><span class="p">)</span> <span class="k">for</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">changes</span><span class="p">]</span>
 </span><span data-line="5"><span class="n">order</span> <span class="o">=</span> <span class="n">landing_order</span><span class="p">(</span>
-</span><span data-line="6">    <span class="p">{</span><span class="n">ChangeRef</span><span class="p">(</span><span class="s2">"owner/app"</span><span class="p">,</span> <span class="mi">5</span><span class="p">):</span> <span class="n">refs</span><span class="p">}</span>
+</span><span data-line="6">    <span class="p">{</span><span class="n">report</span><span class="o">.</span><span class="n">ref</span><span class="p">:</span> <span class="p">[</span><span class="n">dep</span><span class="o">.</span><span class="n">ref</span> <span class="k">for</span> <span class="n">dep</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">dependencies</span><span class="p">]</span> <span class="k">for</span> <span class="n">report</span> <span class="ow">in</span> <span class="n">reports</span><span class="p">}</span>
 </span><span data-line="7"><span class="p">)</span>  <span class="c1"># each change after what it needs</span>
 </span></pre></div>
 </div>
@@ -281,7 +281,6 @@ data-aria-dark="Switch to auto color mode">
 <li><p>a Python package in a folder that is not on PyPI yet, whose project links there do not name this repository, or whose <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> has no <code class="docutils literal notranslate"><span class="pre">[project]</span></code> name, is judged as the Python package that holds it. When none does, the repository’s tags judge it, and without tags landing is enough;</p></li>
 <li><p>when neither a tag nor a commit tells what a version was built from, the first one uploaded after the merge reads as holding it, even if it was built just before. A fix of an older line (0.3.81 when 1.2.5 is out) does not count. After a high version uploaded by mistake, the normal ones read as such fixes too: the message names the one passed over;</p></li>
 <li><p>a private npm package is not followed to the published one that bundles it;</p></li>
-<li><p>a change named under an old address of its repository and under the new one reads as two changes: a cycle between them is not seen, and a reference to the same repository waits for a release. Write the address it has now;</p></li>
 <li><p>an npm package whose record on npm names another repository, or none and has no scope, is judged as the package that holds it; with a <code class="docutils literal notranslate"><span class="pre">publishConfig</span></code> it is <strong>unknown</strong> instead;</p></li>
 <li><p>a repository whose newest tag is much older than the merge is <strong>unknown</strong>, and one that tags each package (<code class="docutils literal notranslate"><span class="pre">name&#64;1.2.3</span></code>) reads any package’s later tag as this one’s.</p></li>
 </ul>
@@ -595,7 +594,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 14:22 UTC from <a href="https://github.com/i2mint/mergeset/commit/58c24d573555678f8fb07464dd6d883ca25c8f57">58c24d5</a> (main) · mergeset 0.0.97 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 14:51 UTC from <a href="https://github.com/i2mint/mergeset/commit/69594c65b9ee7f8a2e0cce380673d014cf1285fd">69594c6</a> (main) · mergeset 0.0.98 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -630,7 +629,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=f329fc45"></script>
+      <script src="_static/documentation_options.js?v=1b335f87"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
