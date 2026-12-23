@@ -81,6 +81,7 @@ def ask(
         pypi_registry_of=(on_pypi or {}).get,
         **({"python_contains": python_contains} if python_contains else {}),
         commit_time=lambda repo, sha: MERGED,
+        current_name={"o/lib": "o/lib", "o/was": "o/lib"}.get,
         elsewhere=lambda ref, sha: asked.append(ref) or elsewhere,
         now=lambda: MERGED + timedelta(days=now),
     )
@@ -720,6 +721,18 @@ def test_a_name_npm_ties_to_no_repository_is_not_guessed_when_meant_for_npm():
             ask(["js/a.ts"], manifests={**BESIDE, "js/package.json": ours}, **asked)
 
 
+def test_a_package_that_names_an_old_address_of_the_repository_is_its_own():
+    old = ("git+https://github.com/o/was.git",)
+    on_npm = {"lib-js": npm(("1.1.0", 3), homes=old)}
+    answer = ask(["js/a.ts"], manifests=BESIDE, on_npm=on_npm)
+    assert answer == ("lib-js@1.1.0", 0)
+    on_pypi = {"lib-sub": pypi(("0.1.1", 3), homes=old)}
+    answer = ask(
+        ["py/sub/a.py"], manifests=IN_FOLDERS, on_npm={}, on_pypi=on_pypi
+    )
+    assert answer == ("lib-sub@0.1.1", 0)
+
+
 def test_a_package_taken_off_npm_is_not_a_published_one():
     on_npm = {"@o/js": npm(homes=())}
     manifests = {**BESIDE, "js/package.json": "@o/js"}
@@ -768,7 +781,8 @@ def test_npm_registry_reads_versions_times_and_home(monkeypatch):
         "1.1.0+build-7": datetime(2026, 5, 2, 10, tzinfo=timezone.utc),
     }
     assert depends.is_home_of(registry, "o/lib")
-    assert not depends.is_home_of(registry, "o/li")
+    here = {"o/lib": "o/lib", "o/li": "o/li"}.get  # neither has moved
+    assert not depends.is_home_of(registry, "o/li", current_name=here)
     del record["versions"]["1.0.0"], record["versions"]["1.1.0+build-7"]
     only_beta = releases.npm_registry("@o/a")  # nothing else to install: it counts
     assert [version for version, _at in only_beta.uploads] == ["2.0.0-beta.1"]

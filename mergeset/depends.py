@@ -740,6 +740,9 @@ ReadFile = Callable[[str, str], Optional[str]]
 #: When a commit was made: ``(repo, sha) -> datetime``.
 CommitTime = Callable[[str, str], "datetime"]
 
+#: The name a repository has now, given one it has or had: ``repo -> str | None``.
+CurrentName = Callable[[str], Optional[str]]
+
 #: What PyPI says of a package, or ``None`` when it has no such package:
 #: ``name -> Registry``.
 RegistryOf = Callable[[str], Optional["Registry"]]
@@ -800,6 +803,18 @@ def gh_commit_time(repo: str, sha: str) -> "datetime":
     return _parse_time(
         _gh("api", f"repos/{repo}/commits/{sha}", "--jq", ".commit.committer.date")
     )
+
+
+@lru_cache(maxsize=256)
+def gh_current_name(repo: str) -> Optional[str]:
+    """The name ``repo`` has now: GitHub answers for a repository under every name it had.
+    ``None`` when there is none by that name."""
+    try:
+        return _gh("api", f"repos/{repo}", "--jq", ".full_name").strip() or None
+    except CapabilityError as exc:
+        if _not_found(exc):
+            return None
+        raise
 
 
 def gh_read_file(repo: str, path: str, *, at: Optional[str] = None) -> Optional[str]:
@@ -980,6 +995,7 @@ def registry_release(
     commit_time: CommitTime = gh_commit_time,
     registry_of: RegistryOf = pypi_registry,
     contains: Contains = gh_release_contains,
+    current_name: CurrentName = gh_current_name,
     fallback: Optional[Released] = None,
 ) -> Union[str, bool, None, Unreleased]:
     """The registry's first release of the root Python package that holds the merge.
@@ -1010,7 +1026,9 @@ def registry_release(
     pyproject = read_file(ref.repo, "pyproject.toml")
     name = _project_name(pyproject) if pyproject else None
     registry = registry_of(name) if name else None
-    if registry is None or not is_home_of(registry, ref.repo):
+    if registry is None or not is_home_of(
+        registry, ref.repo, current_name=current_name
+    ):
         return fallback(ref, merge_commit)
     if not registry.uploads:  # only pre-releases or yanked files: no release to read
         return fallback(ref, merge_commit)
@@ -1127,15 +1145,36 @@ def _numbers(version: str) -> Tuple[int, ...]:
     return tuple(values)
 
 
-def is_home_of(registry: Registry, repo: str) -> bool:
+def is_home_of(
+    registry: Registry, repo: str, *, current_name: CurrentName = gh_current_name
+) -> bool:
     """Whether the package's own links point at ``repo`` (a name PyPI gives to a stranger
-    is not this repository's release). A package that names no home at all is taken."""
+    is not this repository's release), under the name it has or one it had: a release
+    keeps the address of the day it was made. A package that names no home at all is taken.
+
+    >>> moved = {'old/lib': 'new/lib', 'new/lib': 'new/lib'}.get
+    >>> record = Registry(homes=('https://github.com/old/lib/issues',))
+    >>> is_home_of(record, 'new/lib', current_name=moved)
+    True
+    >>> is_home_of(record, 'new/other', current_name=moved)
+    False
+    """
     if not registry.homes:
         return True
-    link = re.compile(
-        rf"github\.com/{re.escape(repo)}(?:\.git)?(?:[/#?]|$)", re.IGNORECASE
+    linked = {
+        match.group("repo").removesuffix(".git").casefold()
+        for home in registry.homes
+        for match in _GITHUB_REPO.finditer(home)
+    }
+    if repo.casefold() in linked:
+        return True
+    now = current_name(repo) if linked else None
+    return now is not None and any(
+        (current_name(other) or "").casefold() == now.casefold() for other in linked
     )
-    return any(link.search(home) for home in registry.homes)
+
+
+_GITHUB_REPO = re.compile(r"github\.com/(?P<repo>[\w.-]+/[\w.-]+)", re.IGNORECASE)
 
 
 @dataclass(frozen=True)

@@ -716,6 +716,7 @@ def _registry(
     homes=(HOME,),
     contains=lambda ref, sha, version: None,
     tags=None,
+    names={"o/lib": "o/lib", "old/lib": "o/lib"},
 ):
     """The readers ``registry_release`` takes, over fake data; ``calls`` records the
     tag-fallback questions."""
@@ -731,6 +732,7 @@ def _registry(
         commit_time=lambda repo, sha: MERGED_AT,
         registry_of=lambda name: registry if name == "lib-pkg" else None,
         contains=contains,
+        current_name=names.get,
         fallback=fallback,
     ), calls
 
@@ -806,6 +808,34 @@ def test_a_package_whose_links_point_elsewhere_is_a_stranger_and_falls_back():
     assert len(calls) == 1
     named, _ = _registry(_uploads(("1.0.1", 1)), homes=("https://GitHub.com/O/Lib/",))
     assert registry_release(LIB, "sha12", **named) == "1.0.1"
+
+
+def test_a_package_that_names_an_old_address_of_the_repository_is_its_own():
+    """Gates #130: it was judged by the repository's tags, as a stranger's."""
+    old = ("https://github.com/Old/Lib.git",)
+    seams, calls = _registry(_uploads(("1.0.1", 1)), homes=old, tags="v9")
+    assert registry_release(LIB, "sha12", **seams) == "1.0.1" and not calls
+    # The line may name the old address, and the package the new one.
+    line = ChangeRef("old/lib", 12)
+    seams, _ = _registry(_uploads(("1.0.1", 1)), tags="v9")
+    assert registry_release(line, "sha12", **seams) == "1.0.1"
+
+
+def test_the_name_a_repository_has_now(monkeypatch):
+    from mergeset import depends
+
+    def gh(*args):
+        if "old/lib" in args[1]:
+            return "o/lib\n"
+        status = 404 if "gone" in args[1] else 502
+        raise CapabilityError(f"`gh api x` failed: gh: oh (HTTP {status})")
+
+    monkeypatch.setattr(depends, "_gh", gh)
+    depends.gh_current_name.cache_clear()
+    assert depends.gh_current_name("old/lib") == "o/lib"
+    assert depends.gh_current_name("o/gone") is None
+    with pytest.raises(CapabilityError):  # not knowing is not "another repository"
+        depends.gh_current_name("o/busy")
 
 
 def test_a_package_that_has_not_published_for_long_is_judged_by_tags_or_waits():
