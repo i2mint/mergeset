@@ -30,7 +30,7 @@ Not told apart yet: a Python subpackage PyPI does not know yet, or whose record 
 no repository or another one; a private npm package that a published one bundles; and an npm
 package without a ``publishConfig`` whose record on npm names another repository, or none
 and has no scope. Those are judged as the package that holds them. A repository that moved
-is known by every name it had.
+is known by the names it had, unless another one has taken the name since.
 
 Every source is a keyword argument with a default that reads GitHub, npm or PyPI, so the rules
 are tested without them. What is read at a merged commit never changes and is remembered
@@ -588,7 +588,8 @@ def package_release(
     ``None`` when nothing the change touched is ever released.
 
     ``elsewhere`` answers for what is neither an npm package nor a Python one in a folder
-    of its own. A repository with no manifest of either kind is asked nothing else.
+    of its own. A repository with no manifest of either kind is asked nothing else. It has
+    seams of its own: the ones given here do not reach it.
 
     >>> day = lambda n: datetime(2026, 1, n, tzinfo=timezone.utc)
     >>> texts = {'js/package.json': '{"name": "lib-js"}', 'pyproject.toml': ''}
@@ -605,6 +606,7 @@ def package_release(
     >>> ask(['js/src/index.ts', 'lib/core.py']).what
     'the rest of the repository'
     """
+    current_name = lru_cache(maxsize=None)(current_name)  # for this answer only
     files = files_of(ref)
     if files is not None:
         files = tuple(files)

@@ -24,6 +24,7 @@ from mergeset.depends import (
     Registry,
     registry_release,
     wait_until_ready,
+    is_home_of,
 )
 
 LIB = ChangeRef("o/lib", 12)
@@ -716,7 +717,7 @@ def _registry(
     homes=(HOME,),
     contains=lambda ref, sha, version: None,
     tags=None,
-    names={"o/lib": "o/lib", "old/lib": "o/lib"},
+    names={"o/lib": "O/Lib", "old/lib": "O/Lib"},
 ):
     """The readers ``registry_release`` takes, over fake data; ``calls`` records the
     tag-fallback questions."""
@@ -821,19 +822,44 @@ def test_a_package_that_names_an_old_address_of_the_repository_is_its_own():
     assert registry_release(line, "sha12", **seams) == "1.0.1"
 
 
+def test_another_repository_is_not_this_one_whatever_its_name():
+    """The costly error: a stranger's release read as this repository's."""
+    homes = Registry(homes=("https://github.com/old/lib",))
+    # Its name was taken by another repository since, or it is a fork.
+    taken = {"old/lib": "old/lib", "new/lib": "new/lib"}.get
+    assert not is_home_of(homes, "new/lib", current_name=taken)
+    # Two that nobody can read are not the same one.
+    assert not is_home_of(homes, "new/lib", current_name=lambda repo: None)
+
+
+def test_a_link_that_cannot_be_read_does_not_hide_the_right_one():
+    def current_name(repo):
+        if repo == "busy/dep":
+            raise CapabilityError("`gh api x` failed: gh: oh (HTTP 502)")
+        return {"o/lib": "o/lib", "old/lib": "o/lib"}.get(repo)
+
+    links = [f"https://github.com/{repo}" for repo in ("busy/dep", "old/lib", "x/y")]
+    homes = Registry(homes=tuple(links))
+    assert is_home_of(homes, "o/lib", current_name=current_name)
+    with pytest.raises(CapabilityError):  # not known is not "no"
+        is_home_of(
+            Registry(homes=(links[0], links[2])), "o/lib", current_name=current_name
+        )
+
+
 def test_the_name_a_repository_has_now(monkeypatch):
     from mergeset import depends
 
     def gh(*args):
         if "old/lib" in args[1]:
             return "o/lib\n"
-        status = 404 if "gone" in args[1] else 502
+        status = next((n for n in (404, 451) if str(n) in args[1]), 502)
         raise CapabilityError(f"`gh api x` failed: gh: oh (HTTP {status})")
 
     monkeypatch.setattr(depends, "_gh", gh)
-    depends.gh_current_name.cache_clear()
     assert depends.gh_current_name("old/lib") == "o/lib"
-    assert depends.gh_current_name("o/gone") is None
+    assert depends.gh_current_name("o/gone-404") is None
+    assert depends.gh_current_name("o/blocked-451") is None
     with pytest.raises(CapabilityError):  # not knowing is not "another repository"
         depends.gh_current_name("o/busy")
 

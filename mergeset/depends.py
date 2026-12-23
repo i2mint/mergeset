@@ -805,14 +805,14 @@ def gh_commit_time(repo: str, sha: str) -> "datetime":
     )
 
 
-@lru_cache(maxsize=256)
 def gh_current_name(repo: str) -> Optional[str]:
-    """The name ``repo`` has now: GitHub answers for a repository under every name it had.
-    ``None`` when there is none by that name."""
+    """The name ``repo`` has now: GitHub answers for a repository under the names it had,
+    until another one takes the name. ``None`` when there is none by that name, or GitHub
+    shows it to nobody (HTTP 451, a takedown). Not remembered: it may change."""
     try:
         return _gh("api", f"repos/{repo}", "--jq", ".full_name").strip() or None
     except CapabilityError as exc:
-        if _not_found(exc):
+        if _not_found(exc) or "HTTP 451" in str(exc).split(" failed: ", 1)[-1]:
             return None
         raise
 
@@ -1151,6 +1151,7 @@ def is_home_of(
     """Whether the package's own links point at ``repo`` (a name PyPI gives to a stranger
     is not this repository's release), under the name it has or one it had: a release
     keeps the address of the day it was made. A package that names no home at all is taken.
+    When a link cannot be read and no other one is ``repo``, that is an error, not a "no".
 
     >>> moved = {'old/lib': 'new/lib', 'new/lib': 'new/lib'}.get
     >>> record = Registry(homes=('https://github.com/old/lib/issues',))
@@ -1161,17 +1162,26 @@ def is_home_of(
     """
     if not registry.homes:
         return True
-    linked = {
-        match.group("repo").removesuffix(".git").casefold()
+    linked = dict.fromkeys(  # in order: the answer must not depend on a set's
+        match.group("repo").casefold().removesuffix(".git")
         for home in registry.homes
         for match in _GITHUB_REPO.finditer(home)
-    }
+    )
     if repo.casefold() in linked:
         return True
     now = current_name(repo) if linked else None
-    return now is not None and any(
-        (current_name(other) or "").casefold() == now.casefold() for other in linked
-    )
+    if now is None:
+        return False
+    unread = None
+    for other in linked:
+        try:
+            if (current_name(other) or "").casefold() == now.casefold():
+                return True
+        except CapabilityError as exc:  # one of the others may still be this one
+            unread = unread or exc
+    if unread is not None:
+        raise unread
+    return False
 
 
 _GITHUB_REPO = re.compile(r"github\.com/(?P<repo>[\w.-]+/[\w.-]+)", re.IGNORECASE)

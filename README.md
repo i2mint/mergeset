@@ -98,7 +98,7 @@ Each dependency is **ready**, **waiting** (open, or landed and not yet released:
 | an app that npm does not know, or a private package | the package that holds it. With `(released)` in the line, or a `publishConfig`, a package npm does not know waits for its first release |
 | a package in another language (`Cargo.toml`, `go.mod`...), or anything else | the repository's newest tag; no tags means it makes no releases, and landing is enough |
 
-A repository that moved is known by every address it had, so a package whose record still names the old one is found.
+A repository that moved is known by the addresses it had (unless another repository has taken one since), so a package whose record still names an old one is found.
 
 A file outside any package (a lock file, a workflow) holds nothing back when the change also touched a package; with a package at the root there is no such file, since everything belongs to it. What this cannot tell, so check by hand and write `(landed)` after the reference once it is out:
 
