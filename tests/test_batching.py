@@ -181,7 +181,7 @@ def test_what_passed_before_a_change_was_excluded_is_not_recommended(
             four,
             changes,
             base="main",
-            validate=command_validation("test ! -e d"),
+            validate=command_validation("test ! -e c && test ! -e d"),
             decompose=False,
             log_path=str(tmp_path / "log.jsonl"),
             **options,
@@ -195,9 +195,11 @@ def test_what_passed_before_a_change_was_excluded_is_not_recommended(
 
     assert _keys(search(changes("ab")).maximal_sets) == [("a", "b")]
     result = search(
-        changes("abcd", ci="failure"), max_evaluations=1, batch_size=batch_size
+        changes("acdb", ci="failure"), max_evaluations=1, batch_size=batch_size
     )
     assert not any("a" in s for s in result.maximal_sets)
+    # No set at all reads as "every candidate conflicts"; ``b`` was only never tried.
+    assert result.maximal_sets
 
 
 def test_searches_cut_short_do_not_multiply_their_answers(four, tmp_path):

@@ -1807,7 +1807,7 @@ def _fallback_sets(
             "the log records as *passing*. They are what was established within "
             "the budget, not the maximal answer — re-run with a larger budget."
         )
-    return established or [s for s in log.maximal_passing_sets() if not s]
+    return established or [s for s in dict.fromkeys(log.passing) if not s]
 
 
 def _established(
