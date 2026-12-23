@@ -591,9 +591,10 @@ def analyze(
         batch_size: Search at most this many changes together, then validate
             the batches' answers as a whole (i2mint/mergeset#73). ``None``
             (default) does not split. ``'auto'`` takes about
-            ``1/sqrt(failure_rate)``, cuts nothing below 5% (components are still
-            searched apart unless ``decompose=False``), and goes one at a time past the
-            break-even (:func:`mergeset.batching.batch_size_for`). A stack is never cut.
+            ``1/sqrt(failure_rate)``, one at a time past the break-even, and leaves a
+            component whole below 5% or while at most one of its changes is expected to
+            fail (:func:`mergeset.batching.batch_size_for`). Components are searched apart
+            either way, unless ``decompose=False``. A stack is never cut.
         failure_rate: How often one change breaks the integration, for
             ``batch_size='auto'``. Default: what the log has measured
             for this validator (:func:`mergeset.stats.log_statistics`); under
@@ -1124,7 +1125,7 @@ def analyze(
 
     batches = analysis.components
     if batch_size is not None:
-        size = batch_size
+        rate, sizes = None, [batch_size] * len(analysis.components)
         if batch_size == AUTO:
             rate = failure_rate
             if rate is None:
@@ -1134,17 +1135,42 @@ def analyze(
                 )
                 if measured.changes_searched >= MIN_CHANGES_MEASURED:
                     rate = measured.p_hat
-            size = None if rate is None else batch_size_for(rate)
+            # What is excluded already (red on its own, say, or stacked on what is)
+            # costs no run.
+            dead = {
+                c
+                for conflict in known_conflicts
+                if len(conflict) == 1
+                for c in conflict
+            }
+            live = [
+                sum(not dead & close_down({c}, analysis.stacks) for c in component)
+                for component in analysis.components
+            ]
+            sizes = [
+                batch_size_for(rate, n=n) if rate is not None and n else None
+                for n in live
+            ]
+        by_component = [
+            [component]
+            if size is None
+            else split_into_batches([component], size, depends_on=analysis.stacks)
+            for component, size in zip(analysis.components, sizes)
+        ]
+        batches = [batch for cut in by_component for batch in cut]
+        if batch_size == AUTO:
+            cut = [size for size, parts in zip(sizes, by_component) if len(parts) > 1]
+            of = f" in {len(cut)} of {len(sizes)} components"
             analysis.notes.append(
                 "batch_size='auto': too little is measured to know a failure rate, "
                 "so nothing is split."
                 if rate is None
                 else f"batch_size='auto': failure rate {rate:.1%}, "
-                + ("no split." if size is None else f"batches of {size}.")
-            )
-        if size is not None:
-            batches = split_into_batches(
-                analysis.components, size, depends_on=analysis.stacks
+                + (
+                    f"batches of {cut[0]}{of if len(cut) < len(sizes) else ''}."
+                    if cut
+                    else "no split."
+                )
             )
     # A component cut into batches was never searched whole, so no declaration
     # that components cannot interact covers combining its batches.
@@ -1169,6 +1195,7 @@ def analyze(
         whole=log.rewrites_oracle,
     )
     per_component: List[List[ChangeSet]] = []
+    cut_short: List[str] = []  # what to say of answers taken from the log
     for component in batches:
         if any(state.error for state in analysis.searches):
             break  # an ERROR cannot be cured by asking again (ADR 0036)
@@ -1192,16 +1219,41 @@ def analyze(
         )
         analysis.searches.append(state)
         analysis.conflicts.extend(state.conflicts)
-        per_component.append(state.maximal_good_sets or [frozenset()])
+        found = [s for s in state.maximal_good_sets or () if s]
+        if not found and not split and not state.exhausted:
+            # One each when there are several: every choice of theirs is a set to report.
+            limit = max_sets if len(batches) == 1 else 1
+            found = _established(
+                log,
+                within=component,
+                conflicts=analysis.conflicts + known_conflicts,
+                parents=analysis.stacks,
+            )[:limit]
+            if found and not state.error:
+                cut_short.append(
+                    f"The search of {len(component)} changes stopped before it had an "
+                    "answer. For these, the sets below rest on the largest the log records "
+                    "as *passing*: re-run with a larger budget."
+                )
+        per_component.append(found or [frozenset()])
 
     # Built only when read: a cartesian product over many batches is large.
     # When split there are too many of them to be worth a fallback: the log's
     # own passing sets are used instead.
     def combined() -> List[ChangeSet]:
+        analysis.notes.extend(cut_short)
         return combine_components(per_component)
 
     def fallback() -> List[ChangeSet]:
-        return _fallback_sets([] if split else combined(), log, analysis)
+        established = _established(
+            log,
+            within={c.id for c in changes},
+            conflicts=analysis.conflicts + known_conflicts,
+            parents=analysis.stacks,
+        )
+        return _fallback_sets(
+            [] if split else combined(), log, analysis, established=established
+        )
 
     if len(batches) <= 1 or (component_local and not split):
         analysis.components_combined = True
@@ -1718,7 +1770,11 @@ def unmatched_log_notes(log: EvaluationLog, *, label: str = "") -> List[str]:
 
 
 def _fallback_sets(
-    combined: Sequence[ChangeSet], log: EvaluationLog, analysis: "Analysis"
+    combined: Sequence[ChangeSet],
+    log: EvaluationLog,
+    analysis: "Analysis",
+    *,
+    established: List[ChangeSet],
 ) -> List[ChangeSet]:
     """Combined sets to fall back on when the global search produced nothing.
 
@@ -1745,14 +1801,49 @@ def _fallback_sets(
     # Nothing combinable survives. Rather than report nothing, report what was
     # actually established: the largest sets the log records as passing. They
     # are smaller than the answer, and they are true, which is the right trade.
-    established = log.maximal_passing_sets()
     if established:
         analysis.notes.append(
             "Every combined set was refuted, so the sets below are the largest "
             "the log records as *passing*. They are what was established within "
             "the budget, not the maximal answer — re-run with a larger budget."
         )
-    return established
+    return established or [s for s in dict.fromkeys(log.passing) if not s]
+
+
+def _established(
+    log: EvaluationLog,
+    *,
+    within: AbstractSet[ChangeId],
+    conflicts: Iterable[ChangeSet],
+    parents: Mapping[ChangeId, ChangeId],
+) -> List[ChangeSet]:
+    """The largest sets of changes ``within`` that the log records as passing and that may
+    be recommended: none holds a conflict (a change excluded since, say) or a stacked
+    change without its parent.
+
+    >>> log = EvaluationLog(MemoryLines())
+    >>> for passed in ("ab", "bc", "c", "e"):
+    ...     _ = log.record(Evaluation(frozenset(passed), Verdict.PASS))
+    >>> sets = lambda **given: [
+    ...     set_key(s) for s in _established(
+    ...         log, **{"within": set("abce"), "conflicts": [], "parents": {}, **given})
+    ... ]
+    >>> sets()
+    [('a', 'b'), ('b', 'c'), ('e',)]
+    >>> sets(conflicts=[frozenset("b")], parents={"e": "a"})
+    [('c',)]
+    """
+    conflicts = list(conflicts)
+    passing = [
+        s
+        for s in dict.fromkeys(log.passing)
+        if s
+        and s <= within
+        and log.known(s).verdict is Verdict.PASS
+        and close_down(s, parents) == s
+        and not any(conflict <= s for conflict in conflicts)
+    ]
+    return [s for s in passing if not any(s < other for other in passing)]
 
 
 def green_ci_changes(
