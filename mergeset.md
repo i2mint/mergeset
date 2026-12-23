@@ -1,4 +1,4 @@
-> built 2026-12-23 05:38 UTC from c9086bc (main) · mergeset 0.0.94. Details: build_info.json
+> built 2026-12-23 06:01 UTC from ebdb801 (main) · mergeset 0.0.94. Details: build_info.json
 
 # index.html.md
 
@@ -1929,9 +1929,10 @@ Find the maximal sets of `changes` that merge and validate on `base`.
   * **batch_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Search at most this many changes together, then validate
     the batches’ answers as a whole (i2mint/mergeset#73). `None`
     (default) does not split. `'auto'` takes about
-    `1/sqrt(failure_rate)`, cuts nothing below 5% (components are still
-    searched apart unless `decompose=False`), and goes one at a time past the
-    break-even ([`mergeset.batching.batch_size_for()`](_autosummary/mergeset.batching.html.md#mergeset.batching.batch_size_for)). A stack is never cut.
+    `1/sqrt(failure_rate)`, one at a time past the break-even, and leaves a
+    component whole below 5% or while at most one of its changes is expected to
+    fail ([`mergeset.batching.batch_size_for()`](_autosummary/mergeset.batching.html.md#mergeset.batching.batch_size_for)). Components are searched apart
+    either way, unless `decompose=False`. A stack is never cut.
   * **failure_rate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – How often one change breaks the integration, for
     `batch_size='auto'`. Default: what the log has measured
     for this validator ([`mergeset.stats.log_statistics()`](_autosummary/mergeset.stats.html.md#mergeset.stats.log_statistics)); under
@@ -3793,9 +3794,10 @@ Find the maximal sets of `changes` that merge and validate on `base`.
   * **batch_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Search at most this many changes together, then validate
     the batches’ answers as a whole (i2mint/mergeset#73). `None`
     (default) does not split. `'auto'` takes about
-    `1/sqrt(failure_rate)`, cuts nothing below 5% (components are still
-    searched apart unless `decompose=False`), and goes one at a time past the
-    break-even ([`mergeset.batching.batch_size_for()`](_autosummary/mergeset.batching.html.md#mergeset.batching.batch_size_for)). A stack is never cut.
+    `1/sqrt(failure_rate)`, one at a time past the break-even, and leaves a
+    component whole below 5% or while at most one of its changes is expected to
+    fail ([`mergeset.batching.batch_size_for()`](_autosummary/mergeset.batching.html.md#mergeset.batching.batch_size_for)). Components are searched apart
+    either way, unless `decompose=False`. A stack is never cut.
   * **failure_rate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – How often one change breaks the integration, for
     `batch_size='auto'`. Default: what the log has measured
     for this validator ([`mergeset.stats.log_statistics()`](_autosummary/mergeset.stats.html.md#mergeset.stats.log_statistics)); under
@@ -4711,7 +4713,11 @@ Searching a large candidate set in one go is cheap while failures are rare: up t
 5%, the cheapest or close to it (integration failures were measured at 0.7%,
 i2mint/mergeset#70). As the failure rate *p* grows, most runs of a large set fail and have
 to be split, so smaller batches cost less: about `1/sqrt(p)` changes each (Dorfman
-pooling), and one at a time past the break-even (i2mint/mergeset#73).
+pooling), and one at a time past the break-even (i2mint/mergeset#73). A set searched
+alone, so small that at most one of its changes is expected to fail, costs less whole than
+in batches up to a rate of about a third. Beside other components, whose answers are
+checked together in any case (but for `component_local`), it costs up to about a tenth
+more when changes fail one by one, and less when they fail in pairs.
 
 That arithmetic counts runs, as if a failing run cost what a passing one does. With
 `analyze(fail_first=True)` a failing set usually stops in its first predicted tests,
@@ -4948,7 +4954,7 @@ Find maximal mergeable sets among the given branches.
   * **quiet** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Suppress progress output.
   * **max_batch** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Search at most this many changes together, then check the
     batches’ answers as one set; `auto` sizes them from the failure
-    rate. Default: no split.
+    rate and each component’s number of changes. Default: no split.
   * **failure_rate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – With –max-batch auto, how often one change breaks the
     integration (0 to 1). Default: what the evaluation log measured.
   * **fail_first** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Before each set’s full validation, run the tests the
@@ -5090,7 +5096,7 @@ Find maximal mergeable sets among a repository’s open pull requests.
     markdown and html. `pdf` needs `pip install 'mergeset[pdf]'`.
   * **max_batch** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Search at most this many changes together, then check the
     batches’ answers as one set; `auto` sizes them from the failure
-    rate. Default: no split.
+    rate and each component’s number of changes. Default: no split.
   * **failure_rate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – With –max-batch auto, how often one change breaks the
     integration (0 to 1). Default: what the evaluation log measured.
   * **fail_first** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Before each set’s full validation, run the tests the
@@ -10928,7 +10934,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 05:38 UTC** from commit c9086bc on branch main, for **mergeset 0.0.94** (from pyproject.toml).
+This documentation was built on **2026-12-23 06:01 UTC** from commit ebdb801 on branch main, for **mergeset 0.0.94** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -10937,9 +10943,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | c9086bc368db9192ff6ee84889749dec570eda4c |
+| Commit              | ebdb801497d2e36ad3ab2eee6f6d40afcfbb1f87 |
 | Branch              | main                                     |
-| Tags at this commit | 0.0.94                                   |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/i2mint/mergeset       |
 
@@ -10948,9 +10954,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51257495965                                                                   |
+| Run          | 51260883167                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 584529bd416926696bad9f64fc35c5ec11885de2 (in the history of the built commit) |
+| Event commit | ebdb801497d2e36ad3ab2eee6f6d40afcfbb1f87 (in the history of the built commit) |
 
 ## Tools
 
@@ -10981,7 +10987,7 @@ Latest release: 0.0.94, the same as the documented version.
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout c9086bc368db9192ff6ee84889749dec570eda4c
+git checkout ebdb801497d2e36ad3ab2eee6f6d40afcfbb1f87
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

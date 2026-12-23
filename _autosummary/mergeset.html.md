@@ -1572,9 +1572,10 @@ Find the maximal sets of `changes` that merge and validate on `base`.
   * **batch_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Search at most this many changes together, then validate
     the batches’ answers as a whole (i2mint/mergeset#73). `None`
     (default) does not split. `'auto'` takes about
-    `1/sqrt(failure_rate)`, cuts nothing below 5% (components are still
-    searched apart unless `decompose=False`), and goes one at a time past the
-    break-even ([`mergeset.batching.batch_size_for()`](mergeset.batching.html.md#mergeset.batching.batch_size_for)). A stack is never cut.
+    `1/sqrt(failure_rate)`, one at a time past the break-even, and leaves a
+    component whole below 5% or while at most one of its changes is expected to
+    fail ([`mergeset.batching.batch_size_for()`](mergeset.batching.html.md#mergeset.batching.batch_size_for)). Components are searched apart
+    either way, unless `decompose=False`. A stack is never cut.
   * **failure_rate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – How often one change breaks the integration, for
     `batch_size='auto'`. Default: what the log has measured
     for this validator ([`mergeset.stats.log_statistics()`](mergeset.stats.html.md#mergeset.stats.log_statistics)); under

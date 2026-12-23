@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-23T05:38:49Z",
+  "built_at": "2026-12-23T06:01:17Z",
   "package": {
     "name": "mergeset",
     "version": "0.0.94",
@@ -9,26 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "c9086bc368db9192ff6ee84889749dec570eda4c",
-    "short_commit": "c9086bc",
+    "commit": "ebdb801497d2e36ad3ab2eee6f6d40afcfbb1f87",
+    "short_commit": "ebdb801",
     "branch": "main",
-    "tags": [
-      "0.0.94"
-    ],
+    "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/mergeset",
-    "commit_url": "https://github.com/i2mint/mergeset/commit/c9086bc368db9192ff6ee84889749dec570eda4c",
+    "commit_url": "https://github.com/i2mint/mergeset/commit/ebdb801497d2e36ad3ab2eee6f6d40afcfbb1f87",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/mergeset",
-    "sha": "584529bd416926696bad9f64fc35c5ec11885de2",
+    "sha": "ebdb801497d2e36ad3ab2eee6f6d40afcfbb1f87",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51257495965",
-    "run_url": "https://github.com/i2mint/mergeset/actions/runs/51257495965",
+    "run_id": "51260883167",
+    "run_url": "https://github.com/i2mint/mergeset/actions/runs/51260883167",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -66,7 +64,7 @@
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/mergeset && cd mergeset\ngit checkout c9086bc368db9192ff6ee84889749dec570eda4c\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/mergeset && cd mergeset\ngit checkout ebdb801497d2e36ad3ab2eee6f6d40afcfbb1f87\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

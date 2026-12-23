@@ -164,7 +164,7 @@ Find maximal mergeable sets among the given branches.
   * **quiet** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Suppress progress output.
   * **max_batch** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Search at most this many changes together, then check the
     batches’ answers as one set; `auto` sizes them from the failure
-    rate. Default: no split.
+    rate and each component’s number of changes. Default: no split.
   * **failure_rate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – With –max-batch auto, how often one change breaks the
     integration (0 to 1). Default: what the evaluation log measured.
   * **fail_first** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Before each set’s full validation, run the tests the
@@ -306,7 +306,7 @@ Find maximal mergeable sets among a repository’s open pull requests.
     markdown and html. `pdf` needs `pip install 'mergeset[pdf]'`.
   * **max_batch** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Search at most this many changes together, then check the
     batches’ answers as one set; `auto` sizes them from the failure
-    rate. Default: no split.
+    rate and each component’s number of changes. Default: no split.
   * **failure_rate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – With –max-batch auto, how often one change breaks the
     integration (0 to 1). Default: what the evaluation log measured.
   * **fail_first** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Before each set’s full validation, run the tests the
