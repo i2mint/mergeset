@@ -108,11 +108,19 @@ _LINE = re.compile(
 )
 #: A bullet or a number; and a checkbox, which says nothing about landing, so a ticked one
 #: declares as much as an empty one.
-_BULLET = re.compile(r"(?:[-*+]|\d{1,9}[.)])\s+")
-_CHECKBOX = re.compile(r"\[[ xX]\]\s+")
-_HEADING = re.compile(r"#{1,6}\s+")
+_BULLET = re.compile(r"(?:[-*+]|\d{1,9}[.)])(?:\s+|$)")
+_CHECKBOX = re.compile(r"\[[ xX]\](?:\s+|$)")
+_HEADING = re.compile(r"#{1,6}(?:\s+|$)")
 _RULE = re.compile(r"([-*_])(?:\s*\1){2,}\s*")
+#: Under a line of text, either makes it a heading.
+_UNDERLINE = re.compile(r"=+|-+")
 _NAMES_A_CHANGE = re.compile(r"#\d|/(?:pull|issues)/\d")
+#: What begins with a change, or a link to one, whatever comes after.
+_LEADS_WITH_A_CHANGE = re.compile(
+    r"[<\[]?(?:https?://\S+/(?:pull|issues)/\d|(?:[\w.-]+/[\w.-]+)?#\d)"
+)
+#: How a template's line is filled in when there is nothing to name.
+_NOTHING = frozenset({"none", "n/a", "na", "nothing"})
 #: One piece of a ``Depends-On`` line: a reference, what it needs, or a separator.
 _TOKEN = re.compile(
     r"""\s*(?:
@@ -230,40 +238,92 @@ class _Prose:
         return self.adjacent and not (self.is_item or self.is_break)
 
 
-def _without_comments(text: str) -> str:
-    """``text`` without its HTML comments. One never closed hides the rest when it begins
-    a line, and is text inside one.
+def _code_spans_and_comments(text: str) -> Iterator[Tuple[int, int]]:
+    """Where each ``<!--`` that is not in a code span of ``text`` starts, and its comment
+    ends: -1 when it is not closed there."""
+    marks = list(re.finditer(r"`+|<!--", text))
+    last = {m.group(): m.start() for m in marks}  # of each length of backticks
+    code, upto = "", 0
+    for mark in marks:
+        if mark.start() < upto:
+            continue
+        if code:
+            code = "" if mark.group() == code else code
+        elif mark.group() != "<!--":
+            code = mark.group() if last[mark.group()] > mark.start() else ""
+        else:
+            end = text.find("-->", mark.start())
+            upto = end + len("-->") if end >= 0 else 0
+            yield mark.start(), upto or -1
 
-    >>> _without_comments('a <!-- b --> c, `<!--` d'), _without_comments('a\\n<!-- b')
-    ('a  c, `<!--` d', 'a\\n')
+
+def _without_comments(
+    text: str, *, closed_below: bool, in_text: bool = False
+) -> Tuple[str, bool]:
+    """A line without its HTML comments, and whether one goes on below it.
+
+    One that begins the line hides all until it is closed. One in a line of text, or in a
+    line that only goes on with one (``in_text``), must be closed in the same paragraph
+    (``closed_below``), and is text otherwise.
+
+    >>> _without_comments('a <!-- b --> c, `<!--` d', closed_below=False)
+    ('a  c, `<!--` d', False)
+    >>> _without_comments('- <!-- a', closed_below=False)
+    ('- ', True)
+    >>> _without_comments('a <!-- b', closed_below=False)
+    ('a <!-- b', False)
     """
     kept, at = [], 0
-    while (start := text.find("<!--", at)) >= 0:
-        end = text.find("-->", start)
+    for start, end in _code_spans_and_comments(text):
         if end < 0:
-            if text[:start].rpartition("\n")[2].strip():
-                break
-            return "".join([*kept, text[at:start]])
+            before = "".join([*kept, text[at:start]])
+            rest = before
+            while bullet := _BULLET.match(rest):
+                rest = rest[bullet.end() :]
+            if closed_below or not (in_text or rest.strip()):
+                return before, True
+            break
         kept.append(text[at:start])
-        at = end + len("-->")
-    return "".join([*kept, text[at:]])
+        at = end
+    return "".join([*kept, text[at:]]), False
+
+
+def _starts_a_block(text: str) -> bool:
+    """Whether a line of ``text`` cannot go on with the paragraph above it."""
+    return text.startswith((">", "<!--")) or any(
+        kind.match(text) for kind in (_BULLET, _FENCE, _HEADING)
+    )
 
 
 def _prose(description: str) -> Iterator[_Prose]:
     """The lines of a description that are not in an HTML comment, a fenced or indented
     code block, or a quote, as GitHub reads them.
 
-    A code block taken for open hides every line after it, so its ends are those of
-    CommonMark: a fence closes with the list item it is in, and may open on the line of
-    the bullet.
+    A block taken for open hides every line after it, so its ends are those of CommonMark:
+    a fence or a comment closes with the list item it is in, a fence may open on the line
+    of the bullet, and a ``<!--`` in a fence is text.
     """
-    fence, fenced_from = "", 0
+    lines = description.expandtabs(4).splitlines()
+    closed_below = [False] * (len(lines) + 1)  # a comment, before the paragraph ends
+    for at in range(len(lines) - 1, -1, -1):
+        closed_below[at] = "-->" in lines[at] or (
+            bool(lines[at].strip()) and closed_below[at + 1]
+        )
+    fence, in_comment = "", False
+    fenced_from = comment_from = 0  # the least indent of a line that is still in it
     items: list = []  # where the text starts, for each list item this line is inside
-    in_paragraph = False
-    for line in _without_comments(description).expandtabs(4).splitlines():
+    in_paragraph, depth = False, 0  # and how many items that paragraph is in
+    for at, line in enumerate(lines):
+        indent = len(line) - len(line.lstrip())
+        if in_comment and line.strip() and indent < comment_from:
+            in_comment = False  # with the list item it is in
+        was_comment = in_comment
+        if in_comment:
+            _, closed, line = line.partition("-->")
+            in_comment = not closed
         text = line.strip()
         if not text:
-            in_paragraph = False
+            in_paragraph = in_paragraph and was_comment
             continue
         indent = len(line) - len(line.lstrip())
         if fence and indent >= fenced_from:
@@ -272,34 +332,49 @@ def _prose(description: str) -> Iterator[_Prose]:
                 fence = ""
             continue
         fence = ""
-        while items and indent < items[-1]:
-            items.pop()
         adjacent, in_paragraph = in_paragraph, False
-        # Code is indented by four from the text it is in, a list item's included, and
-        # does not follow a line of text.
-        if indent >= (items[-1] if items else 0) + 4 and not adjacent:
+        if not adjacent or _starts_a_block(text) or _RULE.fullmatch(text):
+            while items and indent < items[-1]:
+                items.pop()
+        inside = items[-1] if items else 0
+        # Indented by four from the text it is in, a line is code, or goes on with the
+        # line of text above it: it opens no block.
+        deep = indent >= inside + 4
+        if deep and not adjacent or text.startswith(">") and not deep:
             continue
-        if _RULE.fullmatch(text):
+        underlines = adjacent and len(items) == depth and indent >= inside
+        if underlines and not deep and _UNDERLINE.fullmatch(text):
+            continue
+        if _RULE.fullmatch(text) and not deep:
             yield _Prose("", indent, is_break=True, adjacent=adjacent)
             continue
+        text, in_comment = _without_comments(
+            text, closed_below=closed_below[at + 1], in_text=deep
+        )
         starts, is_item = indent, False
         while bullet := _BULLET.match(text):
-            is_item, starts = True, starts + bullet.end()
-            items.append(starts)
             text = text[bullet.end() :]
-        if text.startswith(">"):
-            continue
+            is_item, starts = True, starts + bullet.end() + (not text)
+            if not deep:
+                items.append(starts)
+        text = text.strip()
+        comment_from = items[-1] if items and not text else 0
         opens = _FENCE.match(text)
         # Backticks that close on their own line are code in a line of text.
-        if opens and not (text[0] == "`" and "`" in text[opens.end() :]):
+        if opens and not deep and not (text[0] == "`" and "`" in text[opens.end() :]):
             fence, fenced_from = opens.group(), items[-1] if items else 0
+            continue
+        if text.startswith(">") or not (text or is_item):
+            in_paragraph = adjacent and deep
             continue
         if box := is_item and _CHECKBOX.match(text):
             text = text[box.end() :]
         heading = _HEADING.match(text)
         if heading:
             text = text[heading.end() :]
-        in_paragraph = not heading
+            closers = text.rstrip("#")
+            text = closers.rstrip() if closers[-1:] in ("", " ") else text
+        in_paragraph, depth = bool(text) and not heading, len(items)
         yield _Prose(text, indent, is_item, is_break=bool(heading), adjacent=adjacent)
 
 
@@ -308,9 +383,10 @@ def _plain(refs: str) -> str:
     return re.sub("[*`]", "", refs).strip()
 
 
-def _only_refs(text: str) -> bool:
+def _only_refs(text: str, *, after: str = "") -> bool:
+    """Whether nothing but references is in ``text``, which follows ``after``."""
     try:
-        return bool(_refs_in(_plain(text), repo="any/repo"))
+        return bool(_plain(text) and _refs_in(after + _plain(text), repo="any/repo"))
     except ValueError:
         return False
 
@@ -318,8 +394,8 @@ def _only_refs(text: str) -> bool:
 def _named_on(line: _Prose) -> Optional[str]:
     """What a ``Depends-On`` line names, maybe nothing; ``None`` when it is not one.
 
-    In code it is an example, unless only the word is and references follow. A colon may
-    be missing from a heading, or a bold word, that stands alone.
+    In code it is an example, unless only the word is and references follow. The colon may
+    be missing when only references follow, or nothing does.
     """
     match = _LINE.match(line.text)
     if not match:
@@ -327,62 +403,87 @@ def _named_on(line: _Prose) -> Optional[str]:
     refs, marks = match.group("refs").strip(), match.group("open")
     if "`" in marks and not ("`" in match.group("close") and _only_refs(refs)):
         return None
-    if not match.group("colon") and (refs or not (line.is_break or marks)):
-        return None
     if marks and not match.group("close").strip(" :"):
         refs = refs.removesuffix(marks[::-1])
+    if not match.group("colon") and not _only_refs(refs):
+        in_a_sentence = line.wraps and not marks
+        if refs.strip() or in_a_sentence:
+            return None
     return _plain(refs)
 
 
 def _declarations(description: str) -> Iterator[Tuple[str, bool]]:
-    """What each ``Depends-On`` line names, and whether a list under it does.
+    """What each ``Depends-On`` line names, and whether something under it does.
 
     The two errors do not cost the same. A declaration passed over in silence lets a
     change land before what it needs; a line refused holds it back with a message. So
-    under a line with nothing after its colon:
+    under a line with nothing after its colon, or after its last comma:
 
-    - a list item is read, with the lines it wraps over, when it names a change: one that
-      says more than that is then refused. One that names none is skipped;
-    - a line of references alone is read, bullet or not;
-    - a heading or a paragraph ends it.
+    - what is only references is read, in any shape;
+    - a list item that names a change and says more is refused, and so is a paragraph
+      that begins with one; an item that names none is skipped;
+    - a heading, or another paragraph that is not in the list, ends it.
 
     Right under a line that does name something, only references alone are read.
     """
     lines = list(_prose(description))
-    head: Optional[_Prose] = None  # the last ``Depends-On`` line, while it goes on
-    empty = False
     at = 0
+
+    def with_what_wraps(line: _Prose, named: str, *, deeper: bool) -> str:
+        """``named`` and the lines that go on with it: more references, one that leads
+        with a change where more is expected, or, ``deeper``, what is indented under it."""
+        nonlocal at
+        parts = [named] if named else []
+        while at < len(lines) and lines[at].wraps and _named_on(lines[at]) is None:
+            text = _plain(lines[at].text)
+            more = deeper or not parts or parts[-1].endswith(",")
+            if not (
+                _only_refs(text, after="any/repo#1 ")
+                or (more and _LEADS_WITH_A_CHANGE.match(text))
+                or (deeper and lines[at].indent > line.indent)
+            ):
+                break
+            parts.append(text)
+            at += 1
+        return " ".join(parts)
+
+    head: Optional[_Prose] = None  # the last ``Depends-On`` line, while it goes on
+    is_open = False  # whether that line leaves something to name
+    list_from = 0  # the least indent of an item of its list
+    any_read = False
     while at < len(lines):
         line, at = lines[at], at + 1
         named = _named_on(line)
         if named is not None:
-            head, empty = line, not named
-            if named:
-                yield named, False
+            whole = with_what_wraps(line, named, deeper=False)
+            if whole.casefold().rstrip(".") in _NOTHING:
+                head = None
+                continue
+            head, is_open = line, not named or whole.endswith(",")
+            list_from, any_read = line.indent + line.is_item, bool(whole)
+            if whole:
+                yield whole, whole != named
             continue
         if head is None:
             continue
-        alone = _only_refs(line.text)
-        if not empty:
-            if alone and line.adjacent:
-                yield _plain(line.text), True
-            else:
-                head = None
-        elif line.is_item:
-            whole = [line.text]
-            while at < len(lines) and lines[at].wraps and _named_on(lines[at]) is None:
-                whole.append(lines[at].text)
-                at += 1
-            whole = " ".join(whole)
-            is_under = line.indent >= head.indent + head.is_item
-            if alone or (is_under and _NAMES_A_CHANGE.search(whole)):
-                yield _plain(whole), True
-            elif not is_under:
-                head = None
-        elif alone and not line.is_break:
-            yield _plain(line.text), True
-        elif line.is_break or line.adjacent or line.indent <= head.indent:
+        whole = with_what_wraps(line, _plain(line.text), deeper=line.is_item)
+        if _only_refs(line.text) and (is_open or line.adjacent):
+            list_from = min(list_from, line.indent)
+        elif not is_open or line.is_break:
             head = None
+            continue
+        elif line.is_item:
+            if line.indent < list_from:
+                head = None
+                continue
+            if not _NAMES_A_CHANGE.search(whole):
+                continue
+        elif any_read or not _LEADS_WITH_A_CHANGE.match(whole):
+            if line.indent <= head.indent:
+                head = None
+            continue
+        any_read = True
+        yield whole, True
 
 
 def declared(
@@ -436,7 +537,7 @@ def declared(
                 raise
             raise ValueError(
                 f"{exc}. {named!r} is read as named by the {TRAILER} line above it; if it "
-                "is not, put a heading between them, or remove the empty line"
+                f"is not, put a heading between them, or remove that {TRAILER} line"
             ) from None
         for ref in found:
             kept = refs.get(ref)
@@ -1160,7 +1261,7 @@ def _with_cycles_named(
             return ()
 
     waiting = [dep.ref for dep in report.dependencies if dep.status == WAITING]
-    already_read = {dep.ref for dep in report.dependencies}
+    already_read = {ref, *(dep.ref for dep in report.dependencies)}
     graph: Dict[ChangeRef, Tuple[ChangeRef, ...]] = {}
     ahead = list(waiting)
     for change in ahead:  # grows as it goes: the nearest first
@@ -1197,8 +1298,6 @@ def _with_cycles_named(
         found = cycle(dep.ref) if dep.status == WAITING else ()
         if not found:
             return dep
-        if dep.ref == ref:
-            found = (ref, ref)
         never = f"{' -> '.join(map(str, found))} is a cycle, so none of these can land"
         return replace(
             dep,

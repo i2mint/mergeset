@@ -8,6 +8,7 @@ from mergeset.base import CapabilityError, MergesetError
 from mergeset.cli import EXIT_NOT_READY, NotReadyReport, _egress
 from mergeset.depends import (
     BLOCKED,
+    FOLLOW,
     LANDED,
     READY,
     RELEASED,
@@ -104,6 +105,17 @@ def test_examples_in_code_blocks_and_quotes_are_not_declarations():
         "Depends-On:\n- the library, not open yet\n- o/lib#1",
         "Depends-On:\n- the library:\n  - o/lib#1",
         "Depends-On:\r\n- o/lib#1\r\n",
+        "-\tDepends-On: o/lib#1",
+        "__Depends-On: o/lib#1__",
+        "## Depends-On: o/lib#1 ##",
+        "## Depends-On ##\n\n- o/lib#1",
+        "Depends-On:\n---\n- o/lib#1",  # a heading, underlined
+        "Depends-On:\n\n- \n- o/lib#1",
+        "Depends-On:\n- o/lib#1\n- ",
+        "Depends-On:\n- o/lib#1\nCloses #3",
+        "**Depends-On** o/lib#1",
+        "Needs:\n    ---\n    Depends-On: o/lib#1",
+        "Needs:\n    <!-- a hint -->\n    Depends-On: o/lib#1",
     ],
 )
 def test_a_line_may_be_bold_or_in_a_list(text):
@@ -128,6 +140,9 @@ def test_a_line_may_be_bold_or_in_a_list(text):
         "Depends-On is read (#12)",
         "Body.\n<!--\nDepends-On: o/lib#1",
         "- ```\n  Depends-On: o/lib#1\n  ```",
+        "- Depends-On: none",
+        "**Depends-On:** N/A",
+        "It has a\nDepends-On\n\n- o/lib#1",  # the end of a sentence
     ],
 )
 def test_what_is_beside_a_declaration_or_shows_one_declares_nothing(text):
@@ -142,9 +157,13 @@ def test_what_is_beside_a_declaration_or_shows_one_declares_nothing(text):
         "Depends-On:\n- [ ] tests pass\n- closes o/lib#1",
         "- Depends-On:\n- o/lib#1\n  the reader",
         "Depends-On:\n- https://github.com/o/lib/issues/1",
+        "## Depends-On\n\no/lib#1 must land first.",
+        "Depends-On:\no/lib#1 (the reader)",
+        "Depends-On:\n[o/lib#1](https://github.com/o/lib/pull/1)",
+        "Depends-On:\no/lib#1,\no/lib#2 (the docs)",
     ],
 )
-def test_an_item_that_names_a_change_among_other_words_refuses(text):
+def test_a_change_named_among_other_words_refuses(text):
     """To pass over it could land a change too early; to refuse it costs one edit."""
     with pytest.raises(ValueError, match="Depends-On line above it"):
         declared(text)
@@ -158,6 +177,8 @@ def test_an_item_that_names_a_change_among_other_words_refuses(text):
         "Depends-On:\n- o/lib#1\n\n  The reader.\n- o/lib#2",
         "Depends-On: o/lib#1,\n  o/lib#2",
         "Depends-On: o/lib#1\n- o/lib#2",
+        "Depends-On:\n\n- o/lib#1\n\n  One line.\n  And another.\n\n- o/lib#2",
+        "Depends-On:\n- o/lib#1\nDepends-On: o/lib#2",
     ],
 )
 def test_a_list_is_read_to_its_end(text):
@@ -189,6 +210,27 @@ def test_code_in_a_list_does_not_hide_what_is_declared_after_it(code):
     assert [str(r) for r in declared(text)] == ["o/lib#1"]
 
 
+@pytest.mark.parametrize(
+    "before",
+    [
+        "Run this:\n    ```\n    x\n    ```",  # deeper than a block may start: text
+        "Run this:\n\t~~~\n\tx\n\t~~~",
+        "- run:\n        ```\n        x\n        ```",
+        "```html\n<!-- a hint\n```",
+        "    <!-- a hint",
+        "The `<!--` mark.\n\nAnd `-->`.",
+        "text <!-- not closed in its paragraph",
+        "- item\n  <!-- not closed in its item",
+        "- item\n<!-- not in it\n```\n-->",
+        "Run this:\n    ---\n    and:\n",
+    ],
+)
+@pytest.mark.parametrize("after", ["", "\n\n<!-- a comment -->"])
+def test_what_only_looks_like_a_block_does_not_hide_what_follows(before, after):
+    text = f"{before}\n\nDepends-On: o/lib#1{after}"
+    assert [str(r) for r in declared(text)] == ["o/lib#1"]
+
+
 def test_a_hostile_description_is_read_at_once():
     size = 65_000  # what GitHub takes
     for text in (
@@ -196,6 +238,9 @@ def test_a_hostile_description_is_read_at_once():
         "Depends-On:\n" + "`" * size + "x",
         "- " * (size // 2) + "x",
         "**Depends-On" + "*" * size + "x",
+        "<!--" * (size // 4),
+        "`<!--" * (size // 5),
+        "Depends-On:\n" + "- #1\n" * (size // 5),
     ):
         started = time.monotonic()
         try:
@@ -391,12 +436,32 @@ def _one_forge(bodies, **states):
 @pytest.mark.parametrize(
     "bodies, status, named",
     [
-        ({5: "Depends-On: #6", 6: "Depends-On: #5"}, BLOCKED, "o/a#5 -> o/a#6 -> o/a#5"),
+        (
+            {5: "Depends-On: #6", 6: "Depends-On: #5"},
+            BLOCKED,
+            "o/a#5 -> o/a#6 -> o/a#5",
+        ),
         ({5: "Depends-On: #5"}, BLOCKED, "o/a#5 -> o/a#5"),
         (  # the cycle this change is in, not the other one its dependency is in
             {5: "Depends-On: #6", 6: "Depends-On: #7, #5", 7: "Depends-On: #6"},
             BLOCKED,
             "o/a#5 -> o/a#6 -> o/a#5",
+        ),
+        (  # the way round, which two changes cannot show
+            {5: "Depends-On: #6", 6: "Depends-On: #7", 7: "Depends-On: #5"},
+            BLOCKED,
+            "o/a#5 -> o/a#6 -> o/a#7 -> o/a#5",
+        ),
+        (
+            {
+                5: "Depends-On: #6",
+                6: "Depends-On: #7",
+                7: "Depends-On: #8",
+                8: "Depends-On: #9",
+                9: "Depends-On: #7",
+            },
+            WAITING,
+            "o/a#7 -> o/a#8 -> o/a#9 -> o/a#7",
         ),
         (  # not in it: held for as long as it lasts, and free when it ends
             {5: "Depends-On: #6", 6: "Depends-On: #7", 7: "Depends-On: #6"},
@@ -458,6 +523,24 @@ def test_looking_for_a_cycle_reads_a_limited_number_of_changes():
     assert len(asked) == 1 + 1 + 7  # itself, its dependency, and the limit
     # As long as a caller asks for, and no deeper in Python's stack for it
     assert check_change(ChangeRef("o/a", 5), state_of=state_of, follow=2500).waiting
+
+
+def test_the_change_that_asks_is_not_counted_in_the_limit():
+    """The last of as many as are followed by default, and the way back after them."""
+    others = ", ".join(f"#{n}" for n in range(100, 100 + FOLLOW))
+    bodies = {5: "Depends-On: #6", 6: f"Depends-On: {others}, #5"}
+    state_of, asked = _one_forge(bodies)
+    report = check_change(ChangeRef("o/a", 5), state_of=state_of)
+    assert report.blocked and len(asked) == 1 + 1 + FOLLOW
+
+
+def test_the_nearest_changes_are_followed_first():
+    """A long branch does not use up the limit before a cycle two steps away."""
+    bodies = {n: f"Depends-On: #{n + 1}" for n in range(100, 200)}
+    bodies |= {5: "Depends-On: #6", 6: "Depends-On: #100, #7", 7: "Depends-On: #5"}
+    state_of, _ = _one_forge(bodies)
+    report = check_change(ChangeRef("o/a", 5), state_of=state_of, follow=3)
+    assert report.blocked
 
 
 def test_many_ways_to_the_same_changes_are_followed_once():
