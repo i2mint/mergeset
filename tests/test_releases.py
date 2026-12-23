@@ -280,7 +280,9 @@ def test_a_tag_at_which_the_package_says_the_version_is_its_release(monkeypatch,
         ("v1.0.1", "", None, False),
         ("v1.0.1", "0.3.0", None, None),  # another package's
         ("v1.0.1", None, None, None),
-        ("py-1.0.1", "", None, None),
+        ("py-1.0.1", "", None, False),  # `apache-arrow-26.0.1` for pyarrow
+        ("py-1.0.1", "0.3.0", None, None),
+        ("py-1.0.1", None, None, None),
     ],
 )
 def test_a_tag_the_file_does_not_confirm(monkeypatch, tag, said, if_ahead, if_not):
@@ -288,6 +290,14 @@ def test_a_tag_the_file_does_not_confirm(monkeypatch, tag, said, if_ahead, if_no
     assert _holds() is if_ahead
     _marks(monkeypatch, tags={tag: said})
     assert _holds() is if_not
+
+
+def test_tags_of_unknown_names_deny_only_when_none_holds_the_merge(monkeypatch):
+    tags = {"js-1.0.1": "", "py-1.0.1": ""}
+    _marks(monkeypatch, tags=tags, ahead=("js-1.0.1",))
+    assert _holds() is None
+    _marks(monkeypatch, tags=tags)
+    assert _holds() is False
 
 
 def test_the_nearest_name_decides_and_all_its_tags_must_hold_the_merge(monkeypatch):

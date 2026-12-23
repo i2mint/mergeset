@@ -260,7 +260,9 @@ def gh_python_contains(
     2. The oldest of the latest commits to that file whose subject is a bump to
        ``version`` (:func:`_is_bump_of`).
     3. A tag that is probably the package's, but that the file does not confirm, rules the
-       release out when it does not contain the merge. It never rules one in.
+       release out when it does not contain the merge. It never rules one in. When the file
+       says no version, a tag of any name may be the package's (``apache-arrow-26.0.1``
+       for ``pyarrow``): they rule the release out when none contains the merge.
     """
 
     def contains(commit: str) -> Optional[bool]:
@@ -279,7 +281,7 @@ def gh_python_contains(
             likely[tag] = len(called)
         else:
             others[tag] = 0
-    doubtful = []
+    doubtful, unknown = [], []
     for tags in (likely, others):
         said = {
             tag: None if text is None else _python_version(text)
@@ -293,6 +295,8 @@ def gh_python_contains(
                     sure.append(tag)
                 elif tags is likely and (named or said[tag] == ""):
                     doubtful.append(tag)
+                elif said[tag] == "":
+                    unknown.append(tag)
             verdicts = [contains(tag) for tag in sure[:_MAX_TAGS_COMPARED]]
             if any(verdict is not None for verdict in verdicts):
                 return False not in verdicts
@@ -304,8 +308,12 @@ def gh_python_contains(
     )
     if bumped is not None:
         return bumped
-    denied = any(contains(tag) is False for tag in doubtful[:_MAX_TAGS_COMPARED])
-    return False if denied else None
+    if any(contains(tag) is False for tag in doubtful[:_MAX_TAGS_COMPARED]):
+        return False
+    unknown = unknown[:_MAX_TAGS_COMPARED]
+    if unknown and all(contains(tag) is False for tag in unknown):
+        return False
+    return None
 
 
 #: How many tags of one version are compared with the merge, a call for each.
@@ -418,10 +426,14 @@ def _is_bump_of(subject: str, version: str, called: Sequence[str]) -> bool:
     >>> [_is_bump_of(s, '1.9.6', called) for s in (
     ...     'Bump requests from 1.9.5 to 1.9.6', 'Require core 1.9.6', 'release(core): 1.9.60',
     ...     'langchain-core-extra version 1.9.6', 'release(openai): 1.9.6',
-    ...     'chore(core): bump mypy to 1.9.6', 'Revert "release(core): 1.9.6"', '1.9.6')]
-    [False, False, False, False, False, False, False, False]
+    ...     'chore(core): bump mypy to 1.9.6', 'Revert "release(core): 1.9.6"', '1.9.6',
+    ...     'Bump version from 1.9.6 to 1.9.7', 'Bump version: 1.9.6 \u2192 1.9.7')]
+    [False, False, False, False, False, False, False, False, False, False]
     """
-    said = re.search(rf"(?<![\w.])v?{re.escape(version)}(?!\w)(?![.+-]\S)", subject)
+    next_one = r"(?!\s*(?:to|->|\u2192)\s*v?\d)"  # `1.9.6 to 1.9.7` releases the latter
+    said = re.search(
+        rf"(?<![\w.])v?{re.escape(version)}(?!\w)(?![.+-]\S){next_one}", subject
+    )
     if not said:
         return False
     before, count = _plain(subject[: said.start()]), 0
