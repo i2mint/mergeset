@@ -1226,8 +1226,8 @@ def _continues_an_older_line(version: str, before: Sequence[str]) -> bool:
     """Whether ``version`` fixes an older line, given those out ``before`` it, in order:
     a higher one is out, and its own line (the same first number) is older than that one.
     A package that starts its numbers again, with a first number it never had, has no
-    such line; one that then goes back to its old numbers has. That is not told apart from
-    a fix, which would be read as a release that holds the merge.
+    such line. One that then goes back to its old numbers has one, and waits: its versions
+    look like the fixes of an older line, and those do not hold the merge.
 
     >>> _continues_an_older_line('0.3.81', ['0.3.79', '1.2.5', '0.3.80'])
     True

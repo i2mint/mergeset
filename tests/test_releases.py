@@ -682,11 +682,7 @@ def test_a_dependency_is_seen_however_it_is_written(said):
     "name, said, waits",
     [
         ("@o/eslint-utils", {"devDependencies": {"@o/eslint-utils": "*"}}, True),
-        (
-            "@o/ts-config-loader",
-            {"devDependencies": {"@o/ts-config-loader": "*"}},
-            True,
-        ),
+        ("@o/ts-config-loader", {"devDependencies": {"@o/ts-config-loader": "*"}}, True),
         ("@o/eslint-config", {"dependencies": {"@o/eslint-config": "*"}}, True),
         ("@o/eslint-config", {"devDependencies": {"@o/eslint-config": "*"}}, False),
     ],
@@ -714,9 +710,7 @@ def test_settings_do_not_link_a_private_package_to_a_published_one():
     ],
 )
 def test_a_path_to_what_a_package_builds_is_that_package(said):
-    asked = dict(
-        manifests=_with_core(devDependencies={"@o/core": said}), elsewhere=None
-    )
+    asked = dict(manifests=_with_core(devDependencies={"@o/core": said}), elsewhere=None)
     assert not ask(CORE, **asked, on_npm=NOT_OUT)[0]
 
 
@@ -754,9 +748,7 @@ def test_npm_is_asked_once_for_each_name():
             return super().get(name)
 
     changed = [f"c/{i}/x.ts" for i in range(3)]
-    answer, _ = ask(
-        changed, manifests=manifests, on_npm=Counted(on_npm), elsewhere=None
-    )
+    answer, _ = ask(changed, manifests=manifests, on_npm=Counted(on_npm), elsewhere=None)
     assert answer and sorted(asked) == sorted(on_npm)
 
 
@@ -1030,7 +1022,9 @@ def test_a_package_that_names_an_old_address_of_the_repository_is_its_own():
     answer = ask(["js/a.ts"], manifests=BESIDE, on_npm=on_npm)
     assert answer == ("lib-js@1.1.0", 0)
     on_pypi = {"lib-sub": pypi(("0.1.1", 3), homes=old)}
-    answer = ask(["py/sub/a.py"], manifests=IN_FOLDERS, on_npm={}, on_pypi=on_pypi)
+    answer = ask(
+        ["py/sub/a.py"], manifests=IN_FOLDERS, on_npm={}, on_pypi=on_pypi
+    )
     assert answer == ("lib-sub@0.1.1", 0)
 
 
@@ -1337,10 +1331,26 @@ def test_among_very_many_tags_the_package_s_own_is_asked_for_by_name(
     monkeypatch, own, said
 ):
     tags = {**{f"x{i}-1.0.1": "" for i in range(20)}, own: said}
-    for ahead in ((own,), ()):
-        calls = _marks(monkeypatch, tags=tags, ahead=ahead, total=1246)
-        assert _holds() is bool(ahead)
-        assert len(calls) == 4  # a page of tags, the names, the file, one comparison
+    calls = _marks(monkeypatch, tags=tags, total=1246)
+    assert _holds() is False
+    assert len(calls) == 4  # a page of tags, the names, the file, one comparison
+    _marks(monkeypatch, tags=tags, ahead=(own,), total=1246)
+    assert _holds() is True
+    # Written as nobody would guess, it still counts before a release is ruled in.
+    tags["LIB-SUB==1.0.1"] = said
+    _marks(monkeypatch, tags=tags, ahead=(own,), total=1246)
+    assert _holds() is False
+
+
+def test_the_names_are_asked_for_once_and_in_each_spelling_of_a_date(monkeypatch):
+    tags = {"x-2026.1.3": "0.9.0", "x-2026.01.03": "0.9.0"}
+    calls = _marks(monkeypatch, tags={**tags, "lib-sub-2026.01.03": "0.3"}, total=999)
+    assert _holds("2026.1.3") is False
+    # Four spellings, the names and their file; then a file, the commits, a comparison.
+    assert len(calls) <= 4 + 2 + 2 + 1 + 1 + 2
+    calls = _marks(monkeypatch, tags={**tags, "lib-sub-2026.01.03": ""}, total=999)
+    assert _holds("2026.1.3") is False and len(calls) == 4
+    assert "totalCount" in releases._TAGS
 
 
 def test_among_very_many_tags_all_are_read_when_none_has_its_name(monkeypatch):
@@ -1358,9 +1368,9 @@ def test_among_very_many_tags_all_are_read_when_none_has_its_name(monkeypatch):
 
 
 SIBLING = (
-    "Lib_Sub (1.0.1 is out, but the tags of that number do not hold the change, and "
-    "none has the package's name: if it holds the change, write (landed) after the "
-    "reference)"
+    "Lib_Sub (1.0.1 is out, but a tag of that number does not hold the change; without "
+    "the package's name, it may be another's: if the release does hold it, write (landed) "
+    "after the reference)"
 )
 
 
@@ -1372,11 +1382,17 @@ SIBLING = (
         ({"lib-sub-1.0.1": ""}, "Lib_Sub"),  # its own: nothing to add
         ({"lib-sub-1.0.1": "0.3.0", "sib-1.0.1": ""}, "Lib_Sub"),
         ({"py-lib-sub-1.0.1": "", "v1.0.1": ""}, "Lib_Sub"),
+        ({"v1.0.1": "", "sib-1.0.1": "", "ahead": "sib-1.0.1"}, SIBLING),
+        ({"v1.0.1": "", "sib-1.0.1": "", "ahead": "v1.0.1"}, SIBLING),
+        # One that has its name, and holds the change, is not passed over in silence.
+        ({"lib-sub-1.0.1": None, "v1.0.1": "", "ahead": "lib-sub-1.0.1"}, "Lib_Sub"),
+        ({"lib-sub-1.0.1": None, "s-1.0.1": "", "ahead": "lib-sub-1.0.1"}, "Lib_Sub"),
     ],
 )
 def test_a_wait_for_the_tags_of_a_sibling_says_how_to_go_on(monkeypatch, tags, what):
     """At once, and not when it has lasted for a month."""
-    _marks(monkeypatch, tags=tags)
+    tags = dict(tags)
+    _marks(monkeypatch, ahead=(tags.pop("ahead", None),), tags=tags)
     manifests = {"py/lib.sub/pyproject.toml": _pyproject("Lib_Sub")}
     answer = package_release(
         LIB,

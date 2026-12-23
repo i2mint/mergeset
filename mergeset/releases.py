@@ -296,8 +296,8 @@ def _python_contains(
     ref: ChangeRef, merge_commit: str, package: PythonPackage, version: str
 ) -> Union[bool, None, Unreleased]:
     """:func:`gh_python_contains`, whose ``False`` is an :class:`Unreleased` when only
-    tags without the package's name say so: they may all be a sibling's, of a package that
-    is never tagged."""
+    tags without the package's name say so: they are its own, or a sibling's when it is
+    never tagged itself."""
 
     def contains(commit: str) -> Optional[bool]:
         return _depends._is_ahead(ref.repo, merge_commit, commit)
@@ -319,16 +319,18 @@ def _python_contains(
     called = _called(package)
     likely, others = {}, {}  # tag -> how near its name is to the package's
     spellings = _depends.version_spellings(version)
-    found = {}
+    found, asked_by_name = {}, False
     for spelling in spellings:
         pages = _tag_pages(ref.repo, spelling)
         found[spelling], count = next(pages)
-        if count > _MANY_TAGS:  # its own may be on any page: asked for by name, first
+        if count > _MANY_TAGS and not asked_by_name:
+            # One tag of its own can rule the release out; to rule it in takes them all.
+            asked_by_name = True
             own = _gh_tags_named(ref.repo, _own_tags(package.name, spellings))
             said = versions_said(own)
-            verdict = all_contain([t for t in own if said[t] == "" or says_it(said[t])])
-            if verdict is not None:
-                return verdict
+            sure = [tag for tag in own if said[tag] == "" or says_it(said[tag])]
+            if all_contain(sure) is False:
+                return False
         for page, _count in pages:
             found[spelling] += page
     tags_of_it = {
@@ -372,19 +374,19 @@ def _python_contains(
     )
     if bumped is not None:
         return bumped
-    perhaps_a_sibling_s = Unreleased(
-        f" ({version} is out, but the tags of that number do not hold the change, and none "
-        "has the package's name: if it holds the change, write (landed) after the "
-        "reference)"
-    )
-    for tag in doubtful[:_MAX_TAGS_COMPARED]:  # those with its name come first
-        if contains(tag) is False:
-            return False if likely[tag] < len(called) else perhaps_a_sibling_s
     unknown = unknown[:_MAX_UNKNOWN_TAGS]
-    if unknown and all(contains(tag) is False for tag in unknown):
-        named = any(likely[tag] < len(called) for tag in doubtful)
-        return False if named else perhaps_a_sibling_s
-    return None
+    if not (
+        any(contains(tag) is False for tag in doubtful[:_MAX_TAGS_COMPARED])
+        or (unknown and all(contains(tag) is False for tag in unknown))
+    ):
+        return None
+    if any(likely[tag] < len(called) for tag in doubtful):
+        return False
+    return Unreleased(
+        f" ({version} is out, but a tag of that number does not hold the change; without "
+        "the package's name, it may be another's: if the release does hold it, write "
+        "(landed) after the reference)"
+    )
 
 
 #: How many tags of one version are compared with the merge, a call for each.
@@ -395,7 +397,8 @@ _MAX_TAGS_COMPARED = 10
 _MAX_UNKNOWN_TAGS = 50
 
 #: Above this many tags whose names hold a version, those that would have the package's
-#: name are asked for before the rest is listed, a hundred in a call.
+#: name are asked for before the rest is listed, a hundred in a call: a change that waits
+#: is asked about again and again.
 _MANY_TAGS = 300
 
 #: How many files one GraphQL query reads.
