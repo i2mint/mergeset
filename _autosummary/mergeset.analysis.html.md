@@ -34,6 +34,7 @@ The order of operations is the whole point, because it is the order of *cost*:
 | [`guard_unguarded`](#mergeset.analysis.guard_unguarded)(analysis, log, oracle)              | Run once more, guarded, each recommended set whose PASS carries no guard to rely on.     |
 | [`narrowing`](#mergeset.analysis.narrowing)(analysis, validate, \*, log, ...[, ...])  | `(failed evaluation, set) -> a cached oracle running only the failing check`, or `None`. |
 | [`note_narrowing`](#mergeset.analysis.note_narrowing)(analysis, \*narrowings, logs)        | Say how many runs checked only the failing tests, replacing what was said before.        |
+| [`note_on_guesses`](#mergeset.analysis.note_on_guesses)(pairs)                              | What to say of the guessed pairs of `EvaluationLog.violations_by_weight()`.              |
 | [`note_oracle_rewrites`](#mergeset.analysis.note_oracle_rewrites)(analysis, \*[, also])          | Say where a recommended set passes only under tests its changes rewrote.                 |
 | [`unmatched_log_notes`](#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.                        |
 
@@ -68,6 +69,14 @@ results are complete, only that phase’s answer is missing.
 
 The confirm tier whose search aborted, when one did after the screen
 finished (`None`: the screen itself aborted, or nothing did).
+
+#### *property* answered *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+the one across the batches
+when there was one, whatever the searches before it.
+
+* **Type:**
+  Whether the search that gives the answer finished
 
 #### *property* by_id *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Change](mergeset.base.html.md#mergeset.base.Change)]*
 
@@ -193,6 +202,13 @@ runs, so one that held at a deep tier does not answer for a cheaper one
 #### own_weights *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]*
 
 Cost of the change on its own, before the cone is accounted for.
+
+#### parts_of(subset)
+
+What `subset` has in each of the components; itself when there are none.
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
 #### *property* pinned_changes *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[Change](mergeset.base.html.md#mergeset.base.Change)]*
 
@@ -618,6 +634,13 @@ Say how many runs checked only the failing tests, replacing what was said before
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### mergeset.analysis.note_on_guesses(pairs)
+
+What to say of the guessed pairs of `EvaluationLog.violations_by_weight()`.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### mergeset.analysis.note_oracle_rewrites(analysis, `*`, also=())
 

@@ -26,6 +26,7 @@ mergeset.analysis
       guard_unguarded
       narrowing
       note_narrowing
+      note_on_guesses
       note_oracle_rewrites
       unmatched_log_notes
    

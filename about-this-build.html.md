@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-23 14:51 UTC** from commit 69594c6 on branch main, for **mergeset 0.0.98** (from pyproject.toml).
+This documentation was built on **2026-12-23 15:43 UTC** from commit f0f11ec on branch main, for **mergeset 0.0.99** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,7 +9,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 69594c65b9ee7f8a2e0cce380673d014cf1285fd |
+| Commit              | f0f11ecf381059889ecde4d2e71ba105909a1c77 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,15 +20,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51360046908                                                                   |
+| Run          | 51371465910                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 69594c65b9ee7f8a2e0cce380673d014cf1285fd (in the history of the built commit) |
+| Event commit | f0f11ecf381059889ecde4d2e71ba105909a1c77 (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.26  |
+| epythet  | 0.2.28  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -47,14 +47,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.98, the same as the documented version.
+Latest release: 0.0.99, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 69594c65b9ee7f8a2e0cce380673d014cf1285fd
-pip install "epythet==0.2.26"
+git checkout f0f11ecf381059889ecde4d2e71ba105909a1c77
+pip install "epythet==0.2.28"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

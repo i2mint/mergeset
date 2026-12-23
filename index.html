@@ -500,7 +500,7 @@ data-aria-dark="Switch to auto color mode">
 <p><code class="docutils literal notranslate"><span class="pre">--risk-from-history</span></code> gives each change the failure prior its history says (blame shared over the members of each failing set, against the base rate): risky changes run alone first, and every failing set is split with the riskiest changes in its first half. On random worlds that cuts runs by about a third when the priors are informative. <code class="docutils literal notranslate"><span class="pre">--shrink</span> <span class="pre">halve</span></code> names merge-queue bisection; inside mergeset’s search it costs the same runs as the default QuickXplain (which is recursive halving too), so it is there to compare, not to switch to. <code class="docutils literal notranslate"><span class="pre">--no-decompose</span></code> validates the whole set first instead of each file-overlap component: with a slow whole-repository check and fail-first on, a failing whole set costs minutes, so the whole set first is the cheap bet.</p>
 <p>In the library: <code class="docutils literal notranslate"><span class="pre">analyze(...,</span> <span class="pre">fail_first=True,</span> <span class="pre">risk=&quot;history&quot;)</span></code>; <code class="docutils literal notranslate"><span class="pre">FailureHistory.from_rows(log.rows)</span></code> is the history, <code class="docutils literal notranslate"><span class="pre">FailFirst(...)</span></code> tunes it, and a validator’s <code class="docutils literal notranslate"><span class="pre">rerun(tests=,</span> <span class="pre">files=,</span> <span class="pre">stages=)</span></code> (<code class="docutils literal notranslate"><span class="pre">rerun_validation</span></code>) runs only some of its checks.</p>
 <section id="several-sets-at-the-same-time-at-once">
-<span id="several-sets-at-the-same-time---at-once"></span><h3>Several sets at the same time: <code class="docutils literal notranslate"><span class="pre">--at-once</span></code><a class="headerlink" href="#several-sets-at-the-same-time-at-once" title="Link to this heading">#</a></h3>
+<h3>Several sets at the same time: <code class="docutils literal notranslate"><span class="pre">--at-once</span></code><a class="headerlink" href="#several-sets-at-the-same-time-at-once" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">--at-once</span> <span class="pre">3</span></code> validates up to three sets side by side, each in a worktree of its own. While a failure is shrunk to its conflict, the sets that may be needed next are run together: fewer waits, for more runs. How many waits, in simulations of 16 changes that share no file (a wait is one run, or several at the same time; runs in parentheses):</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -541,7 +541,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 <section id="measuring-the-log-show-log-stats">
-<span id="measuring-the-log-show-log---stats"></span><h2>Measuring the log: <code class="docutils literal notranslate"><span class="pre">show-log</span> <span class="pre">--stats</span></code><a class="headerlink" href="#measuring-the-log-show-log-stats" title="Link to this heading">#</a></h2>
+<h2>Measuring the log: <code class="docutils literal notranslate"><span class="pre">show-log</span> <span class="pre">--stats</span></code><a class="headerlink" href="#measuring-the-log-show-log-stats" title="Link to this heading">#</a></h2>
 <p>Whether to batch changes, and how many at a time, depends on how often integration fails, whether failures are single changes or interactions, how much sooner failing runs end, and how flaky the tests are. The log already holds all four:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">python<span class="w"> </span>-m<span class="w"> </span>mergeset<span class="w"> </span>show-log<span class="w"> </span>--stats<span class="w"> </span><span class="o">[</span>--since<span class="w"> </span><span class="m">2026</span>-12-01<span class="w"> </span>--until<span class="w"> </span><span class="m">2026</span>-12-05<span class="o">]</span>
 </span></pre></div>
@@ -594,7 +594,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 14:51 UTC from <a href="https://github.com/i2mint/mergeset/commit/69594c65b9ee7f8a2e0cce380673d014cf1285fd">69594c6</a> (main) · mergeset 0.0.98 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 15:43 UTC from <a href="https://github.com/i2mint/mergeset/commit/f0f11ecf381059889ecde4d2e71ba105909a1c77">f0f11ec</a> (main) · mergeset 0.0.99 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -629,7 +629,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=1b335f87"></script>
+      <script src="_static/documentation_options.js?v=bf4bdb9e"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

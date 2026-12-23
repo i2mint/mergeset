@@ -67,7 +67,7 @@ and `mergeset show-log --stats` prints it.
 
 The normal quantile of the default 95% Wilson interval.
 
-### *class* mergeset.stats.LogStatistics(evaluations=0, verdicts=dict(), searches=0, unpinned_rows=0, changes_searched=0, changes_dropped=0, changes_in_conflicts=0, p_hat=None, p_interval=(0.0, 1.0), textual_exclusions=0, base_failing=False, conflict_sizes=dict(), interaction_share=None, median_pass_seconds=None, median_fail_seconds=None, stage_medians=dict(), monotonicity_violations=0, repeated_sets=0, non_reproducing_sets=0, flake_rate=None, flake_interval=(0.0, 1.0), z=1.959964, since=None, until=None)
+### *class* mergeset.stats.LogStatistics(evaluations=0, verdicts=dict(), searches=0, unpinned_rows=0, changes_searched=0, changes_dropped=0, changes_in_conflicts=0, p_hat=None, p_interval=(0.0, 1.0), textual_exclusions=0, base_failing=False, conflict_sizes=dict(), interaction_share=None, median_pass_seconds=None, median_fail_seconds=None, stage_medians=dict(), monotonicity_violations=0, guessed_violations=0, repeated_sets=0, non_reproducing_sets=0, flake_rate=None, flake_interval=(0.0, 1.0), z=1.959964, since=None, until=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -92,6 +92,13 @@ Changes that reached validation, summed over searches.
 #### conflict_sizes *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[int](https://docs.python.org/3/builtins/functions.html#int), [int](https://docs.python.org/3/builtins/functions.html#int)]*
 
 `{size: how many validation conflicts of that size}`.
+
+#### guessed_violations *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+not counted above.
+
+* **Type:**
+  The same, of sets that failed only when they ran on a guess
 
 #### monotonicity_violations *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
 

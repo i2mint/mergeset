@@ -113,6 +113,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.Analysis.aborted"><code class="docutils literal notranslate"><span class="pre">Analysis.aborted</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.aborted_phase"><code class="docutils literal notranslate"><span class="pre">Analysis.aborted_phase</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.aborted_tier"><code class="docutils literal notranslate"><span class="pre">Analysis.aborted_tier</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.Analysis.answered"><code class="docutils literal notranslate"><span class="pre">Analysis.answered</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.by_id"><code class="docutils literal notranslate"><span class="pre">Analysis.by_id</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.components_combined"><code class="docutils literal notranslate"><span class="pre">Analysis.components_combined</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.directions"><code class="docutils literal notranslate"><span class="pre">Analysis.directions</span></code></a></li>
@@ -130,6 +131,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.Analysis.oracle_guard_of"><code class="docutils literal notranslate"><span class="pre">Analysis.oracle_guard_of()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.oracle_guards_of"><code class="docutils literal notranslate"><span class="pre">Analysis.oracle_guards_of()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.own_weights"><code class="docutils literal notranslate"><span class="pre">Analysis.own_weights</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.Analysis.parts_of"><code class="docutils literal notranslate"><span class="pre">Analysis.parts_of()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.pinned_changes"><code class="docutils literal notranslate"><span class="pre">Analysis.pinned_changes</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.pre_existing"><code class="docutils literal notranslate"><span class="pre">Analysis.pre_existing</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.Analysis.probe_log"><code class="docutils literal notranslate"><span class="pre">Analysis.probe_log</span></code></a></li>
@@ -222,6 +224,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.EvaluationLog.stale"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.stale</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.EvaluationLog.trust_unpinned"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.trust_unpinned</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.EvaluationLog.unpinned"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.unpinned</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.EvaluationLog.violations_by_weight"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.violations_by_weight()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#mergeset.JsonlLines"><code class="docutils literal notranslate"><span class="pre">JsonlLines</span></code></a><ul>
@@ -737,6 +740,18 @@ finished (<code class="docutils literal notranslate"><span class="pre">None</spa
 </dd></dl>
 
 <dl class="py property">
+<dt class="sig sig-object py" id="mergeset.Analysis.answered">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">answered</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><a class="headerlink" href="#mergeset.Analysis.answered" title="Link to this definition">#</a></dt>
+<dd><p>the one across the batches
+when there was one, whatever the searches before it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Whether the search that gives the answer finished</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
 <dt class="sig sig-object py" id="mergeset.Analysis.by_id">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">by_id</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><span class="pre">Dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="mergeset.base.html#mergeset.base.Change" title="mergeset.base.Change"><span class="pre">Change</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#mergeset.Analysis.by_id" title="Link to this definition">#</a></dt>
 <dd><p>Changes keyed by id.</p>
@@ -895,6 +910,17 @@ runs, so one that held at a deep tier does not answer for a cheaper one
 <dt class="sig sig-object py" id="mergeset.Analysis.own_weights">
 <span class="sig-name descname"><span class="pre">own_weights</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Dict" title="(in Python v3.15)"><span class="pre">Dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#mergeset.Analysis.own_weights" title="Link to this definition">#</a></dt>
 <dd><p>Cost of the change on its own, before the cone is accounted for.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.Analysis.parts_of">
+<span class="sig-name descname"><span class="pre">parts_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">subset</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/analysis.html#Analysis.parts_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.Analysis.parts_of" title="Link to this definition">#</a></dt>
+<dd><p>What <code class="docutils literal notranslate"><span class="pre">subset</span></code> has in each of the components; itself when there are none.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>]</span></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py property">
@@ -1797,6 +1823,28 @@ about a branch that has since been rewritten.</p>
 one (written before #32). All of them by default; with
 <code class="docutils literal notranslate"><span class="pre">trust_unpinned</span></code>, only those holding a change that is not in play.
 Empty when the log is unpinned.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.EvaluationLog.violations_by_weight">
+<span class="sig-name descname"><span class="pre">violations_by_weight</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/log.html#EvaluationLog.violations_by_weight"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.EvaluationLog.violations_by_weight" title="Link to this definition">#</a></dt>
+<dd><p><a class="reference internal" href="#mergeset.EvaluationLog.monotonicity_violations" title="mergeset.EvaluationLog.monotonicity_violations"><code class="xref py py-meth docutils literal notranslate"><span class="pre">monotonicity_violations()</span></code></a>, each pair once, in two groups: those that
+put the results in doubt, and those whose smaller set failed only when it ran on
+a guess. No larger set was judged by such a failure (<a class="reference internal" href="#mergeset.EvaluationLog.known" title="mergeset.EvaluationLog.known"><code class="xref py py-meth docutils literal notranslate"><span class="pre">known()</span></code></a>), so it says
+no more than that the check may be flaky.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">log</span> <span class="o">=</span> <span class="n">EvaluationLog</span><span class="p">(</span><span class="n">MemoryLines</span><span class="p">())</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">failed</span><span class="p">,</span> <span class="n">guessed</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"a"</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span> <span class="p">(</span><span class="s2">"b"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+</span><span data-line="3"><span class="gp">... </span>    <span class="n">_</span> <span class="o">=</span> <span class="n">log</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">Evaluation</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">failed</span><span class="p">),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">,</span> <span class="n">guessed</span><span class="o">=</span><span class="n">guessed</span><span class="p">))</span>
+</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">log</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">Evaluation</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="s2">"ab"</span><span class="p">),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">))</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="p">[[</span><span class="n">set_key</span><span class="p">(</span><span class="n">bad</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">bad</span> <span class="ow">in</span> <span class="n">pairs</span><span class="p">]</span> <span class="k">for</span> <span class="n">pairs</span> <span class="ow">in</span> <span class="n">log</span><span class="o">.</span><span class="n">violations_by_weight</span><span class="p">()]</span>
+</span><span data-line="6"><span class="go">[[('b',)], [('a',)]]</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>]], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>]]]</span></p>
+</dd>
+</dl>
 </dd></dl>
 
 </dd></dl>
@@ -4291,7 +4339,7 @@ exists to prevent — so both halves of the key are slugified.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=1b335f87"></script>
+      <script src="../_static/documentation_options.js?v=bf4bdb9e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

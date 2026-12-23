@@ -4,7 +4,7 @@ Which of these branches can be merged together?
 
 Given a base commit and *n* candidate **changes** — commits, branches, pull requests, stacks of them — `mergeset` finds the **maximal sets** that merge cleanly and still pass validation, and the minimal **conflicts** that stop the rest. It merges everything and validates once; only when that fails does it search, at as few test runs as it can.
 
-**[See how it works, in pictures →](https://i2mint.github.io/mergeset/explainer/)** the mechanisms, the dependency situations it handles, and the integration modes built on it ([source](docs/explainer/index.html)).
+**[See how it works, in pictures →](https://i2mint.github.io/mergeset/explainer/)** the mechanisms, the dependency situations it handles, and the integration modes built on it ([source]()).
 
 ```bash
 pip install mergeset
@@ -189,9 +189,9 @@ Everything above reads as one oracle judging many changes, and that is the right
 
 `mergeset` computes each change’s delta from its diff (`analyze(oracle_classifier=...)`, a seam; the default knows the common runners’ test files and config) and uses it three ways:
 
-- **The closure holds back.** `{B, C}` passing says nothing about `{B}` when C edited `t2`: `{B}` runs the stronger base version. No PASS is inferred for a subset that leaves out a change which edits or removes tests ([ADR 0044](docs/adr/0044-no-pass-is-inferred-across-an-oracle-rewrite.md)).
-- **The guard.** A passing set holding such a change is run again with the base’s version of what it rewrote. If that fails, the plan is flagged `ORACLE WEAKENED`: C’s rewrite may hide what B breaks ([ADR 0045](docs/adr/0045-a-rewritten-test-is-also-judged-by-the-base-s-version.md)).
-- **The direction.** A conflict whose failing test one change brought reads “A’s test fails on B’s code”, and A’s test is run on base+B to say whether B breaks it or the test needs A’s own code. An interaction to decide, not a verdict ([ADR 0046](docs/adr/0046-a-conflict-says-which-way-it-points.md)).
+- **The closure holds back.** `{B, C}` passing says nothing about `{B}` when C edited `t2`: `{B}` runs the stronger base version. No PASS is inferred for a subset that leaves out a change which edits or removes tests ([ADR 0044]()).
+- **The guard.** A passing set holding such a change is run again with the base’s version of what it rewrote. If that fails, the plan is flagged `ORACLE WEAKENED`: C’s rewrite may hide what B breaks ([ADR 0045]()).
+- **The direction.** A conflict whose failing test one change brought reads “A’s test fails on B’s code”, and A’s test is run on base+B to say whether B breaks it or the test needs A’s own code. An interaction to decide, not a verdict ([ADR 0046]()).
 
 Pictures: [the explainer’s many-to-many section](https://i2mint.github.io/mergeset/explainer/#oracle). `oracle_classifier=None` turns all of it off.
 
@@ -336,7 +336,7 @@ prints the integration failure rate (p-hat, with a Wilson interval, over searche
 
 ## Reading further
 
-[The explainer](https://i2mint.github.io/mergeset/explainer/) draws the mechanisms and modes. [`docs/adr/`](docs/adr/README.md) records every non-obvious design choice and why — one numbered ADR per decision, with an index. [`docs/RESEARCH.md`](docs/RESEARCH.md) covers the MUS/MSS literature this is built on, the merge-queue prior art, and what was deliberately not depended on.
+[The explainer](https://i2mint.github.io/mergeset/explainer/) draws the mechanisms and modes. [`docs/adr/`]() records every non-obvious design choice and why — one numbered ADR per decision, with an index. [`docs/RESEARCH.md`]() covers the MUS/MSS literature this is built on, the merge-queue prior art, and what was deliberately not depended on.
 
 ## References
 
@@ -345,13 +345,13 @@ prints the integration failure rate (p-hat, with a Wilson interval, over searche
 3. Git project. git-merge-tree(1). [git-scm.com](https://git-scm.com/docs/git-merge-tree)
 4. Liffiton MH, Previti A, Malik A, Marques-Silva J. Fast, flexible MUS enumeration. *Constraints*. 2016;21(2):223-250. [Springer](https://link.springer.com/article/10.1007/s10601-015-9183-0)
 5. Junker U. QUICKXPLAIN: preferred explanations and relaxations for over-constrained problems. In: *Proc. AAAI-04*. 2004:167-172. [AAAI](https://cdn.aaai.org/AAAI/2004/AAAI04-027.pdf)
-6. mergeset. Research notes: MUS/MSS enumeration and merge-queue prior art. [docs/RESEARCH.md](docs/RESEARCH.md)
+6. mergeset. Research notes: MUS/MSS enumeration and merge-queue prior art. [docs/RESEARCH.md]()
 7. Reiter R. A theory of diagnosis from first principles. *Artificial Intelligence*. 1987;32(1):57-95. [ScienceDirect](https://www.sciencedirect.com/science/article/pii/0004370287900622)
 8. Zeller A, Hildebrandt R. Simplifying and isolating failure-inducing input. *IEEE Trans. Software Engineering*. 2002;28(2):183-200. [The Debugging Book](https://www.debuggingbook.org/html/DeltaDebugger.html)
 9. Dorfman R. The detection of defective members of large populations. *Annals of Mathematical Statistics*. 1943;14(4):436-440. [Project Euclid](https://projecteuclid.org/journals/annals-of-mathematical-statistics/volume-14/issue-4/The-Detection-of-Defective-Members-of-Large-Populations/10.1214/aoms/1177731363.full)
 10. Ananthanarayanan S, Ardekani MS, Haenikel D, et al. Keeping master green at scale. In: *Proc. EuroSys 2019*. [ACM](https://dl.acm.org/doi/pdf/10.1145/3302424.3303970)
-11. mergeset. ADR 0015: stacks are a forest and the constraint lives in the core. [docs/adr/0015](docs/adr/0015-stacks-are-a-forest-and-the-constraint-lives-in-the-core.md)
-12. mergeset. ADR 0013: git merge-tree is always chained through base. [docs/adr/0013](docs/adr/0013-git-merge-tree-is-always-chained-through-base.md)
+11. mergeset. ADR 0015: stacks are a forest and the constraint lives in the core. [docs/adr/0015]()
+12. mergeset. ADR 0013: git merge-tree is always chained through base. [docs/adr/0013]()
 13. Waeber R, Frazier PI, Henderson SG. Bisection search with noisy responses. *SIAM J. Control and Optimization*. 2013;51(3):2261-2279. [SIAM](https://epubs.siam.org/doi/10.1137/120861898)
 14. Henderson TAD, Dorward B, Nickell E, Johnston C, Kondareddy A. Flake aware culprit finding. In: *Proc. ICST 2023, Industry track*. [Google Research](https://research.google/pubs/flake-aware-culprit-finding/)
 15. Memon A, Gao Z, Nguyen B, Dhanda S, Nickell E, Siemborski R, Micco J. Taming Google-scale continuous testing. In: *Proc. ICSE-SEIP 2017*:233-242. [Google Research](https://research.google/pubs/taming-google-scale-continuous-testing/)

@@ -317,6 +317,25 @@ one (written before #32). All of them by default; with
 `trust_unpinned`, only those holding a change that is not in play.
 Empty when the log is unpinned.
 
+#### violations_by_weight()
+
+[`monotonicity_violations()`](#mergeset.log.EvaluationLog.monotonicity_violations), each pair once, in two groups: those that
+put the results in doubt, and those whose smaller set failed only when it ran on
+a guess. No larger set was judged by such a failure ([`known()`](#mergeset.log.EvaluationLog.known)), so it says
+no more than that the check may be flaky.
+
+```pycon
+>>> log = EvaluationLog(MemoryLines())
+>>> for failed, guessed in ("a", True), ("b", False):
+...     _ = log.record(Evaluation(frozenset(failed), Verdict.FAIL, guessed=guessed))
+>>> _ = log.record(Evaluation(frozenset("ab"), Verdict.PASS))
+>>> [[set_key(bad) for _, bad in pairs] for pairs in log.violations_by_weight()]
+[[('b',)], [('a',)]]
+```
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]]
+
 ### *class* mergeset.log.JsonlLines(path)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)

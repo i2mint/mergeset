@@ -1,4 +1,4 @@
-> built 2026-12-23 14:51 UTC from 69594c6 (main) · mergeset 0.0.98. Details: build_info.json
+> built 2026-12-23 15:43 UTC from f0f11ec (main) · mergeset 0.0.99. Details: build_info.json
 
 # index.html.md
 
@@ -8,7 +8,7 @@ Which of these branches can be merged together?
 
 Given a base commit and *n* candidate **changes** — commits, branches, pull requests, stacks of them — `mergeset` finds the **maximal sets** that merge cleanly and still pass validation, and the minimal **conflicts** that stop the rest. It merges everything and validates once; only when that fails does it search, at as few test runs as it can.
 
-**[See how it works, in pictures →](https://i2mint.github.io/mergeset/explainer/)** the mechanisms, the dependency situations it handles, and the integration modes built on it ([source](docs/explainer/index.html)).
+**[See how it works, in pictures →](https://i2mint.github.io/mergeset/explainer/)** the mechanisms, the dependency situations it handles, and the integration modes built on it ([source]()).
 
 ```bash
 pip install mergeset
@@ -193,9 +193,9 @@ Everything above reads as one oracle judging many changes, and that is the right
 
 `mergeset` computes each change’s delta from its diff (`analyze(oracle_classifier=...)`, a seam; the default knows the common runners’ test files and config) and uses it three ways:
 
-- **The closure holds back.** `{B, C}` passing says nothing about `{B}` when C edited `t2`: `{B}` runs the stronger base version. No PASS is inferred for a subset that leaves out a change which edits or removes tests ([ADR 0044](docs/adr/0044-no-pass-is-inferred-across-an-oracle-rewrite.md)).
-- **The guard.** A passing set holding such a change is run again with the base’s version of what it rewrote. If that fails, the plan is flagged `ORACLE WEAKENED`: C’s rewrite may hide what B breaks ([ADR 0045](docs/adr/0045-a-rewritten-test-is-also-judged-by-the-base-s-version.md)).
-- **The direction.** A conflict whose failing test one change brought reads “A’s test fails on B’s code”, and A’s test is run on base+B to say whether B breaks it or the test needs A’s own code. An interaction to decide, not a verdict ([ADR 0046](docs/adr/0046-a-conflict-says-which-way-it-points.md)).
+- **The closure holds back.** `{B, C}` passing says nothing about `{B}` when C edited `t2`: `{B}` runs the stronger base version. No PASS is inferred for a subset that leaves out a change which edits or removes tests ([ADR 0044]()).
+- **The guard.** A passing set holding such a change is run again with the base’s version of what it rewrote. If that fails, the plan is flagged `ORACLE WEAKENED`: C’s rewrite may hide what B breaks ([ADR 0045]()).
+- **The direction.** A conflict whose failing test one change brought reads “A’s test fails on B’s code”, and A’s test is run on base+B to say whether B breaks it or the test needs A’s own code. An interaction to decide, not a verdict ([ADR 0046]()).
 
 Pictures: [the explainer’s many-to-many section](https://i2mint.github.io/mergeset/explainer/#oracle). `oracle_classifier=None` turns all of it off.
 
@@ -340,7 +340,7 @@ prints the integration failure rate (p-hat, with a Wilson interval, over searche
 
 ## Reading further
 
-[The explainer](https://i2mint.github.io/mergeset/explainer/) draws the mechanisms and modes. [`docs/adr/`](docs/adr/README.md) records every non-obvious design choice and why — one numbered ADR per decision, with an index. [`docs/RESEARCH.md`](docs/RESEARCH.md) covers the MUS/MSS literature this is built on, the merge-queue prior art, and what was deliberately not depended on.
+[The explainer](https://i2mint.github.io/mergeset/explainer/) draws the mechanisms and modes. [`docs/adr/`]() records every non-obvious design choice and why — one numbered ADR per decision, with an index. [`docs/RESEARCH.md`]() covers the MUS/MSS literature this is built on, the merge-queue prior art, and what was deliberately not depended on.
 
 ## References
 
@@ -349,13 +349,13 @@ prints the integration failure rate (p-hat, with a Wilson interval, over searche
 3. Git project. git-merge-tree(1). [git-scm.com](https://git-scm.com/docs/git-merge-tree)
 4. Liffiton MH, Previti A, Malik A, Marques-Silva J. Fast, flexible MUS enumeration. *Constraints*. 2016;21(2):223-250. [Springer](https://link.springer.com/article/10.1007/s10601-015-9183-0)
 5. Junker U. QUICKXPLAIN: preferred explanations and relaxations for over-constrained problems. In: *Proc. AAAI-04*. 2004:167-172. [AAAI](https://cdn.aaai.org/AAAI/2004/AAAI04-027.pdf)
-6. mergeset. Research notes: MUS/MSS enumeration and merge-queue prior art. [docs/RESEARCH.md](docs/RESEARCH.md)
+6. mergeset. Research notes: MUS/MSS enumeration and merge-queue prior art. [docs/RESEARCH.md]()
 7. Reiter R. A theory of diagnosis from first principles. *Artificial Intelligence*. 1987;32(1):57-95. [ScienceDirect](https://www.sciencedirect.com/science/article/pii/0004370287900622)
 8. Zeller A, Hildebrandt R. Simplifying and isolating failure-inducing input. *IEEE Trans. Software Engineering*. 2002;28(2):183-200. [The Debugging Book](https://www.debuggingbook.org/html/DeltaDebugger.html)
 9. Dorfman R. The detection of defective members of large populations. *Annals of Mathematical Statistics*. 1943;14(4):436-440. [Project Euclid](https://projecteuclid.org/journals/annals-of-mathematical-statistics/volume-14/issue-4/The-Detection-of-Defective-Members-of-Large-Populations/10.1214/aoms/1177731363.full)
 10. Ananthanarayanan S, Ardekani MS, Haenikel D, et al. Keeping master green at scale. In: *Proc. EuroSys 2019*. [ACM](https://dl.acm.org/doi/pdf/10.1145/3302424.3303970)
-11. mergeset. ADR 0015: stacks are a forest and the constraint lives in the core. [docs/adr/0015](docs/adr/0015-stacks-are-a-forest-and-the-constraint-lives-in-the-core.md)
-12. mergeset. ADR 0013: git merge-tree is always chained through base. [docs/adr/0013](docs/adr/0013-git-merge-tree-is-always-chained-through-base.md)
+11. mergeset. ADR 0015: stacks are a forest and the constraint lives in the core. [docs/adr/0015]()
+12. mergeset. ADR 0013: git merge-tree is always chained through base. [docs/adr/0013]()
 13. Waeber R, Frazier PI, Henderson SG. Bisection search with noisy responses. *SIAM J. Control and Optimization*. 2013;51(3):2261-2279. [SIAM](https://epubs.siam.org/doi/10.1137/120861898)
 14. Henderson TAD, Dorward B, Nickell E, Johnston C, Kondareddy A. Flake aware culprit finding. In: *Proc. ICST 2023, Industry track*. [Google Research](https://research.google/pubs/flake-aware-culprit-finding/)
 15. Memon A, Gao Z, Nguyen B, Dhanda S, Nickell E, Siemborski R, Micco J. Taming Google-scale continuous testing. In: *Proc. ICSE-SEIP 2017*:233-242. [Google Research](https://research.google/pubs/taming-google-scale-continuous-testing/)
@@ -535,6 +535,14 @@ results are complete, only that phase’s answer is missing.
 The confirm tier whose search aborted, when one did after the screen
 finished (`None`: the screen itself aborted, or nothing did).
 
+#### *property* answered *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+the one across the batches
+when there was one, whatever the searches before it.
+
+* **Type:**
+  Whether the search that gives the answer finished
+
 #### *property* by_id *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Change](_autosummary/mergeset.base.html.md#mergeset.base.Change)]*
 
 Changes keyed by id.
@@ -659,6 +667,13 @@ runs, so one that held at a deep tier does not answer for a cheaper one
 #### own_weights *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]*
 
 Cost of the change on its own, before the cone is accounted for.
+
+#### parts_of(subset)
+
+What `subset` has in each of the components; itself when there are none.
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
 #### *property* pinned_changes *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[Change](_autosummary/mergeset.base.html.md#mergeset.base.Change)]*
 
@@ -1372,6 +1387,25 @@ No commits (written before #23), or no validator while the pins name
 one (written before #32). All of them by default; with
 `trust_unpinned`, only those holding a change that is not in play.
 Empty when the log is unpinned.
+
+#### violations_by_weight()
+
+[`monotonicity_violations()`](_autosummary/mergeset.html.md#mergeset.EvaluationLog.monotonicity_violations), each pair once, in two groups: those that
+put the results in doubt, and those whose smaller set failed only when it ran on
+a guess. No larger set was judged by such a failure ([`known()`](_autosummary/mergeset.html.md#mergeset.EvaluationLog.known)), so it says
+no more than that the check may be flaky.
+
+```pycon
+>>> log = EvaluationLog(MemoryLines())
+>>> for failed, guessed in ("a", True), ("b", False):
+...     _ = log.record(Evaluation(frozenset(failed), Verdict.FAIL, guessed=guessed))
+>>> _ = log.record(Evaluation(frozenset("ab"), Verdict.PASS))
+>>> [[set_key(bad) for _, bad in pairs] for pairs in log.violations_by_weight()]
+[[('b',)], [('a',)]]
+```
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]]
 
 ### *class* mergeset.JsonlLines(path)
 
@@ -3476,6 +3510,7 @@ The order of operations is the whole point, because it is the order of *cost*:
 | [`guard_unguarded`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.guard_unguarded)(analysis, log, oracle)              | Run once more, guarded, each recommended set whose PASS carries no guard to rely on.     |
 | [`narrowing`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.narrowing)(analysis, validate, \*, log, ...[, ...])  | `(failed evaluation, set) -> a cached oracle running only the failing check`, or `None`. |
 | [`note_narrowing`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.note_narrowing)(analysis, \*narrowings, logs)        | Say how many runs checked only the failing tests, replacing what was said before.        |
+| [`note_on_guesses`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.note_on_guesses)(pairs)                              | What to say of the guessed pairs of `EvaluationLog.violations_by_weight()`.              |
 | [`note_oracle_rewrites`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.note_oracle_rewrites)(analysis, \*[, also])          | Say where a recommended set passes only under tests its changes rewrote.                 |
 | [`unmatched_log_notes`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.                        |
 
@@ -3510,6 +3545,14 @@ results are complete, only that phase’s answer is missing.
 
 The confirm tier whose search aborted, when one did after the screen
 finished (`None`: the screen itself aborted, or nothing did).
+
+#### *property* answered *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+the one across the batches
+when there was one, whatever the searches before it.
+
+* **Type:**
+  Whether the search that gives the answer finished
 
 #### *property* by_id *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Change](_autosummary/mergeset.base.html.md#mergeset.base.Change)]*
 
@@ -3635,6 +3678,13 @@ runs, so one that held at a deep tier does not answer for a cheaper one
 #### own_weights *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]*
 
 Cost of the change on its own, before the cone is accounted for.
+
+#### parts_of(subset)
+
+What `subset` has in each of the components; itself when there are none.
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
 #### *property* pinned_changes *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[Change](_autosummary/mergeset.base.html.md#mergeset.base.Change)]*
 
@@ -4060,6 +4110,13 @@ Say how many runs checked only the failing tests, replacing what was said before
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### mergeset.analysis.note_on_guesses(pairs)
+
+What to say of the guessed pairs of `EvaluationLog.violations_by_weight()`.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### mergeset.analysis.note_oracle_rewrites(analysis, `*`, also=())
 
@@ -7375,6 +7432,25 @@ one (written before #32). All of them by default; with
 `trust_unpinned`, only those holding a change that is not in play.
 Empty when the log is unpinned.
 
+#### violations_by_weight()
+
+[`monotonicity_violations()`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog.monotonicity_violations), each pair once, in two groups: those that
+put the results in doubt, and those whose smaller set failed only when it ran on
+a guess. No larger set was judged by such a failure ([`known()`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog.known)), so it says
+no more than that the check may be flaky.
+
+```pycon
+>>> log = EvaluationLog(MemoryLines())
+>>> for failed, guessed in ("a", True), ("b", False):
+...     _ = log.record(Evaluation(frozenset(failed), Verdict.FAIL, guessed=guessed))
+>>> _ = log.record(Evaluation(frozenset("ab"), Verdict.PASS))
+>>> [[set_key(bad) for _, bad in pairs] for pairs in log.violations_by_weight()]
+[[('b',)], [('a',)]]
+```
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]]
+
 ### *class* mergeset.log.JsonlLines(path)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -9558,7 +9634,7 @@ and `mergeset show-log --stats` prints it.
 
 The normal quantile of the default 95% Wilson interval.
 
-### *class* mergeset.stats.LogStatistics(evaluations=0, verdicts=dict(), searches=0, unpinned_rows=0, changes_searched=0, changes_dropped=0, changes_in_conflicts=0, p_hat=None, p_interval=(0.0, 1.0), textual_exclusions=0, base_failing=False, conflict_sizes=dict(), interaction_share=None, median_pass_seconds=None, median_fail_seconds=None, stage_medians=dict(), monotonicity_violations=0, repeated_sets=0, non_reproducing_sets=0, flake_rate=None, flake_interval=(0.0, 1.0), z=1.959964, since=None, until=None)
+### *class* mergeset.stats.LogStatistics(evaluations=0, verdicts=dict(), searches=0, unpinned_rows=0, changes_searched=0, changes_dropped=0, changes_in_conflicts=0, p_hat=None, p_interval=(0.0, 1.0), textual_exclusions=0, base_failing=False, conflict_sizes=dict(), interaction_share=None, median_pass_seconds=None, median_fail_seconds=None, stage_medians=dict(), monotonicity_violations=0, guessed_violations=0, repeated_sets=0, non_reproducing_sets=0, flake_rate=None, flake_interval=(0.0, 1.0), z=1.959964, since=None, until=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -9583,6 +9659,13 @@ Changes that reached validation, summed over searches.
 #### conflict_sizes *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[int](https://docs.python.org/3/builtins/functions.html#int), [int](https://docs.python.org/3/builtins/functions.html#int)]*
 
 `{size: how many validation conflicts of that size}`.
+
+#### guessed_violations *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+not counted above.
+
+* **Type:**
+  The same, of sets that failed only when they ran on a guess
 
 #### monotonicity_violations *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
 
@@ -11126,7 +11209,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 14:51 UTC** from commit 69594c6 on branch main, for **mergeset 0.0.98** (from pyproject.toml).
+This documentation was built on **2026-12-23 15:43 UTC** from commit f0f11ec on branch main, for **mergeset 0.0.99** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11135,7 +11218,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 69594c65b9ee7f8a2e0cce380673d014cf1285fd |
+| Commit              | f0f11ecf381059889ecde4d2e71ba105909a1c77 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -11146,15 +11229,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51360046908                                                                   |
+| Run          | 51371465910                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 69594c65b9ee7f8a2e0cce380673d014cf1285fd (in the history of the built commit) |
+| Event commit | f0f11ecf381059889ecde4d2e71ba105909a1c77 (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.26  |
+| epythet  | 0.2.28  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -11173,14 +11256,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.98, the same as the documented version.
+Latest release: 0.0.99, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 69594c65b9ee7f8a2e0cce380673d014cf1285fd
-pip install "epythet==0.2.26"
+git checkout f0f11ecf381059889ecde4d2e71ba105909a1c77
+pip install "epythet==0.2.28"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

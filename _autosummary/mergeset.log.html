@@ -128,6 +128,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.log.EvaluationLog.stale"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.stale</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.log.EvaluationLog.trust_unpinned"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.trust_unpinned</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.log.EvaluationLog.unpinned"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.unpinned</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.log.EvaluationLog.violations_by_weight"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.violations_by_weight()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#mergeset.log.JsonlLines"><code class="docutils literal notranslate"><span class="pre">JsonlLines</span></code></a><ul>
@@ -568,6 +569,28 @@ one (written before #32). All of them by default; with
 Empty when the log is unpinned.</p>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="mergeset.log.EvaluationLog.violations_by_weight">
+<span class="sig-name descname"><span class="pre">violations_by_weight</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/log.html#EvaluationLog.violations_by_weight"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.log.EvaluationLog.violations_by_weight" title="Link to this definition">#</a></dt>
+<dd><p><a class="reference internal" href="#mergeset.log.EvaluationLog.monotonicity_violations" title="mergeset.log.EvaluationLog.monotonicity_violations"><code class="xref py py-meth docutils literal notranslate"><span class="pre">monotonicity_violations()</span></code></a>, each pair once, in two groups: those that
+put the results in doubt, and those whose smaller set failed only when it ran on
+a guess. No larger set was judged by such a failure (<a class="reference internal" href="#mergeset.log.EvaluationLog.known" title="mergeset.log.EvaluationLog.known"><code class="xref py py-meth docutils literal notranslate"><span class="pre">known()</span></code></a>), so it says
+no more than that the check may be flaky.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">log</span> <span class="o">=</span> <span class="n">EvaluationLog</span><span class="p">(</span><span class="n">MemoryLines</span><span class="p">())</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">failed</span><span class="p">,</span> <span class="n">guessed</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"a"</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span> <span class="p">(</span><span class="s2">"b"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+</span><span data-line="3"><span class="gp">... </span>    <span class="n">_</span> <span class="o">=</span> <span class="n">log</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">Evaluation</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">failed</span><span class="p">),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">,</span> <span class="n">guessed</span><span class="o">=</span><span class="n">guessed</span><span class="p">))</span>
+</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">log</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">Evaluation</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="s2">"ab"</span><span class="p">),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">))</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="p">[[</span><span class="n">set_key</span><span class="p">(</span><span class="n">bad</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">bad</span> <span class="ow">in</span> <span class="n">pairs</span><span class="p">]</span> <span class="k">for</span> <span class="n">pairs</span> <span class="ow">in</span> <span class="n">log</span><span class="o">.</span><span class="n">violations_by_weight</span><span class="p">()]</span>
+</span><span data-line="6"><span class="go">[[('b',)], [('a',)]]</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>]], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>]]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py class">
@@ -864,7 +887,7 @@ passed with a rewriter in it carries a guard, which is the side that counts.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=1b335f87"></script>
+      <script src="../_static/documentation_options.js?v=bf4bdb9e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
