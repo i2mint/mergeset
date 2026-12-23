@@ -168,6 +168,18 @@ def test_what_is_beside_a_declaration_or_shows_one_declares_nothing(text):
         "Depends-On:\no/lib#1,\no/lib#2 (the docs)",
         "Depends-On:\no/lib#1\no/lib#2 (the docs)",
         "Depends-On:\n[Add the reader](https://github.com/o/lib/pull/1)",
+        # After one that was read
+        "Depends-On:\no/lib#1\n\no/lib#2 must land first.",
+        "Depends-On:\n- o/lib#1\n\no/lib#2 must land first.",
+        "## Depends-On\n\no/lib#1\n\no/lib#2 must land first.",
+        "Depends-On: o/lib#1\n- o/lib#2 (the docs)",
+        "Depends-On: o/lib#1\n- o/lib#2 (the docs)\n- o/lib#3",
+        "Depends-On: o/lib#1\n- o/lib#2\n- o/lib#3 (the docs)",
+        "Depends-On: o/lib#1\no/lib#2 must land first.",
+        # With the word before it
+        "Depends-On:\n\nPR o/lib#1",
+        "## Depends-On\n\nPull request #1",
+        "Depends-On:\nPR: https://github.com/o/lib/pull/1",
     ],
 )
 def test_a_change_named_among_other_words_refuses(text):
@@ -186,6 +198,16 @@ def test_a_change_named_among_other_words_refuses(text):
         "Depends-On: o/lib#1\n- o/lib#2",
         "Depends-On:\n\n- o/lib#1\n\n  One line.\n  And another.\n\n- o/lib#2",
         "Depends-On:\n- o/lib#1\nDepends-On: o/lib#2",
+        "Depends-On: o/lib#1.\no/lib#2",
+        "Depends-On: o/lib#1. o/lib#2.",
+        "Depends-On:\n- o/lib#1\n\n- o/lib#2",
+        # What is not of it
+        "Depends-On: o/lib#1, o/lib#2\n\no/lib#3 is another matter.",
+        "Depends-On: o/lib#1, o/lib#2\n\n- o/lib#3 (the docs)",
+        "Depends-On: o/lib#1, o/lib#2\n- closes o/lib#3",
+        "- Depends-On:\n  - o/lib#1\n  - o/lib#2\n\n***\n- o/lib#3 (the docs)",
+        "  - Depends-On:\n    - o/lib#1\n    - o/lib#2\n- closes o/lib#3",
+        "- Depends-On:\n  - the reader:\n    Depends-On: o/lib#1\n- Depends-On: o/lib#2",
     ],
 )
 def test_a_list_is_read_to_its_end(text):
@@ -210,6 +232,8 @@ def test_what_a_reference_asks_may_be_on_the_next_line_of_its_item():
         "- run:\n  ```\n  x\n      ```",
         "- run:\n\n  ~~~\n  ```\n  ~~~",
         "It strips `<!--` from text.",
+        "- run:\n\n\t```\n\tx\n\t```",  # a tab is four spaces
+        "- ```\n  x\n     ```",  # closed within three of the text of its item
     ],
 )
 def test_code_in_a_list_does_not_hide_what_is_declared_after_it(code):
@@ -1204,7 +1228,9 @@ def test_two_names_of_one_change_are_reported_once_with_the_strongest_ask():
         asked.append(str(ref))
         return None
 
-    report = check(refs, state_of=_moved_forge({}, state="MERGED")[0], released=released)
+    report = check(
+        refs, state_of=_moved_forge({}, state="MERGED")[0], released=released
+    )
     assert [(str(d.ref), d.status) for d in report.dependencies] == [
         ("new/lib#1", UNKNOWN),  # it makes no release, and one is asked for
         ("new/lib#2", READY),

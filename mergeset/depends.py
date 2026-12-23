@@ -116,9 +116,11 @@ _RULE = re.compile(r"([-*_])(?:\s*\1){2,}\s*")
 #: Under a line of text, either makes it a heading.
 _UNDERLINE = re.compile(r"=+|-+")
 _NAMES_A_CHANGE = re.compile(r"#\d|/(?:pull|issues)/\d")
-#: What begins with a change, or a link to one, whatever comes after.
+#: What begins with a change, or a link to one, whatever comes after. "PR" may be said
+#: before it.
 _LEADS_WITH_A_CHANGE = re.compile(
-    r"(?:<|\[(?:[^\]]*\]\()?)?(?:https?://\S+/(?:pull|issues)/\d|(?:[\w.-]+/[\w.-]+)?#\d)"
+    r"(?:(?:PRs?|pull requests?)[\s:]+)?(?:<|\[(?:[^\]]*\]\()?)?(?:https?://\S+/(?:pull|issues)/\d|(?:[\w.-]+/[\w.-]+)?#\d)",
+    re.IGNORECASE,
 )
 #: How a template's line is filled in when there is nothing to name.
 _NOTHING = frozenset({"", "none", "nothing", "no", "n/a", "na"})
@@ -129,7 +131,7 @@ _TOKEN = re.compile(
      |(?P<short>(?P<srepo>[\w.-]+/[\w.-]+)?\#(?P<sn>\d+))
      |\(\s*(?P<needs>landed|released)\s*\)
      |(?P<sep>,|;|\band\b)
-     |(?P<end>\.\s*$)
+     |(?P<end>\.(?=\s|$))
     )""",
     re.IGNORECASE | re.VERBOSE,
 )
@@ -440,7 +442,8 @@ def _declarations(description: str) -> Iterator[Tuple[str, bool]]:
       that begins with one; an item that names none is skipped;
     - a heading, or another paragraph that is not in the list, ends it.
 
-    Right under a line that does name something, only references alone are read.
+    Right under a line that does name something, references alone are read, and what
+    begins with one and says more is refused.
     """
     lines = list(_prose(description))
     at = 0
@@ -485,6 +488,8 @@ def _declarations(description: str) -> Iterator[Tuple[str, bool]]:
         whole = with_what_wraps(line, _plain(line.text), deeper=line.is_item)
         if _only_refs(line.text) and (is_open or line.adjacent):
             list_from = min(list_from, line.indent)
+        elif line.adjacent and not line.is_break and _LEADS_WITH_A_CHANGE.match(whole):
+            pass  # refused
         elif not is_open or line.is_break:
             head = None
             continue
@@ -494,7 +499,7 @@ def _declarations(description: str) -> Iterator[Tuple[str, bool]]:
                 continue
             if not _NAMES_A_CHANGE.search(whole):
                 continue
-        elif any_read or not _LEADS_WITH_A_CHANGE.match(whole):
+        elif not _LEADS_WITH_A_CHANGE.match(whole):
             if line.indent <= head.indent:
                 head = None
             continue
