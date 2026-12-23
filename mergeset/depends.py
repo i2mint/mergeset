@@ -979,34 +979,94 @@ def gh_release_contains(
 
     ``None`` when neither exists: the repository cannot say.
     """
-    for tag in (version, f"v{version}"):
+    spellings = version_spellings(version)
+    for tag in (tag for said in spellings for tag in (said, f"v{said}")):
         verdict = _is_ahead(ref.repo, merge_commit, tag)
         if verdict is not None:
             return verdict
+    said = "|".join(map(re.escape, spellings))
     bump = re.compile(
-        rf"\b(?:updated|bump(?:ed)?)\s+(?:the\s+)?version\s+(?:to\s+)?v?{re.escape(version)}(?!\w)(?![.+-]\S)",
+        r"\b(?:updated|bump(?:ed)?)\s+(?:the\s+)?version:?\s+"
+        r"(?:(?:from\s+)?\S*\d\S*\s+(?:to|[-=]>|\u2192)\s+(?:version\s+)?|to\s+)?"
+        rf"[\"'`]?v?(?:{said})(?!\w)(?![.+-]\S){NO_NEXT_NUMBER}",
         re.IGNORECASE,
     )
     return _bump_contains(ref.repo, merge_commit, "pyproject.toml", bump.search)
+
+
+#: Not before another number that the subject goes on to: ``1.0.1 to 1.0.2``, ``1.0.1 =>
+#: 1.0.2``, ``"1.0.1" to version "1.0.2"`` release the second.
+NO_NEXT_NUMBER = (
+    r"(?![\"'`]?\s*(?:[Tt][Oo]\b|[-=]>|\u2192)\s*(?:[Vv]ersion\s+)?[\"'`]?[Vv]?\d)"
+)
+
+
+def version_spellings(version: str) -> Tuple[str, ...]:
+    """How a repository may write a ``version`` of its index, as it is there first: PyPI
+    drops the zeros that a date is written with.
+
+    >>> version_spellings('1.2.0')
+    ('1.2.0',)
+    >>> version_spellings('2026.1.3')
+    ('2026.1.3', '2026.01.3', '2026.1.03', '2026.01.03')
+    >>> version_spellings('2026.11.3'), version_spellings('24.4')
+    (('2026.11.3', '2026.11.03'), ('24.4', '24.04'))
+    """
+    parts = version.split(".")
+    if not (parts[0].isdigit() and (len(parts[0]) == 4 or 20 <= int(parts[0]) <= 99)):
+        return (version,)  # no year, no date
+    dated = [i for i in (1, 2) if i < len(parts) and re.fullmatch("[1-9]", parts[i])]
+    spellings = [parts]
+    for i in dated:
+        spellings += [[*s[:i], f"0{s[i]}", *s[i + 1 :]] for s in spellings]
+    return tuple(".".join(s) for s in spellings)
+
+
+def same_version(one: str, other: str) -> bool:
+    """Whether two texts are one version to an index: zeros before a number, or at the
+    end, and a ``v`` say nothing.
+
+    >>> same_version('2026.01.1', '2026.1.1'), same_version('v1.2', '1.2.0')
+    (True, True)
+    >>> same_version('1.2', '1.2.1'), same_version('1.2.0rc1', '1.2.0')
+    (False, False)
+    """
+
+    def plain(version: str) -> str:
+        version = re.sub(
+            r"(?<!\d)0+(?=\d)", "", version.strip().lower().removeprefix("v")
+        )
+        numbers = re.match(r"[\d.]*", version).group()
+        return re.sub(r"(?:\.0)+$", "", numbers) + version[len(numbers) :]
+
+    return plain(one) == plain(other)
 
 
 def _bump_contains(
     repo: str, merge_commit: str, path: str, is_bump: Callable[[str], object]
 ) -> Optional[bool]:
     """Whether the oldest of the latest commits touching ``path`` whose subject
-    ``is_bump`` contains the merge; ``None`` when there is none."""
+    ``is_bump`` contains the merge; ``None`` when there is none. A bump that was reverted
+    before another one released nothing, or not what was released in the end."""
     out = _gh(
         "api",
         f"repos/{repo}/commits?path={quote(path)}&per_page=100",
         "--jq",
         '.[] | [.sha, (.commit.message | split("\\n")[0])] | @tsv',
     )
-    found = [
-        line.partition("\t")[0]
-        for line in out.splitlines()
-        if is_bump(line.partition("\t")[2])
-    ]
-    return _is_ahead(repo, merge_commit, found[-1]) if found else None
+    found = None
+    for line in out.splitlines():  # the newest first
+        sha, _, subject = line.partition("\t")
+        undone = 0
+        while reverted := re.match(r'Revert "(.*)"', subject):
+            undone, subject = undone + 1, reverted.group(1)
+        if not is_bump(subject):
+            continue
+        if not undone % 2:
+            found = sha
+        elif found:
+            break
+    return _is_ahead(repo, merge_commit, found) if found else None
 
 
 def registry_release(
@@ -1052,11 +1112,10 @@ def registry_release(
         registry, ref.repo, current_name=current_name
     ):
         return fallback(ref, merge_commit)
-    if not registry.uploads:  # only pre-releases or yanked files: no release to read
-        return fallback(ref, merge_commit)
-    merged_at = commit_time(ref.repo, merge_commit)
-    if max(at for _v, at in registry.uploads) < merged_at - timedelta(
-        days=STALE_TAG_DAYS
+    merged_at = commit_time(ref.repo, merge_commit) if registry.uploads else None
+    # None: only pre-releases or yanked files
+    if merged_at is None or max(at for _v, at in registry.uploads) < (
+        merged_at - timedelta(days=STALE_TAG_DAYS)
     ):
         answer = fallback(ref, merge_commit)  # tags may still tell
         if answer is None and registry.homes:  # else it may be a stranger's

@@ -1309,3 +1309,45 @@ def test_the_name_of_now_is_read_with_the_state(monkeypatch):
     monkeypatch.setattr(depends, "_graphql", lambda query, **_: {"repository": answer})
     assert "nameWithOwner" in depends._PR_STATE
     assert str(dependency_state(ChangeRef("old/lib", 1)).ref) == "new/lib#1"
+
+
+@pytest.mark.parametrize("tag", ["2026.01.3", "v2026.01.03"])
+def test_a_root_package_s_date_may_be_tagged_with_its_zeros(monkeypatch, tag):
+    from mergeset.depends import gh_release_contains
+
+    _fake_gh(monkeypatch, tags=(tag,), ahead=(tag,))
+    assert gh_release_contains(LIB, "sha12", "2026.1.3") is True
+    assert gh_release_contains(LIB, "sha12", "2026.1.30") is None
+
+
+@pytest.mark.parametrize(
+    "subject",
+    [
+        "Bump version from 1.0.1 to 1.0.2",
+        "Bump version: 1.0.1 \u2192 1.0.2",
+        "Bump version 1.0.1 => 1.0.2",
+        'Bump version "1.0.1" to version "1.0.2"',
+        "Bump version from v1.0.1 To v1.0.2",
+    ],
+)
+def test_a_bump_from_one_version_to_another_releases_the_second(monkeypatch, subject):
+    from mergeset.depends import gh_release_contains
+
+    _fake_gh(monkeypatch, commits=(("bump", subject),), ahead=("bump",))
+    assert gh_release_contains(LIB, "sha12", "1.0.1") is None
+    assert gh_release_contains(LIB, "sha12", "1.0.2") is True
+
+
+def test_a_root_bump_reverted_before_the_release_does_not_decide(monkeypatch):
+    from mergeset.depends import gh_release_contains
+
+    subject = "Updated version to 1.0.1"
+    commits = (("again", subject), ("undo", f'Revert "{subject}"'), ("old", subject))
+    _fake_gh(monkeypatch, commits=commits, ahead=("again",))
+    assert gh_release_contains(LIB, "sha12", "1.0.1") is True
+
+
+def test_a_root_package_with_only_pre_releases_and_no_tag_waits():
+    seams, _ = _registry((), tags=None)
+    answer = registry_release(LIB, "sha12", **seams)
+    assert not answer and answer is not None and "no stable version on PyPI" in answer.what
