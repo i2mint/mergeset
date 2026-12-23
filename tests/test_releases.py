@@ -1368,8 +1368,8 @@ def test_among_very_many_tags_all_are_read_when_none_has_its_name(monkeypatch):
 
 
 SIBLING = (
-    "Lib_Sub (1.0.1 is out, but a tag of that number does not hold the change; without "
-    "the package's name, it may be another's: if the release does hold it, write (landed) "
+    "Lib_Sub (1.0.1 is out, but a tag of that number does not hold the change, "
+    "and its name does not say whose it is: if the release does hold it, write (landed) "
     "after the reference)"
 )
 

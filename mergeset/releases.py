@@ -383,8 +383,8 @@ def _python_contains(
     if any(likely[tag] < len(called) for tag in doubtful):
         return False
     return Unreleased(
-        f" ({version} is out, but a tag of that number does not hold the change; without "
-        "the package's name, it may be another's: if the release does hold it, write "
+        f" ({version} is out, but a tag of that number does not hold the change, "
+        "and its name does not say whose it is: if the release does hold it, write "
         "(landed) after the reference)"
     )
 
