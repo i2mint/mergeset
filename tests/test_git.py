@@ -150,6 +150,7 @@ def test_pairs_are_checked_with_one_process_each_and_the_same_answer(repo, monke
     assert list(pairwise_textual_conflicts(repo, "main", heads)) == one_by_one
     # Three of them put on the base, and the pairs whose first change merges onto it.
     assert asked.count("merge-tree") == 3 + 5
+    assert len(asked) == 4 + (4 + 4 + 3) + 5  # and the heads, read once
 
 
 def test_end_to_end_merge_only_analysis(repo, tmp_path):

@@ -82,29 +82,35 @@ def merges_by_copying(monkeypatch, tmp_path_factory):
 
     For a test about which sets a search runs: that is dozens of merges, and each is a
     process or more per change, slow on Windows (i2mint/mergeset#139). The check still runs,
-    on the same files. A test about merging, or about changes that share a file, needs git.
+    on the same files. A test about merging needs git, and so does one with changes that
+    share, delete or rename a file.
     """
     known = {}  # what a commit holds, or changes: ``git`` is asked once
 
-    def texts(repo, commit, *listing):
-        if (repo, commit) not in known:
-            names = run(repo, *listing).splitlines()
-            known[repo, commit] = {n: run(repo, "show", f"{commit}:{n}") for n in names}
-        return known[repo, commit]
+    def contents(repo, commit, *listing):
+        if (repo, listing) not in known:
+            known[repo, listing] = {
+                name: subprocess.check_output(
+                    ["git", "show", f"{commit}:{name}"], cwd=repo
+                )
+                for name in run(repo, *listing).splitlines()
+            }
+        return known[repo, listing]
 
     @contextmanager
     def merged(repo, base, heads, **_):
         folder = tmp_path_factory.mktemp("merged")
-        files = dict(texts(repo, base, "ls-tree", "-r", "--name-only", base))
+        files = dict(contents(repo, base, "ls-tree", "-r", "--name-only", base))
         changed = set()
         for _change, head in heads:
-            own = texts(repo, head, "diff", "--name-only", f"{base}...{head}")
+            changes = ("diff", "--name-only", "--no-renames", f"{base}...{head}")
+            own = contents(repo, head, *changes)
             assert changed.isdisjoint(own), "changes that share a file: merge with git"
             changed.update(own)
             files.update(own)
-        for name, text in files.items():
+        for name, content in files.items():
             (folder / name).parent.mkdir(parents=True, exist_ok=True)
-            (folder / name).write_text(text)
+            (folder / name).write_bytes(content)
         yield str(folder), MergeOutcome(ok=True, order=tuple(c for c, _ in heads))
 
     monkeypatch.setattr("mergeset.oracle.merged_worktree", merged)

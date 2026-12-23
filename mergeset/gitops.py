@@ -328,8 +328,9 @@ def pairwise_textual_conflicts(
     most: every pair it finds is a size-2 conflict known before any test runs.
     Each pair is merged *onto base*, never against each other — see
     :func:`textual_conflict` for why that distinction is not cosmetic. Each change is put
-    on the base once, so a pair costs one process: they are what this takes its time for,
-    above all on Windows.
+    on the base once, and each pair then costs one git process: starting processes is most
+    of the time here, above all on Windows. A head that is no commit raises before the
+    first pair.
     """
     ids = sorted(heads)
     shas = {change_id: resolve(repo, heads[change_id]) for change_id in ids}
