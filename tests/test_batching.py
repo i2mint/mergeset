@@ -64,9 +64,45 @@ def test_a_conflict_across_batches_is_still_found(four, tmp_path, component_loca
 
 
 def test_auto_takes_its_size_from_the_rate(four, tmp_path):
-    result = _analyze(four, tmp_path, batch_size="auto", failure_rate=0.2)
+    result = _analyze(four, tmp_path, batch_size="auto", failure_rate=0.28)
     assert _first_tried(result) == ("a", "b")
-    assert any("batches of 2" in n for n in result.notes)
+    assert any("batches of 2." in n for n in result.notes)
+
+
+def test_auto_leaves_whole_a_set_where_one_failure_is_expected(four, tmp_path):
+    result = _analyze(four, tmp_path, batch_size="auto", failure_rate=0.2)
+    assert _first_tried(result) == ("a", "b", "c", "d")
+    assert any("failure rate 20.0%, no split." in n for n in result.notes)
+
+
+def test_auto_sizes_each_component_by_its_own_number_of_changes(four, tmp_path):
+    """12 changes at 10% would be cut; the component of 1 beside the 11 is not counted."""
+    for n in range(11):
+        run(four, "checkout", "-qb", f"m{n:02}", "main")
+        with open(os.path.join(four, f"f{n:02}"), "w") as f:
+            f.write("x")
+        with open(os.path.join(four, f"f{n + 1:02}"), "w") as f:
+            f.write("x")
+        run(four, "add", "-A")
+        run(four, "commit", "-qm", "m")
+
+    def notes(count):
+        ids = [*(f"m{n:02}" for n in range(count)), "a"]
+        result = analyze(
+            four,
+            [Change(id=c, head=c, base="main") for c in ids],
+            base="main",
+            validate=command_validation("true"),
+            log_path=str(tmp_path / f"{count}.jsonl"),
+            batch_size="auto",
+            failure_rate=0.1,
+        )
+        return " ".join(result.notes), [set_key(s) for s in result.components]
+
+    said, components = notes(11)
+    assert sorted(map(len, components)) == [1, 11]
+    assert "batches of 3 in 1 of 2 components." in said
+    assert "no split." in notes(10)[0]
 
 
 def test_auto_with_nothing_measured_does_not_split(four, tmp_path):
@@ -126,7 +162,7 @@ def test_the_command_line_takes_a_batch_size(four, tmp_path):
             **kwargs,
         )
 
-    assert "batches of 2" in branches(max_batch="auto", failure_rate=0.2)
+    assert "batches of 2" in branches(max_batch="auto", failure_rate=0.28)
     assert "batch_size is" in branches(max_batch="many")
 
 

@@ -591,9 +591,10 @@ def analyze(
         batch_size: Search at most this many changes together, then validate
             the batches' answers as a whole (i2mint/mergeset#73). ``None``
             (default) does not split. ``'auto'`` takes about
-            ``1/sqrt(failure_rate)``, cuts nothing below 5% (components are still
-            searched apart unless ``decompose=False``), and goes one at a time past the
-            break-even (:func:`mergeset.batching.batch_size_for`). A stack is never cut.
+            ``1/sqrt(failure_rate)``, one at a time past the break-even, and leaves a
+            component whole below 5% or while at most one of its changes is expected to
+            fail (:func:`mergeset.batching.batch_size_for`). Components are searched apart
+            either way, unless ``decompose=False``. A stack is never cut.
         failure_rate: How often one change breaks the integration, for
             ``batch_size='auto'``. Default: what the log has measured
             for this validator (:func:`mergeset.stats.log_statistics`); under
@@ -1124,7 +1125,7 @@ def analyze(
 
     batches = analysis.components
     if batch_size is not None:
-        size = batch_size
+        sizes = [batch_size] * len(analysis.components)
         if batch_size == AUTO:
             rate = failure_rate
             if rate is None:
@@ -1134,18 +1135,32 @@ def analyze(
                 )
                 if measured.changes_searched >= MIN_CHANGES_MEASURED:
                     rate = measured.p_hat
-            size = None if rate is None else batch_size_for(rate)
+            sizes = [
+                None if rate is None else batch_size_for(rate, n=len(component))
+                for component in analysis.components
+            ]
+            cut = [size for size in sizes if size is not None]
+            of = f" in {len(cut)} of {len(sizes)} components"
             analysis.notes.append(
                 "batch_size='auto': too little is measured to know a failure rate, "
                 "so nothing is split."
                 if rate is None
                 else f"batch_size='auto': failure rate {rate:.1%}, "
-                + ("no split." if size is None else f"batches of {size}.")
+                + (
+                    f"batches of {cut[0]}{of if len(cut) < len(sizes) else ''}."
+                    if cut
+                    else "no split."
+                )
             )
-        if size is not None:
-            batches = split_into_batches(
-                analysis.components, size, depends_on=analysis.stacks
+        batches = [
+            batch
+            for component, size in zip(analysis.components, sizes)
+            for batch in (
+                [component]
+                if size is None
+                else split_into_batches([component], size, depends_on=analysis.stacks)
             )
+        ]
     # A component cut into batches was never searched whole, so no declaration
     # that components cannot interact covers combining its batches.
     split = len(batches) > len(analysis.components)

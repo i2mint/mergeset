@@ -68,7 +68,7 @@ authors = [
 dependencies = [
     # The generic search (conflicts, hitting sets, splitting, cost model) lives there.
     # 0.0.12: `batch_size_for` cuts nothing below a failure rate of 5%.
-    "culpa>=0.0.12",
+    "culpa>=0.0.15",
     "cw",
     "dol",
 ]
