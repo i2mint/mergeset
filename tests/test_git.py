@@ -4,8 +4,12 @@ import io
 import itertools
 import json
 import os
+import shutil
+import signal
+import subprocess
 import sys
 import textwrap
+import time
 
 import pytest
 
@@ -492,3 +496,110 @@ def test_a_name_cannot_add_a_line_to_the_policy(tmp_path, monkeypatch):
 
 def test_half_a_character_is_printable():
     assert printable("ok \ud83d \udce9") == "ok \\ud83d \\xe9"
+
+
+def _commits(repo, **changes):
+    """Branches off main: each a dict of file -> text, ``None`` to delete it."""
+    for branch, files in changes.items():
+        run(repo, "checkout", "-q", "-b", branch, "main")
+        for name, text in files.items():
+            path = os.path.join(repo, *name.split("/"))
+            if text is None:
+                os.remove(path)
+                continue
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+        run(repo, "add", "-A")
+        run(repo, "commit", "-q", "-m", branch)
+    run(repo, "checkout", "-q", "main")
+
+
+def test_a_file_replaced_by_a_folder_keeps_its_name(repo):
+    """git keeps the other change's file as ``other.txt~<commit>``, which is in neither."""
+    _commits(
+        repo,
+        folder={"other.txt": None, "other.txt/x.txt": "x\n"},
+        edit={"other.txt": "edited\n"},
+        tilde={"other.txt~HEAD": "a name like git's\n"},
+        tilde2={"other.txt~HEAD": "another text\n"},
+    )
+    heads = {b: b for b in ("folder", "edit", "tilde", "tilde2")}
+    found = {
+        (a, b): files for a, b, files in pairwise_textual_conflicts(repo, "main", heads)
+    }
+    assert found == {
+        ("edit", "folder"): ["other.txt"],
+        ("tilde", "tilde2"): ["other.txt~HEAD"],
+    }
+    assert textual_conflict(repo, "main", "folder", "edit") == ["other.txt"]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX signals")
+def test_a_second_ctrl_c_does_not_stop_the_removal_of_a_worktree(repo, tmp_path):
+    """The terminal sends each to all of the group: Python, and the git it waits for."""
+    folder = tmp_path / "bin"
+    folder.mkdir()
+    slow_git = folder / "git"
+    slow_git.write_text(
+        "#!/bin/sh\n"
+        'case "$*" in *"worktree remove"*) : > "$REMOVING"; sleep 1;; esac\n'
+        f'exec "{shutil.which("git")}" "$@"\n'
+    )
+    slow_git.chmod(0o755)
+    removing, checking = tmp_path / "removing", tmp_path / "checking"
+    temporary = tmp_path / "tmp"
+    temporary.mkdir()
+    program = textwrap.dedent(
+        """
+        import pathlib, sys, time
+        from mergeset.gitops import merged_worktree
+        with merged_worktree(sys.argv[1], "main", [("a", "feat-a")]):
+            pathlib.Path(sys.argv[2]).touch()
+            time.sleep(60)
+        """
+    )
+    proc = subprocess.Popen(
+        [sys.executable, "-c", program, repo, str(checking)],
+        env={
+            **os.environ,
+            "PATH": f"{folder}{os.pathsep}{os.environ['PATH']}",
+            "PYTHONPATH": os.pathsep.join(filter(None, sys.path)),
+            "REMOVING": str(removing),
+            "TMPDIR": str(temporary),
+        },
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+    try:
+        for reached in (checking, removing):
+            until = time.monotonic() + 60
+            while not reached.exists():
+                assert proc.poll() is None and time.monotonic() < until
+                time.sleep(0.02)
+            os.killpg(proc.pid, signal.SIGINT)
+        _, err = proc.communicate(timeout=60)
+    finally:
+        proc.kill()
+    assert "KeyboardInterrupt" in err
+    assert len(run(repo, "worktree", "list").splitlines()) == 1
+    assert list(temporary.iterdir()) == []
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX signals")
+def test_a_removal_that_a_signal_ended_is_done_again(repo, monkeypatch):
+    from mergeset import gitops
+
+    real_git, ended = gitops.git, []
+
+    def git(folder, *args, **options):
+        if args[:2] == ("worktree", "remove") and not ended:
+            ended.append(args)
+            return gitops.GitResult(-signal.SIGINT, "", "")
+        return real_git(folder, *args, **options)
+
+    monkeypatch.setattr(gitops, "git", git)
+    with gitops.merged_worktree(repo, "main", [("a", "feat-a")]):
+        pass
+    assert ended and len(run(repo, "worktree", "list").splitlines()) == 1

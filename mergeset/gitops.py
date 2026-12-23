@@ -21,7 +21,7 @@ import tempfile
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Iterable, Iterator, List, Optional, Sequence, Tuple
+from typing import Callable, Iterable, Iterator, List, Optional, Sequence, Tuple
 
 from mergeset.base import CapabilityError, ChangeId, MergeOutcome
 
@@ -33,6 +33,14 @@ MIN_GIT_VERSION = (2, 38)
 #: one another there, if rarely: ``worktree prune`` reads the entry that an ``add`` is
 #: writing, and Windows refuses the second of two that write the same object.
 _WRITING = threading.Lock()
+
+
+#: How a process is started that a Ctrl-C in the terminal must not reach.
+OWN_GROUP = (
+    {"start_new_session": True}
+    if os.name == "posix"
+    else {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
+)
 
 
 @dataclass(frozen=True)
@@ -55,12 +63,14 @@ def git(
     check: bool = False,
     timeout: Optional[float] = None,
     input: Optional[str] = None,
+    apart: bool = False,
 ) -> GitResult:
     """Run ``git -C repo *args``, reading ``input``, and capture its output.
 
     The output is git's own, line endings included. A file name can hold bytes that are not
     UTF-8: they come back as lone surrogates, and are the same bytes again in a path or an
     argument (:func:`shown_name` or :func:`printable` before writing one).
+    A Ctrl-C in the terminal reaches git too, unless it runs ``apart``.
 
     >>> git('.', 'rev-parse', '--git-dir').ok in (True, False)
     True
@@ -70,6 +80,7 @@ def git(
         input=None if input is None else input.encode(),
         capture_output=True,
         timeout=timeout,
+        **(OWN_GROUP if apart else {}),
     )
     result = GitResult(proc.returncode, _text(proc.stdout), _text(proc.stderr))
     if check and not result.ok:
@@ -373,19 +384,41 @@ def _parse_merge_tree_conflicts(stdout: str) -> Tuple[List[str], str]:
     return _read_conflicts(iter(fields))
 
 
+#: The conflicts for which git keeps a file as ``name~<commit>``, and names both names.
+_KEEPS_UNDER_ANOTHER_NAME = frozenset(
+    {"CONFLICT (file/directory)", "CONFLICT (distinct modes)"}
+)
+
+
 def _read_conflicts(fields: Iterator[str]) -> Tuple[List[str], str]:
     """The conflicted paths and the messages of one merge, read from ``fields``, and the
-    field after them."""
+    field after them.
+
+    Git keeps a file that has a folder in its way as ``name~<commit>``. No change has a
+    file of that name, and the commit is another one each time: the path is ``name``.
+
+    >>> _read_conflicts(iter((
+    ...     '100644 aaa 1\\tb~3f2a\\0' '\\0'
+    ...     '2\\0b~3f2a\\0b\\0CONFLICT (file/directory)\\0b is in the way\\n\\0'
+    ... ).split('\\0')))
+    (['b'], 'b is in the way\\n')
+    """
     paths = [entry.split("\t", 1)[1] for entry in iter(lambda: next(fields, ""), "")]
-    messages = []
+    messages, kept_as = [], {}
     for count in fields:
         if not count.isdigit():
             break
-        *named, _kind, text = itertools.islice(fields, int(count) + 2)
+        *named, kind, text = itertools.islice(fields, int(count) + 2)
+        if kind in _KEEPS_UNDER_ANOTHER_NAME:
+            kept_as.update(
+                (new, name)
+                for new, name in itertools.permutations(named, 2)
+                if new.startswith(f"{name}~")
+            )
         # In one pass, the longest first: a name may hold another one.
         names = "|".join(map(re.escape, sorted(named, key=len, reverse=True)))
         messages.append(re.sub(names, lambda m: shown_name(m[0]), text))
-    return list(dict.fromkeys(paths)), "".join(messages)
+    return list(dict.fromkeys(kept_as.get(p, p) for p in paths)), "".join(messages)
 
 
 def pairwise_textual_conflicts(
@@ -530,10 +563,12 @@ def merged_worktree(
         added = True
         yield path, outcome
     finally:
-        if added and not keep:
-            remove_worktree(repo, path)
-        if made_root and not (added and keep):
-            remove_if_empty(root)
+        try:
+            if added and not keep:
+                remove_worktree(repo, path)
+        finally:  # an interrupt is raised once the worktree is gone
+            if made_root and not (added and keep):
+                remove_if_empty(root)
 
 
 def add_worktree(repo: str, path: str, commit: str, *, check: bool = False):
@@ -542,11 +577,55 @@ def add_worktree(repo: str, path: str, commit: str, *, check: bool = False):
         return git(repo, "worktree", "add", "--detach", path, commit, check=check)
 
 
+#: A signal can still end a process that has only begun to be one of its :data:`OWN_GROUP`.
+_TRIES_TO_REMOVE = 3
+
+
 def remove_worktree(repo: str, path: str) -> None:
-    """Remove the worktree at ``path``, and what git keeps about it."""
-    with _WRITING:
-        git(repo, "worktree", "remove", "--force", path)
-        git(repo, "worktree", "prune")
+    """Remove the worktree at ``path``, and what git keeps about it.
+
+    To the end, also when Ctrl-C is pressed meanwhile: whoever presses it once to stop a
+    check often presses it again, and git stopped half-way leaves the folder.
+    """
+
+    def remove():
+        with _WRITING:
+            for _ in range(_TRIES_TO_REMOVE):
+                removal = git(repo, "worktree", "remove", "--force", path, apart=True)
+                if removal.returncode >= 0:  # else a signal ended it
+                    break
+            git(repo, "worktree", "prune", apart=True)
+
+    _to_the_end(remove)
+
+
+def _to_the_end(work: Callable[[], object]) -> None:
+    """Do ``work``, and raise a Ctrl-C that comes meanwhile once it is done.
+
+    In a thread: Python interrupts the main one only. One that comes in the moment
+    before the thread runs is raised at once, and so is what another signal's handler
+    raises: ``work`` then goes on by itself, if it has begun.
+    """
+    failed: List[BaseException] = []
+    done = threading.Event()  # `Thread.join` takes an interrupted wait for the end
+
+    def run():
+        try:
+            work()
+        except BaseException as exc:  # noqa: BLE001 - raised again below
+            failed.append(exc)
+        finally:
+            done.set()
+
+    threading.Thread(target=run, name="mergeset-to-the-end").start()
+    interrupt = None
+    while not done.is_set():
+        try:
+            done.wait()
+        except KeyboardInterrupt as exc:
+            interrupt = exc
+    if interrupt or failed:
+        raise interrupt or failed[0]
 
 
 #: Prefix of the temporary folder made to hold one worktree.

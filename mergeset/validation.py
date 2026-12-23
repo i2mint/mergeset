@@ -66,6 +66,7 @@ from mergeset.base import (
     StageRun,
     ValidationOutcome,
 )
+from mergeset.gitops import OWN_GROUP
 
 #: Fail-fast by default: the answer we need is a bit, and the first failure has it.
 DEFAULT_PYTEST_ARGS = ("-x", "-q", "--tb=short", "-p", "no:cacheprovider")
@@ -761,11 +762,6 @@ def run_tree(
     ('hi\\n', 0, False)
     """
     posix = os.name == "posix"
-    group = (
-        {"start_new_session": True}
-        if posix
-        else {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
-    )
     with _as_file(input, encoding) as stdin:
         proc = subprocess.Popen(
             cmd,
@@ -778,7 +774,7 @@ def run_tree(
             text=True,
             encoding=encoding,
             errors="replace",
-            **group,
+            **OWN_GROUP,
         )
     try:
         out, err = _communicate(proc, timeout)
