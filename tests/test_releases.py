@@ -1238,3 +1238,82 @@ def test_an_unreadable_npm_makes_the_dependency_unknown(monkeypatch):
     _npm_answers(monkeypatch, {"https://registry.npmjs.org/@o%2Fjs": 503})
     state = _state()
     assert state.status == UNKNOWN and "npm answered 503" in state.reason
+
+
+# --- rare cases of which release holds the merge ------------------------------------
+
+
+@pytest.mark.parametrize("tag", ["lib-sub-2026.01.1", "v2026.1.01", "x-2026.01.01"])
+def test_a_date_written_with_its_zeros_is_the_version_of_pypi(monkeypatch, tag):
+    for ahead, expected in [((tag,), True), ((), False)]:
+        _marks(monkeypatch, tags={tag: "2026.01.1"}, ahead=ahead)
+        assert _holds("2026.1.1") is expected
+    _marks(monkeypatch, tags={tag: "2026.01.1"}, ahead=(tag,))
+    assert _holds("2026.1.11") is None
+    commits = (("bump", "Bump version to 2026.01.1"),)
+    _marks(monkeypatch, commits=commits, ahead=("bump",))
+    assert _holds("2026.1.1") is True
+
+
+def test_a_bump_that_was_reverted_before_the_release_does_not_decide(monkeypatch):
+    subject = "Bump version to 1.0.1"
+    commits = [
+        ("again", subject),
+        ("undo", f'Revert "{subject}"'),
+        ("aborted", subject),
+    ]
+    _marks(monkeypatch, commits=commits, ahead=("again",))
+    assert _holds() is True
+    _marks(monkeypatch, commits=commits)
+    assert _holds() is False
+    # Reverted after the release, or the revert reverted: it is the release's still.
+    _marks(monkeypatch, commits=commits[1:], ahead=("undo",))
+    assert _holds() is False
+    for again in (f'Revert "Revert "{subject}" (#7)" (#8)', f'Reapply "{subject}"'):
+        commits[0] = ("again", again)
+        _marks(monkeypatch, commits=commits, ahead=("again",))
+        assert _holds() is True
+
+
+def test_the_package_s_own_tag_may_be_the_eleventh_of_unknown_names(monkeypatch):
+    tags = {f"x{i}-1.0.1": "" for i in range(12)}
+    calls = _marks(monkeypatch, tags=tags, ahead=("x10-1.0.1",))
+    assert _holds() is None
+    assert sum("/compare/" in call for call in calls) == 11
+    _marks(monkeypatch, tags=tags)
+    assert _holds() is False
+    monkeypatch.setattr(releases, "_MAX_UNKNOWN_TAGS", 10)
+    _marks(monkeypatch, tags=tags, ahead=("x10-1.0.1",))
+    assert _holds() is False  # it waits, rather than being released too early
+
+
+def test_a_commit_about_the_notes_of_a_version_denies_and_never_confirms(monkeypatch):
+    notes = ("notes", "Prepare 1.0.1 release notes")
+    _marks(monkeypatch, commits=(notes,), ahead=("notes",))
+    assert _holds() is None
+    _marks(monkeypatch, commits=(notes,))
+    assert _holds() is False
+    bump = ("bump", "Bump version to 1.0.1")
+    _marks(monkeypatch, commits=(bump, notes), ahead=("bump",))
+    assert _holds() is True
+
+
+@pytest.mark.parametrize("said, answer", [("1.0.1", True), ("0.3.0", None)])
+def test_no_more_than_ten_tags_of_one_name_are_compared(monkeypatch, said, answer):
+    seps = ("-", "_", ".", "/", "@", "=", "==", "--", "__", "-v", "_v", "@v")
+    tags = {f"lib-sub{sep}1.0.1": said for sep in seps}
+    calls = _marks(monkeypatch, tags=tags, ahead=tuple(tags))
+    assert _holds() is answer
+    assert sum("/compare/" in call for call in calls) == 10
+
+
+def test_the_file_is_read_at_the_tag_and_not_at_a_branch_of_its_name(monkeypatch):
+    asked = []
+
+    def graphql(query, **_):
+        asked.append(query)
+        return {"repository": {}}
+
+    monkeypatch.setattr(depends, "_graphql", graphql)
+    releases.gh_texts_at("o/lib", "py/pyproject.toml", ["v1"])
+    assert 'object(expression: "refs/tags/v1:py/pyproject.toml")' in asked[0]

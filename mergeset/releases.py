@@ -280,10 +280,14 @@ def gh_python_contains(
 
     called = _called(package)
     likely, others = {}, {}  # tag -> how near its name is to the package's
-    for tag in gh_tags_of(ref.repo, version):
-        prefix = _tag_prefix(tag, version)
-        if prefix is None:
-            continue
+    spellings = _depends.version_spellings(version)
+    tags_of_it = {
+        tag: prefix
+        for said in spellings
+        for tag in gh_tags_of(ref.repo, said)
+        if (prefix := _tag_prefix(tag, said)) is not None
+    }
+    for tag, prefix in tags_of_it.items():
         name = _plain(prefix)
         if name in called:
             likely[tag] = called.index(name)
@@ -301,7 +305,8 @@ def gh_python_contains(
             sure = []
             for tag in (tag for tag in tags if tags[tag] == rank):
                 named = tags is likely and rank == 0
-                if said[tag] == version or (named and said[tag] == ""):
+                says_it = said[tag] and _depends.same_version(said[tag], version)
+                if says_it or (named and said[tag] == ""):
                     sure.append(tag)
                 elif tags is likely and (named or said[tag] == ""):
                     doubtful.append(tag)
@@ -314,13 +319,16 @@ def gh_python_contains(
         ref.repo,
         merge_commit,
         package.manifest,
-        lambda subject: _is_bump_of(subject, version, called),
+        lambda subject: any(_is_bump_of(subject, v, called) for v in spellings),
+        may_be_bump=lambda subject: any(
+            _is_bump_of(subject, v, called, or_notes=True) for v in spellings
+        ),
     )
     if bumped is not None:
         return bumped
     if any(contains(tag) is False for tag in doubtful[:_MAX_TAGS_COMPARED]):
         return False
-    unknown = unknown[:_MAX_TAGS_COMPARED]
+    unknown = unknown[:_MAX_UNKNOWN_TAGS]
     if unknown and all(contains(tag) is False for tag in unknown):
         return False
     return None
@@ -328,6 +336,10 @@ def gh_python_contains(
 
 #: How many tags of one version are compared with the merge, a call for each.
 _MAX_TAGS_COMPARED = 10
+
+#: The same for tags of names that are not the package's: any of them may be its own, and
+#: the first that contains the merge ends the search.
+_MAX_UNKNOWN_TAGS = 50
 
 #: How many files one GraphQL query reads.
 _FILES_IN_A_QUERY = 50
@@ -432,26 +444,34 @@ def _called(package: Package) -> Sequence[str]:
     return tuple(dict.fromkeys(map(_plain, names)))
 
 
-def _is_bump_of(subject: str, version: str, called: Sequence[str]) -> bool:
+def _is_bump_of(
+    subject: str, version: str, called: Sequence[str], *, or_notes: bool = False
+) -> bool:
     """Whether a commit to a package's manifest releases ``version`` of it, by its subject:
-    up to the version it says nothing but that, with the package's name or without.
+    up to the version it says nothing but that, with the package's name or without. One
+    about the version's notes does not, unless ``or_notes``.
 
     >>> called = ('langchain-core', 'libs-core', 'core')
     >>> [_is_bump_of(s, '1.9.6', called) for s in (
     ...     'release(core): 1.9.6', '**CI** langchain_core version 1.9.6 [skip ci]',
     ...     'Bump version to 1.9.6 (#12)', 'Release v1.9.6', 'Python: Prepare 1.9.6 release',
-    ...     'Bump core from 1.9.5 to 1.9.6', 'Python Core 1.9.6')]
-    [True, True, True, True, True, True, True]
+    ...     'Bump core from 1.9.5 to 1.9.6', 'Python Core 1.9.6',
+    ...     'Bump version from v1.9.5 to v1.9.6', 'Bump version "1.9.5" => "1.9.6"')]
+    [True, True, True, True, True, True, True, True, True]
     >>> [_is_bump_of(s, '1.9.6', called) for s in (
     ...     'Bump requests from 1.9.5 to 1.9.6', 'Require core 1.9.6', 'release(core): 1.9.60',
     ...     'langchain-core-extra version 1.9.6', 'release(openai): 1.9.6',
     ...     'chore(core): bump mypy to 1.9.6', 'Revert "release(core): 1.9.6"', '1.9.6',
-    ...     'Bump version from 1.9.6 to 1.9.7', 'Bump version: 1.9.6 \u2192 1.9.7')]
-    [False, False, False, False, False, False, False, False, False, False]
+    ...     'Bump version from 1.9.6 to 1.9.7', 'Bump version: 1.9.6 \u2192 1.9.7',
+    ...     'Update 1.9.6 release notes', 'Prepare 1.9.6 changelog')]
+    [False, False, False, False, False, False, False, False, False, False, False, False]
     """
-    next_one = r"(?!\s*(?:to|->|\u2192)\s*v?\d)"  # `1.9.6 to 1.9.7` releases the latter
+    # `Prepare 1.9.6 release` releases it, `Prepare 1.9.6 release notes` writes of it
+    notes = r"(?!\s+(?:release\s+)?(?:notes?|changelog|changes|docs?|documentation)\b)"
     said = re.search(
-        rf"(?<![\w.])v?{re.escape(version)}(?!\w)(?![.+-]\S){next_one}", subject
+        rf"(?<![\w.])v?{re.escape(version)}(?!\w)(?![.+-]\S)"
+        rf"{_depends.NO_NEXT_NUMBER}{'' if or_notes else f'(?i:{notes})'}",
+        subject,
     )
     if not said:
         return False
@@ -461,7 +481,7 @@ def _is_bump_of(subject: str, version: str, called: Sequence[str]) -> bool:
         count += n
     act = r"(?:version|releas(?:e|ed|ing)|bump(?:s|ed)?|publish(?:ed)?|prepare)"
     filler = rf"(?:{act}|ci|chore|build|formatted|code|updated?|set|the|new|for|from|to|a|v|python|package)"
-    if re.sub(rf"\b{filler}\b|[\W\d_]+", "", before):
+    if re.sub(rf"\b{filler}\b|\bv(?=\d)|[\W\d_]+", "", before):
         return False
     return bool(count or re.search(rf"\b{act}\b", _plain(subject)))
 
@@ -980,6 +1000,9 @@ def _all_released(
     'a@1, c@2'
     >>> _all_released([('a', 'a@1'), ('b', False)])
     Unreleased(what='b')
+    >>> hint = 'c (old: write (landed) after the reference)'
+    >>> _all_released([('b', False), (hint, False)]).what
+    'b, c (old: write (landed) after the reference, once the others are released too)'
     >>> _all_released([('a', None)]) is None
     True
     >>> _all_released([('a', 'a@1'), ('b', None)], every=True) is None
@@ -991,7 +1014,11 @@ def _all_released(
         if answer is not None and not answer
     ]
     if waiting:
-        return Unreleased(", ".join(waiting))
+        what = ", ".join(waiting)
+        if len(waiting) > 1:  # (landed) is said of the change, not of one package
+            hint = "write (landed) after the reference"
+            what = what.replace(hint, f"{hint}, once the others are released too")
+        return Unreleased(what)
     if every and any(answer is None for _, answer in answers):
         return None
     names = [answer for _, answer in answers if isinstance(answer, str)]
