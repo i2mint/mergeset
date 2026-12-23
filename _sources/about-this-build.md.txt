@@ -5,21 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-23 05:27 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/0de48648ad357518692f4fb8aa12518956d232ee"><code>0de4864</code></a> on branch <code>main</code>, for **mergeset 0.0.92** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-23 05:38 UTC** from commit <a href="https://github.com/i2mint/mergeset/commit/c9086bc368db9192ff6ee84889749dec570eda4c"><code>c9086bc</code></a> on branch <code>main</code>, for **mergeset 0.0.94** (from <code>pyproject.toml</code>).
 
-:::{warning}
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.92) is behind the latest release on PyPI (0.0.93): `pip install mergeset` gives newer code than these docs describe.
+:::{note}
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/i2mint/mergeset/commit/0de48648ad357518692f4fb8aa12518956d232ee"><code>0de48648ad357518692f4fb8aa12518956d232ee</code></a> |
+| Commit | <a href="https://github.com/i2mint/mergeset/commit/c9086bc368db9192ff6ee84889749dec570eda4c"><code>c9086bc368db9192ff6ee84889749dec570eda4c</code></a> |
 | Branch | <code>main</code> |
-| Tags at this commit | none |
+| Tags at this commit | <code>0.0.94</code> |
 | Working tree | clean |
 | Remote | <code>https://github.com/i2mint/mergeset</code> |
 
@@ -28,9 +26,9 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>i2mint/mergeset</code> |
-| Run | <a href="https://github.com/i2mint/mergeset/actions/runs/51255738046">51255738046</a> |
+| Run | <a href="https://github.com/i2mint/mergeset/actions/runs/51257495965">51257495965</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>0de48648ad357518692f4fb8aa12518956d232ee</code> (in the history of the built commit) |
+| Event commit | <code>584529bd416926696bad9f64fc35c5ec11885de2</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -55,13 +53,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/mergeset/0.0.93/">0.0.93</a>, newer than the documented version (0.0.92).
+Latest release: <a href="https://pypi.org/project/mergeset/0.0.94/">0.0.94</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 0de48648ad357518692f4fb8aa12518956d232ee
+git checkout c9086bc368db9192ff6ee84889749dec570eda4c
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

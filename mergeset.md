@@ -1,4 +1,4 @@
-> built 2026-12-23 05:27 UTC from 0de4864 (main) · mergeset 0.0.92. Details: build_info.json
+> built 2026-12-23 05:38 UTC from c9086bc (main) · mergeset 0.0.94. Details: build_info.json
 
 # index.html.md
 
@@ -1586,7 +1586,7 @@ cannot show it cannot confirm it (i2mint/mergeset#17).
 StageRun(name='setup', duration=33.0, returncode=0, skipped=False)
 ```
 
-#### failing_files *: Tuple[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+#### failing_files *: [Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
 
 The files *this* stage’s failure named, for narrowing it (#81).
 
@@ -4590,7 +4590,7 @@ cannot show it cannot confirm it (i2mint/mergeset#17).
 StageRun(name='setup', duration=33.0, returncode=0, skipped=False)
 ```
 
-#### failing_files *: Tuple[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+#### failing_files *: [Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
 
 The files *this* stage’s failure named, for narrowing it (#81).
 
@@ -10928,20 +10928,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 05:27 UTC** from commit 0de4864 on branch main, for **mergeset 0.0.92** (from pyproject.toml).
+This documentation was built on **2026-12-23 05:38 UTC** from commit c9086bc on branch main, for **mergeset 0.0.94** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.92) is behind the latest release on PyPI (0.0.93): `pip install mergeset` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 0de48648ad357518692f4fb8aa12518956d232ee |
+| Commit              | c9086bc368db9192ff6ee84889749dec570eda4c |
 | Branch              | main                                     |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.0.94                                   |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/i2mint/mergeset       |
 
@@ -10950,9 +10948,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51255738046                                                                   |
+| Run          | 51257495965                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 0de48648ad357518692f4fb8aa12518956d232ee (in the history of the built commit) |
+| Event commit | 584529bd416926696bad9f64fc35c5ec11885de2 (in the history of the built commit) |
 
 ## Tools
 
@@ -10977,13 +10975,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.93, newer than the documented version (0.0.92).
+Latest release: 0.0.94, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 0de48648ad357518692f4fb8aa12518956d232ee
+git checkout c9086bc368db9192ff6ee84889749dec570eda4c
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

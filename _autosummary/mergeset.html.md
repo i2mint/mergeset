@@ -1229,7 +1229,7 @@ cannot show it cannot confirm it (i2mint/mergeset#17).
 StageRun(name='setup', duration=33.0, returncode=0, skipped=False)
 ```
 
-#### failing_files *: Tuple[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+#### failing_files *: [Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
 
 The files *this* stage’s failure named, for narrowing it (#81).
 
