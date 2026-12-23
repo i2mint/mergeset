@@ -1058,42 +1058,56 @@ def first_release_since(
     ``False`` when there is none.
 
     A version nobody can place (``contains`` answers ``None``) is taken to contain it,
-    unless a higher one was out already at the merge: it is then a fix of an older line,
-    built from a branch of its own. Only the versions of the last :data:`STALE_TAG_DAYS`
-    days before the merge, or the last one, are compared, so that a package that starts
-    its numbers again is not held for ever.
+    unless it continues an older line (:func:`_continues_an_older_line`), which is built
+    from a branch of its own.
 
-    >>> from datetime import datetime
-    >>> day = lambda n: datetime(2026, 1, n)
-    >>> uploads = [('2.1', day(6)), ('1.9', day(5)), ('2.0', day(1)), ('1.8', day(2))]
-    >>> first_release_since(day(3), uploads, {}.get)
+    >>> uploads = [('2.0', 2), ('1.8', 1), ('1.9', 5), ('2.1', 6)]
+    >>> first_release_since(3, uploads, {}.get)
     '2.1'
-    >>> first_release_since(day(3), uploads, {'1.9': True}.get)
+    >>> first_release_since(3, uploads, {'1.9': True}.get)
     '1.9'
-    >>> first_release_since(day(3), uploads, {'2.1': False}.get)
+    >>> first_release_since(3, uploads, {'2.1': False}.get)
     False
     """
     uploads = sorted((at, version) for version, at in uploads)
-    before = [(at, version) for at, version in uploads if at < merged_at]
-    recent = [v for at, v in before if at >= merged_at - timedelta(days=STALE_TAG_DAYS)]
-    out_already = [_numbers(v) for v in recent or [v for _at, v in before[-1:]]]
-    for _at, version in uploads[len(before) :]:
+    for i, (at, version) in enumerate(uploads):
+        if at < merged_at:
+            continue
         verdict = contains(version)
-        if verdict or (
-            verdict is None and _numbers(version) >= max(out_already, default=())
-        ):
+        if verdict is None:
+            verdict = not _continues_an_older_line(version, [v for _, v in uploads[:i]])
+        if verdict:
             return version
     return False
 
 
+def _continues_an_older_line(version: str, before: Sequence[str]) -> bool:
+    """Whether ``version`` fixes an older line, given those out ``before`` it, in order:
+    a higher one is out, and its own line (the same first number) is older than that one.
+    A package that starts its numbers again has no such line.
+
+    >>> _continues_an_older_line('0.3.81', ['0.3.79', '1.2.5', '0.3.80'])
+    True
+    >>> _continues_an_older_line('1.0.1', ['2024.1', '1.0.0'])
+    False
+    >>> _continues_an_older_line('1.10', ['1.8', '1.9'])
+    False
+    """
+    highest = max(before, key=_numbers, default=version)
+    if _numbers(highest) <= _numbers(version):
+        return False
+    line = _numbers(version)[:1]
+    return any(_numbers(v)[:1] == line for v in before[: before.index(highest)])
+
+
 def _numbers(version: str) -> Tuple[int, ...]:
     """
-    >>> _numbers('v1.10.0-rc.1'), _numbers('dev')
-    ((1, 10), ())
+    >>> _numbers('v1.10.0-rc.1'), _numbers('0.0'), _numbers('dev')
+    ((1, 10), (0,), ())
     """
     numbers = re.match(r"v?(\d+(?:\.\d+)*)", version)
     values = [int(n) for n in numbers.group(1).split(".")] if numbers else []
-    while values and not values[-1]:
+    while len(values) > 1 and not values[-1]:
         values.pop()
     return tuple(values)
 

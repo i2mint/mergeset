@@ -45,7 +45,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
 from posixpath import basename, dirname
-from typing import Callable, Dict, Optional, Sequence, Tuple, Union
+from typing import Callable, Dict, Iterable, Optional, Sequence, Tuple, Union
 from urllib.parse import quote
 
 from mergeset import depends as _depends
@@ -251,44 +251,68 @@ def gh_python_contains(
     ref: ChangeRef, merge_commit: str, package: PythonPackage, version: str
 ) -> Optional[bool]:
     """Whether ``version`` of ``package``, which is not at the root of its repository, was
-    built from a commit that contains the merge.
+    built from a commit that contains the merge; ``None`` when the repository cannot say.
 
-    1. The tags of the version that name the package: ``name-v1.2.0``, ``name==1.2.0``,
-       ``name@1.2.0``... or, failing the name, its folder (:func:`_called`).
-    2. A bare ``v1.2.0`` may be another package's: it counts when the package's own
-       ``pyproject.toml`` there says ``version``, or says none (it is set when building)
-       and the tag does not contain the merge.
-    3. The oldest of the latest commits to that file whose subject is a bump to
+    1. A tag of that version, however it is written (``name==1.2.0``, ``py-1.2.0``,
+       ``v1.2.0``...), at which the package's own ``pyproject.toml`` says ``version``: the
+       same tag may be another package's. One that has the package's name is believed also
+       when the file says none, since the version is then set when building.
+    2. The oldest of the latest commits to that file whose subject is a bump to
        ``version`` (:func:`_is_bump_of`).
-
-    ``None`` when none of these exists: the repository cannot say.
+    3. A tag that is probably the package's, but that the file does not confirm, rules the
+       release out when it does not contain the merge. It never rules one in.
     """
 
     def contains(commit: str) -> Optional[bool]:
         return _depends._is_ahead(ref.repo, merge_commit, commit)
 
-    tags = [(tag, _tag_prefix(tag, version)) for tag in gh_tags_of(ref.repo, version)]
     called = _called(package)
-    for name in called:
-        named = [tag for tag, prefix in tags if prefix and _plain(prefix) == name]
-        verdicts = [v for v in map(contains, named) if v is not None]
-        if verdicts:
-            return all(verdicts)
-    for tag in (tag for tag, prefix in tags if prefix == ""):
-        text = gh_read_file_at(ref.repo, package.manifest, tag)
-        there = _depends._project_field(text or "", "version")
-        if text is None or there not in (None, version):
+    likely, others = {}, {}  # tag -> how near its name is to the package's
+    for tag in gh_tags_of(ref.repo, version):
+        prefix = _tag_prefix(tag, version)
+        if prefix is None:
             continue
-        verdict = contains(tag)
-        if verdict is False or there == version:
-            return verdict
-    return _depends._bump_contains(
+        name = _plain(prefix)
+        if name in called:
+            likely[tag] = called.index(name)
+        elif not name:
+            likely[tag] = len(called)
+        else:
+            others[tag] = 0
+    doubtful = []
+    for tags in (likely, others):
+        said = {
+            tag: None if text is None else _python_version(text)
+            for tag, text in gh_texts_at(ref.repo, package.manifest, tags).items()
+        }
+        for rank in sorted(set(tags.values())):
+            sure = []
+            for tag in (tag for tag in tags if tags[tag] == rank):
+                named = tags is likely and rank == 0
+                if said[tag] == version or (named and said[tag] == ""):
+                    sure.append(tag)
+                elif tags is likely and (named or said[tag] == ""):
+                    doubtful.append(tag)
+            verdicts = [contains(tag) for tag in sure[:_MAX_TAGS_COMPARED]]
+            if any(verdict is not None for verdict in verdicts):
+                return False not in verdicts
+    bumped = _depends._bump_contains(
         ref.repo,
         merge_commit,
         package.manifest,
         lambda subject: _is_bump_of(subject, version, called),
     )
+    if bumped is not None:
+        return bumped
+    denied = any(contains(tag) is False for tag in doubtful[:_MAX_TAGS_COMPARED])
+    return False if denied else None
 
+
+#: How many tags of one version are compared with the merge, a call for each.
+_MAX_TAGS_COMPARED = 10
+
+#: How many files one GraphQL query reads.
+_FILES_IN_A_QUERY = 50
 
 _TAGS = """
 query($owner: String!, $name: String!, $version: String!, $after: String!) {
@@ -316,6 +340,37 @@ def gh_tags_of(repo: str, version: str) -> Sequence[str]:
         if not info.get("hasNextPage"):
             return tags
         after = info["endCursor"]
+
+
+def gh_texts_at(repo: str, path: str, tags: Iterable[str]) -> Dict[str, Optional[str]]:
+    """The text of ``path`` at each of ``tags``, ``None`` where it is not there."""
+    owner, name = repo.split("/", 1)
+    tags, texts = list(tags), {}
+    for start in range(0, len(tags), _FILES_IN_A_QUERY):
+        some = tags[start : start + _FILES_IN_A_QUERY]
+        files = " ".join(
+            f"t{i}: object(expression: {json.dumps(f'refs/tags/{tag}:{path}')})"
+            " { ... on Blob { text } }"
+            for i, tag in enumerate(some)
+        )
+        query = (
+            "query($owner: String!, $name: String!) "
+            f"{{ repository(owner: $owner, name: $name) {{ {files} }} }}"
+        )
+        found = _depends._graphql(query, owner=owner, name=name).get("repository") or {}
+        for i, tag in enumerate(some):
+            texts[tag] = (found.get(f"t{i}") or {}).get("text")
+    return texts
+
+
+def _python_version(pyproject: str) -> str:
+    """The version a ``pyproject.toml`` says; ``""`` when it says none, or a placeholder.
+
+    >>> _python_version('[project]\\nversion = "1.2.0"'), _python_version('[project]')
+    ('1.2.0', '')
+    """
+    version = _depends._project_field(pyproject, "version") or ""
+    return "" if _PLACEHOLDER.match(version) else version
 
 
 def _tag_prefix(tag: str, version: str) -> Optional[str]:
@@ -352,32 +407,36 @@ def _called(package: Package) -> Sequence[str]:
 
 def _is_bump_of(subject: str, version: str, called: Sequence[str]) -> bool:
     """Whether a commit to a package's manifest releases ``version`` of it, by its subject:
-    it speaks of a version or a release, and names the package or no name at all.
+    up to the version it says nothing but that, with the package's name or without.
 
     >>> called = ('langchain-core', 'libs-core', 'core')
     >>> [_is_bump_of(s, '1.9.6', called) for s in (
     ...     'release(core): 1.9.6', '**CI** langchain_core version 1.9.6 [skip ci]',
-    ...     'Bump version to 1.9.6 (#12)', 'Release v1.9.6')]
-    [True, True, True, True]
+    ...     'Bump version to 1.9.6 (#12)', 'Release v1.9.6', 'Python: Prepare 1.9.6 release',
+    ...     'Bump core from 1.9.5 to 1.9.6', 'Python Core 1.9.6')]
+    [True, True, True, True, True, True, True]
     >>> [_is_bump_of(s, '1.9.6', called) for s in (
     ...     'Bump requests from 1.9.5 to 1.9.6', 'Require core 1.9.6', 'release(core): 1.9.60',
-    ...     'langchain-core-extra version 1.9.6', 'release(openai): 1.9.6')]
-    [False, False, False, False, False]
+    ...     'langchain-core-extra version 1.9.6', 'release(openai): 1.9.6',
+    ...     'chore(core): bump mypy to 1.9.6', 'Revert "release(core): 1.9.6"', '1.9.6')]
+    [False, False, False, False, False, False, False, False]
     """
     said = re.search(rf"(?<![\w.])v?{re.escape(version)}(?!\w)(?![.+-]\S)", subject)
     if not said:
         return False
-    words = _plain(subject[: said.start()])
-    act = r"(?:version|releas(?:e|ed|ing)|bump(?:s|ed)?|publish(?:ed)?)"
-    if not re.search(rf"\b{act}\b", words):
+    before, count = _plain(subject[: said.start()]), 0
+    for name in called:
+        before, n = re.subn(rf"(?<![\w-]){re.escape(name)}(?![\w-])", " ", before)
+        count += n
+    act = r"(?:version|releas(?:e|ed|ing)|bump(?:s|ed)?|publish(?:ed)?|prepare)"
+    filler = rf"(?:{act}|ci|chore|build|formatted|code|updated?|set|the|new|for|from|to|a|v|python|package)"
+    if re.sub(rf"\b{filler}\b|[\W\d_]+", "", before):
         return False
-    if any(re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", words) for n in called):
-        return True
-    filler = rf"(?:{act}|ci|chore|build|formatted|code|updated?|set|the|new|to|a)"
-    return not re.sub(rf"\b{filler}\b|[\W_]+", "", words)
+    return bool(count or re.search(rf"\b{act}\b", _plain(subject)))
 
 
-#: What a ``package.json`` says when its version is set only on publishing.
+#: What a ``package.json`` or a ``pyproject.toml`` says when its version is set only on
+#: publishing.
 _PLACEHOLDER = re.compile(r"0\.0\.0(?:[-+]|$)")
 
 
