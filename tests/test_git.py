@@ -149,7 +149,8 @@ def test_pairs_are_checked_in_few_processes_with_the_same_answer(repo, monkeypat
     monkeypatch.setattr(gitops, "git", counting)
     assert list(pairwise_textual_conflicts(repo, "main", heads)) == one_by_one
     # All put on the base together; then, for each that merges, its pairs together.
-    assert asked == ["rev-parse", "merge-tree"] + 2 * ["commit-tree", "merge-tree"]
+    if gitops.git_version() >= (2, 39):
+        assert asked == ["rev-parse", "merge-tree"] + 2 * ["commit-tree", "merge-tree"]
 
     # A git that cannot do several in one process (before 2.39).
     def old(repo, *args, **kwargs):
@@ -169,6 +170,27 @@ def test_a_change_without_common_history_does_not_hide_the_others(repo):
     assert list(singleton_textual_conflicts(repo, "main", heads)) == [("alone", [])]
     found = {(a, b) for a, b, _ in pairwise_textual_conflicts(repo, "main", heads)}
     assert found == {("a", "alone"), ("a", "c"), ("alone", "b"), ("alone", "c")}
+
+
+def test_a_merge_driver_that_prints_hides_no_conflict(repo):
+    """What it prints lands in git's answer, which then cannot be read to its end."""
+    run(repo, "config", "merge.noisy.driver", "echo noise; exit 1")
+    with open(os.path.join(repo, ".git", "info", "attributes"), "w") as f:
+        f.write("*.txt merge=noisy\n")
+    heads = {"a": "feat-a", "b": "feat-b", "c": "feat-c"}
+    found = {(a, b) for a, b, _ in pairwise_textual_conflicts(repo, "main", heads)}
+    assert found == {("a", "c")}
+
+
+def test_a_change_on_top_of_another_does_not_conflict_with_it(repo):
+    """Both edit one line: only their common history says the second is the later."""
+    run(repo, "checkout", "-q", "-b", "on-a", "feat-a")
+    with open(os.path.join(repo, "shared.txt"), "w") as f:
+        f.write("line one\nAAA, later\nline three\n")
+    run(repo, "commit", "-qam", "on top of feat-a")
+    run(repo, "checkout", "-q", "main")
+    heads = {"a": "feat-a", "on-a": "on-a"}
+    assert list(pairwise_textual_conflicts(repo, "main", heads)) == []
 
 
 def test_a_head_that_is_no_commit_is_named(repo):
