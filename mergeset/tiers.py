@@ -84,6 +84,7 @@ from mergeset.analysis import (
     files_on_base,
     narrowing,
     note_narrowing,
+    note_on_guesses,
     note_oracle_rewrites,
     unmatched_log_notes,
 )
@@ -1447,9 +1448,13 @@ def analyze_tiered(
     # inferred from a passing superset (`_confirming_chain`); when one fails,
     # the monotone prior broke at that tier, and the reader must hear it.
     for tier_name in names:
-        for good, bad in logs[tier_name].monotonicity_violations():
-            if (good, bad) in noted_violations and tier_name == screen.name:
-                continue
+        violations, guessed = (
+            [p for p in pairs if tier_name != screen.name or p not in noted_violations]
+            for pairs in logs[tier_name].violations_by_weight()
+        )
+        if guessed:
+            analysis.notes.append(f"Tier `{tier_name}`: {note_on_guesses(guessed)}")
+        for good, bad in violations:
             analysis.notes.append(
                 f"MONOTONICITY VIOLATION at tier `{tier_name}`: {set_key(bad)} "
                 f"failed but {set_key(good)} passed, though it contains it. "

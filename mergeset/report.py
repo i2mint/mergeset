@@ -123,7 +123,7 @@ def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:
         yield "_No plan: the run aborted before any set was established._"
         plans = []
     elif not plans:
-        yield "_No good set was found. Every candidate conflicts._"
+        yield f"_{_no_good_set(analysis)}_"
     for plan in plans:
         yield (
             f"### Plan {plan['rank']} — merge {plan['size']} of {len(analysis.changes)}"
@@ -512,6 +512,16 @@ def _all_printable(data):
     return data
 
 
+def _no_good_set(analysis: Analysis) -> str:
+    """What to say when there is no plan: only a search that finished has an answer."""
+    if analysis.exhausted or not analysis.searches:
+        return "No good set was found. Every candidate conflicts."
+    return (
+        "No good set was found yet: the search stopped before it had tried them all, so "
+        "this is not a finding."
+    )
+
+
 def _analysis_jdict(analysis: Analysis) -> dict:
     """The whole analysis as JSON, which is what the HTML page renders."""
     textual_pairs = {frozenset({a, b}) for a, b, _ in analysis.textual_conflicts}
@@ -527,6 +537,7 @@ def _analysis_jdict(analysis: Analysis) -> dict:
         "base": analysis.base,
         "base_sha": analysis.base_sha,
         "exhausted": analysis.exhausted,
+        "no_good_set": _no_good_set(analysis),
         "aborted": analysis.aborted,
         "aborted_tier": analysis.aborted_tier,
         "aborted_phase": analysis.aborted_phase,
@@ -704,7 +715,7 @@ document.getElementById('plans').innerHTML = DATA.plans.length ? DATA.plans.map(
      return `<li>${u ? `<a href="${esc(u)}">` : ''}<code>${esc(id)}</code>${u ? '</a>' : ''} — ${esc(t)}</li>`;
    }).join('')}</ol>
    <div class="sub">drops: ${p.dropped.length ? p.dropped.map(d => `<code>${esc(d)}</code>`).join(' ') : '<i>nothing</i>'}</div>
-   </div>`).join('') : '<div class="card">No good set found.</div>';
+   </div>`).join('') : `<div class="card">${esc(DATA.no_good_set)}</div>`;
 
 document.getElementById('changes').innerHTML =
   '<tr><th>change</th><th>source</th><th>head</th><th>weight</th><th>files</th><th>notes</th></tr>' +

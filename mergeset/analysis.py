@@ -1263,12 +1263,13 @@ def analyze(
                 within=component,
                 conflicts=analysis.conflicts + known_conflicts,
                 parents=analysis.stacks,
+                inferred=True,
             )[:limit]
             if found and not state.error:
                 cut_short.append(
                     f"The search of {len(component)} changes stopped before it had an "
-                    "answer. For these, the sets below rest on the largest the log records "
-                    "as *passing*: re-run with a larger budget."
+                    "answer. For these, the sets below rest on the largest known to "
+                    "pass: re-run with a larger budget."
                 )
         per_component.append(found or [frozenset()])
 
@@ -1285,6 +1286,7 @@ def analyze(
             within={c.id for c in changes},
             conflicts=analysis.conflicts + known_conflicts,
             parents=analysis.stacks,
+            inferred=True,
         )
         return _fallback_sets(
             [] if split else combined(), log, analysis, established=established
@@ -1381,17 +1383,10 @@ def analyze(
         analysis.notes.extend(analysis.probing.notes())
     note_narrowing(analysis, narrow_failure, logs=[log])
 
-    violations = log.monotonicity_violations()
-    guessed = {bad for _, bad in violations if log.exact(bad).guessed}
+    violations, guessed = log.violations_by_weight()
     if guessed:
-        analysis.notes.append(
-            f"{len(guessed)} set(s) that ran only on a guess failed inside a set that "
-            "passed. Suspect a flaky test, or a change that fixes another. No larger "
-            "set was judged by them."
-        )
+        analysis.notes.append(note_on_guesses(guessed))
     for good, bad in violations:
-        if bad in guessed:
-            continue
         analysis.notes.append(
             f"MONOTONICITY VIOLATION: {set_key(bad)} failed but {set_key(good)} "
             "passed, though it contains it. Suspect a flaky test, or a change "
@@ -1409,6 +1404,15 @@ def analyze(
             reuse_worktree=reuse_worktree,
         )
     return analysis
+
+
+def note_on_guesses(pairs: Iterable[Tuple[ChangeSet, ChangeSet]]) -> str:
+    """What to say of the guessed pairs of :meth:`EvaluationLog.violations_by_weight`."""
+    return (
+        f"{len({bad for _, bad in pairs})} set(s) that ran only on a guess failed inside "
+        "a set that passed. Suspect a flaky test, or a change that fixes another. No "
+        "larger set was judged by them."
+    )
 
 
 @dataclass
@@ -1857,13 +1861,18 @@ def _fallback_sets(
     if surviving:
         return surviving
     # Nothing combinable survives. Rather than report nothing, report what was
-    # actually established: the largest sets the log records as passing. They
+    # actually established: the largest sets the log knows to pass. They
     # are smaller than the answer, and they are true, which is the right trade.
     if established:
+        why = (
+            "Every combined set was refuted"
+            if combined
+            else "The search across the batches found no set in time"
+        )
         analysis.notes.append(
-            "Every combined set was refuted, so the sets below are the largest "
-            "the log records as *passing*. They are what was established within "
-            "the budget, not the maximal answer — re-run with a larger budget."
+            f"{why}, so the sets below are the largest known to pass. They are what was "
+            "established within the budget, not the maximal answer — re-run with a "
+            "larger budget."
         )
     return established or [s for s in dict.fromkeys(log.passing) if not s]
 
@@ -1874,10 +1883,12 @@ def _established(
     within: AbstractSet[ChangeId],
     conflicts: Iterable[ChangeSet],
     parents: Mapping[ChangeId, ChangeId],
+    inferred: bool = False,
 ) -> List[ChangeSet]:
     """The largest sets of changes ``within`` that the log records as passing and that may
     be recommended: none holds a conflict (a change excluded since, say) or a stacked
-    change without its parent.
+    change without its parent. With ``inferred``, also what is left of one without the
+    changes excluded since, and those stacked on them, when it is known to pass.
 
     >>> log = EvaluationLog(MemoryLines())
     >>> for passed in ("ab", "bc", "c", "e"):
@@ -1890,11 +1901,21 @@ def _established(
     [('a', 'b'), ('b', 'c'), ('e',)]
     >>> sets(conflicts=[frozenset("b")], parents={"e": "a"})
     [('c',)]
+    >>> sorted(sets(conflicts=[frozenset("b")], inferred=True))
+    [('a',), ('c',), ('e',)]
     """
     conflicts = list(conflicts)
+    excluded = {c for conflict in conflicts if len(conflict) == 1 for c in conflict}
+
+    def left_of(passed: ChangeSet) -> ChangeSet:
+        return frozenset(c for c in passed if not excluded & close_down({c}, parents))
+
+    candidates = list(log.passing)
+    if inferred:
+        candidates += map(left_of, log.passing)
     passing = [
         s
-        for s in dict.fromkeys(log.passing)
+        for s in dict.fromkeys(candidates)
         if s
         and s <= within
         and log.known(s).verdict is Verdict.PASS
