@@ -206,6 +206,8 @@ exclude_paths = [
     "scrap",
 ]
 test_on_windows = true
+# Else a failing Windows job leaves the run green, and unseen.
+windows_blocking = true
 
 [tool.wads.ci.metrics]
 enabled = true

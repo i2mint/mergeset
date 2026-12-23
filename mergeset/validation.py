@@ -850,14 +850,18 @@ def _end_group(proc: subprocess.Popen, *, grace: float, posix: bool) -> None:
     # The leader is not reaped until after the SIGKILL (``communicate`` reaps it): its
     # pid, and so the group's id, cannot be reused by an unrelated process meanwhile.
     deadline = time.monotonic() + grace
-    while time.monotonic() < deadline:
-        try:
-            os.killpg(proc.pid, 0)
-        except (ProcessLookupError, PermissionError):
-            return
-        if _only_zombies(proc.pid):
-            break
-        time.sleep(0.1)
+    try:
+        while time.monotonic() < deadline:
+            try:
+                os.killpg(proc.pid, 0)
+            except (ProcessLookupError, PermissionError):
+                return
+            if _only_zombies(proc.pid):
+                break
+            time.sleep(0.1)
+    except BaseException:  # a second Ctrl-C: the grace ends, not the kill
+        signal_group(signal.SIGKILL)
+        raise
     signal_group(signal.SIGKILL)
 
 

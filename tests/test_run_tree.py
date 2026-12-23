@@ -77,24 +77,38 @@ def test_a_timeout_returns_though_a_grandchild_holds_the_pipe(tmp_path):
 
 
 @posix_only
-def test_an_interrupt_ends_what_was_running(tmp_path):
+@pytest.mark.parametrize(
+    "command, interrupts",
+    [
+        ("sleep 300 & echo $! > {}; wait", 1),
+        # One that ignores the first signal is killed at once by a second Ctrl-C.
+        ("trap '' TERM; echo $$ > {}; while :; do sleep 1; done", 2),
+    ],
+)
+def test_an_interrupt_ends_what_was_running(tmp_path, command, interrupts):
     """It runs in a session of its own, which the terminal's Ctrl-C does not reach."""
     pid_file = tmp_path / "child.pid"
+    left = [interrupts]
 
     def interrupt(*_):
+        left[0] -= 1
+        if left[0]:
+            signal.setitimer(signal.ITIMER_REAL, 1)
         raise KeyboardInterrupt
 
     before = signal.signal(signal.SIGALRM, interrupt)
     signal.setitimer(signal.ITIMER_REAL, 1.5)
+    started = time.monotonic()
     try:
         with pytest.raises(KeyboardInterrupt):
             run_tree(
-                f"sleep 300 & echo $! > {pid_file}; wait",
+                command.format(pid_file),
                 cwd=str(tmp_path),
-                timeout=60,
+                timeout=120,
                 shell=True,
-                grace=2,
+                grace=60,
             )
+        assert time.monotonic() - started < 50, "it waited for the whole grace"
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, before)
