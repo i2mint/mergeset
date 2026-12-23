@@ -221,7 +221,7 @@ def gh_read_file_at(repo: str, path: str, at: str) -> Optional[str]:
 
 #: A reader may offer to read several files of one commit at once: ``many(repo, paths, at)``.
 gh_read_file_at.many = lambda repo, paths, at: _gh_texts(
-    repo, {path: f"{at}:{path}" for path in paths}
+    repo, {path: f"{at}:{path}" for path in paths}, not_text=""
 )
 
 
@@ -365,16 +365,18 @@ def gh_texts_at(repo: str, path: str, tags: Iterable[str]) -> Dict[str, Optional
     return _gh_texts(repo, {tag: f"refs/tags/{tag}:{path}" for tag in tags})
 
 
-def _gh_texts(repo: str, objects: Mapping[str, str]) -> Dict[str, Optional[str]]:
+def _gh_texts(
+    repo: str, objects: Mapping[str, str], *, not_text: Optional[str] = None
+) -> Dict[str, Optional[str]]:
     """``{key: text}`` of the files that git names so (``<commit>:<path>``), many in a
-    call; ``None`` for one that is not there, or is not text."""
+    call; ``None`` for one that is not there, ``not_text`` for one that is binary."""
     owner, name = repo.split("/", 1)
     keys, texts = list(objects), {}
     for start in range(0, len(keys), _FILES_IN_A_QUERY):
         some = keys[start : start + _FILES_IN_A_QUERY]
         files = " ".join(
             f"t{i}: object(expression: {json.dumps(objects[key])})"
-            " { ... on Blob { text } }"
+            " { ... on Blob { text isBinary } }"
             for i, key in enumerate(some)
         )
         query = (
@@ -383,7 +385,8 @@ def _gh_texts(repo: str, objects: Mapping[str, str]) -> Dict[str, Optional[str]]
         )
         found = _depends._graphql(query, owner=owner, name=name).get("repository") or {}
         for i, key in enumerate(some):
-            texts[key] = (found.get(f"t{i}") or {}).get("text")
+            blob = found.get(f"t{i}") or {}
+            texts[key] = not_text if blob.get("isBinary") else blob.get("text")
     return texts
 
 
@@ -621,6 +624,7 @@ def package_release(
     'the rest of the repository'
     """
     current_name = lru_cache(maxsize=None)(current_name)  # for this answer only
+    npm_registry_of = lru_cache(maxsize=None)(npm_registry_of)
     files = files_of(ref)
     if files is not None:
         files = tuple(files)
@@ -691,27 +695,36 @@ def package_release(
         paths = sorted(path for path in manifests if basename(path) == NPM_MANIFEST)
         many = getattr(read_file_at, "many", None)
         texts = many(ref.repo, paths, merge_commit) if many else {}
-        return {
-            dirname(path): _package_json(texts.get(path) or manifest(dirname(path)))
-            for path in paths
-        }
+        found = {}
+        for path in paths:
+            text = texts.get(path)
+            found[dirname(path)] = _package_json(
+                manifest(dirname(path)) if text is None else text
+            )
+        return found
+
+    def goes_to_another_registry(folder: str) -> bool:
+        """Whether the package in ``folder`` is published, and not on the public npm."""
+        return named(folder) and _means_to_publish(manifest(folder)) is False
 
     def is_part(folder: str) -> bool:
         """Whether what depends on the name of the package in ``folder`` may bundle it: not
-        when a package here that is not private has that name too, nor for the root of a
-        workspace, which is no part of anything."""
+        when a published package here has that name too, nor for the root of a workspace,
+        which is no part of anything."""
         name = _name_in(npm_manifests()[folder])
         return bool(folder) and not any(
-            name and _name_in(said) == name and said.get("private") not in _TRUE
+            on_npm(other, first=False) or goes_to_another_registry(other)
             for other, said in npm_manifests().items()
-            if other != folder
+            if other != folder and name and _name_in(said) == name
         )
 
     @lru_cache(maxsize=None)
-    def bundling(part: str) -> Dict[NpmPackage, str]:
+    def bundling(part: str) -> Tuple[Dict[NpmPackage, str], bool]:
         """``{published package: name}`` for those that bundle the private package in the
-        folder ``part``, directly or through others that are not published."""
+        folder ``part``, directly or through others that are not on npm; and whether one of
+        these goes to another registry, for which npm has no answer."""
         found: Dict[NpmPackage, str] = {}
+        unanswered = False
         name = _name_in(npm_manifests()[part])
         seen, ahead = {part}, [part]
         while ahead:
@@ -727,9 +740,10 @@ def package_release(
                 if package:
                     found[package] = name
                 else:
+                    unanswered = unanswered or goes_to_another_registry(folder)
                     seen.add(folder)
                     ahead.append(folder)
-        return found
+        return found, unanswered
 
     @lru_cache(maxsize=None)
     def published(folder: str) -> Tuple[Package, ...]:
@@ -743,8 +757,9 @@ def package_release(
         packages, others = _owner(path, published, named, manifests)
         touched.update(dict.fromkeys(packages))
         part = _private_package_of(path, manifest, manifests)
-        if part and (stand_for_it := bundling(part)):
-            bundled.update(stand_for_it)
+        stand_for_it, unanswered = bundling(part) if part else ({}, False)
+        bundled.update(stand_for_it)
+        if stand_for_it and not unanswered:
             # They answer for the private packages, and not for one in another language,
             # or one that could be published.
             others = [
@@ -832,8 +847,8 @@ def _private_package_of(
 
 #: The names that a workspace gives to the settings of its linters and compilers.
 _SETS_UP_A_TOOL = re.compile(
-    r"(?:^|[/-])(?:(?:eslint|prettier|stylelint|commitlint|typescript|ts)-config|tsconfig)"
-    r"(?:$|-)"
+    r"(?:^|[/-])(?:(?:eslint|prettier|stylelint|commitlint)-config(?:$|-)"
+    r"|(?:typescript-config|ts-?config)$)"
 )
 
 
@@ -864,7 +879,7 @@ def _may_bundle(
     for kind in ("dependencies", "optionalDependencies", "devDependencies"):
         wanted = package.get(kind)
         for key, said in wanted.items() if isinstance(wanted, dict) else ():
-            if not _is_on(str(key), str(said), folder, name, packages[part], part):
+            if not _is_on(str(key), str(said), folder, packages, part):
                 continue
             if in_it or kind != "devDependencies" or not _SETS_UP_A_TOOL.search(name):
                 return True
@@ -872,14 +887,24 @@ def _may_bundle(
 
 
 def _is_on(
-    key: str, said: str, folder: str, name: str, package: dict, part: str
+    key: str, said: str, folder: str, packages: Mapping[str, dict], part: str
 ) -> bool:
-    """Whether ``"key": "said"`` in ``folder`` is a dependency on ``package``, here in
-    ``part`` under ``name``."""
+    """Whether ``"key": "said"`` in ``folder`` is a dependency on the package in ``part``.
+
+    >>> packages = {'': {}, 'p/core': {'name': '@o/core'}, 'p/x': {'name': 'x'}}
+    >>> [_is_on('@o/core', said, 'p/lib', packages, 'p/core') for said in (
+    ...     'file:../core/dist', 'workspace:p/core', 'file:../../dist/core', 'file:../x')]
+    [True, True, True, False]
+    """
+    name, package = _name_in(packages[part]) or "", packages[part]
     protocol, _, rest = said.rpartition(":") if ":" in said else ("", "", said)
     if protocol in ("link", "file", "portal", "workspace") and "/" in rest:
-        if rest[:1] == ".":
-            return normpath(f"{folder}/{rest}") == part
+        # Beside the package that says it or, for a workspace, from the root.
+        for path in (normpath(f"{folder}/{rest}"), normpath(rest)):
+            while path and path not in packages:
+                path = dirname(path)
+            if path and path != folder:
+                return path == part
     alias = re.fullmatch(r"(@?[^@]+)(?:@(.*))?", rest) if protocol else None
     if alias and protocol in ("npm", "workspace") and re.match(r"@|[a-z]{2}", rest):
         key, rest = alias.group(1), alias.group(2) or "*"

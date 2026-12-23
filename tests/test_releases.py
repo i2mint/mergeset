@@ -676,6 +676,7 @@ def test_a_dependency_is_seen_however_it_is_written(said):
     "name, said, waits",
     [
         ("@o/eslint-utils", {"devDependencies": {"@o/eslint-utils": "*"}}, True),
+        ("@o/ts-config-loader", {"devDependencies": {"@o/ts-config-loader": "*"}}, True),
         ("@o/eslint-config", {"dependencies": {"@o/eslint-config": "*"}}, True),
         ("@o/eslint-config", {"devDependencies": {"@o/eslint-config": "*"}}, False),
     ],
@@ -690,6 +691,69 @@ def test_settings_do_not_link_a_private_package_to_a_published_one():
     config = {"packages/config/package.json": _part("@o/eslint-config", **_NEEDS)}
     manifests = {**_with_core(devDependencies={"@o/eslint-config": "*"}), **config}
     assert ask(CORE, manifests=manifests, on_npm=NOT_OUT, elsewhere=None) == (None, 1)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "file:../core/dist",
+        "link:../core/dist",
+        "file:../../dist/core",
+        "workspace:packages/core",
+        "workspace:./packages/core",
+    ],
+)
+def test_a_path_to_what_a_package_builds_is_that_package(said):
+    asked = dict(manifests=_with_core(devDependencies={"@o/core": said}), elsewhere=None)
+    assert not ask(CORE, **asked, on_npm=NOT_OUT)[0]
+
+
+def test_a_path_to_another_package_is_not_this_one():
+    holder = _with_core(devDependencies={"@o/core": "file:../ab"})
+    assert ask(CORE, manifests=holder, on_npm=NOT_OUT, elsewhere=None) == (None, 1)
+
+
+def test_a_package_that_goes_to_another_registry_is_still_asked_elsewhere():
+    there = {"publishConfig": {"registry": "https://npm.pkg.github.com"}}
+    other = {"packages/g/package.json": _part("@o/g", private=False, **_NEEDS, **there)}
+    asked = dict(manifests={**_with_core(**_NEEDS), **other}, on_npm=OUT)
+    assert not ask(CORE, **asked, elsewhere=False)[0]
+    assert ask(CORE, **asked, elsewhere="v2")[0] == "v2, @o/a@1.1.0"
+
+
+def test_a_copy_of_the_name_that_is_not_published_does_not_end_the_wait():
+    copy = {"packages/core/dist/package.json": _part("@o/core", private=False)}
+    asked = dict(manifests={**_with_core(**_NEEDS), **copy}, elsewhere=None)
+    assert not ask(CORE, **asked, on_npm=NOT_OUT)[0]
+
+
+def test_npm_is_asked_once_for_each_name():
+    asked, on_npm = [], {f"@o/p{i}": npm(("1.1.0", 1)) for i in range(5)}
+    private = [f"@o/c{i}" for i in range(3)]
+    needs = {"dependencies": dict.fromkeys(private, "*")}
+    manifests = {
+        **{f"p/{n[-1]}/package.json": _part(n, private=False, **needs) for n in on_npm},
+        **{f"c/{n[-1]}/package.json": _part(n, **needs) for n in private},
+    }
+
+    class Counted(dict):
+        def get(self, name):
+            asked.append(name)
+            return super().get(name)
+
+    changed = [f"c/{i}/x.ts" for i in range(3)]
+    answer, _ = ask(changed, manifests=manifests, on_npm=Counted(on_npm), elsewhere=None)
+    assert answer and sorted(asked) == sorted(on_npm)
+
+
+def test_a_fixture_that_is_not_text_says_nothing(monkeypatch):
+    def graphql(query, **_):
+        return {"repository": {"t0": {"text": None, "isBinary": True}, "t1": None}}
+
+    monkeypatch.setattr(depends, "_graphql", graphql)
+    read = releases.gh_read_file_at.many("o/lib", ["a", "b"], "sha")
+    assert read == {"a": "", "b": None}
+    assert releases.gh_texts_at("o/lib", "a", ["v1", "v2"]) == {"v1": None, "v2": None}
 
 
 def test_the_manifests_are_read_together_when_the_reader_can():
