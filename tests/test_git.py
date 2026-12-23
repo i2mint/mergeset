@@ -1,6 +1,7 @@
 """Git-level behaviour, against real throwaway repositories."""
 
 import io
+import itertools
 import json
 import os
 import subprocess
@@ -9,6 +10,7 @@ import textwrap
 
 import pytest
 
+from mergeset import gitops
 from mergeset.analysis import _presence, analyze
 from mergeset.base import ValidationOutcome, Verdict
 from mergeset.cli import _egress
@@ -125,6 +127,29 @@ def test_pairwise_preoracle_finds_exactly_the_real_pair(repo):
     heads = {"a": "feat-a", "b": "feat-b", "c": "feat-c", "d": "feat-d"}
     found = {(a, b) for a, b, _ in pairwise_textual_conflicts(repo, "main", heads)}
     assert found == {("a", "c")}
+
+
+def test_pairs_are_checked_with_one_process_each_and_the_same_answer(repo, monkeypatch):
+    """`main` has moved on, so that `feat-c` conflicts with it too."""
+    run(repo, "merge", "-q", "--no-edit", "feat-a")
+    heads = {b: b for b in ["feat-a", "feat-b", "feat-c", "feat-d"]}
+    one_by_one = [
+        (a, b, files)
+        for a, b in itertools.combinations(sorted(heads), 2)
+        if (files := textual_conflict(repo, "main", a, b)) is not None
+    ]
+    assert len(one_by_one) == 3  # feat-c with each of the others
+    asked = []
+    real = gitops.git
+
+    def counting(repo, *args, **kwargs):
+        asked.append(args[0])
+        return real(repo, *args, **kwargs)
+
+    monkeypatch.setattr(gitops, "git", counting)
+    assert list(pairwise_textual_conflicts(repo, "main", heads)) == one_by_one
+    # Three of them put on the base, and the pairs whose first change merges onto it.
+    assert asked.count("merge-tree") == 3 + 5
 
 
 def test_end_to_end_merge_only_analysis(repo, tmp_path):

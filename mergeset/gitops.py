@@ -258,16 +258,11 @@ def merge_sequence(
     for change_id, head in heads:
         merged.append(change_id)
         head_sha = resolve(repo, head)
-        result = git(repo, "merge-tree", "--write-tree", "-z", acc, head_sha)
-        if not result.ok:
-            files, messages = _parse_merge_tree_conflicts(result.stdout)
+        tree, files, detail = _merge_tree(repo, acc, head_sha)
+        if tree is None:
             return SequenceMerge(
-                ok=False,
-                conflicting_files=files,
-                order=merged,
-                detail=(result.stderr or messages).strip()[-2000:],
+                ok=False, conflicting_files=files, order=merged, detail=detail
             )
-        tree = result.stdout.split("\0")[0].strip()
         commit = git(
             repo,
             "commit-tree",
@@ -282,6 +277,18 @@ def merge_sequence(
         )
         acc = commit.stdout.strip()
     return SequenceMerge(ok=True, commit=acc, order=merged)
+
+
+def _merge_tree(
+    repo: str, onto: str, head: str
+) -> Tuple[Optional[str], List[str], str]:
+    """The tree of ``head`` merged onto ``onto``, or ``None``, the conflicting files and
+    what git said of them."""
+    result = git(repo, "merge-tree", "--write-tree", "-z", onto, head)
+    if result.ok:
+        return result.stdout.split("\0")[0].strip(), [], ""
+    files, messages = _parse_merge_tree_conflicts(result.stdout)
+    return None, files, (result.stderr or messages).strip()[-2000:]
 
 
 def _parse_merge_tree_conflicts(stdout: str) -> Tuple[List[str], str]:
@@ -320,14 +327,22 @@ def pairwise_textual_conflicts(
     ``heads`` maps change id -> commit-ish. This is the pre-oracle that buys the
     most: every pair it finds is a size-2 conflict known before any test runs.
     Each pair is merged *onto base*, never against each other — see
-    :func:`textual_conflict` for why that distinction is not cosmetic.
+    :func:`textual_conflict` for why that distinction is not cosmetic. Each change is put
+    on the base once, so a pair costs one process: they are what this takes its time for,
+    above all on Windows.
     """
     ids = sorted(heads)
-    for i, a in enumerate(ids):
+    shas = {change_id: resolve(repo, heads[change_id]) for change_id in ids}
+    for i, a in enumerate(ids[:-1]):
+        on_base = merge_sequence(repo, base, [(a, shas[a])])
         for b in ids[i + 1 :]:
-            files = textual_conflict(repo, base, heads[a], heads[b])
-            if files is not None:
-                yield a, b, files
+            if on_base.ok:
+                tree, files, _ = _merge_tree(repo, on_base.commit, shas[b])
+                if tree is not None:
+                    continue
+            else:
+                files = list(on_base.conflicting_files)
+            yield a, b, files
 
 
 def singleton_textual_conflicts(
