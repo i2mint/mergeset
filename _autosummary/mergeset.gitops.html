@@ -114,6 +114,7 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li><a class="reference internal" href="#mergeset.gitops.MIN_GIT_VERSION"><code class="docutils literal notranslate"><span class="pre">MIN_GIT_VERSION</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.gitops.OWN_GROUP"><code class="docutils literal notranslate"><span class="pre">OWN_GROUP</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.gitops.SequenceMerge"><code class="docutils literal notranslate"><span class="pre">SequenceMerge</span></code></a><ul>
 <li><a class="reference internal" href="#mergeset.gitops.SequenceMerge.commit"><code class="docutils literal notranslate"><span class="pre">SequenceMerge.commit</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.gitops.SequenceMerge.order"><code class="docutils literal notranslate"><span class="pre">SequenceMerge.order</span></code></a></li>
@@ -198,7 +199,10 @@ throwaway worktree so a test suite can run on it.</p></li>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.gitops.MIN_GIT_VERSION" title="mergeset.gitops.MIN_GIT_VERSION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_GIT_VERSION</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">merge-tree</span> <span class="pre">--write-tree</span></code> needs this; it is also when <code class="docutils literal notranslate"><span class="pre">--merge-base</span></code> landed.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.gitops.TEMP_ROOT_PREFIX" title="mergeset.gitops.TEMP_ROOT_PREFIX"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TEMP_ROOT_PREFIX</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.gitops.OWN_GROUP" title="mergeset.gitops.OWN_GROUP"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OWN_GROUP</span></code></a></p></td>
+<td><p>How a process is started that a Ctrl-C in the terminal must not reach.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.gitops.TEMP_ROOT_PREFIX" title="mergeset.gitops.TEMP_ROOT_PREFIX"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TEMP_ROOT_PREFIX</span></code></a></p></td>
 <td><p>Prefix of the temporary folder made to hold one worktree.</p></td>
 </tr>
 </tbody>
@@ -223,7 +227,7 @@ throwaway worktree so a test suite can run on it.</p></li>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.gitops.create_integration_branch" title="mergeset.gitops.create_integration_branch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">create_integration_branch</span></code></a>(repo, name, base, ...)</p></td>
 <td><p>Create a local branch holding <code class="docutils literal notranslate"><span class="pre">base</span></code> + all heads, for manual testing.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.gitops.git" title="mergeset.gitops.git"><code class="xref py py-obj docutils literal notranslate"><span class="pre">git</span></code></a>(repo, *args[, check, timeout, input])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.gitops.git" title="mergeset.gitops.git"><code class="xref py py-obj docutils literal notranslate"><span class="pre">git</span></code></a>(repo, *args[, check, timeout, input, apart])</p></td>
 <td><p>Run <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">-C</span> <span class="pre">repo</span> <span class="pre">*args</span></code>, reading <code class="docutils literal notranslate"><span class="pre">input</span></code>, and capture its output.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.gitops.git_names" title="mergeset.gitops.git_names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">git_names</span></code></a>(repo, *args)</p></td>
@@ -306,6 +310,12 @@ throwaway worktree so a test suite can run on it.</p></li>
 <dt class="sig sig-object py" id="mergeset.gitops.MIN_GIT_VERSION">
 <span class="sig-prename descclassname"><span class="pre">mergeset.gitops.</span></span><span class="sig-name descname"><span class="pre">MIN_GIT_VERSION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(2,</span> <span class="pre">38)</span></span><a class="headerlink" href="#mergeset.gitops.MIN_GIT_VERSION" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">merge-tree</span> <span class="pre">--write-tree</span></code> needs this; it is also when <code class="docutils literal notranslate"><span class="pre">--merge-base</span></code> landed.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="mergeset.gitops.OWN_GROUP">
+<span class="sig-prename descclassname"><span class="pre">mergeset.gitops.</span></span><span class="sig-name descname"><span class="pre">OWN_GROUP</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'start_new_session':</span> <span class="pre">True}</span></span><a class="headerlink" href="#mergeset.gitops.OWN_GROUP" title="Link to this definition">#</a></dt>
+<dd><p>How a process is started that a Ctrl-C in the terminal must not reach.</p>
 </dd></dl>
 
 <dl class="py class">
@@ -399,11 +409,12 @@ unless <code class="docutils literal notranslate"><span class="pre">force</span>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="mergeset.gitops.git">
-<span class="sig-prename descclassname"><span class="pre">mergeset.gitops.</span></span><span class="sig-name descname"><span class="pre">git</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">check</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">input</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/gitops.html#git"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.gitops.git" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">mergeset.gitops.</span></span><span class="sig-name descname"><span class="pre">git</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">check</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">input</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">apart</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/gitops.html#git"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.gitops.git" title="Link to this definition">#</a></dt>
 <dd><p>Run <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">-C</span> <span class="pre">repo</span> <span class="pre">*args</span></code>, reading <code class="docutils literal notranslate"><span class="pre">input</span></code>, and capture its output.</p>
 <p>The output is git’s own, line endings included. A file name can hold bytes that are not
 UTF-8: they come back as lone surrogates, and are the same bytes again in a path or an
-argument (<a class="reference internal" href="#mergeset.gitops.shown_name" title="mergeset.gitops.shown_name"><code class="xref py py-func docutils literal notranslate"><span class="pre">shown_name()</span></code></a> or <a class="reference internal" href="#mergeset.gitops.printable" title="mergeset.gitops.printable"><code class="xref py py-func docutils literal notranslate"><span class="pre">printable()</span></code></a> before writing one).</p>
+argument (<a class="reference internal" href="#mergeset.gitops.shown_name" title="mergeset.gitops.shown_name"><code class="xref py py-func docutils literal notranslate"><span class="pre">shown_name()</span></code></a> or <a class="reference internal" href="#mergeset.gitops.printable" title="mergeset.gitops.printable"><code class="xref py py-func docutils literal notranslate"><span class="pre">printable()</span></code></a> before writing one).
+A Ctrl-C in the terminal reaches git too, unless it runs <code class="docutils literal notranslate"><span class="pre">apart</span></code>.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">git</span><span class="p">(</span><span class="s1">'.'</span><span class="p">,</span> <span class="s1">'rev-parse'</span><span class="p">,</span> <span class="s1">'--git-dir'</span><span class="p">)</span><span class="o">.</span><span class="n">ok</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
 </span><span data-line="2"><span class="go">True</span>
 </span></pre></div>
@@ -574,6 +585,8 @@ file name (see <a class="reference internal" href="#mergeset.gitops.git" title="
 <dt class="sig sig-object py" id="mergeset.gitops.remove_worktree">
 <span class="sig-prename descclassname"><span class="pre">mergeset.gitops.</span></span><span class="sig-name descname"><span class="pre">remove_worktree</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/gitops.html#remove_worktree"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.gitops.remove_worktree" title="Link to this definition">#</a></dt>
 <dd><p>Remove the worktree at <code class="docutils literal notranslate"><span class="pre">path</span></code>, and what git keeps about it.</p>
+<p>To the end, also when Ctrl-C is pressed meanwhile: whoever presses it once to stop a
+check often presses it again, and git stopped half-way leaves the folder.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
@@ -689,7 +702,7 @@ whether B then conflicts with <em>that</em>.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=5751785c"></script>
+      <script src="../_static/documentation_options.js?v=f329fc45"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

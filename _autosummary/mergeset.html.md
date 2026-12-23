@@ -2317,7 +2317,8 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
 * **Parameters:**
   * **changes** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – The change ids in play.
-  * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], `OutcomeLike`]) – The (cached, log-backed) oracle.
+  * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], `OutcomeLike`]) – The (cached, log-backed) oracle: a set in, an outcome or a plain
+    `True`/`False` out.
   * **evaluate_many** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[`OutcomeLike`]]]) – The same oracle for a batch of sets, `[set, ...] -> [outcome,
     ...]`, for machines that are idle (`culpa.in_threads(evaluate,
     workers=8)`). A failure is then shrunk with the sets it may need next run

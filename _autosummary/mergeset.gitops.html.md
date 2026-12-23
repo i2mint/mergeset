@@ -15,32 +15,33 @@ Two very different costs live here, and keeping them apart is the point:
 
 | [`MIN_GIT_VERSION`](#mergeset.gitops.MIN_GIT_VERSION)   | `git merge-tree --write-tree` needs this; it is also when `--merge-base` landed.   |
 |--------------------------------------------------------------------|------------------------------------------------------------------------------------|
+| [`OWN_GROUP`](#mergeset.gitops.OWN_GROUP)         | How a process is started that a Ctrl-C in the terminal must not reach.             |
 | [`TEMP_ROOT_PREFIX`](#mergeset.gitops.TEMP_ROOT_PREFIX)  | Prefix of the temporary folder made to hold one worktree.                          |
 
 ### Functions
 
-| [`add_worktree`](#mergeset.gitops.add_worktree)(repo, path, commit, \*[, check])    | A detached worktree of `commit` at `path`; [`git()`](#mergeset.gitops.git)'s result.                                                                                                     |
-|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`changed_files`](#mergeset.gitops.changed_files)(repo, base, head)                  | Files a change touches, as `git diff --name-only base...head`.                                                                                                                                                  |
-| [`changed_paths_status`](#mergeset.gitops.changed_paths_status)(repo, base, head)           | `(status, path)` for each file a change touches: `A`, `M` or `D`.                                                                                                                                               |
-| [`check_git_capability`](#mergeset.gitops.check_git_capability)()                           | Raise a fixable error if git is missing or too old for `merge-tree`.                                                                                                                                            |
-| [`create_integration_branch`](#mergeset.gitops.create_integration_branch)(repo, name, base, ...) | Create a local branch holding `base` + all heads, for manual testing.                                                                                                                                           |
-| [`git`](#mergeset.gitops.git)(repo, \*args[, check, timeout, input])       | Run `git -C repo *args`, reading `input`, and capture its output.                                                                                                                                               |
-| [`git_names`](#mergeset.gitops.git_names)(repo, \*args)                          | What `git -C repo *args -z` lists, each entry as it is; empty when it fails.                                                                                                                                    |
-| [`git_version`](#mergeset.gitops.git_version)()                                    | The installed git version as a tuple, e.g. `(2, 50, 1)`.                                                                                                                                                        |
-| [`is_ancestor`](#mergeset.gitops.is_ancestor)(repo, ancestor, descendant)          | True iff `ancestor` is reachable from `descendant` (or equal to it).                                                                                                                                            |
-| [`merge_base`](#mergeset.gitops.merge_base)(repo, a, b)                           | Best common ancestor of `a` and `b`.                                                                                                                                                                            |
-| [`merge_sequence`](#mergeset.gitops.merge_sequence)(repo, base, heads)                | Merge every head onto `base`, one at a time, without any worktree.                                                                                                                                              |
-| [`merged_worktree`](#mergeset.gitops.merged_worktree)(repo, base, heads, \*[, ...])    | Materialize `base` plus every head in a worktree, ready for validation.                                                                                                                                         |
-| [`pairwise_textual_conflicts`](#mergeset.gitops.pairwise_textual_conflicts)(repo, base, heads)    | Yield `(id_a, id_b, files)` for every pair that conflicts textually.                                                                                                                                            |
-| [`persistent_worktree`](#mergeset.gitops.persistent_worktree)(repo, base, path)            | Create (once) a worktree meant to be reused across many evaluations.                                                                                                                                            |
-| [`printable`](#mergeset.gitops.printable)(text)                                  | `text` as any UTF-8 file or terminal takes it: a byte that was not UTF-8 in a file name (see [`git()`](#mergeset.gitops.git)) is written `\xe9`, any other half of a character `\ud83d`. |
-| [`remove_if_empty`](#mergeset.gitops.remove_if_empty)(folder)                          | Remove `folder` if nothing is in it; leave it alone otherwise.                                                                                                                                                  |
-| [`remove_worktree`](#mergeset.gitops.remove_worktree)(repo, path)                      | Remove the worktree at `path`, and what git keeps about it.                                                                                                                                                     |
-| [`resolve`](#mergeset.gitops.resolve)(repo, rev)                               | Full sha of `rev`.                                                                                                                                                                                              |
-| [`shown_name`](#mergeset.gitops.shown_name)(name)                                 | A file name for a person to read, on one line: [`printable()`](#mergeset.gitops.printable), and what a terminal or a page would obey rather than show (a newline, an escape) is escaped.       |
-| [`singleton_textual_conflicts`](#mergeset.gitops.singleton_textual_conflicts)(repo, base, heads)   | Yield `(id, files)` for every change that will not even merge onto base.                                                                                                                                        |
-| [`textual_conflict`](#mergeset.gitops.textual_conflict)(repo, base, head_a, head_b)     | Conflicting files if merging both heads onto `base` clashes textually.                                                                                                                                          |
+| [`add_worktree`](#mergeset.gitops.add_worktree)(repo, path, commit, \*[, check])     | A detached worktree of `commit` at `path`; [`git()`](#mergeset.gitops.git)'s result.                                                                                                     |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`changed_files`](#mergeset.gitops.changed_files)(repo, base, head)                   | Files a change touches, as `git diff --name-only base...head`.                                                                                                                                                  |
+| [`changed_paths_status`](#mergeset.gitops.changed_paths_status)(repo, base, head)            | `(status, path)` for each file a change touches: `A`, `M` or `D`.                                                                                                                                               |
+| [`check_git_capability`](#mergeset.gitops.check_git_capability)()                            | Raise a fixable error if git is missing or too old for `merge-tree`.                                                                                                                                            |
+| [`create_integration_branch`](#mergeset.gitops.create_integration_branch)(repo, name, base, ...)  | Create a local branch holding `base` + all heads, for manual testing.                                                                                                                                           |
+| [`git`](#mergeset.gitops.git)(repo, \*args[, check, timeout, input, apart]) | Run `git -C repo *args`, reading `input`, and capture its output.                                                                                                                                               |
+| [`git_names`](#mergeset.gitops.git_names)(repo, \*args)                           | What `git -C repo *args -z` lists, each entry as it is; empty when it fails.                                                                                                                                    |
+| [`git_version`](#mergeset.gitops.git_version)()                                     | The installed git version as a tuple, e.g. `(2, 50, 1)`.                                                                                                                                                        |
+| [`is_ancestor`](#mergeset.gitops.is_ancestor)(repo, ancestor, descendant)           | True iff `ancestor` is reachable from `descendant` (or equal to it).                                                                                                                                            |
+| [`merge_base`](#mergeset.gitops.merge_base)(repo, a, b)                            | Best common ancestor of `a` and `b`.                                                                                                                                                                            |
+| [`merge_sequence`](#mergeset.gitops.merge_sequence)(repo, base, heads)                 | Merge every head onto `base`, one at a time, without any worktree.                                                                                                                                              |
+| [`merged_worktree`](#mergeset.gitops.merged_worktree)(repo, base, heads, \*[, ...])     | Materialize `base` plus every head in a worktree, ready for validation.                                                                                                                                         |
+| [`pairwise_textual_conflicts`](#mergeset.gitops.pairwise_textual_conflicts)(repo, base, heads)     | Yield `(id_a, id_b, files)` for every pair that conflicts textually.                                                                                                                                            |
+| [`persistent_worktree`](#mergeset.gitops.persistent_worktree)(repo, base, path)             | Create (once) a worktree meant to be reused across many evaluations.                                                                                                                                            |
+| [`printable`](#mergeset.gitops.printable)(text)                                   | `text` as any UTF-8 file or terminal takes it: a byte that was not UTF-8 in a file name (see [`git()`](#mergeset.gitops.git)) is written `\xe9`, any other half of a character `\ud83d`. |
+| [`remove_if_empty`](#mergeset.gitops.remove_if_empty)(folder)                           | Remove `folder` if nothing is in it; leave it alone otherwise.                                                                                                                                                  |
+| [`remove_worktree`](#mergeset.gitops.remove_worktree)(repo, path)                       | Remove the worktree at `path`, and what git keeps about it.                                                                                                                                                     |
+| [`resolve`](#mergeset.gitops.resolve)(repo, rev)                                | Full sha of `rev`.                                                                                                                                                                                              |
+| [`shown_name`](#mergeset.gitops.shown_name)(name)                                  | A file name for a person to read, on one line: [`printable()`](#mergeset.gitops.printable), and what a terminal or a page would obey rather than show (a newline, an escape) is escaped.       |
+| [`singleton_textual_conflicts`](#mergeset.gitops.singleton_textual_conflicts)(repo, base, heads)    | Yield `(id, files)` for every change that will not even merge onto base.                                                                                                                                        |
+| [`textual_conflict`](#mergeset.gitops.textual_conflict)(repo, base, head_a, head_b)      | Conflicting files if merging both heads onto `base` clashes textually.                                                                                                                                          |
 
 ### Classes
 
@@ -61,6 +62,10 @@ True iff git exited 0.
 ### mergeset.gitops.MIN_GIT_VERSION *= (2, 38)*
 
 `git merge-tree --write-tree` needs this; it is also when `--merge-base` landed.
+
+### mergeset.gitops.OWN_GROUP *= {'start_new_session': True}*
+
+How a process is started that a Ctrl-C in the terminal must not reach.
 
 ### *class* mergeset.gitops.SequenceMerge(ok, commit=None, conflicting_files=(), order=(), detail='')
 
@@ -124,13 +129,14 @@ unless `force` is passed explicitly, and never pushes anything.
 * **Returns:**
   `(created, message)`.
 
-### mergeset.gitops.git(repo, \*args, check=False, timeout=None, input=None)
+### mergeset.gitops.git(repo, \*args, check=False, timeout=None, input=None, apart=False)
 
 Run `git -C repo *args`, reading `input`, and capture its output.
 
 The output is git’s own, line endings included. A file name can hold bytes that are not
 UTF-8: they come back as lone surrogates, and are the same bytes again in a path or an
 argument ([`shown_name()`](#mergeset.gitops.shown_name) or [`printable()`](#mergeset.gitops.printable) before writing one).
+A Ctrl-C in the terminal reaches git too, unless it runs `apart`.
 
 ```pycon
 >>> git('.', 'rev-parse', '--git-dir').ok in (True, False)
@@ -267,6 +273,9 @@ Remove `folder` if nothing is in it; leave it alone otherwise.
 ### mergeset.gitops.remove_worktree(repo, path)
 
 Remove the worktree at `path`, and what git keeps about it.
+
+To the end, also when Ctrl-C is pressed meanwhile: whoever presses it once to stop a
+check often presses it again, and git stopped half-way leaves the folder.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)

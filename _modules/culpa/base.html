@@ -373,8 +373,26 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="229">    <span class="k">return</span> <span class="n">outcomes</span>
 </span><span data-line="230">
 </span><span data-line="231">
-</span><span data-line="232"><span class="k">class</span><span class="w"> </span><span class="nc">CulpaError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
-</span><span data-line="233"><span class="w">    </span><span class="sd">"""Base class for errors this package raises deliberately."""</span>
+</span><span data-line="232"><span class="k">def</span><span class="w"> </span><span class="nf">accepting_bools_many</span><span class="p">(</span><span class="n">evaluate_many</span><span class="p">:</span> <span class="n">EvaluateMany</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluateMany</span><span class="p">:</span>
+</span><span data-line="233"><span class="w">    </span><span class="sd">""":func:`accepting_bools`, for a batch."""</span>
+</span><span data-line="234">
+</span><span data-line="235">    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_any</span><span class="p">(</span><span class="n">subsets</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">OutcomeLike</span><span class="p">]:</span>
+</span><span data-line="236">        <span class="n">answers</span> <span class="o">=</span> <span class="n">ask_many</span><span class="p">(</span><span class="n">evaluate_many</span><span class="p">,</span> <span class="n">subsets</span><span class="p">)</span>
+</span><span data-line="237">        <span class="k">return</span> <span class="p">[</span><span class="n">accepting_bools</span><span class="p">(</span><span class="k">lambda</span> <span class="n">_</span><span class="p">:</span> <span class="n">a</span><span class="p">)(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">subsets</span><span class="p">,</span> <span class="n">answers</span><span class="p">)]</span>
+</span><span data-line="238">
+</span><span data-line="239">    <span class="k">return</span> <span class="n">like_batch</span><span class="p">(</span><span class="n">evaluate_many</span><span class="p">,</span> <span class="n">evaluate_any</span><span class="p">)</span>
+</span><span data-line="240">
+</span><span data-line="241">
+</span><span data-line="242"><span class="k">def</span><span class="w"> </span><span class="nf">like_batch</span><span class="p">(</span><span class="n">many</span><span class="p">:</span> <span class="n">EvaluateMany</span><span class="p">,</span> <span class="n">wrapper</span><span class="p">:</span> <span class="n">EvaluateMany</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluateMany</span><span class="p">:</span>
+</span><span data-line="243"><span class="w">    </span><span class="sd">"""``wrapper``, saying of itself what ``many`` says: how many sets it runs at once."""</span>
+</span><span data-line="244">    <span class="k">for</span> <span class="n">says</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"one_by_one"</span><span class="p">,</span> <span class="s2">"at_once"</span><span class="p">):</span>
+</span><span data-line="245">        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">many</span><span class="p">,</span> <span class="n">says</span><span class="p">):</span>
+</span><span data-line="246">            <span class="nb">setattr</span><span class="p">(</span><span class="n">wrapper</span><span class="p">,</span> <span class="n">says</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">many</span><span class="p">,</span> <span class="n">says</span><span class="p">))</span>
+</span><span data-line="247">    <span class="k">return</span> <span class="n">wrapper</span>
+</span><span data-line="248">
+</span><span data-line="249">
+</span><span data-line="250"><span class="k">class</span><span class="w"> </span><span class="nc">CulpaError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+</span><span data-line="251"><span class="w">    </span><span class="sd">"""Base class for errors this package raises deliberately."""</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -402,7 +420,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=5751785c"></script>
+      <script src="../../_static/documentation_options.js?v=f329fc45"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

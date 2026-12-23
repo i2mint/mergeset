@@ -9,6 +9,7 @@ mergeset.gitops
    .. autosummary::
    
       MIN_GIT_VERSION
+      OWN_GROUP
       TEMP_ROOT_PREFIX
    
    .. rubric:: Functions

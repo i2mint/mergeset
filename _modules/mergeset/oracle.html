@@ -813,84 +813,86 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="660"><span class="w">    </span><span class="sd">"""Remove a worktree, and the temporary folder made to hold it."""</span>
 </span><span data-line="661">    <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
 </span><span data-line="662">
-</span><span data-line="663">    <span class="n">remove_worktree</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
-</span><span data-line="664">    <span class="n">parent</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span data-line="665">    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">TEMP_ROOT_PREFIX</span><span class="p">)</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">samefile</span><span class="p">(</span>
-</span><span data-line="666">        <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">parent</span><span class="p">),</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">gettempdir</span><span class="p">()</span>
-</span><span data-line="667">    <span class="p">):</span>
-</span><span data-line="668">        <span class="n">remove_if_empty</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span>
-</span><span data-line="669">
-</span><span data-line="670">
-</span><span data-line="671"><span class="k">def</span><span class="w"> </span><span class="nf">_names_on_one_line</span><span class="p">(</span><span class="n">files</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="672"><span class="w">    </span><span class="sd">"""``files`` as a JSON list with no line break of any kind: one in a name must not add</span>
-</span><span data-line="673"><span class="sd">    a line to the policy it is written in.</span>
-</span><span data-line="674">
-</span><span data-line="675"><span class="sd">    &gt;&gt;&gt; print(_names_on_one_line(['café', 'a\\nb', 'c\\u2028d']))</span>
-</span><span data-line="676"><span class="sd">    ["café", "a\\nb", "c\\u2028d"]</span>
-</span><span data-line="677"><span class="sd">    """</span>
-</span><span data-line="678">    <span class="n">listed</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">files</span><span class="p">),</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span data-line="679">    <span class="c1"># JSON escapes the breaks below U+0020; these three are the others.</span>
-</span><span data-line="680">    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"[</span><span class="se">\x85\u2028\u2029</span><span class="s2">]"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\\</span><span class="s2">u</span><span class="si">{</span><span class="nb">ord</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="si">:</span><span class="s2">04x</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">listed</span><span class="p">)</span>
-</span><span data-line="681">
-</span><span data-line="682">
+</span><span data-line="663">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="664">        <span class="n">remove_worktree</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+</span><span data-line="665">    <span class="k">finally</span><span class="p">:</span>  <span class="c1"># an interrupt is raised once the worktree is gone</span>
+</span><span data-line="666">        <span class="n">parent</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span data-line="667">        <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">TEMP_ROOT_PREFIX</span><span class="p">)</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">samefile</span><span class="p">(</span>
+</span><span data-line="668">            <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">parent</span><span class="p">),</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">gettempdir</span><span class="p">()</span>
+</span><span data-line="669">        <span class="p">):</span>
+</span><span data-line="670">            <span class="n">remove_if_empty</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span>
+</span><span data-line="671">
+</span><span data-line="672">
+</span><span data-line="673"><span class="k">def</span><span class="w"> </span><span class="nf">_names_on_one_line</span><span class="p">(</span><span class="n">files</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="674"><span class="w">    </span><span class="sd">"""``files`` as a JSON list with no line break of any kind: one in a name must not add</span>
+</span><span data-line="675"><span class="sd">    a line to the policy it is written in.</span>
+</span><span data-line="676">
+</span><span data-line="677"><span class="sd">    &gt;&gt;&gt; print(_names_on_one_line(['café', 'a\\nb', 'c\\u2028d']))</span>
+</span><span data-line="678"><span class="sd">    ["café", "a\\nb", "c\\u2028d"]</span>
+</span><span data-line="679"><span class="sd">    """</span>
+</span><span data-line="680">    <span class="n">listed</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">files</span><span class="p">),</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="681">    <span class="c1"># JSON escapes the breaks below U+0020; these three are the others.</span>
+</span><span data-line="682">    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"[</span><span class="se">\x85\u2028\u2029</span><span class="s2">]"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\\</span><span class="s2">u</span><span class="si">{</span><span class="nb">ord</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="si">:</span><span class="s2">04x</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">listed</span><span class="p">)</span>
+</span><span data-line="683">
+</span><span data-line="684">
 <div class="viewcode-block" id="claude_code_resolver">
 <a class="viewcode-back" href="../../_autosummary/mergeset.oracle.html#mergeset.claude_code_resolver">[docs]</a>
-</span><span data-line="683"><span class="k">def</span><span class="w"> </span><span class="nf">claude_code_resolver</span><span class="p">(</span>
-</span><span data-line="684">    <span class="o">*</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">300.0</span><span class="p">,</span> <span class="n">command</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"claude"</span>
-</span><span data-line="685"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Resolver</span><span class="p">:</span>
-</span><span data-line="686"><span class="w">    </span><span class="sd">"""Resolve conflicts with a Claude Code subagent, under a strict policy.</span>
-</span><span data-line="687">
-</span><span data-line="688"><span class="sd">    The policy is in the prompt and is deliberately narrow: mechanical conflicts</span>
-</span><span data-line="689"><span class="sd">    only (import blocks, changelog entries, adjacent independent edits, lockfile</span>
-</span><span data-line="690"><span class="sd">    regeneration), and an explicit refusal whenever the resolution requires</span>
-</span><span data-line="691"><span class="sd">    guessing intent. Anything it does resolve is flagged and its diff kept.</span>
-</span><span data-line="692">
-</span><span data-line="693"><span class="sd">    ``command`` is the program's name or path. It is run as ``command -p`` in the worktree</span>
-</span><span data-line="694"><span class="sd">    and reads the prompt on its standard input, not as an argument: on Windows npm installs</span>
-</span><span data-line="695"><span class="sd">    ``claude`` as a ``.cmd`` file, and ``cmd.exe`` would cut it at its first line break.</span>
-</span><span data-line="696"><span class="sd">    """</span>
-</span><span data-line="697">    <span class="n">policy</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="698">        <span class="s2">"You are resolving a git merge conflict inside a throwaway worktree.</span><span class="se">\n</span><span class="s2">"</span>
-</span><span data-line="699">        <span class="s2">"POLICY — follow exactly:</span><span class="se">\n</span><span class="s2">"</span>
-</span><span data-line="700">        <span class="s2">"1. Resolve ONLY mechanical conflicts: both sides added imports, both "</span>
-</span><span data-line="701">        <span class="s2">"appended to a list/changelog, edits to adjacent but independent lines, "</span>
-</span><span data-line="702">        <span class="s2">"regenerable lockfiles.</span><span class="se">\n</span><span class="s2">"</span>
-</span><span data-line="703">        <span class="s2">"2. NEVER guess intent. If resolving requires deciding which behaviour is "</span>
-</span><span data-line="704">        <span class="s2">"correct, STOP and print exactly: UNRESOLVED</span><span class="se">\n</span><span class="s2">"</span>
-</span><span data-line="705">        <span class="s2">"3. Do not modify anything that is not conflicted.</span><span class="se">\n</span><span class="s2">"</span>
-</span><span data-line="706">        <span class="s2">"4. When done, `git add` the resolved files and `git commit --no-edit`, "</span>
-</span><span data-line="707">        <span class="s2">"then print exactly: RESOLVED</span><span class="se">\n</span><span class="s2">"</span>
-</span><span data-line="708">        <span class="s2">"Conflicted files: </span><span class="si">{files}</span><span class="se">\n</span><span class="s2">"</span>
-</span><span data-line="709">    <span class="p">)</span>
-</span><span data-line="710">
-</span><span data-line="711">    <span class="k">def</span><span class="w"> </span><span class="nf">resolve</span><span class="p">(</span><span class="n">worktree</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">files</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="712">        <span class="n">output</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">timed_out</span> <span class="o">=</span> <span class="n">run_program</span><span class="p">(</span>
-</span><span data-line="713">            <span class="p">[</span><span class="n">command</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">],</span>
-</span><span data-line="714">            <span class="n">cwd</span><span class="o">=</span><span class="n">worktree</span><span class="p">,</span>
-</span><span data-line="715">            <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
-</span><span data-line="716">            <span class="nb">input</span><span class="o">=</span><span class="n">policy</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">files</span><span class="o">=</span><span class="n">_names_on_one_line</span><span class="p">(</span><span class="n">files</span><span class="p">)),</span>
-</span><span data-line="717">            <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span>
-</span><span data-line="718">        <span class="p">)</span>
-</span><span data-line="719">        <span class="k">if</span> <span class="n">timed_out</span><span class="p">:</span>
-</span><span data-line="720">            <span class="k">raise</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">([</span><span class="n">command</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">],</span> <span class="n">timeout</span><span class="p">,</span> <span class="n">output</span><span class="p">)</span>
-</span><span data-line="721">        <span class="k">if</span> <span class="s2">"UNRESOLVED"</span> <span class="ow">in</span> <span class="n">output</span> <span class="ow">or</span> <span class="s2">"RESOLVED"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">output</span><span class="p">:</span>
-</span><span data-line="722">            <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="n">output</span><span class="p">[</span><span class="o">-</span><span class="mi">2000</span><span class="p">:]</span>
-</span><span data-line="723">        <span class="n">unmerged</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span>
-</span><span data-line="724">            <span class="n">worktree</span><span class="p">,</span> <span class="s2">"diff"</span><span class="p">,</span> <span class="s2">"--name-only"</span><span class="p">,</span> <span class="s2">"--diff-filter=U"</span>
-</span><span data-line="725">        <span class="p">)</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="726">        <span class="k">if</span> <span class="n">unmerged</span><span class="p">:</span>
-</span><span data-line="727">            <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"resolver claimed success but left conflicts: </span><span class="si">{</span><span class="n">unmerged</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="728">        <span class="n">diff</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">worktree</span><span class="p">,</span> <span class="s2">"show"</span><span class="p">,</span> <span class="s2">"--stat"</span><span class="p">,</span> <span class="s2">"--patch"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">)</span><span class="o">.</span><span class="n">stdout</span>
-</span><span data-line="729">        <span class="k">return</span> <span class="kc">True</span><span class="p">,</span> <span class="n">diff</span><span class="p">[:</span><span class="mi">20000</span><span class="p">]</span>
-</span><span data-line="730">
-</span><span data-line="731">    <span class="c1"># What decides which conflicts it resolves: the policy, the command that</span>
-</span><span data-line="732">    <span class="c1"># runs it, and how long it may take. A timeout is an ERROR now (ADR 0036) and</span>
-</span><span data-line="733">    <span class="c1"># never a recorded row, but the timeout stays in the spec: dropping it would</span>
-</span><span data-line="734">    <span class="c1"># change every existing fingerprint and orphan the logs pinned to it.</span>
-</span><span data-line="735">    <span class="n">spec</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">([</span><span class="n">policy</span><span class="p">,</span> <span class="n">command</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">timeout</span><span class="p">)])</span>
-</span><span data-line="736">    <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">16</span><span class="p">]</span>
-</span><span data-line="737">    <span class="nb">setattr</span><span class="p">(</span><span class="n">resolve</span><span class="p">,</span> <span class="n">RESOLVER_FINGERPRINT_ATTR</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"claude-code:</span><span class="si">{</span><span class="n">digest</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="738">    <span class="k">return</span> <span class="n">resolve</span></div>
+</span><span data-line="685"><span class="k">def</span><span class="w"> </span><span class="nf">claude_code_resolver</span><span class="p">(</span>
+</span><span data-line="686">    <span class="o">*</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">300.0</span><span class="p">,</span> <span class="n">command</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"claude"</span>
+</span><span data-line="687"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Resolver</span><span class="p">:</span>
+</span><span data-line="688"><span class="w">    </span><span class="sd">"""Resolve conflicts with a Claude Code subagent, under a strict policy.</span>
+</span><span data-line="689">
+</span><span data-line="690"><span class="sd">    The policy is in the prompt and is deliberately narrow: mechanical conflicts</span>
+</span><span data-line="691"><span class="sd">    only (import blocks, changelog entries, adjacent independent edits, lockfile</span>
+</span><span data-line="692"><span class="sd">    regeneration), and an explicit refusal whenever the resolution requires</span>
+</span><span data-line="693"><span class="sd">    guessing intent. Anything it does resolve is flagged and its diff kept.</span>
+</span><span data-line="694">
+</span><span data-line="695"><span class="sd">    ``command`` is the program's name or path. It is run as ``command -p`` in the worktree</span>
+</span><span data-line="696"><span class="sd">    and reads the prompt on its standard input, not as an argument: on Windows npm installs</span>
+</span><span data-line="697"><span class="sd">    ``claude`` as a ``.cmd`` file, and ``cmd.exe`` would cut it at its first line break.</span>
+</span><span data-line="698"><span class="sd">    """</span>
+</span><span data-line="699">    <span class="n">policy</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="700">        <span class="s2">"You are resolving a git merge conflict inside a throwaway worktree.</span><span class="se">\n</span><span class="s2">"</span>
+</span><span data-line="701">        <span class="s2">"POLICY — follow exactly:</span><span class="se">\n</span><span class="s2">"</span>
+</span><span data-line="702">        <span class="s2">"1. Resolve ONLY mechanical conflicts: both sides added imports, both "</span>
+</span><span data-line="703">        <span class="s2">"appended to a list/changelog, edits to adjacent but independent lines, "</span>
+</span><span data-line="704">        <span class="s2">"regenerable lockfiles.</span><span class="se">\n</span><span class="s2">"</span>
+</span><span data-line="705">        <span class="s2">"2. NEVER guess intent. If resolving requires deciding which behaviour is "</span>
+</span><span data-line="706">        <span class="s2">"correct, STOP and print exactly: UNRESOLVED</span><span class="se">\n</span><span class="s2">"</span>
+</span><span data-line="707">        <span class="s2">"3. Do not modify anything that is not conflicted.</span><span class="se">\n</span><span class="s2">"</span>
+</span><span data-line="708">        <span class="s2">"4. When done, `git add` the resolved files and `git commit --no-edit`, "</span>
+</span><span data-line="709">        <span class="s2">"then print exactly: RESOLVED</span><span class="se">\n</span><span class="s2">"</span>
+</span><span data-line="710">        <span class="s2">"Conflicted files: </span><span class="si">{files}</span><span class="se">\n</span><span class="s2">"</span>
+</span><span data-line="711">    <span class="p">)</span>
+</span><span data-line="712">
+</span><span data-line="713">    <span class="k">def</span><span class="w"> </span><span class="nf">resolve</span><span class="p">(</span><span class="n">worktree</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">files</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="714">        <span class="n">output</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">timed_out</span> <span class="o">=</span> <span class="n">run_program</span><span class="p">(</span>
+</span><span data-line="715">            <span class="p">[</span><span class="n">command</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">],</span>
+</span><span data-line="716">            <span class="n">cwd</span><span class="o">=</span><span class="n">worktree</span><span class="p">,</span>
+</span><span data-line="717">            <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
+</span><span data-line="718">            <span class="nb">input</span><span class="o">=</span><span class="n">policy</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">files</span><span class="o">=</span><span class="n">_names_on_one_line</span><span class="p">(</span><span class="n">files</span><span class="p">)),</span>
+</span><span data-line="719">            <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span>
+</span><span data-line="720">        <span class="p">)</span>
+</span><span data-line="721">        <span class="k">if</span> <span class="n">timed_out</span><span class="p">:</span>
+</span><span data-line="722">            <span class="k">raise</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">([</span><span class="n">command</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">],</span> <span class="n">timeout</span><span class="p">,</span> <span class="n">output</span><span class="p">)</span>
+</span><span data-line="723">        <span class="k">if</span> <span class="s2">"UNRESOLVED"</span> <span class="ow">in</span> <span class="n">output</span> <span class="ow">or</span> <span class="s2">"RESOLVED"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">output</span><span class="p">:</span>
+</span><span data-line="724">            <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="n">output</span><span class="p">[</span><span class="o">-</span><span class="mi">2000</span><span class="p">:]</span>
+</span><span data-line="725">        <span class="n">unmerged</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span>
+</span><span data-line="726">            <span class="n">worktree</span><span class="p">,</span> <span class="s2">"diff"</span><span class="p">,</span> <span class="s2">"--name-only"</span><span class="p">,</span> <span class="s2">"--diff-filter=U"</span>
+</span><span data-line="727">        <span class="p">)</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="728">        <span class="k">if</span> <span class="n">unmerged</span><span class="p">:</span>
+</span><span data-line="729">            <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"resolver claimed success but left conflicts: </span><span class="si">{</span><span class="n">unmerged</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="730">        <span class="n">diff</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">worktree</span><span class="p">,</span> <span class="s2">"show"</span><span class="p">,</span> <span class="s2">"--stat"</span><span class="p">,</span> <span class="s2">"--patch"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">)</span><span class="o">.</span><span class="n">stdout</span>
+</span><span data-line="731">        <span class="k">return</span> <span class="kc">True</span><span class="p">,</span> <span class="n">diff</span><span class="p">[:</span><span class="mi">20000</span><span class="p">]</span>
+</span><span data-line="732">
+</span><span data-line="733">    <span class="c1"># What decides which conflicts it resolves: the policy, the command that</span>
+</span><span data-line="734">    <span class="c1"># runs it, and how long it may take. A timeout is an ERROR now (ADR 0036) and</span>
+</span><span data-line="735">    <span class="c1"># never a recorded row, but the timeout stays in the spec: dropping it would</span>
+</span><span data-line="736">    <span class="c1"># change every existing fingerprint and orphan the logs pinned to it.</span>
+</span><span data-line="737">    <span class="n">spec</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">([</span><span class="n">policy</span><span class="p">,</span> <span class="n">command</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">timeout</span><span class="p">)])</span>
+</span><span data-line="738">    <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">16</span><span class="p">]</span>
+</span><span data-line="739">    <span class="nb">setattr</span><span class="p">(</span><span class="n">resolve</span><span class="p">,</span> <span class="n">RESOLVER_FINGERPRINT_ATTR</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"claude-code:</span><span class="si">{</span><span class="n">digest</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="740">    <span class="k">return</span> <span class="n">resolve</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -919,7 +921,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=5751785c"></script>
+      <script src="../../_static/documentation_options.js?v=f329fc45"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
