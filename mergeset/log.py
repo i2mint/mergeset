@@ -672,9 +672,22 @@ class EvaluationLog:
 
         These are the *conflicts* the solver hits. They are minimal with respect
         to what has been observed, which is not necessarily globally minimal —
-        the solver shrinks them further with QuickXplain as it goes.
+        the solver shrinks them further with QuickXplain as it goes. A set run on a
+        guess that failed inside one that passed is left out: a chance failure, which
+        nobody had a reason to run again.
         """
-        failing = self.failing
+        passing = self.passing
+        failing = [
+            bad
+            for bad in self.failing
+            if not (
+                self.exact(bad).guessed
+                and any(
+                    bad < good and not self._rewrite_explains(good, bad)
+                    for good in passing
+                )
+            )
+        ]
         return [s for s in failing if not any(other < s for other in failing)]
 
     def maximal_passing_sets(self) -> List[ChangeSet]:

@@ -15,9 +15,10 @@ True
 
 from __future__ import annotations
 
-from concurrent.futures import Future, ThreadPoolExecutor, as_completed, wait
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextvars import copy_context
-from typing import Callable, Dict, Hashable, Iterator, List, Sequence, Tuple, TypeVar
+from typing import Callable, Hashable, Iterator, List, Sequence, Tuple, TypeVar
 
 from mergeset.validation import Stop, ended_by
 
@@ -39,42 +40,51 @@ def run_together(
     """
     stop = Stop()
     why: List[BaseException] = []  # the first is why the others were ended
+    running: List[Asked] = []
+    changed = threading.Condition()
 
     def one(question: Asked) -> Answer:
-        if stop.asked.is_set():
-            raise KeyboardInterrupt
+        with changed:
+            running.append(question)
         try:
-            with ended_by(stop):
-                return run(question)
-        except BaseException as exc:
-            why.append(exc)
-            stop.asked.set()  # here, or this thread would take the next question first
-            raise
-
-    pool = ThreadPoolExecutor(max_workers=at_once, thread_name_prefix="mergeset")
-    questions: Dict[Future, Asked] = {}
+            if stop.asked.is_set():
+                raise KeyboardInterrupt
+            try:
+                with ended_by(stop):
+                    return run(question)
+            except BaseException as exc:
+                why.append(exc)
+                stop.asked.set()  # here, or this thread takes the next question first
+                raise
+        finally:
+            with changed:
+                running.remove(question)
+                changed.notify_all()
 
     def wait_for_all() -> None:
-        # Not by joining the threads: until Python 3.13 a join that is interrupted
-        # takes its thread for ended, and the next one does not wait for it.
-        wait([future for future in questions if not future.cancelled()])
+        # Not for the threads: until Python 3.13 a join that is interrupted takes its
+        # thread for ended. Nor for the futures: an interrupted `submit` loses its own.
+        with changed:
+            changed.wait_for(lambda: not running)
 
+    pool = ThreadPoolExecutor(max_workers=at_once, thread_name_prefix="mergeset")
     try:
-        for question in asked:
-            # In the caller's context, whose own `ended_by` then ends these too.
-            questions[pool.submit(copy_context().run, one, question)] = question
+        # In the caller's context, whose own `ended_by` then ends these too.
+        questions = {
+            pool.submit(copy_context().run, one, question): question
+            for question in asked
+        }
         for finished in as_completed(questions):
             if finished.exception() is not None:
                 raise why[0]
             yield questions[finished], finished.result()
-    except BaseException:
-        stop.asked.set()
-        raise
     finally:
         try:
+            stop.asked.set()  # whatever is taken from the queue from here on ends at once
             pool.shutdown(wait=False, cancel_futures=True)
             wait_for_all()
         except BaseException:
+            stop.asked.set()
             stop.now.set()
             wait_for_all()
             raise

@@ -4,14 +4,21 @@ import os
 import signal
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
 from conftest import py_command
 from conftest import run as git
-from mergeset import Change, analyze, cli
-from mergeset.analysis import _answering_many
-from mergeset.base import Evaluation, ValidationOutcome, Verdict
+from mergeset import Change, analyze, cli, gitops
+from mergeset.analysis import _answering_many, _fallback_sets, _run_vouched
+from mergeset.base import (
+    Evaluation,
+    MergeOutcome,
+    Stage,
+    ValidationOutcome,
+    Verdict,
+)
 from mergeset.log import EvaluationLog, MemoryLines
 from mergeset.oracle import git_oracle
 from mergeset.oracle_delta import git_oracle_deltas
@@ -118,24 +125,55 @@ def test_the_search_after_the_components_runs_several_too(eight, tmp_path):
 
 def test_what_ran_is_recorded_as_it_finishes_and_a_guess_as_one():
     log = EvaluationLog(MemoryLines())
-    a, b, c, d = (frozenset(x) for x in "abcd")
+    a, b, c, d, e = (frozenset(x) for x in "abcde")
+    conflict = MergeOutcome(ok=False, reason="conflict")
 
     def oracle(subset):
         if subset == d:
-            while len(log.rows) < 3:
+            while len(log.rows) < 4:
                 assert time.monotonic() < limit, "nothing is recorded before the last"
                 time.sleep(0.01)
             raise RuntimeError("the machine is out of memory")
+        if subset == e:
+            return Evaluation(subset, Verdict.FAIL, Stage.MERGE, conflict)
         return Evaluation(subset, Verdict.PASS if subset == c else Verdict.FAIL)
 
     limit = time.monotonic() + 30
-    _, answer_many = _answering_many(None, oracle, log, green=frozenset(), at_once=4)
+    _, answer_many = _answering_many(None, oracle, log, green=frozenset(), at_once=5)
     with pytest.raises(RuntimeError, match="out of memory"):
-        answer_many([a, b, c, d])
-    # The search needs the first, and only might have needed the others.
-    assert {e.subset: e.guessed for e in log.rows} == {a: False, b: True, c: False}
+        answer_many([a, b, c, d, e])
+    # The search needs the first, and only might have needed the others; that two
+    # changes conflict in the text is no guess.
+    guessed = {row.subset: row.guessed for row in log.rows}
+    assert guessed == {a: False, b: True, c: False, e: False}
     assert log.known(a | c).verdict is Verdict.FAIL
     assert log.known(b | c).verdict is None
+
+
+def test_what_a_guess_that_failed_by_chance_still_says():
+    a, ab, abc = frozenset("a"), frozenset("ab"), frozenset("abc")
+    log = EvaluationLog(MemoryLines())
+    log.record(Evaluation(ab, Verdict.FAIL, guessed=True))
+    analysis = SimpleNamespace(notes=[], maximal_sets=[ab], conflicts=[], stacks={})
+    # Nothing is run any more: a set that holds it is not recommended,
+    assert _fallback_sets([abc], log, analysis, established=[]) == [] and analysis.notes
+    # but where a run is possible, it is run again before it is believed.
+    ran = []
+    oracle = lambda s: ran.append(s) or Evaluation(s, Verdict.PASS)
+    _run_vouched(analysis, log, oracle, a, may_run=lambda: False)
+    assert ab not in analysis.maximal_sets and not ran
+    analysis.maximal_sets = [ab]
+    assert _run_vouched(analysis, log, oracle, a) == [] and ran == [ab]
+    assert analysis.maximal_sets == [ab]
+
+
+def test_a_guess_that_failed_inside_a_good_set_is_no_conflict():
+    log = EvaluationLog(MemoryLines())
+    for subset, guessed in ("ab", True), ("cd", False), ("ef", True):
+        log.record(Evaluation(frozenset(subset), Verdict.FAIL, guessed=guessed))
+    log.record(Evaluation(frozenset("abcd"), Verdict.PASS))
+    minimal = set(log.minimal_failing_sets())
+    assert minimal == {frozenset("cd"), frozenset("ef")}
 
 
 @pytest.mark.parametrize("command", ["branches", "prs"])
@@ -192,6 +230,32 @@ def test_two_sets_with_one_rewritten_test_judge_it_once(tmp_path):
     answers = dict(run_together(oracle, sets, at_once=2))
     assert all(answers[s].ok and answers[s].oracle_guard for s in sets)
     assert [about["change"] for about in judged] == ["loosen"]
+
+
+def test_the_repository_is_written_by_one_at_a_time(eight, monkeypatch):
+    """git's processes can trip over one another there: on Windows, two that write the
+    same object; anywhere, a ``worktree prune`` and an ``add``."""
+    writing, together = [], []
+    real = gitops.git
+
+    def watched(repo, *args, **options):
+        if args[0] not in ("commit-tree", "worktree"):
+            return real(repo, *args, **options)
+        writing.append(args)
+        together.append(len(writing))
+        time.sleep(0.02)
+        try:
+            return real(repo, *args, **options)
+        finally:
+            writing.remove(args)
+
+    monkeypatch.setattr(gitops, "git", watched)
+    changes = [Change(id=c, head=c, base="main") for c in IDS]
+    gauge = Gauge()
+    oracle = git_oracle(eight, "main", changes, validate=gauge)
+    sets = [frozenset(pair) for pair in zip(IDS[:4], IDS[4:])]
+    assert all(e.ok for e in dict(run_together(oracle, sets, at_once=4)).values())
+    assert gauge.most > 1 and set(together) == {1}
 
 
 def test_one_that_raises_ends_the_others(tmp_path):

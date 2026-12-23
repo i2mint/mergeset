@@ -1382,7 +1382,16 @@ def analyze(
     note_narrowing(analysis, narrow_failure, logs=[log])
 
     violations = log.monotonicity_violations()
+    guessed = {bad for _, bad in violations if log.exact(bad).guessed}
+    if guessed:
+        analysis.notes.append(
+            f"{len(guessed)} set(s) that ran only on a guess failed inside a set that "
+            "passed. Suspect a flaky test, or a change that fixes another. No larger "
+            "set was judged by them."
+        )
     for good, bad in violations:
+        if bad in guessed:
+            continue
         analysis.notes.append(
             f"MONOTONICITY VIOLATION: {set_key(bad)} failed but {set_key(good)} "
             "passed, though it contains it. Suspect a flaky test, or a change "
@@ -1986,7 +1995,10 @@ def _answering_many(
             for subset, evaluation in finished:
                 needed = subset == unknown[0] or evaluation.unresolved_conflict
                 ran[subset] = log.record(
-                    replace(evaluation, guessed=not (evaluation.ok or needed))
+                    replace(
+                        evaluation,
+                        guessed=evaluation.verdict is Verdict.FAIL and not needed,
+                    )
                 )
         return [ran[s] if s in ran else evaluate(s) for s in subsets]
 
@@ -2018,7 +2030,7 @@ def _run_vouched(
     def verdict(subset: ChangeSet) -> Optional[Verdict]:
         """The logged or freshly run PASS/FAIL, or None if there is no answer."""
         known = log.exact(subset)
-        if known is None and may_run():
+        if (known is None or known.guessed) and may_run():
             known = log.record(oracle(subset))
         if known is None or known.verdict not in (Verdict.PASS, Verdict.FAIL):
             return None

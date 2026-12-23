@@ -310,7 +310,7 @@ So it is for `--no-decompose`, or changes that share files: only the full checks
 
 The default is 1, because only you know that two runs of your check do not disturb each other: a port, a shared database, the machine's memory. An interrupt ends all of them (a check of your own in Python is waited for, unless it starts its programs through `mergeset.validation.run_tree`). The sets still run one at a time with `--reuse-worktree`, a resolver or `--fail-first`, and in the deeper tiers of `--tier`. In the library: `analyze(..., at_once=3)`.
 
-The conflicts found are the same, except where one change repairs another, or a budget ends the search: some of it then went to sets that were not needed. A set run only on a guess may fail by chance like any other; that failure is marked `guessed` in the log, says nothing about larger sets, and is run again before a conflict is made of it. Durations in the log are those of checks that ran side by side, so `show-log --stats` shows them longer than they are alone.
+The conflicts found are the same, except where one change repairs another, or a budget ends the search: some of it then went to sets that were not needed. A set run only on a guess may fail by chance like any other; that failure is marked `guessed` in the log, is not taken to hold for larger sets, and is run again before a conflict is made of it. Durations in the log are those of checks that ran side by side, so `show-log --stats` shows them longer than they are alone.
 
 ## Measuring the log: `show-log --stats`
 

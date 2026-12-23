@@ -83,7 +83,7 @@ python -m mergeset prs OWNER/REPO --repo . \
 - `--risk-from-history` runs changes with a bad record alone first, and uses the records to decide how a failing set is cut up.
 - `--no-decompose` validates the whole pending set first. mergeset then searches only on failure, by recursive halving (QuickXplain; `--shrink halve` is plain bisection and costs the same); after the second broken change it looks for the others all at once, except with `--fail-first`. Do not cap the set from outside (a lander's fixed batch of 4 or 12): pass every ready change, and `--max-batch auto` if the measured failure rate is high.
 
-- `--at-once 3` validates up to three sets side by side, each in its own worktree: fewer waits, more runs, the same conflicts. It pays with `--no-decompose` or changes that share files (about a third fewer waits), and next to nothing for changes checked one by one. Only when two runs of the check do not disturb each other (a port, a database, memory). Not with `--fail-first`, `--reuse-worktree` or a resolver, which need one set at a time.
+- `--at-once 3` validates up to three sets side by side, each in its own worktree: fewer waits, more runs, the same conflicts. It pays with `--no-decompose` or changes that share files (a fifth to a third fewer waits), and next to nothing for changes checked one by one. Only when two runs of the check do not disturb each other (a port, a database, memory). Not with `--fail-first`, `--reuse-worktree` or a resolver, which need one set at a time.
 
 The CLI refuses `--fail-first` with `--tier` for now.
 
