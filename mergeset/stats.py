@@ -150,6 +150,8 @@ class LogStatistics:
     )
     #: Distinct failing sets that sit inside a passing set (:meth:`EvaluationLog.monotonicity_violations`).
     monotonicity_violations: int = 0
+    #: The same, of sets that failed only when they ran on a guess: not counted above.
+    guessed_violations: int = 0
     repeated_sets: int = 0
     non_reproducing_sets: int = 0
     flake_rate: Optional[float] = None
@@ -235,6 +237,7 @@ def log_statistics(
     sizes: Counter = Counter()
     repeated = non_reproducing = 0
     violating: set = set()
+    guessing: set = set()
     for index, members in enumerate(groups + ([unpinned] if unpinned else [])):
         is_unpinned = bool(unpinned) and index == len(groups)
         rows_ = [r for r in members if r.subset]  # the empty set is the base
@@ -261,9 +264,8 @@ def log_statistics(
             stats.changes_in_conflicts += len(frozenset().union(*conflicts))
         stats.textual_exclusions += len(frozenset().union(*textual)) if textual else 0
         sizes.update(len(c) for c in conflicts)
-        violating.update(
-            (index, bad) for good, bad in log.monotonicity_violations() if bad != good
-        )
+        for found, pairs in zip((violating, guessing), log.violations_by_weight()):
+            found.update((index, bad) for good, bad in pairs if bad != good)
         if not is_unpinned:  # without commits, a repeat may be a different tree
             by_key: Dict[tuple, set] = defaultdict(set)
             n_runs: Counter = Counter()
@@ -307,6 +309,7 @@ def log_statistics(
     }
 
     stats.monotonicity_violations = len(violating)
+    stats.guessed_violations = len(guessing)
     stats.repeated_sets, stats.non_reproducing_sets = repeated, non_reproducing
     if repeated:
         stats.flake_rate = non_reproducing / repeated
@@ -360,6 +363,12 @@ def format_statistics(stats: LogStatistics) -> str:
         f"disagreed with themselves ({_pct(stats.flake_rate)}, [{_pct(flo)}, {_pct(fhi)}]); "
         f"monotonicity violations: {stats.monotonicity_violations}"
     )
+    if stats.guessed_violations:
+        lines.append(
+            f"  and {stats.guessed_violations} set(s) that failed only on a guess, inside "
+            "a set that passed: a sign of a flaky check, but no larger set was judged by "
+            "them"
+        )
     if stats.base_failing:
         lines.append(
             "! a row says the base itself fails validation: no change is blamed"

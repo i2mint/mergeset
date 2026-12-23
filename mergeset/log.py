@@ -716,6 +716,28 @@ class EvaluationLog:
                     out.append((good, bad))
         return out
 
+    def violations_by_weight(
+        self,
+    ) -> Tuple[List[Tuple[ChangeSet, ChangeSet]], List[Tuple[ChangeSet, ChangeSet]]]:
+        """:meth:`monotonicity_violations`, each pair once, in two groups: those that
+        put the results in doubt, and those whose smaller set failed only when it ran on
+        a guess. No larger set was judged by such a failure (:meth:`known`), so it says
+        no more than that the check may be flaky.
+
+        >>> log = EvaluationLog(MemoryLines())
+        >>> for failed, guessed in ("a", True), ("b", False):
+        ...     _ = log.record(Evaluation(frozenset(failed), Verdict.FAIL, guessed=guessed))
+        >>> _ = log.record(Evaluation(frozenset("ab"), Verdict.PASS))
+        >>> [[set_key(bad) for _, bad in pairs] for pairs in log.violations_by_weight()]
+        [[('b',)], [('a',)]]
+        """
+        needed = {e.subset for e in self if e.verdict is Verdict.FAIL and not e.guessed}
+        pairs = list(dict.fromkeys(self.monotonicity_violations()))
+        return (
+            [(good, bad) for good, bad in pairs if bad in needed],
+            [(good, bad) for good, bad in pairs if bad not in needed],
+        )
+
     def oracle_rewrite_pairs(self) -> List[Tuple[ChangeSet, ChangeSet, ChangeSet]]:
         """``(good, bad, rewriters)``: a subset failed, a superset passed, and
         the superset adds changes that edit or remove tests.

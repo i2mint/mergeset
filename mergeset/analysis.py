@@ -388,6 +388,19 @@ class Analysis:
         return all(s.exhausted for s in self.searches) if self.searches else False
 
     @property
+    def answered(self) -> bool:
+        """Whether the search that gives the answer finished: the one across the batches
+        when there was one, whatever the searches before it."""
+        if self.searches and not self.components_combined:
+            return self.searches[-1].exhausted
+        return self.exhausted
+
+    def parts_of(self, subset: ChangeSet) -> List[ChangeSet]:
+        """What ``subset`` has in each of the components; itself when there are none."""
+        parts = [subset & component for component in self.components or [subset]]
+        return [part for part in parts if part] or [subset]
+
+    @property
     def aborted(self) -> Optional[str]:
         """Why a search stopped on an ``ERROR``, or ``None``.
 
@@ -1258,17 +1271,22 @@ def analyze(
         if not found and not split and not state.exhausted:
             # One each when there are several: every choice of theirs is a set to report.
             limit = max_sets if len(batches) == 1 else 1
+            known = dict(
+                conflicts=analysis.conflicts + known_conflicts, parents=analysis.stacks
+            )
             found = _established(
                 log,
                 within=component,
-                conflicts=analysis.conflicts + known_conflicts,
-                parents=analysis.stacks,
+                # Beside a set that ran, one that is only inferred would make a whole
+                # that did not.
+                inferred=not _established(log, within={c.id for c in changes}, **known),
+                **known,
             )[:limit]
             if found and not state.error:
                 cut_short.append(
                     f"The search of {len(component)} changes stopped before it had an "
-                    "answer. For these, the sets below rest on the largest the log records "
-                    "as *passing*: re-run with a larger budget."
+                    "answer. For these, the sets below rest on the largest known to "
+                    "pass: re-run with a larger budget."
                 )
         per_component.append(found or [frozenset()])
 
@@ -1285,6 +1303,7 @@ def analyze(
             within={c.id for c in changes},
             conflicts=analysis.conflicts + known_conflicts,
             parents=analysis.stacks,
+            inferred=True,
         )
         return _fallback_sets(
             [] if split else combined(), log, analysis, established=established
@@ -1381,17 +1400,10 @@ def analyze(
         analysis.notes.extend(analysis.probing.notes())
     note_narrowing(analysis, narrow_failure, logs=[log])
 
-    violations = log.monotonicity_violations()
-    guessed = {bad for _, bad in violations if log.exact(bad).guessed}
+    violations, guessed = log.violations_by_weight()
     if guessed:
-        analysis.notes.append(
-            f"{len(guessed)} set(s) that ran only on a guess failed inside a set that "
-            "passed. Suspect a flaky test, or a change that fixes another. No larger "
-            "set was judged by them."
-        )
+        analysis.notes.append(note_on_guesses(guessed))
     for good, bad in violations:
-        if bad in guessed:
-            continue
         analysis.notes.append(
             f"MONOTONICITY VIOLATION: {set_key(bad)} failed but {set_key(good)} "
             "passed, though it contains it. Suspect a flaky test, or a change "
@@ -1409,6 +1421,15 @@ def analyze(
             reuse_worktree=reuse_worktree,
         )
     return analysis
+
+
+def note_on_guesses(pairs: Iterable[Tuple[ChangeSet, ChangeSet]]) -> str:
+    """What to say of the guessed pairs of :meth:`EvaluationLog.violations_by_weight`."""
+    return (
+        f"{len({bad for _, bad in pairs})} set(s) that ran only on a guess failed inside "
+        "a set that passed. Suspect a flaky test, or a change that fixes another. No "
+        "larger set was judged by them."
+    )
 
 
 @dataclass
@@ -1854,16 +1875,22 @@ def _fallback_sets(
             "that sees the whole repository."
         )
     surviving = [s for s in combined if s not in refuted]
-    if surviving:
+    if any(surviving) or (surviving and not established):
         return surviving
     # Nothing combinable survives. Rather than report nothing, report what was
-    # actually established: the largest sets the log records as passing. They
+    # actually established: the largest sets the log knows to pass. They
     # are smaller than the answer, and they are true, which is the right trade.
     if established:
+        if refuted:
+            why = "Every combined set was refuted"
+        elif combined:
+            why = "No search had an answer in time"
+        else:
+            why = "The search across the batches found no set in time"
         analysis.notes.append(
-            "Every combined set was refuted, so the sets below are the largest "
-            "the log records as *passing*. They are what was established within "
-            "the budget, not the maximal answer — re-run with a larger budget."
+            f"{why}, so the sets below are the largest known to pass. They are what was "
+            "established within the budget, not the maximal answer — re-run with a "
+            "larger budget."
         )
     return established or [s for s in dict.fromkeys(log.passing) if not s]
 
@@ -1874,10 +1901,15 @@ def _established(
     within: AbstractSet[ChangeId],
     conflicts: Iterable[ChangeSet],
     parents: Mapping[ChangeId, ChangeId],
+    inferred: bool = False,
 ) -> List[ChangeSet]:
     """The largest sets of changes ``within`` that the log records as passing and that may
     be recommended: none holds a conflict (a change excluded since, say) or a stacked
-    change without its parent.
+    change without its parent. Largest first.
+
+    With ``inferred``, when none is left: what is left of one without the changes excluded
+    since, and those stacked on them. It is known to pass because a larger set did, so not
+    when a set inside it failed.
 
     >>> log = EvaluationLog(MemoryLines())
     >>> for passed in ("ab", "bc", "c", "e"):
@@ -1890,18 +1922,40 @@ def _established(
     [('a', 'b'), ('b', 'c'), ('e',)]
     >>> sets(conflicts=[frozenset("b")], parents={"e": "a"})
     [('c',)]
+    >>> sets(conflicts=[frozenset("b"), frozenset("c"), frozenset("e")], inferred=True)
+    [('a',)]
     """
     conflicts = list(conflicts)
-    passing = [
-        s
-        for s in dict.fromkeys(log.passing)
-        if s
-        and s <= within
-        and log.known(s).verdict is Verdict.PASS
-        and close_down(s, parents) == s
-        and not any(conflict <= s for conflict in conflicts)
+    passed = [
+        s for s in dict.fromkeys(log.passing) if log.exact(s).verdict is Verdict.PASS
     ]
-    return [s for s in passing if not any(s < other for other in passing)]
+
+    def largest(candidates: Iterable[ChangeSet]) -> List[ChangeSet]:
+        offered = [
+            s
+            for s in dict.fromkeys(candidates)
+            if s
+            and s <= within
+            and close_down(s, parents) == s
+            and not any(conflict <= s for conflict in conflicts)
+        ]
+        offered = [s for s in offered if not any(s < other for other in offered)]
+        return sorted(offered, key=len, reverse=True)
+
+    exact = largest(passed)
+    if exact or not inferred:
+        return exact
+    excluded = {c for conflict in conflicts if len(conflict) == 1 for c in conflict}
+    left = (
+        frozenset(c for c in s if not excluded & close_down({c}, parents))
+        for s in passed
+    )
+    failing = log.failing
+    return largest(
+        s
+        for s in left
+        if log.known(s).verdict is Verdict.PASS and not any(bad <= s for bad in failing)
+    )
 
 
 def green_ci_changes(
@@ -2155,14 +2209,18 @@ def _mark_unverified(
     superset existed it would be the answer instead.
 
     ``trusted`` (the validator declared itself component-local) means combining
-    is sound by contract, so nothing is flagged but the ``unchecked`` sets, which
-    are flagged whatever ``trusted`` says.
+    is sound by contract, so a set is verified too when its part in each component
+    is. The ``unchecked`` sets are flagged whatever ``trusted`` says.
     """
+
+    def passed(s: ChangeSet) -> bool:
+        return bool(log.exact(s)) and log.exact(s).verdict is Verdict.PASS
+
     analysis.unverified_sets = [
         s
         for s in analysis.maximal_sets
         if s in unchecked
-        or not (trusted or (log.exact(s) and log.exact(s).verdict is Verdict.PASS))
+        or not (passed(s) or (trusted and all(map(passed, analysis.parts_of(s)))))
     ]
     if analysis.unverified_sets:
         analysis.notes.append(

@@ -1253,12 +1253,19 @@ def show_log(
     lines += ["Minimal failing sets (conflicts):"]
     lines += [f"  {', '.join(sorted(s))}" for s in log.minimal_failing_sets()]
     # One line per pair: the log lists a pair once per row on each side.
-    for good, bad in dict.fromkeys(judged.monotonicity_violations()):
+    violations, on_a_guess = judged.violations_by_weight()
+    guessed = set(on_a_guess)
+    for good, bad in violations + on_a_guess:
         apart = _resolved_apart(log, good, bad)
         if apart:
             lines.append(
                 f"  ~ {sorted(bad)} bad but {sorted(good)} good: {apart}, so the "
                 "rows answer different questions"
+            )
+        elif (good, bad) in guessed:
+            lines.append(
+                f"  ~ {sorted(bad)} bad but {sorted(good)} good: the first ran only on "
+                "a guess, and no larger set was judged by it. Suspect a flaky test"
             )
         else:
             lines.append(

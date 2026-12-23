@@ -84,6 +84,7 @@ from mergeset.analysis import (
     files_on_base,
     narrowing,
     note_narrowing,
+    note_on_guesses,
     note_oracle_rewrites,
     unmatched_log_notes,
 )
@@ -1033,7 +1034,7 @@ def analyze_tiered(
     # questions about the same commits, so it is pinned to them too (#23).
     logs[screen.name] = analysis.log  # the pinned view `analyze` made
     # `analyze` has reported these; the confirm stages can find more (#31).
-    noted_violations = set(analysis.log.monotonicity_violations())
+    noted_violations, noted_guesses = analysis.log.violations_by_weight()
     for tier in tiers[1:]:
         logs[tier.name] = logs[tier.name].pinned(
             base=analysis.base_sha,
@@ -1447,9 +1448,18 @@ def analyze_tiered(
     # inferred from a passing superset (`_confirming_chain`); when one fails,
     # the monotone prior broke at that tier, and the reader must hear it.
     for tier_name in names:
-        for good, bad in logs[tier_name].monotonicity_violations():
-            if (good, bad) in noted_violations and tier_name == screen.name:
-                continue
+        violations, guessed = logs[tier_name].violations_by_weight()
+        if tier_name == screen.name:
+            violations = [p for p in violations if p not in noted_violations]
+            if guessed == noted_guesses:
+                guessed = []
+            elif (
+                noted_guesses
+            ):  # one of them has failed again since, when it was needed
+                analysis.notes.remove(note_on_guesses(noted_guesses))
+        if guessed:
+            analysis.notes.append(f"Tier `{tier_name}`: {note_on_guesses(guessed)}")
+        for good, bad in violations:
             analysis.notes.append(
                 f"MONOTONICITY VIOLATION at tier `{tier_name}`: {set_key(bad)} "
                 f"failed but {set_key(good)} passed, though it contains it. "
@@ -1770,11 +1780,12 @@ def _record_what_may_be_claimed(
 
         return "; ".join(one(s) for s in sets)
 
-    analysis.unverified_sets = (
-        []
-        if trusted
-        else [s for s in analysis.maximal_sets if shallower_than_entered(s)]
-    )
+    analysis.unverified_sets = [
+        s
+        for s in analysis.maximal_sets
+        if shallower_than_entered(s)
+        and not (trusted and not any(map(shallower_than_entered, analysis.parts_of(s))))
+    ]
     chain = " -> ".join(names)
     if deepest == names[-1] and not analysis.unverified_sets:
         analysis.notes.append(

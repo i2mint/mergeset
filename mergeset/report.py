@@ -12,7 +12,7 @@ from __future__ import annotations
 import html
 import json
 from collections.abc import MutableMapping
-from typing import Dict, Iterable, Iterator, List, Optional
+from typing import Dict, Iterable, Iterator, List, Optional, Sequence
 
 from mergeset.analysis import Analysis, at_tiers
 from mergeset.base import (
@@ -122,8 +122,9 @@ def _markdown_lines(analysis: Analysis, title: str) -> Iterator[str]:
     ):
         yield "_No plan: the run aborted before any set was established._"
         plans = []
-    elif not plans:
-        yield "_No good set was found. Every candidate conflicts._"
+    elif said := _no_good_set(analysis, plans):
+        yield f"_{said}_"
+        plans = []
     for plan in plans:
         yield (
             f"### Plan {plan['rank']} — merge {plan['size']} of {len(analysis.changes)}"
@@ -512,9 +513,36 @@ def _all_printable(data):
     return data
 
 
+def _no_good_set(analysis: Analysis, plans: Sequence[dict]) -> Optional[str]:
+    """What to say when no plan merges anything, else ``None``: only a search that finished
+    has an answer."""
+    if any(plan["changes"] for plan in plans) or (plans and not analysis.changes):
+        return None
+    if analysis.pre_existing:
+        return "No set was judged: the base fails by itself, so no change is blamed."
+    alone = {
+        c for conflict in analysis.conflicts if len(conflict) == 1 for c in conflict
+    }
+    alone.update(analysis.singleton_conflicts)
+    if alone.issuperset(c.id for c in analysis.changes):
+        return "No good set was found. Every candidate conflicts."
+    if analysis.answered:
+        if any(analysis.log.passing):
+            return (
+                "No good set is left. Some passed when they ran and were ruled out "
+                "after: the notes say why."
+            )
+        return "No good set was found. Every candidate conflicts."
+    return (
+        "No good set was found yet: the search stopped before it had tried them all, so "
+        "this is not a finding."
+    )
+
+
 def _analysis_jdict(analysis: Analysis) -> dict:
     """The whole analysis as JSON, which is what the HTML page renders."""
     textual_pairs = {frozenset({a, b}) for a, b, _ in analysis.textual_conflicts}
+    plans = analysis.merge_plan()
     unmerged = _merge_failures(analysis)
     assisted = _assisted_failures(analysis)
 
@@ -527,6 +555,7 @@ def _analysis_jdict(analysis: Analysis) -> dict:
         "base": analysis.base,
         "base_sha": analysis.base_sha,
         "exhausted": analysis.exhausted,
+        "no_good_set": _no_good_set(analysis, plans),
         "aborted": analysis.aborted,
         "aborted_tier": analysis.aborted_tier,
         "aborted_phase": analysis.aborted_phase,
@@ -564,7 +593,7 @@ def _analysis_jdict(analysis: Analysis) -> dict:
         ],
         "big_conflicts": [list(set_key(c)) for c in analysis.conflicts if len(c) > 2],
         "directions": [d.to_jdict() for d in analysis.directions],
-        "plans": analysis.merge_plan(),
+        "plans": plans,
         "components": [list(set_key(c)) for c in analysis.components],
         "singleton_conflicts": {k: v for k, v in analysis.singleton_conflicts.items()},
         "stacks": dict(analysis.stacks),
@@ -691,7 +720,7 @@ if (DATA.aborted) {
 })();
 
 const atTiers = names => (names || []).length ? ' at tier ' + names.map(esc).join(', ') : '';
-document.getElementById('plans').innerHTML = DATA.plans.length ? DATA.plans.map(p =>
+document.getElementById('plans').innerHTML = !DATA.no_good_set ? DATA.plans.map(p =>
   `<div class="card"><b>Plan ${p.rank}</b> — merge ${p.size} of ${DATA.changes.length}
    <span class="pill">dropped weight ${p.dropped_weight}</span>
    ${p.verified === false ? '<span class="pill" style="background:#b3261e;color:#fff">NOT VERIFIED — never validated as a whole</span>' : ''}
@@ -704,7 +733,7 @@ document.getElementById('plans').innerHTML = DATA.plans.length ? DATA.plans.map(
      return `<li>${u ? `<a href="${esc(u)}">` : ''}<code>${esc(id)}</code>${u ? '</a>' : ''} — ${esc(t)}</li>`;
    }).join('')}</ol>
    <div class="sub">drops: ${p.dropped.length ? p.dropped.map(d => `<code>${esc(d)}</code>`).join(' ') : '<i>nothing</i>'}</div>
-   </div>`).join('') : '<div class="card">No good set found.</div>';
+   </div>`).join('') : `<div class="card">${esc(DATA.no_good_set)}</div>`;
 
 document.getElementById('changes').innerHTML =
   '<tr><th>change</th><th>source</th><th>head</th><th>weight</th><th>files</th><th>notes</th></tr>' +
