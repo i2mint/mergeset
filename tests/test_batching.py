@@ -162,7 +162,8 @@ def test_the_command_line_takes_a_batch_size(four, tmp_path):
             **kwargs,
         )
 
-    assert "batches of 2" in branches(max_batch="auto", failure_rate=0.28)
+    said = branches(max_batch="auto", failure_rate=0.28, no_decompose=True)
+    assert "batches of 2" in said
     assert "batch_size is" in branches(max_batch="many")
 
 
