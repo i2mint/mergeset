@@ -11,7 +11,7 @@ import pytest
 import mergeset.cli as cli
 import mergeset.validation as validation
 from mergeset.base import CapabilityError
-from mergeset.validation import inputs_digest, pytest_validation
+from mergeset.validation import act_validation, inputs_digest, pytest_validation
 
 from conftest import py_command
 from test_cli_tiers import _captured
@@ -196,6 +196,68 @@ def test_the_pytest_exe_of_an_environment_whose_python_is_gone_is_a_refusal(tmp_
     with pytest.raises(CapabilityError, match="does not run") as caught:
         pytest_validation(env={"PATH": str(bin_dir)})(str(work))
     print(caught.value)
+
+
+class _Windows:
+    """``os`` as :mod:`mergeset.validation` sees it on Windows; the rest is this system's."""
+
+    name = "nt"
+
+    def __getattr__(self, attribute):
+        return getattr(os, attribute)
+
+
+def _launcher(tmp_path, monkeypatch, name, code):
+    """A program ``name`` that runs ``code``, outside the checked folder ``work``; on
+    other systems, looked up and judged as on Windows. Returns ``(PATH, work)``."""
+    bin_dir, work = tmp_path / "bin", tmp_path / "work"
+    for folder in (bin_dir, work):
+        folder.mkdir()
+    program = py_command(tmp_path, "launched", code)
+    if os.name == "nt":
+        (bin_dir / f"{name}.cmd").write_text(f"@{program} %*\n")
+    else:
+        monkeypatch.setattr(validation, "os", _Windows())
+        (bin_dir / f"{name}.exe").write_text(f'#!/bin/sh\nexec {program} "$@"\n')
+        (bin_dir / f"{name}.exe").chmod(0o755)
+    return str(bin_dir), work
+
+
+@pytest.mark.parametrize("name", ["pytest", "act"])
+def test_a_launcher_that_says_the_same_whatever_it_is_asked_does_not_run(
+    tmp_path, monkeypatch, name
+):
+    """As ``pytest.exe`` does: its message repeats the arguments it was given."""
+    path, work = _launcher(
+        tmp_path,
+        monkeypatch,
+        name,
+        "import subprocess, sys\n"
+        "asked = subprocess.list2cmdline(sys.argv[1:])\n"
+        "sys.exit(f'Unable to create process using \"gone.exe\" {asked}: not found')\n",
+    )
+    monkeypatch.setattr(validation, "check_validation_capability", lambda *a, **k: None)
+    validator = {"pytest": pytest_validation, "act": act_validation}[name]
+    with pytest.raises(CapabilityError, match="does not run.*not found.*Reinstall it"):
+        validator(env={"PATH": path})(str(work))
+
+
+def test_a_program_that_needs_the_projects_folder_is_not_taken_for_a_broken_one(
+    tmp_path, monkeypatch
+):
+    """``--version`` fails in an empty folder (a version manager's launcher, an option the
+    project defines), and the check fails because of a change: a failing check."""
+    path, work = _launcher(
+        tmp_path,
+        monkeypatch,
+        "pytest",
+        "import os, sys\n"
+        "if not os.path.exists('.python-version'): sys.exit('no version is set')\n"
+        "print('ImportError while loading conftest'); sys.exit(4)\n",
+    )
+    (work / ".python-version").write_text("3.12")
+    outcome = pytest_validation(env={"PATH": path})(str(work))
+    assert not outcome.ok and outcome.returncode == 4
 
 
 @only_windows

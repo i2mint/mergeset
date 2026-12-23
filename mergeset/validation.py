@@ -953,27 +953,39 @@ def _refuse_a_long_cmd_line(line: str, *, limit: int = _LONGEST_CMD_LINE) -> Non
 _VERSION_TIMEOUT_S = 60.0
 
 
-def _why_it_does_not_run(program: str, *, env: dict, cwd: str) -> Optional[str]:
-    """What ``program --version`` says on Windows when it fails, or ``None``.
+def _why_it_does_not_run(
+    cmd: Sequence[str], said: str, *, env: dict, cwd: str
+) -> Optional[str]:
+    """Why the program of ``cmd``, which failed on Windows and ``said`` this, does not run
+    at all; or ``None`` when it does, or cannot be told.
 
     A launcher whose own program is gone (the ``pytest.exe`` of an environment whose Python
     was moved, a ``.cmd`` file) starts there, and exits with 1 as a failing check does.
-    It is asked from an empty folder, where no change can make it fail; one that lives in
-    the check's own folder ``cwd`` is not asked, since a change may have broken it.
+    It says the same whatever it is asked, so it is asked for its ``--version``, from an
+    empty folder. A program that runs may fail there too (an option in ``PYTEST_ADDOPTS``
+    that the project defines, a version read from the project's folder), but not with what
+    the check said. One that lives in the check's own folder ``cwd`` is not asked, since a
+    change may have broken it.
     """
-    path = _windows_program(program, env=env, cwd=cwd)
+
+    def without(text: str, arguments: Sequence[str]) -> str:
+        return " ".join(text.replace(subprocess.list2cmdline(arguments), "").split())
+
+    path = _windows_program(cmd[0], env=env, cwd=cwd)
     own = os.path.join(os.path.realpath(cwd), "")
     if path is None or os.path.realpath(path).startswith(own):
         return None
-    with tempfile.TemporaryDirectory() as folder:
+    # A process that outlives its time may still hold the folder.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         command, in_shell = _windows_command([path, "--version"], env=env, cwd=folder)
         output, returncode, timed_out = run_tree(
             command, cwd=folder, timeout=_VERSION_TIMEOUT_S, env=env, shell=in_shell
         )
-    if returncode == 0 or timed_out:
+    answer = without(output, ["--version"])
+    if returncode == 0 or timed_out or answer != without(said, cmd[1:]):
         return None
-    said = " ".join(output.split())[-300:] or f"exit code {returncode}"
-    return f"`{path}` does not run: `--version` fails too ({said})."
+    answer = answer[-300:] or f"exit code {returncode}"
+    return f"`{path}` does not run: `--version` fails in the same way ({answer})."
 
 
 def _run(
@@ -1032,9 +1044,10 @@ def _run(
             f"{why} {fix}, or pass a different validator "
             "(e.g. `--validate-command 'make test'`)."
         ) from e
+    duration = time.time() - started
     failing = _failing_test_ids(output)
     if on_windows and has_version and returncode != 0 and not (timed_out or failing):
-        why = _why_it_does_not_run(cmd[0], env=full_env, cwd=cwd)
+        why = _why_it_does_not_run(cmd, output, env=full_env, cwd=cwd)
         if why is not None:
             raise CapabilityError(
                 f"{why} Reinstall it (a moved or rebuilt virtual environment leaves such "
@@ -1047,7 +1060,7 @@ def _run(
         failing_files=list(
             dict.fromkeys(_files_of(failing) + _js_failing_files(output))
         ),
-        duration=time.time() - started,
+        duration=duration,
         stdout_tail=output[-tail_chars:],
         returncode=returncode,
     )
