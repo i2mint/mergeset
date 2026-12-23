@@ -59,6 +59,16 @@ def test_a_failure_that_does_not_reproduce_replaces_its_row_in_the_log():
     assert log.failing == [], "the contradicted failure no longer speaks"
 
 
+def test_an_old_failure_seen_once_on_a_guess_is_run_again():
+    """The run that made it never needed it, so it never confirmed it."""
+    (log,), oracles, ran, runs = _stages(lambda s: Verdict.PASS)
+    log.record(Evaluation(F("ab"), Verdict.FAIL, guessed=True))
+    log = EvaluationLog(MemoryLines([row.to_jdict() for row in log.rows]))
+    assert log.known(F("abc")).verdict is None, "it speaks for its own set only"
+    assert _confirming_run([(log, oracles[0])], ran)(F("ab")).verdict is Verdict.PASS
+    assert runs == [[F("ab")]] and log.failing == []
+
+
 def test_an_old_failure_is_not_run_again():
     """A rerun over an old log stays free: the run that made the row confirmed it."""
     (log,), oracles, ran, runs = _stages(lambda s: Verdict.FAIL)

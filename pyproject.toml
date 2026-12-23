@@ -68,7 +68,7 @@ authors = [
 dependencies = [
     # The generic search (conflicts, hitting sets, splitting, cost model) lives there.
     # 0.0.15: `batch_size_for` takes the number of changes too (`n=`).
-    "culpa>=0.0.15",
+    "culpa>=0.0.16",
     "cw",
     "dol",
 ]

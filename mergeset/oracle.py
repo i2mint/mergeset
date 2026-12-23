@@ -20,6 +20,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 import time
 from dataclasses import dataclass, replace
 from typing import Callable, Dict, Iterable, Mapping, Optional, Sequence, Tuple
@@ -40,11 +41,13 @@ from mergeset.base import (
 )
 from mergeset.gitops import (
     TEMP_ROOT_PREFIX,
+    add_worktree,
     git,
     git_names,
     is_ancestor,
     merged_worktree,
     remove_if_empty,
+    remove_worktree,
     resolve,
 )
 from mergeset.oracle_delta import (
@@ -195,6 +198,7 @@ def git_oracle(
     # on the change's own code, and reused by every set that holds it.
     guardable: Dict[ChangeId, Tuple[Tuple[str, ...], Tuple[str, ...]]] = {}
     unjudged: set = set()  # the changes that do not pass alone
+    guarding = threading.Lock()
 
     reused = (
         os.path.abspath(os.path.expanduser(reuse_worktree)) if reuse_worktree else None
@@ -338,7 +342,8 @@ def git_oracle(
             try:
                 validation = validate(worktree)
                 if validation.ok and rewriting:
-                    oracle_guard = guard(worktree, rewriting)
+                    with guarding:  # the baselines are judged once for all sets
+                        oracle_guard = guard(worktree, rewriting)
             finally:
                 if assisted_tree is not None and not keep_worktrees:
                     _remove_worktree(repo, assisted_tree)
@@ -631,7 +636,7 @@ def _new_worktree(repo, commit, worktree_root) -> Optional[str]:
     os.makedirs(root, exist_ok=True)
     path = tempfile.mkdtemp(prefix="assist-", dir=root)
     os.rmdir(path)
-    if not git(repo, "worktree", "add", "--detach", path, commit).ok:
+    if not add_worktree(repo, path, commit).ok:
         return None
     return path
 
@@ -655,8 +660,7 @@ def _remove_worktree(repo, path) -> None:
     """Remove a worktree, and the temporary folder made to hold it."""
     import tempfile
 
-    git(repo, "worktree", "remove", "--force", path)
-    git(repo, "worktree", "prune")
+    remove_worktree(repo, path)
     parent = os.path.dirname(path)
     if os.path.basename(parent).startswith(TEMP_ROOT_PREFIX) and os.path.samefile(
         os.path.dirname(parent), tempfile.gettempdir()

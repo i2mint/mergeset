@@ -647,7 +647,14 @@ class EvaluationLog:
         subset). A passing superset is a witness only when every change it
         holds beyond ``subset`` leaves the oracle alone: leaving out a change
         that edits or removes tests brings back the base's version of them,
-        which ``good`` was never judged by (ADR 0044).
+        which ``good`` was never judged by (ADR 0044). A failing subset is one only
+        when the search needed it: a set run on a guess may have failed by chance,
+        and nothing was built on it that would have shown so.
+
+        >>> log = EvaluationLog(MemoryLines())
+        >>> _ = log.record(Evaluation(frozenset("a"), Verdict.FAIL, guessed=True))
+        >>> log.known(frozenset("a")).verdict.value, log.known(frozenset("ab")).verdict
+        ('fail', None)
         """
         exact = self.exact(subset)
         if exact is not None:
@@ -656,7 +663,7 @@ class EvaluationLog:
             if subset <= good and not (good - subset) & self.rewrites_oracle:
                 return Known(Verdict.PASS, witness=good)
         for bad in self.failing:  # smallest first
-            if bad <= subset:
+            if bad <= subset and not self.exact(bad).guessed:
                 return Known(Verdict.FAIL, witness=bad)
         return Known(None)
 
@@ -665,9 +672,22 @@ class EvaluationLog:
 
         These are the *conflicts* the solver hits. They are minimal with respect
         to what has been observed, which is not necessarily globally minimal —
-        the solver shrinks them further with QuickXplain as it goes.
+        the solver shrinks them further with QuickXplain as it goes. A set run on a
+        guess that failed inside one that passed is left out: a chance failure, which
+        nobody had a reason to run again.
         """
-        failing = self.failing
+        passing = self.passing
+        failing = [
+            bad
+            for bad in self.failing
+            if not (
+                self.exact(bad).guessed
+                and any(
+                    bad < good and not self._rewrite_explains(good, bad)
+                    for good in passing
+                )
+            )
+        ]
         return [s for s in failing if not any(other < s for other in failing)]
 
     def maximal_passing_sets(self) -> List[ChangeSet]:
