@@ -100,7 +100,7 @@ Each dependency is **ready**, **waiting** (open, or landed and not yet released:
 
 A file outside any package (a lock file, a workflow) holds nothing back when the change also touched a package; with a package at the root there is no such file, since everything belongs to it. What this cannot tell, so check by hand and write `(landed)` after the reference once it is out:
 
-- a Python package in a folder that is not on PyPI yet, or whose project links there do not name this repository, reads as released with the root package;
+- a Python package in a folder that is not on PyPI yet, whose project links there do not name this repository, or whose `pyproject.toml` has no `[project]` name, is judged as the Python package that holds it. When none does, the repository's tags judge it, and without tags landing is enough;
 - when neither a tag nor a commit tells what a version was built from, the first one uploaded after the merge reads as holding it, even if it was built just before. A version lower than one already out does not count: it is a fix of an older line;
 - a private npm package is not followed to the published one that bundles it;
 - an npm package whose record on npm names another repository (an old address of this one), or none and has no scope, is judged as the package that holds it; with a `publishConfig` it is **unknown** instead;

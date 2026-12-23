@@ -813,6 +813,11 @@ def test_a_package_that_has_not_published_for_long_is_judged_by_tags_or_waits():
     seams, calls = _registry(long_ago, tags="v2")
     assert registry_release(LIB, "sha12", **seams) == "v2"
     assert len(calls) == 1
+    # A package that names no home may be a stranger's: the tags alone judge.
+    assert (
+        registry_release(LIB, "sha12", **_registry(long_ago, tags=None, homes=())[0])
+        is None
+    )
     # No tag either: it has published, so its next release is not out yet (#130).
     seams, _ = _registry(long_ago, tags=None)
     answer = registry_release(LIB, "sha12", **seams)

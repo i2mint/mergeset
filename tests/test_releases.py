@@ -62,7 +62,7 @@ def ask(
     python_contains=lambda *a: None,
 ):
     """``package_release`` over dicts: ``manifests`` maps a path to its text, or to the
-    npm name it publishes; Returns the answer and how often elsewhere was asked, ``now`` days after the merge."""
+    npm name it publishes; ``python_contains=None`` leaves the default. Returns the answer and how often elsewhere was asked, ``now`` days after the merge."""
     asked = []
 
     def text(value):
@@ -79,7 +79,7 @@ def ask(
         npm_registry_of=on_npm.get,
         npm_contains=contains,
         pypi_registry_of=(on_pypi or {}).get,
-        python_contains=python_contains,
+        **({"python_contains": python_contains} if python_contains else {}),
         commit_time=lambda repo, sha: MERGED,
         elsewhere=lambda ref, sha: asked.append(ref) or elsewhere,
         now=lambda: MERGED + timedelta(days=now),
@@ -101,6 +101,7 @@ IN_FOLDERS = {
     "pyproject.toml": _pyproject("lib"),
     "py/sub/pyproject.toml": _pyproject("lib-sub"),
 }
+FIXTURE = "py/sub/tests/data/p/pyproject.toml"
 pypi = npm  # an index's record has one form
 
 
@@ -137,7 +138,6 @@ def test_a_change_to_the_root_and_a_subpackage_waits_for_both():
     "record",
     [
         None,  # an example, or one that is not out yet
-        pypi(homes=OURS),
         pypi(("9.0", 3), homes=("https://github.com/someone/else",)),
         pypi(("9.0", 3), homes=()),  # a stranger's, for all PyPI says
     ],
@@ -146,6 +146,24 @@ def test_a_python_folder_pypi_does_not_tie_to_the_repository_is_the_root_s(recor
     files, on_pypi = ["py/sub/core.py"], {"lib-sub": record} if record else {}
     answer = ask(files, manifests=IN_FOLDERS, on_npm={}, on_pypi=on_pypi)
     assert answer == ("1.0.1", 1)
+
+
+@pytest.mark.parametrize("inner", ["py/sub/lib_sub/_ext/setup.py", FIXTURE])
+def test_a_python_folder_inside_a_published_package_is_part_of_it(inner):
+    manifests = {**IN_FOLDERS, inner: _pyproject("ext")}
+    path = inner.rpartition("/")[0] + "/x.c"
+    for hours, expected in [(3, "lib-sub@0.1.1"), (-3, Unreleased("lib-sub"))]:
+        on_pypi = {"lib-sub": pypi(("0.1.1", hours))}
+        answer = ask([path], manifests=manifests, on_npm={}, on_pypi=on_pypi)
+        assert answer == (expected, 0)
+
+
+def test_a_subpackage_with_only_pre_releases_waits_for_its_first_release():
+    files, on_pypi = ["py/sub/core.py"], {"lib-sub": pypi(homes=OURS)}
+    answer, asked = ask(files, manifests=IN_FOLDERS, on_npm={}, on_pypi=on_pypi)
+    assert not asked and answer.what.startswith(
+        "lib-sub (no stable version on PyPI yet"
+    )
 
 
 def test_a_folder_that_holds_an_npm_and_a_python_package_waits_for_both():
@@ -287,7 +305,7 @@ def test_a_release_of_an_older_line_does_not_hold_the_change(monkeypatch):
                 )
             answer, _ = ask(
                 on_pypi={"lib-sub": pypi(*uploads, *extra)},
-                python_contains=releases.gh_python_contains,
+                python_contains=None,
                 **world,
             )
             assert answer == expected

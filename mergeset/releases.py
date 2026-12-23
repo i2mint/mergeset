@@ -587,7 +587,7 @@ def package_release(
         name = _depends._project_name(manifest(folder, PYPROJECT))
         registry = pypi_registry_of(name) if name else None
         # An example named `app` is not the `app` of a stranger, who may name no home.
-        if registry is None or not registry.uploads or not registry.homes:
+        if registry is None or not registry.homes:
             return None
         ours = is_home_of(registry, ref.repo)
         return PythonPackage(name, folder, registry) if ours else None
@@ -649,6 +649,18 @@ def _way_out(package: Package, merged_at: datetime, now: datetime) -> str:
     return if_never_released(package.index, package.registry)
 
 
+def _python_package_above(
+    folder: str, published: Callable[[str], Sequence[Package]]
+) -> Sequence[Package]:
+    """The nearest published Python package in a folder that holds ``folder``, if any."""
+    while folder:
+        folder = dirname(folder)
+        found = [p for p in published(folder) if isinstance(p, PythonPackage)]
+        if found:
+            return found
+    return ()
+
+
 def _owner(
     path: str,
     published: Callable[[str], Sequence[Package]],
@@ -659,18 +671,22 @@ def _owner(
 
     A folder can hold two packages, an npm one and a Python one. Elsewhere is asked for a
     file of the Python package at the root, and of one that PyPI does not tie to this
-    repository, with no published npm package nearer. It is asked too for a file that no
-    published package holds but another one does: one in another language, or an npm one
-    npm does not know. The root of a workspace that names no package (``named``) is not
-    one: its lock file and workflows are nobody's.
+    repository and no published Python package holds, with no published npm package
+    nearer. It is asked too for a file that no published package holds but another one
+    does: one in another language, or an npm one npm does not know. The root of a
+    workspace that names no package (``named``) is not one: its lock file and workflows
+    are nobody's.
     """
     folder, others = dirname(path), []
     while True:
         packages = published(folder)
         python = _holds(manifests, folder, PYTHON_MANIFESTS)
-        if packages or python:
-            told = any(isinstance(package, PythonPackage) for package in packages)
-            return packages, [folder] if python and not told else []
+        if python and not any(isinstance(p, PythonPackage) for p in packages):
+            # PyPI does not tie it to this repository: it is part of the one around it.
+            around = _python_package_above(folder, published)
+            return (*packages, *around), [] if around else [folder]
+        if packages:
+            return packages, []
         npm = _holds(manifests, folder, (NPM_MANIFEST,)) and (folder or named(folder))
         if npm or _holds(manifests, folder, OTHER_MANIFESTS):
             others.append(folder)

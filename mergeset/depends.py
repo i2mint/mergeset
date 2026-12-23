@@ -998,8 +998,8 @@ def registry_release(
     published Python package: no ``pyproject.toml`` or ``[project]`` name, a name PyPI does
     not know or one that belongs to another project, or a package whose last upload is
     more than :data:`STALE_TAG_DAYS` older than the merge (perhaps it no longer publishes
-    there). When a package PyPI has published is in that last case and the repository has
-    no tag either, its next release is not out yet: it waits, and says so.
+    there). When a package that PyPI ties to this repository is in that last case and the
+    repository has no tag either, its next release is not out yet: it waits, and says so.
     A registry that cannot be read raises ``CapabilityError`` (the dependency is then
     unknown, never ready).
 
@@ -1019,7 +1019,7 @@ def registry_release(
         days=STALE_TAG_DAYS
     ):
         answer = fallback(ref, merge_commit)  # tags may still tell
-        if answer is None:
+        if answer is None and registry.homes:  # else it may be a stranger's
             return Unreleased(name + if_never_released("PyPI", registry))
         return answer
     return first_release_since(
@@ -1040,7 +1040,10 @@ def if_never_released(index: str, registry: Registry) -> str:
     ' (not on npm yet: if it is not released there, write (landed) after the reference)'
     """
     last = max((at for _version, at in registry.uploads), default=None)
-    known = f"last on {index} on {last:%Y-%m-%d}" if last else f"not on {index} yet"
+    if last:
+        known = f"last on {index} on {last:%Y-%m-%d}"
+    else:
+        known = f"{'no stable version' if registry.homes else 'not'} on {index} yet"
     return (
         f" ({known}: if it is not released there, write (landed) after the reference)"
     )
