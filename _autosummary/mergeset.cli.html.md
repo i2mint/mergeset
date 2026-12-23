@@ -215,7 +215,8 @@ a script can refuse on it.
   * **pr** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The pull request asking: `owner/name#N`, its url, or `N` with `--repo-spec`.
   * **repo_spec** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – GitHub `owner/name`, when `pr` is a bare number.
   * **wait** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds to keep asking until every dependency is ready (0: ask once).
-    A dependency closed without landing ends the wait at once.
+    A dependency closed without landing, or one that waits for the change in turn,
+    ends the wait at once.
   * **interval** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds between two looks while waiting.
   * **json** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Print the report as JSON.
 * **Return type:**

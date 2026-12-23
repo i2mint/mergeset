@@ -14,6 +14,7 @@ Depends-On: https://github.com/owner/lib/pull/12
 Depends-On: owner/lib#12
 Depends-On: #12                       (this repository: landing is enough)
 Depends-On: owner/lib#12 (landed)     (merged is enough: no release needed)
+- **Depends-On:** owner/lib#12        (bold, or a list item, a task included)
 ```
 
 A dependency is **ready** when it has landed and, where consumers install releases
@@ -29,8 +30,10 @@ Four facts are told apart, because each wants a different action:
 
 - **waiting**: open, or landed and not yet released. Time fixes it; land later
   ([`wait_until_ready()`](#mergeset.depends.wait_until_ready)) or let a sweep come back.
-- **blocked**: closed without landing. Time will not fix it; a person re-points or
-  removes the line.
+- **blocked**: closed without landing, or waiting in turn for the change that declares it
+  ([`check_change()`](#mergeset.depends.check_change) names the cycle). Time will not fix it; a person re-points or
+  removes a line. A dependency held by a cycle of other changes is waiting, and its
+  reason names that cycle.
 - **unknown**: its state could not be read. Never taken as ready.
 - **ready**: landed (and released where that is asked).
 
@@ -58,6 +61,7 @@ that *explains* `Depends-On` does not depend on its example.
 | [`LANDED`](#mergeset.depends.LANDED)         | merged is enough, or a release must contain it.                                                                                                                                                                         |
 | [`READY`](#mergeset.depends.READY)          | The four states a dependency is reported in.                                                                                                                                                                            |
 | [`CALL_TIMEOUT`](#mergeset.depends.CALL_TIMEOUT)   | Seconds one `gh` call may take.                                                                                                                                                                                         |
+| [`FOLLOW`](#mergeset.depends.FOLLOW)         | each is a `gh` call, and the answer without them is already "not yet".                                                                                                                                                  |
 | [`POLL_SECONDS`](#mergeset.depends.POLL_SECONDS)   | Default seconds between two looks in [`wait_until_ready()`](#mergeset.depends.wait_until_ready).                                                                                                               |
 | [`StateOf`](#mergeset.depends.StateOf)        | 'OPEN'|'MERGED'|'CLOSED', 'merge_commit': sha | None, 'title': str, 'body': str, 'base': branch, 'default_branch': branch}\`\` (`base` and `default_branch` optional); raises `CapabilityError` when it cannot be read. |
 | [`Released`](#mergeset.depends.Released)       | `(ref, merge_commit) -> str | bool | None`.                                                                                                                                                                             |
@@ -71,7 +75,7 @@ that *explains* `Depends-On` does not depend on its example.
 
 | [`check`](#mergeset.depends.check)(refs, \*[, change, state_of, released, ...])   | Whether a change that declares `refs` may land now.                                                                                                                                                                                             |
 |-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`check_change`](#mergeset.depends.check_change)(ref, \*[, body, state_of, released])    | Read change `ref`'s description (or take `body`) and check what it declares: the one entry point a lander asks.                                                                                                                                 |
+| [`check_change`](#mergeset.depends.check_change)(ref, \*[, body, state_of, ...])         | Read change `ref`'s description (or take `body`) and check what it declares: the one entry point a lander asks.                                                                                                                                 |
 | [`declared`](#mergeset.depends.declared)(text, \*[, repo])                           | The changes a description declares it depends on, in order, without repeats.                                                                                                                                                                    |
 | [`default_released`](#mergeset.depends.default_released)(ref, merge_commit)                  | The default `released`: [`mergeset.releases.package_release()`](mergeset.releases.html.md#mergeset.releases.package_release), which judges each package the change touched (imported when asked: it is built on this module). |
 | [`dependency_state`](#mergeset.depends.dependency_state)(ref, \*[, state_of, released])      | Where one dependency stands.                                                                                                                                                                                                                    |
@@ -157,6 +161,14 @@ the change must not land on them unread.
 
 * **Type:**
   Declarations that could not be read
+
+### mergeset.depends.FOLLOW *= 20*
+
+each is
+a `gh` call, and the answer without them is already “not yet”.
+
+* **Type:**
+  How many changes, besides a change’s own dependencies, are read to find a cycle
 
 ### mergeset.depends.LANDED *= 'landed'*
 
@@ -275,7 +287,7 @@ in parallel (`workers` at a time), and reported in the order given.
 * **Return type:**
   [`DependsReport`](#mergeset.depends.DependsReport)
 
-### mergeset.depends.check_change(ref, \*, body=None, state_of=<function gh_state>, released=<function default_released>)
+### mergeset.depends.check_change(ref, \*, body=None, state_of=<function gh_state>, released=<function default_released>, follow=20)
 
 Read change `ref`’s description (or take `body`) and check what it declares:
 the one entry point a lander asks.
@@ -283,6 +295,10 @@ the one entry point a lander asks.
 Reading the change itself raises (`CapabilityError`): its caller decides what an
 unreadable change means. A declaration that cannot be read is in the report’s
 `errors`, and the report is not ready.
+
+A dependency that is still open may wait for `ref` in turn. To see it, what the open
+changes declare is read too, each once: those of the report, `ref`, and at most
+`follow` others.
 
 ```pycon
 >>> check_change(ChangeRef('o/app', 5), body='Depends-On: the library').errors
@@ -299,8 +315,9 @@ The changes a description declares it depends on, in order, without repeats.
 `repo` (`owner/name`) is the repository the description belongs to, for `#N`.
 A reference that cannot be read raises `ValueError`: a declaration nobody can
 check must not pass as no declaration. Lines in HTML comments, code blocks and
-quotes are examples, not declarations. Declared twice, a change keeps its
-strongest ask.
+quotes are examples, not declarations. A line may be bold or a list item, and an
+empty one may be followed by a list of what it names. Declared twice, a change keeps
+its strongest ask.
 A change in `repo` itself that asks nothing needs only to land
 (`_in_place()`): the declaring change is built on that repository’s default
 branch. Without `repo`, every dependency follows the release rule.
@@ -324,6 +341,12 @@ branch. Without `repo`, every dependency follows the release rule.
 Traceback (most recent call last):
   ...
 ValueError: cannot read '(follows a/b#0)' in a Depends-On line: write a pull request url, owner/name#N or #N, optionally followed by (landed) or (released), one or more per line separated by commas
+>>> [str(r) for r in declared('''- [ ] **Depends-On:** a/b#1
+... - Depends-On:
+...   - c/d#2
+...   - e/f#3
+... ''')]
+['a/b#1', 'c/d#2', 'e/f#3']
 >>> declared(None)
 ()
 ```
@@ -537,7 +560,7 @@ registry-aware `released=` that asks for the package’s version.
 Ask again every `interval` seconds until ready, blocked, or `timeout`.
 
 A blocked dependency ends the wait at once: no amount of time lands a change that
-was closed. The last report is returned either way; read its `ready`.
+was closed, or waits for the change in turn. The last report is returned either way; read its `ready`.
 
 ```pycon
 >>> answers = iter([False, False, True])

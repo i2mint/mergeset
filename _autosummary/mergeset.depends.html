@@ -117,6 +117,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.depends.DependsReport.errors"><code class="docutils literal notranslate"><span class="pre">DependsReport.errors</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#mergeset.depends.FOLLOW"><code class="docutils literal notranslate"><span class="pre">FOLLOW</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.LANDED"><code class="docutils literal notranslate"><span class="pre">LANDED</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.POLL_SECONDS"><code class="docutils literal notranslate"><span class="pre">POLL_SECONDS</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.depends.READY"><code class="docutils literal notranslate"><span class="pre">READY</span></code></a></li>
@@ -202,6 +203,7 @@ in its description per change it needs:</p>
 </span><span data-line="2"><span class="n">Depends</span><span class="o">-</span><span class="n">On</span><span class="p">:</span> <span class="n">owner</span><span class="o">/</span><span class="n">lib</span><span class="c1">#12</span>
 </span><span data-line="3"><span class="n">Depends</span><span class="o">-</span><span class="n">On</span><span class="p">:</span> <span class="c1">#12                       (this repository: landing is enough)</span>
 </span><span data-line="4"><span class="n">Depends</span><span class="o">-</span><span class="n">On</span><span class="p">:</span> <span class="n">owner</span><span class="o">/</span><span class="n">lib</span><span class="c1">#12 (landed)     (merged is enough: no release needed)</span>
+</span><span data-line="5"><span class="o">-</span> <span class="o">**</span><span class="n">Depends</span><span class="o">-</span><span class="n">On</span><span class="p">:</span><span class="o">**</span> <span class="n">owner</span><span class="o">/</span><span class="n">lib</span><span class="c1">#12        (bold, or a list item, a task included)</span>
 </span></pre></div>
 </div>
 <p>A dependency is <strong>ready</strong> when it has landed and, where consumers install releases
@@ -216,8 +218,10 @@ built on that repository’s default branch, never on a release of itself.</p>
 <ul class="simple">
 <li><p><strong>waiting</strong>: open, or landed and not yet released. Time fixes it; land later
 (<a class="reference internal" href="#mergeset.depends.wait_until_ready" title="mergeset.depends.wait_until_ready"><code class="xref py py-func docutils literal notranslate"><span class="pre">wait_until_ready()</span></code></a>) or let a sweep come back.</p></li>
-<li><p><strong>blocked</strong>: closed without landing. Time will not fix it; a person re-points or
-removes the line.</p></li>
+<li><p><strong>blocked</strong>: closed without landing, or waiting in turn for the change that declares it
+(<a class="reference internal" href="#mergeset.depends.check_change" title="mergeset.depends.check_change"><code class="xref py py-func docutils literal notranslate"><span class="pre">check_change()</span></code></a> names the cycle). Time will not fix it; a person re-points or
+removes a line. A dependency held by a cycle of other changes is waiting, and its
+reason names that cycle.</p></li>
 <li><p><strong>unknown</strong>: its state could not be read. Never taken as ready.</p></li>
 <li><p><strong>ready</strong>: landed (and released where that is asked).</p></li>
 </ul>
@@ -251,28 +255,31 @@ that <em>explains</em> <code class="docutils literal notranslate"><span class="p
 <tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.CALL_TIMEOUT" title="mergeset.depends.CALL_TIMEOUT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CALL_TIMEOUT</span></code></a></p></td>
 <td><p>Seconds one <code class="docutils literal notranslate"><span class="pre">gh</span></code> call may take.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.POLL_SECONDS" title="mergeset.depends.POLL_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">POLL_SECONDS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.FOLLOW" title="mergeset.depends.FOLLOW"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FOLLOW</span></code></a></p></td>
+<td><p>each is a <code class="docutils literal notranslate"><span class="pre">gh</span></code> call, and the answer without them is already &quot;not yet&quot;.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.POLL_SECONDS" title="mergeset.depends.POLL_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">POLL_SECONDS</span></code></a></p></td>
 <td><p>Default seconds between two looks in <a class="reference internal" href="#mergeset.depends.wait_until_ready" title="mergeset.depends.wait_until_ready"><code class="xref py py-func docutils literal notranslate"><span class="pre">wait_until_ready()</span></code></a>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.StateOf" title="mergeset.depends.StateOf"><code class="xref py py-obj docutils literal notranslate"><span class="pre">StateOf</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.StateOf" title="mergeset.depends.StateOf"><code class="xref py py-obj docutils literal notranslate"><span class="pre">StateOf</span></code></a></p></td>
 <td><p>'OPEN'|'MERGED'|'CLOSED', 'merge_commit': sha | None, 'title': str, 'body': str, 'base': branch, 'default_branch': branch}`` (<code class="docutils literal notranslate"><span class="pre">base</span></code> and <code class="docutils literal notranslate"><span class="pre">default_branch</span></code> optional); raises <code class="docutils literal notranslate"><span class="pre">CapabilityError</span></code> when it cannot be read.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.Released" title="mergeset.depends.Released"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Released</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.Released" title="mergeset.depends.Released"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Released</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(ref,</span> <span class="pre">merge_commit)</span> <span class="pre">-&gt;</span> <span class="pre">str</span> <span class="pre">|</span> <span class="pre">bool</span> <span class="pre">|</span> <span class="pre">None</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.STALE_TAG_DAYS" title="mergeset.depends.STALE_TAG_DAYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STALE_TAG_DAYS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.STALE_TAG_DAYS" title="mergeset.depends.STALE_TAG_DAYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STALE_TAG_DAYS</span></code></a></p></td>
 <td><p>A newest tag older than the merge by more than this many days says the repository no longer tags its releases (it publishes without a tag), so a tag cannot tell.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.ReadFile" title="mergeset.depends.ReadFile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ReadFile</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.ReadFile" title="mergeset.depends.ReadFile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ReadFile</span></code></a></p></td>
 <td><p>The text of a file at a repository's default branch, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it has none: <code class="docutils literal notranslate"><span class="pre">(repo,</span> <span class="pre">path)</span> <span class="pre">-&gt;</span> <span class="pre">str</span> <span class="pre">|</span> <span class="pre">None</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.CommitTime" title="mergeset.depends.CommitTime"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CommitTime</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.CommitTime" title="mergeset.depends.CommitTime"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CommitTime</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(repo,</span> <span class="pre">sha)</span> <span class="pre">-&gt;</span> <span class="pre">datetime</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.RegistryOf" title="mergeset.depends.RegistryOf"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RegistryOf</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.RegistryOf" title="mergeset.depends.RegistryOf"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RegistryOf</span></code></a></p></td>
 <td><p>What PyPI says of a package, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it has no such package: <code class="docutils literal notranslate"><span class="pre">name</span> <span class="pre">-&gt;</span> <span class="pre">Registry</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.Contains" title="mergeset.depends.Contains"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Contains</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.Contains" title="mergeset.depends.Contains"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Contains</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(ref,</span> <span class="pre">merge_commit,</span> <span class="pre">version)</span> <span class="pre">-&gt;</span> <span class="pre">True</span> <span class="pre">|</span> <span class="pre">False</span> <span class="pre">|</span> <span class="pre">None</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> when nothing in the repository can say.</p></td>
 </tr>
 </tbody>
@@ -285,7 +292,7 @@ that <em>explains</em> <code class="docutils literal notranslate"><span class="p
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.check" title="mergeset.depends.check"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check</span></code></a>(refs, *[, change, state_of, released, ...])</p></td>
 <td><p>Whether a change that declares <code class="docutils literal notranslate"><span class="pre">refs</span></code> may land now.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.check_change" title="mergeset.depends.check_change"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_change</span></code></a>(ref, *[, body, state_of, released])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.depends.check_change" title="mergeset.depends.check_change"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_change</span></code></a>(ref, *[, body, state_of, ...])</p></td>
 <td><p>Read change <code class="docutils literal notranslate"><span class="pre">ref</span></code>'s description (or take <code class="docutils literal notranslate"><span class="pre">body</span></code>) and check what it declares: the one entry point a lander asks.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.depends.declared" title="mergeset.depends.declared"><code class="xref py py-obj docutils literal notranslate"><span class="pre">declared</span></code></a>(text, *[, repo])</p></td>
@@ -443,6 +450,18 @@ case, as the forge does.</p>
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="mergeset.depends.FOLLOW">
+<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">FOLLOW</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">20</span></span><a class="headerlink" href="#mergeset.depends.FOLLOW" title="Link to this definition">#</a></dt>
+<dd><p>each is
+a <code class="docutils literal notranslate"><span class="pre">gh</span></code> call, and the answer without them is already “not yet”.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>How many changes, besides a change’s own dependencies, are read to find a cycle</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="mergeset.depends.LANDED">
 <span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">LANDED</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'landed'</span></span><a class="headerlink" href="#mergeset.depends.LANDED" title="Link to this definition">#</a></dt>
 <dd><p>merged is enough, or a
@@ -592,12 +611,15 @@ in parallel (<code class="docutils literal notranslate"><span class="pre">worker
 
 <dl class="py function">
 <dt class="sig sig-object py" id="mergeset.depends.check_change">
-<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">check_change</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">body</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_state&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">released</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">default_released&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/depends.html#check_change"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.depends.check_change" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">check_change</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">body</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">gh_state&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">released</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">default_released&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">follow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/depends.html#check_change"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.depends.check_change" title="Link to this definition">#</a></dt>
 <dd><p>Read change <code class="docutils literal notranslate"><span class="pre">ref</span></code>’s description (or take <code class="docutils literal notranslate"><span class="pre">body</span></code>) and check what it declares:
 the one entry point a lander asks.</p>
 <p>Reading the change itself raises (<code class="docutils literal notranslate"><span class="pre">CapabilityError</span></code>): its caller decides what an
 unreadable change means. A declaration that cannot be read is in the report’s
 <code class="docutils literal notranslate"><span class="pre">errors</span></code>, and the report is not ready.</p>
+<p>A dependency that is still open may wait for <code class="docutils literal notranslate"><span class="pre">ref</span></code> in turn. To see it, what the open
+changes declare is read too, each once: those of the report, <code class="docutils literal notranslate"><span class="pre">ref</span></code>, and at most
+<code class="docutils literal notranslate"><span class="pre">follow</span></code> others.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">check_change</span><span class="p">(</span><span class="n">ChangeRef</span><span class="p">(</span><span class="s1">'o/app'</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="n">body</span><span class="o">=</span><span class="s1">'Depends-On: the library'</span><span class="p">)</span><span class="o">.</span><span class="n">errors</span>
 </span><span data-line="2"><span class="go">("cannot read 'the library' in a Depends-On line: write a pull request url, owner/name#N or #N, optionally followed by (landed) or (released), one or more per line separated by commas",)</span>
 </span></pre></div>
@@ -616,8 +638,9 @@ unreadable change means. A declaration that cannot be read is in the report’s
 <p><code class="docutils literal notranslate"><span class="pre">repo</span></code> (<code class="docutils literal notranslate"><span class="pre">owner/name</span></code>) is the repository the description belongs to, for <code class="docutils literal notranslate"><span class="pre">#N</span></code>.
 A reference that cannot be read raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>: a declaration nobody can
 check must not pass as no declaration. Lines in HTML comments, code blocks and
-quotes are examples, not declarations. Declared twice, a change keeps its
-strongest ask.
+quotes are examples, not declarations. A line may be bold or a list item, and an
+empty one may be followed by a list of what it names. Declared twice, a change keeps
+its strongest ask.
 A change in <code class="docutils literal notranslate"><span class="pre">repo</span></code> itself that asks nothing needs only to land
 (<code class="xref py py-func docutils literal notranslate"><span class="pre">_in_place()</span></code>): the declaring change is built on that repository’s default
 branch. Without <code class="docutils literal notranslate"><span class="pre">repo</span></code>, every dependency follows the release rule.</p>
@@ -639,8 +662,14 @@ branch. Without <code class="docutils literal notranslate"><span class="pre">rep
 </span><span data-line="16"><span class="gt">Traceback (most recent call last):</span>
 </span><span data-line="17"><span class="w">  </span><span class="c">...</span>
 </span><span data-line="18"><span class="gr">ValueError</span>: <span class="n">cannot read '(follows a/b#0)' in a Depends-On line: write a pull request url, owner/name#N or #N, optionally followed by (landed) or (released), one or more per line separated by commas</span>
-</span><span data-line="19"><span class="gp">&gt;&gt;&gt; </span><span class="n">declared</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
-</span><span data-line="20"><span class="go">()</span>
+</span><span data-line="19"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">declared</span><span class="p">(</span><span class="s1">'''- [ ] **Depends-On:** a/b#1</span>
+</span><span data-line="20"><span class="gp">... </span><span class="s1">- Depends-On:</span>
+</span><span data-line="21"><span class="gp">... </span><span class="s1">  - c/d#2</span>
+</span><span data-line="22"><span class="gp">... </span><span class="s1">  - e/f#3</span>
+</span><span data-line="23"><span class="gp">... </span><span class="s1">'''</span><span class="p">)]</span>
+</span><span data-line="24"><span class="go">['a/b#1', 'c/d#2', 'e/f#3']</span>
+</span><span data-line="25"><span class="gp">&gt;&gt;&gt; </span><span class="n">declared</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+</span><span data-line="26"><span class="go">()</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -905,7 +934,7 @@ registry-aware <code class="docutils literal notranslate"><span class="pre">rele
 <span class="sig-prename descclassname"><span class="pre">mergeset.depends.</span></span><span class="sig-name descname"><span class="pre">wait_until_ready</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ask</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interval</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;built-in</span> <span class="pre">function</span> <span class="pre">sleep&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">clock</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;built-in</span> <span class="pre">function</span> <span class="pre">monotonic&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/depends.html#wait_until_ready"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.depends.wait_until_ready" title="Link to this definition">#</a></dt>
 <dd><p>Ask again every <code class="docutils literal notranslate"><span class="pre">interval</span></code> seconds until ready, blocked, or <code class="docutils literal notranslate"><span class="pre">timeout</span></code>.</p>
 <p>A blocked dependency ends the wait at once: no amount of time lands a change that
-was closed. The last report is returned either way; read its <code class="docutils literal notranslate"><span class="pre">ready</span></code>.</p>
+was closed, or waits for the change in turn. The last report is returned either way; read its <code class="docutils literal notranslate"><span class="pre">ready</span></code>.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">answers</span> <span class="o">=</span> <span class="nb">iter</span><span class="p">([</span><span class="kc">False</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">True</span><span class="p">])</span>
 </span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">ask</span> <span class="o">=</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">DependsReport</span><span class="p">(</span><span class="s1">'x'</span><span class="p">,</span> <span class="p">(</span><span class="n">DependencyState</span><span class="p">(</span>
 </span><span data-line="3"><span class="gp">... </span>    <span class="n">ChangeRef</span><span class="p">(</span><span class="s1">'a/b'</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">READY</span> <span class="k">if</span> <span class="nb">next</span><span class="p">(</span><span class="n">answers</span><span class="p">)</span> <span class="k">else</span> <span class="n">WAITING</span><span class="p">,</span> <span class="s1">''</span><span class="p">),))</span>
@@ -962,7 +991,7 @@ was closed. The last report is returned either way; read its <code class="docuti
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=97e62c01"></script>
+      <script src="../_static/documentation_options.js?v=7ffc8fc3"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

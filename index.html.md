@@ -70,7 +70,7 @@ Depends-On: #12
 Depends-On: owner/lib#12 (landed)
 ```
 
-`#12` is in the same repository. A dependency is ready when it has landed and, if its repository makes releases, when one contains it; a dependency in the declaring change’s own repository needs only to land, since that change is built on the same default branch (in a repository of several packages where one installs a sibling from its registry, write `(released)`); `(landed)` says merged is enough (the consumer installs from the default branch), `(released)` insists on a release. Lines in code blocks or quotes are examples, not declarations.
+`#12` is in the same repository. A dependency is ready when it has landed and, if its repository makes releases, when one contains it; a dependency in the declaring change’s own repository needs only to land, since that change is built on the same default branch (in a repository of several packages where one installs a sibling from its registry, write `(released)`); `(landed)` says merged is enough (the consumer installs from the default branch), `(released)` insists on a release. A line may be bold or a list item, and an empty `Depends-On:` may head a list of changes: an item there that names a change and says more is refused, as is a paragraph that begins with one, since it cannot be told from a dependency. `Depends-On: none` declares nothing. Lines in code blocks or quotes are examples, not declarations.
 
 ```default
 mergeset depends owner/app#5            # may it land? exits 4 if not
@@ -87,7 +87,7 @@ order = landing_order(
 )  # each change after what it needs
 ```
 
-Each dependency is **ready**, **waiting** (open, or landed and not yet released: time fixes it), **blocked** (closed without landing: a person re-points or removes the line) or **unknown** (its state could not be read, never taken as ready). A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a `Depends-On` line that cannot be read is never taken as no line.
+Each dependency is **ready**, **waiting** (open, or landed and not yet released: time fixes it), **blocked** (closed without landing, or waiting for this change in turn, a cycle that is named: a person re-points or removes a line) or **unknown** (its state could not be read, never taken as ready). A dependency merged into a branch other than the default (a stack) is waiting until that branch lands, and a `Depends-On` line that cannot be read is never taken as no line.
 
 **Released** means that every package the change touched is out:
 

@@ -18,18 +18,25 @@ The rule lives in `culpa.batching` and is re-exported here.
 
 ### Functions
 
-| [`batch_size_for`](#mergeset.batching.batch_size_for)(failure_rate)                       | The batch size for a failure rate; `None` means do not split.     |
+| [`batch_size_for`](#mergeset.batching.batch_size_for)(failure_rate, \*[, n])              | The batch size for a failure rate; `None` means do not split.     |
 |-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------|
 | [`check_batch_size`](#mergeset.batching.check_batch_size)(batch_size, \*[, failure_rate])   | Refuse a bad `batch_size` or `failure_rate` before anything runs. |
 | [`split_into_batches`](#mergeset.batching.split_into_batches)(groups, size, \*[, depends_on]) | Cut each group into batches of at most `size` changes.            |
 
-### mergeset.batching.batch_size_for(failure_rate)
+### mergeset.batching.batch_size_for(failure_rate, `*`, n=None)
 
 The batch size for a failure rate; `None` means do not split.
+
+`n` is the size of the one group to be cut: of a component, when each is cut on its
+own, not of all of them together. Left out, the group is taken to be large.
 
 ```pycon
 >>> [batch_size_for(p) for p in (0, 0.01, 0.05, 0.1, 0.2, 0.3, 0.9)]
 [None, None, 4, 3, 2, 1, 1]
+>>> [batch_size_for(0.1, n=n) for n in (3, 10, 11, 30)]
+[None, None, 3, 3]
+>>> batch_size_for(0.4, n=2), batch_size_for(0.4, n=3)
+(None, 1)
 ```
 
 * **Return type:**

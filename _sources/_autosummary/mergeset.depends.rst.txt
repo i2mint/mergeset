@@ -12,6 +12,7 @@ mergeset.depends
       LANDED
       READY
       CALL_TIMEOUT
+      FOLLOW
       POLL_SECONDS
       StateOf
       Released
