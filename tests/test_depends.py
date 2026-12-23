@@ -1132,3 +1132,96 @@ def test_a_404_is_read_from_gh_s_message_not_from_the_commit_hash(monkeypatch):
     monkeypatch.setattr(depends, "_gh", gh)
     with pytest.raises(CapabilityError):  # not mistaken for "no such tag"
         depends._is_ahead("o/lib", "ab404cd", "v1.0.1")
+
+
+# --- a repository that moved ---------------------------------------------------------------
+
+
+def _moved_forge(bodies, *, state="OPEN", moved=(("old/", "new/"),)):
+    """As GitHub: a change is read under its repository's old name and its new one."""
+    asked = []
+
+    def state_of(ref):
+        asked.append(str(ref))
+        name = ref.repo
+        for old, new in moved:
+            name = name.replace(old, new)
+        now = f"{name}#{ref.number}"
+        return {
+            "state": "OPEN" if now == "new/app#5" else state,
+            "merge_commit": "c",
+            "body": bodies.get(now, ""),
+            "repo": name.title(),
+        }
+
+    return state_of, asked
+
+
+@pytest.mark.parametrize("asking", ["new/app", "old/app"])
+@pytest.mark.parametrize("named", ["new/app", "old/app"])
+def test_a_dependency_in_the_same_repository_under_another_name(asking, named):
+    bodies = {"new/app#5": f"Depends-On: {named}#3"}
+    state_of, _ = _moved_forge(bodies, state="MERGED")
+    for body in (None, bodies["new/app#5"]):
+        report = check_change(
+            ChangeRef(asking, 5), body=body, state_of=state_of, released=releases(False)
+        )
+        assert report.ready and report.change == "new/app#5"
+        assert [str(d.ref) for d in report.dependencies] == ["new/app#3"]
+
+
+@pytest.mark.parametrize("asking", ["new/app", "old/app"])
+def test_a_cycle_through_an_old_name_is_one(asking):
+    bodies = {
+        "new/app#5": "Depends-On: old/lib#1",
+        "new/lib#1": "Depends-On: old/app#5",
+    }
+    state_of, asked = _moved_forge(bodies)
+    report = check_change(ChangeRef(asking, 5), state_of=state_of)
+    assert "new/app#5 -> new/lib#1 -> new/app#5 is a cycle" in report.blocked[0].reason
+    assert len(asked) == len(set(asked))
+    # And when the forge has the text from before an edit
+    bodies["new/app#5"] = ""
+    body = "Depends-On: new/lib#1"
+    assert check_change(ChangeRef(asking, 5), body=body, state_of=state_of).blocked
+
+
+def test_a_cycle_of_others_through_an_old_name_is_one():
+    bodies = {
+        "new/app#5": "Depends-On: new/lib#1",
+        "new/lib#1": "Depends-On: old/lib#2",
+        "new/lib#2": "Depends-On: old/lib#1",
+    }
+    report = check_change(ChangeRef("new/app", 5), state_of=_moved_forge(bodies)[0])
+    assert "is a cycle" in report.waiting[0].reason
+
+
+def test_two_names_of_one_change_are_reported_once_with_the_strongest_ask():
+    refs = declared("Depends-On: old/lib#1, new/lib#1 (released), old/lib#2 (landed)")
+    asked = []
+
+    def released(ref, sha):
+        asked.append(str(ref))
+        return None
+
+    report = check(refs, state_of=_moved_forge({}, state="MERGED")[0], released=released)
+    assert [(str(d.ref), d.status) for d in report.dependencies] == [
+        ("new/lib#1", UNKNOWN),  # it makes no release, and one is asked for
+        ("new/lib#2", READY),
+    ]
+    assert asked == ["new/lib#1"]
+    needs = {ChangeRef("new/app", 5): [d.ref for d in report.dependencies]}
+    assert len(landing_order(needs)) == 3
+
+
+def test_the_name_of_now_is_read_with_the_state(monkeypatch):
+    from mergeset import depends
+
+    answer = {
+        "nameWithOwner": "New/Lib",
+        "defaultBranchRef": {"name": "main"},
+        "pullRequest": {"state": "OPEN", "baseRefName": "main"},
+    }
+    monkeypatch.setattr(depends, "_graphql", lambda query, **_: {"repository": answer})
+    assert "nameWithOwner" in depends._PR_STATE
+    assert str(dependency_state(ChangeRef("old/lib", 1)).ref) == "new/lib#1"

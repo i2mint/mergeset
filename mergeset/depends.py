@@ -55,7 +55,7 @@ import re
 import subprocess
 import time
 from datetime import timedelta
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from graphlib import CycleError, TopologicalSorter
 from typing import (
@@ -544,10 +544,10 @@ def declared(
     >>> declared(None)
     ()
     """
-    refs: Dict[ChangeRef, ChangeRef] = {}
+    refs: list = []
     for named, under in _declarations(text or ""):
         try:
-            found = _refs_in(named, repo=repo)
+            refs += _refs_in(named, repo=repo)
         except ValueError as exc:
             if not under:
                 raise
@@ -555,19 +555,15 @@ def declared(
                 f"{exc}. {named!r} is read as named by the {TRAILER} line above it; if it "
                 f"is not, put a heading between them, or remove that {TRAILER} line"
             ) from None
-        for ref in found:
-            kept = refs.get(ref)
-            if kept is None or _STRENGTH[ref.needs] > _STRENGTH[kept.needs]:
-                refs[ref] = ref
-    return tuple(_in_place(ref, repo) if repo else ref for ref in refs.values())
+    return tuple(_in_place(ref, repo) if repo else ref for ref in _strongest(refs))
 
 
 # --- the state of a dependency --------------------------------------------------------
 
 #: Where a change's state comes from: ``ref -> {'state': 'OPEN'|'MERGED'|'CLOSED',
 #: 'merge_commit': sha | None, 'title': str, 'body': str, 'base': branch,
-#: 'default_branch': branch}`` (``base`` and ``default_branch`` optional); raises
-#: ``CapabilityError`` when it cannot be read.
+#: 'default_branch': branch, 'repo': 'owner/name'}`` (the last three optional; ``repo`` is
+#: the name the repository has now); raises ``CapabilityError`` when it cannot be read.
 StateOf = Callable[[ChangeRef], Mapping]
 
 #: Whether a landed change is released: ``(ref, merge_commit) -> str | bool | None``.
@@ -625,6 +621,7 @@ def _gh(*args: str, timeout: float = CALL_TIMEOUT) -> str:
 _PR_STATE = """
 query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
+    nameWithOwner
     defaultBranchRef { name }
     pullRequest(number: $number) {
       state title body baseRefName mergeCommit { oid }
@@ -664,7 +661,18 @@ def gh_state(ref: ChangeRef) -> dict:
         "body": pr.get("body") or "",
         "base": pr.get("baseRefName") or "",
         "default_branch": (repo.get("defaultBranchRef") or {}).get("name") or "",
+        "repo": repo.get("nameWithOwner") or "",
     }
+
+
+def _now_named(ref: ChangeRef, info: Mapping) -> ChangeRef:
+    """``ref`` under the name its repository has now, as ``info`` (:data:`StateOf`) gives
+    it: one that moved answers to its old name too, and the two are one change.
+
+    >>> str(_now_named(ChangeRef('old/lib', 1), {'repo': 'New/Lib'}))
+    'new/lib#1'
+    """
+    return replace(ref, repo=info.get("repo") or ref.repo)
 
 
 _NEWEST_TAG = """
@@ -1221,8 +1229,8 @@ def dependency_state(
     state_of: StateOf = gh_state,
     released: Released = default_released,
 ) -> DependencyState:
-    """Where one dependency stands. Never raises for a dependency it cannot read:
-    that is :data:`UNKNOWN`, which is not ready.
+    """Where one dependency stands, under the name its repository has now. Never raises
+    for a dependency it cannot read: that is :data:`UNKNOWN`, which is not ready.
 
     >>> merged = lambda ref: {'state': 'MERGED', 'merge_commit': 'abc', 'title': 't'}
     >>> dependency_state(ChangeRef('a/b', 1), state_of=merged,
@@ -1232,10 +1240,24 @@ def dependency_state(
     ...                  released=lambda ref, sha: False).reason
     'landed, not yet in a release'
     """
+    info = _read(ref, state_of)
+    return _judged(_now_named(ref, info), info, released)
+
+
+def _read(ref: ChangeRef, state_of: StateOf) -> Mapping:
+    """What ``state_of`` says of ``ref``, or ``{'unread': why}``."""
     try:
-        info = state_of(ref)
+        return state_of(ref)
     except (CapabilityError, OSError, ValueError, KeyError) as exc:
-        return DependencyState(ref, UNKNOWN, f"its state could not be read: {exc}")
+        return {"unread": exc}
+
+
+def _judged(ref: ChangeRef, info: Mapping, released: Released) -> DependencyState:
+    """:func:`dependency_state`, given what was :func:`_read`."""
+    if "unread" in info:
+        return DependencyState(
+            ref, UNKNOWN, f"its state could not be read: {info['unread']}"
+        )
     state, title = info.get("state", ""), info.get("title", "")
     commit = info.get("merge_commit")
     if state == "OPEN":
@@ -1323,12 +1345,15 @@ def check(
     refs: Iterable[ChangeRef],
     *,
     change: str = "",
+    repo: Optional[str] = None,
     state_of: StateOf = gh_state,
     released: Released = default_released,
     workers: int = 8,
 ) -> DependsReport:
     """Whether a change that declares ``refs`` may land now. The dependencies are read
-    in parallel (``workers`` at a time), and reported in the order given.
+    in parallel (``workers`` at a time), and reported in the order given, each once and
+    under the name its repository has now. ``repo`` is the one the change is in, for a
+    dependency that is there too but was written with an older name (:func:`_in_place`).
 
     >>> states = {1: 'MERGED', 2: 'OPEN'}
     >>> state_of = lambda r: {'state': states[r.number], 'merge_commit': 'c'}
@@ -1341,13 +1366,33 @@ def check(
 
     refs = list(refs)
 
-    def one(ref):
-        return dependency_state(ref, state_of=state_of, released=released)
+    def each(judge, items):
+        if len(items) <= 1 or workers <= 1:
+            return tuple(map(judge, items))
+        with ThreadPoolExecutor(min(workers, len(items))) as pool:
+            return tuple(pool.map(judge, items))
 
-    if len(refs) <= 1 or workers <= 1:
-        return DependsReport(change, tuple(map(one, refs)))
-    with ThreadPoolExecutor(min(workers, len(refs))) as pool:
-        return DependsReport(change, tuple(pool.map(one, refs)))
+    infos = each(lambda ref: _read(ref, state_of), refs)
+    named = [_now_named(ref, info) for ref, info in zip(refs, infos)]
+    info_of = dict(zip(named, infos))
+    once = _strongest(_in_place(ref, repo) if repo else ref for ref in named)
+    return DependsReport(
+        change, each(lambda ref: _judged(ref, info_of[ref], released), once)
+    )
+
+
+def _strongest(refs: Iterable[ChangeRef]) -> Tuple[ChangeRef, ...]:
+    """Each change once, in order, with the strongest of what its lines ask.
+
+    >>> lib = ChangeRef('a/lib', 1)
+    >>> [ref.needs for ref in _strongest([lib, replace(lib, needs=RELEASED)])]
+    ['released']
+    """
+    kept: Dict[ChangeRef, ChangeRef] = {}
+    for ref in refs:
+        if ref not in kept or _STRENGTH[ref.needs] > _STRENGTH[kept[ref].needs]:
+            kept[ref] = ref
+    return tuple(kept.values())
 
 
 def check_change(
@@ -1362,7 +1407,8 @@ def check_change(
     the one entry point a lander asks.
 
     Reading the change itself raises (``CapabilityError``): its caller decides what an
-    unreadable change means. A declaration that cannot be read is in the report's
+    unreadable change means. The report names it as its repository is called now. A
+    declaration that cannot be read is in the report's
     ``errors``, and the report is not ready.
 
     A dependency that is still open may wait for ``ref`` in turn. To see it, what the open
@@ -1382,6 +1428,7 @@ def check_change(
                 read[change] = exc  # it may have taken half a minute to fail
         if isinstance(read[change], Exception):
             raise read[change]
+        read.setdefault(_now_named(change, read[change]), read[change])
         return read[change]
 
     if body is None:
@@ -1390,13 +1437,15 @@ def check_change(
         refs = declared(body, repo=ref.repo)
     except ValueError as exc:
         return DependsReport(str(ref), (), (str(exc),))
-    report = check(refs, change=str(ref), state_of=read_once, released=released)
-    return _with_cycles_named(ref, refs, report, state_of=read_once, follow=follow)
+    now = _now_named(ref, _read(ref, read_once)) if refs else ref
+    report = check(
+        refs, change=str(now), repo=now.repo, state_of=read_once, released=released
+    )
+    return _with_cycles_named(now, report, state_of=read_once, follow=follow)
 
 
 def _with_cycles_named(
     ref: ChangeRef,
-    declares: Tuple[ChangeRef, ...],
     report: DependsReport,
     *,
     state_of: StateOf,
@@ -1407,19 +1456,21 @@ def _with_cycles_named(
     A dependency that waits for ``ref`` in turn is blocked: only a person ends that. One
     held by a cycle of others is still waiting, for them. Only open changes are followed:
     what a landed one declared holds nothing any more. One that cannot be read ends its
-    branch, as does the limit ``follow``: nothing is named that was not seen.
+    branch, as does the limit ``follow``: nothing is named that was not seen. A change
+    counts under the name its repository has now, whatever the line that names it says.
     """
-    from dataclasses import replace
+    now: Dict[ChangeRef, ChangeRef] = {}
 
     def needs(change: ChangeRef) -> Tuple[ChangeRef, ...]:
+        info = _read(change, state_of)
+        now[change] = _now_named(change, info)
+        if info.get("state") != "OPEN":
+            return ()
+        if now[change] == ref:
+            return tuple(dep.ref for dep in report.dependencies)
         try:
-            info = state_of(change)
-            if info.get("state") != "OPEN":
-                return ()
-            if change == ref:
-                return declares
-            return declared(info.get("body"), repo=change.repo)
-        except (CapabilityError, OSError, ValueError, KeyError):
+            return declared(info.get("body"), repo=now[change].repo)
+        except ValueError:
             return ()
 
     waiting = [dep.ref for dep in report.dependencies if dep.status == WAITING]
@@ -1435,6 +1486,10 @@ def _with_cycles_named(
             follow -= 1
         graph[change] = needs(change)
         ahead += graph[change]
+    graph = {
+        now[change]: tuple(now.get(need, need) for need in needed)
+        for change, needed in graph.items()
+    }
 
     def cycle(start: ChangeRef) -> Tuple[ChangeRef, ...]:
         """The shortest one through ``start`` and ``ref``, else any that holds ``start``."""
@@ -1485,8 +1540,6 @@ def _in_place(dep: ChangeRef, repo: str) -> ChangeRef:
     >>> _in_place(ChangeRef('a/lib', 3), 'me/app').needs is None
     True
     """
-    from dataclasses import replace
-
     if dep.needs is None and dep.repo.casefold() == repo.casefold():
         return replace(dep, needs=LANDED)
     return dep
@@ -1554,7 +1607,9 @@ def landing_order(
 ) -> Tuple[ChangeRef, ...]:
     """Every change in ``needs`` (and every change they need), each after what it needs.
 
-    ``needs`` maps a change to the changes it declares. A cycle cannot be landed in
+    ``needs`` maps a change to the changes it declares. They are told apart by their
+    names, so take them from a report (:func:`check`), which has the name of now for a
+    repository that moved. A cycle cannot be landed in
     any order; it raises a ``MergesetError`` naming it.
 
     >>> a, b, c = ChangeRef('o/a', 1), ChangeRef('o/b', 2), ChangeRef('o/c', 3)
