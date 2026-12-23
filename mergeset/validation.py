@@ -43,6 +43,7 @@ import errno
 import functools
 import hashlib
 import json
+import locale
 import os
 import re
 import shlex
@@ -52,6 +53,7 @@ import subprocess
 import tempfile
 import time
 import dataclasses
+from contextlib import contextmanager
 from dataclasses import dataclass
 from stat import S_ISDIR, S_ISREG
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple, Union
@@ -735,7 +737,9 @@ def run_tree(
     """Run ``cmd`` and return ``(output, returncode, timed_out)``, stdout then stderr.
 
     ``input`` is what the command reads on its standard input (nothing by default), and
-    ``encoding`` the one of all three streams (the machine's own by default).
+    ``encoding`` the one of all three streams (the machine's own by default). It is given
+    as a file, so that a command that never reads it is still timed out (on Windows a pipe
+    is written before the time is counted).
 
     The command runs in a process group of its own (a session on POSIX), and a
     timeout ends **the whole group**: SIGTERM, ``grace`` seconds, then SIGKILL.
@@ -748,7 +752,8 @@ def run_tree(
     output read so far: on POSIX it ends within ``timeout + 2 * grace``. On Windows
     ``taskkill /T`` ends the tree it can still find (not a grandchild whose parent
     already exited).
-    A timed-out run's ``returncode`` is -1.
+    A timed-out run's ``returncode`` is -1. An interrupt (Ctrl-C) ends the group too: the
+    terminal sends it to this process's group only.
 
     >>> run_tree("echo hi", cwd=".", timeout=30, shell=True)
     ('hi\\n', 0, False)
@@ -759,24 +764,28 @@ def run_tree(
         if posix
         else {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
     )
-    proc = subprocess.Popen(
-        cmd,
-        cwd=cwd,
-        env=env,
-        shell=shell,
-        stdin=subprocess.DEVNULL if input is None else subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        encoding=encoding,
-        errors="replace",
-        **group,
-    )
+    with _as_file(input, encoding) as stdin:
+        proc = subprocess.Popen(
+            cmd,
+            cwd=cwd,
+            env=env,
+            shell=shell,
+            stdin=stdin,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding=encoding,
+            errors="replace",
+            **group,
+        )
     try:
-        out, err = proc.communicate(input, timeout=timeout)
+        out, err = proc.communicate(timeout=timeout)
         return (out or "") + (err or ""), proc.returncode, False
     except subprocess.TimeoutExpired:
         pass
+    except BaseException:
+        _end_group(proc, grace=grace, posix=posix)
+        raise
     _end_group(proc, grace=grace, posix=posix)
     try:
         out, err = proc.communicate(timeout=grace)
@@ -792,6 +801,23 @@ def run_tree(
                 except OSError:
                     pass
     return (out or "") + (err or ""), -1, True
+
+
+@contextmanager
+def _as_file(text: Optional[str], encoding: Optional[str]):
+    """What a command reads ``text`` from: an open file, or nothing for ``None``."""
+    if text is None:
+        yield subprocess.DEVNULL
+        return
+    encoding = encoding or locale.getpreferredencoding(False)
+    try:  # a file name that is not text is given as its own bytes
+        data = text.encode(encoding, "surrogateescape")
+    except UnicodeEncodeError:
+        data = text.encode(encoding, "replace")
+    with tempfile.TemporaryFile() as f:
+        f.write(data)
+        f.seek(0)
+        yield f
 
 
 def _text(data) -> str:
@@ -953,36 +979,45 @@ def _refuse_a_long_cmd_line(line: str, *, limit: int = _LONGEST_CMD_LINE) -> Non
 _VERSION_TIMEOUT_S = 60.0
 
 
+#: What pytest reads before it says its version: it may name what the project defines.
+_PYTEST_OPTIONS = frozenset({"PYTEST_ADDOPTS", "PYTEST_PLUGINS"})
+
+
 def _why_it_does_not_run(
-    cmd: Sequence[str], said: str, *, env: dict, cwd: str
+    cmd: Sequence[str], said: str, returncode: int, *, env: dict, cwd: str
 ) -> Optional[str]:
-    """Why the program of ``cmd``, which failed on Windows and ``said`` this, does not run
-    at all; or ``None`` when it does, or cannot be told.
+    """Why the program of ``cmd``, which failed on Windows with this ``returncode`` and
+    ``said`` this, does not run at all; or ``None`` when it does, or cannot be told.
 
     A launcher whose own program is gone (the ``pytest.exe`` of an environment whose Python
     was moved, a ``.cmd`` file) starts there, and exits with 1 as a failing check does.
     It says the same whatever it is asked, so it is asked for its ``--version``, from an
-    empty folder. A program that runs may fail there too (an option in ``PYTEST_ADDOPTS``
-    that the project defines, a version read from the project's folder), but not with what
-    the check said. One that lives in the check's own folder ``cwd`` is not asked, since a
-    change may have broken it.
+    empty folder and without the options of its environment. A program that runs may fail
+    there too (a version read from the project's folder), but not with what the check said.
+    One that lives in the check's own folder ``cwd`` is not asked, since a change may have
+    broken it.
     """
 
     def without(text: str, arguments: Sequence[str]) -> str:
-        return " ".join(text.replace(subprocess.list2cmdline(arguments), "").split())
+        # Without quotes: ``cmd.exe`` is given more of them than a program needs.
+        asked = subprocess.list2cmdline(arguments).replace('"', "")
+        return " ".join(text.replace('"', "").replace(asked, "").split())
 
     path = _windows_program(cmd[0], env=env, cwd=cwd)
     own = os.path.join(os.path.realpath(cwd), "")
     if path is None or os.path.realpath(path).startswith(own):
         return None
-    # A process that outlives its time may still hold the folder.
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+    env = {name: value for name, value in env.items() if name not in _PYTEST_OPTIONS}
+    folder = tempfile.mkdtemp()
+    try:
         command, in_shell = _windows_command([path, "--version"], env=env, cwd=folder)
-        output, returncode, timed_out = run_tree(
+        output, code, timed_out = run_tree(
             command, cwd=folder, timeout=_VERSION_TIMEOUT_S, env=env, shell=in_shell
         )
+    finally:  # a process that outlived its time may still hold it
+        shutil.rmtree(folder, ignore_errors=True)
     answer = without(output, ["--version"])
-    if returncode == 0 or timed_out or answer != without(said, cmd[1:]):
+    if timed_out or code != returncode or answer != without(said, cmd[1:]):
         return None
     answer = answer[-300:] or f"exit code {returncode}"
     return f"`{path}` does not run: `--version` fails in the same way ({answer})."
@@ -1047,7 +1082,7 @@ def _run(
     duration = time.time() - started
     failing = _failing_test_ids(output)
     if on_windows and has_version and returncode != 0 and not (timed_out or failing):
-        why = _why_it_does_not_run(cmd, output, env=full_env, cwd=cwd)
+        why = _why_it_does_not_run(cmd, output, returncode, env=full_env, cwd=cwd)
         if why is not None:
             raise CapabilityError(
                 f"{why} Reinstall it (a moved or rebuilt virtual environment leaves such "

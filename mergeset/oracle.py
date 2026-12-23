@@ -673,8 +673,9 @@ def claude_code_resolver(
     regeneration), and an explicit refusal whenever the resolution requires
     guessing intent. Anything it does resolve is flagged and its diff kept.
 
-    The prompt goes on standard input: on Windows npm installs ``claude`` as a ``.cmd``
-    file, and ``cmd.exe`` would cut it at its first line break.
+    ``command`` is the program's name or path. It is run as ``command -p`` in the worktree
+    and reads the prompt on its standard input, not as an argument: on Windows npm installs
+    ``claude`` as a ``.cmd`` file, and ``cmd.exe`` would cut it at its first line break.
     """
     policy = (
         "You are resolving a git merge conflict inside a throwaway worktree.\n"

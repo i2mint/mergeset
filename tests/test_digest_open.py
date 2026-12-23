@@ -1,7 +1,9 @@
 """Input digests do not block on a FIFO, and a missing pytest is a refusal (#51)."""
 
 import os
+import re
 import shutil
+import subprocess
 import sys
 import sysconfig
 import threading
@@ -11,6 +13,7 @@ import pytest
 import mergeset.cli as cli
 import mergeset.validation as validation
 from mergeset.base import CapabilityError
+from mergeset.oracle import claude_code_resolver
 from mergeset.validation import act_validation, inputs_digest, pytest_validation
 
 from conftest import py_command
@@ -184,15 +187,16 @@ def test_the_pytest_exe_of_an_environment_whose_python_is_gone_is_a_refusal(tmp_
         installed = os.path.join(sysconfig.get_path("scripts"), "pytest.exe")
     with open(installed, "rb") as f:
         launcher = f.read()
-    # The launcher holds the path of its Python: one of the same length, not there.
-    name = b"python.exe"
-    assert name in launcher.lower(), installed
-    at = launcher.lower().rindex(name)
+    # The launcher holds the path of its Python, uv's twice: one as long, not there.
+    broken = re.sub(rb"(?i)python(?=w?\.exe)", b"nython", launcher)
+    assert broken != launcher, installed
     bin_dir, work = tmp_path / "bin", tmp_path / "work"
     for folder in (bin_dir, work):
         folder.mkdir()
-    broken = launcher[:at] + b"nython.exe" + launcher[at + len(name) :]
-    (bin_dir / "pytest.exe").write_bytes(broken)
+    program = bin_dir / "pytest.exe"
+    program.write_bytes(broken)
+    asked = validation.run_tree([str(program), "--version"], cwd=str(work), timeout=60)
+    assert asked[1] != 0, f"it still runs: {asked}"
     with pytest.raises(CapabilityError, match="does not run") as caught:
         pytest_validation(env={"PATH": str(bin_dir)})(str(work))
     print(caught.value)
@@ -232,8 +236,8 @@ def test_a_launcher_that_says_the_same_whatever_it_is_asked_does_not_run(
         tmp_path,
         monkeypatch,
         name,
-        "import subprocess, sys\n"
-        "asked = subprocess.list2cmdline(sys.argv[1:])\n"
+        "import sys\n"
+        "asked = ' '.join(f'\"{a}\"' for a in sys.argv[1:])\n"
         "sys.exit(f'Unable to create process using \"gone.exe\" {asked}: not found')\n",
     )
     monkeypatch.setattr(validation, "check_validation_capability", lambda *a, **k: None)
@@ -260,6 +264,23 @@ def test_a_program_that_needs_the_projects_folder_is_not_taken_for_a_broken_one(
     assert not outcome.ok and outcome.returncode == 4
 
 
+@pytest.mark.parametrize(
+    "code",
+    [
+        # The same words for a plugin that a change deleted, asked with the same options.
+        "print('No module named plug'); sys.exit(1 if os.getenv('PYTEST_PLUGINS') else 0)",
+        # A crash that says nothing is not known to be the launcher's.
+        "sys.exit(1 if '--version' in sys.argv else 139)",
+    ],
+)
+def test_only_the_same_failure_with_nothing_of_the_project_is_the_launchers(
+    tmp_path, monkeypatch, code
+):
+    path, work = _launcher(tmp_path, monkeypatch, "pytest", f"import os, sys\n{code}\n")
+    env = {"PATH": path, "PYTEST_PLUGINS": "plug"}
+    assert not pytest_validation(env=env)(str(work)).ok
+
+
 @only_windows
 def test_a_check_that_fails_and_names_no_test_is_still_a_failing_check(tmp_path):
     bin_dir, work = tmp_path / "bin", tmp_path / "work"
@@ -276,8 +297,6 @@ def test_a_check_that_fails_and_names_no_test_is_still_a_failing_check(tmp_path)
 @only_windows
 def test_a_claude_installed_by_npm_gets_the_whole_policy(tmp_path, monkeypatch):
     """Gates #138: npm installs ``claude.cmd``, which Python does not find as ``claude``."""
-    from mergeset.oracle import claude_code_resolver
-
     got = tmp_path / "got.txt"
     program = py_command(
         tmp_path,
@@ -294,6 +313,55 @@ def test_a_claude_installed_by_npm_gets_the_whole_policy(tmp_path, monkeypatch):
     assert not resolved and "['-p'] UNRESOLVED" in said
     prompt = got.read_bytes().decode("utf-8")
     assert "POLICY" in prompt and 'Conflicted files: ["caf\u00e9.txt"]' in prompt
+
+
+def _resolver_stub(tmp_path, monkeypatch, code):
+    """The resolver's ``command``: a program that runs ``code``, found by its name."""
+    program = py_command(tmp_path, "resolver_stub", code)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    if os.name == "nt":
+        (bin_dir / "resolver.cmd").write_text(f"@{program} %*\n")
+    else:
+        (bin_dir / "resolver").write_text(f'#!/bin/sh\nexec {program} "$@"\n')
+        (bin_dir / "resolver").chmod(0o755)
+    monkeypatch.setenv("PATH", os.pathsep.join([str(bin_dir), os.environ["PATH"]]))
+    return "resolver"
+
+
+def test_the_resolver_is_asked_in_the_worktree_on_its_standard_input(
+    tmp_path, monkeypatch
+):
+    got = tmp_path / "got.bin"
+    command = _resolver_stub(
+        tmp_path,
+        monkeypatch,
+        "import os, sys\n"
+        f"open({str(got)!r}, 'wb').write(sys.stdin.buffer.read())\n"
+        "print(sys.argv[1:], os.path.basename(os.getcwd()), 'UNRESOLVED')\n",
+    )
+    work = tmp_path / "work"
+    work.mkdir()
+    resolve = claude_code_resolver(command=command)
+    resolved, said = resolve(str(work), ["caf\u00e9.txt", "caf\udce9.txt"])
+    assert not resolved and "['-p'] work UNRESOLVED" in said
+    prompt = got.read_bytes()
+    assert b"POLICY" in prompt and "caf\u00e9.txt".encode() in prompt
+    assert b"caf\xe9.txt" in prompt  # a name that is not UTF-8, as it is on the disk
+
+
+def test_a_resolver_that_hangs_is_a_timeout_not_a_refusal_to_resolve(
+    tmp_path, monkeypatch
+):
+    """A refusal is recorded as a failing set, and answers later runs (ADR 0036)."""
+    command = _resolver_stub(
+        tmp_path,
+        monkeypatch,
+        "import time; print('UNRESOLVED', flush=True); time.sleep(60)",
+    )
+    many = [f"folder/file-{n:05}.txt" for n in range(20_000)]  # more than a pipe holds
+    with pytest.raises(subprocess.TimeoutExpired):
+        claude_code_resolver(command=command, timeout=3)(str(tmp_path), many)
 
 
 @only_windows
