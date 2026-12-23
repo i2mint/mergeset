@@ -1,4 +1,4 @@
-> built 2026-12-23 16:07 UTC from 0a9f97c (main) · mergeset 0.0.100. Details: build_info.json
+> built 2026-12-23 18:25 UTC from f6dd081 (main) · mergeset 0.0.101. Details: build_info.json
 
 # index.html.md
 
@@ -1954,8 +1954,8 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     `component_local`.
   * **component_local** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]) – Assert that the validator cannot see across
     components — i.e. that two changes touching disjoint files can never
-    fail together. True for a merge-only or per-file validator; \*\*false
-    for any whole-repo test run\*\*, which can fail on generated
+    fail together. True for a merge-only or per-file validator; **false
+    for any whole-repo test run**, which can fail on generated
     artifacts, barrel exports, snapshots, type checks or project-wide
     lint that no changed-file overlap predicts. When false (the
     default), the combined result is verified by a global search seeded
@@ -3849,8 +3849,8 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     `component_local`.
   * **component_local** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]) – Assert that the validator cannot see across
     components — i.e. that two changes touching disjoint files can never
-    fail together. True for a merge-only or per-file validator; \*\*false
-    for any whole-repo test run\*\*, which can fail on generated
+    fail together. True for a merge-only or per-file validator; **false
+    for any whole-repo test run**, which can fail on generated
     artifacts, barrel exports, snapshots, type checks or project-wide
     lint that no changed-file overlap predicts. When false (the
     default), the combined result is verified by a global search seeded
@@ -4171,8 +4171,8 @@ Three signals, in increasing order of how much they prove:
 Everything here is a *hint*. A wrong hint costs the search one wasted check and
 then it falls back to unguided shrinking; it never decides a verdict.
 
-Once a conflict is found, one more question is cheap to ask: \*\*which way does
-it point?\*\* When the failing test is one a change brought (it is in that
+Once a conflict is found, one more question is cheap to ask: **which way does
+it point?** When the failing test is one a change brought (it is in that
 change’s oracle delta, [`mergeset.oracle_delta`](_autosummary/mergeset.oracle_delta.html.md#module-mergeset.oracle_delta)), the conflict reads “A’s
 test fails on B’s code”. That alone does not say who should move: A’s test may
 catch a real defect in B, or encode an assumption B legitimately changed. So A’s
@@ -5271,8 +5271,8 @@ batching policy needs. Every row in the file counts; none is matched to pins.
 
 Collisions: which other changes one change will run into, and on which files.
 
-The question a change asks when it opens, before anyone has merged anything: \*of
-the other changes in flight on this repository, which will I collide with?\* Two
+The question a change asks when it opens, before anyone has merged anything: *of
+the other changes in flight on this repository, which will I collide with?* Two
 answers are told apart, because one is a fact and the other a warning:
 
 - **conflict** (certain): merging both onto the base is a textual conflict.
@@ -5574,8 +5574,8 @@ the evaluation log already records the wall-clock duration of everything that
 has ever been run, so [`cost_from_log()`](_autosummary/mergeset.cost.html.md#mergeset.cost.cost_from_log) reads back data the package has been
 storing all along.
 
-\*\*A cost model over CI timings has at least two regimes, because caching is what
-makes CI affordable.\*\* On a real run the base check — the empty set, evaluated
+**A cost model over CI timings has at least two regimes, because caching is what
+makes CI affordable.** On a real run the base check — the empty set, evaluated
 before anything else — took 51.2 s, while the nine candidate sets took 27.2 to
 37.2 s. The base check is not a small candidate set: it is the first evaluation,
 so it is the one that always pays the cold dependency install that every later
@@ -5930,6 +5930,7 @@ that *explains* `Depends-On` does not depend on its example.
 | [`CurrentName`](_autosummary/mergeset.depends.html.md#mergeset.depends.CurrentName)    | `repo -> str | None`.                                                                                                                                                                                                                                                       |
 | [`RegistryOf`](_autosummary/mergeset.depends.html.md#mergeset.depends.RegistryOf)     | What PyPI says of a package, or `None` when it has no such package: `name -> Registry`.                                                                                                                                                                                     |
 | [`Contains`](_autosummary/mergeset.depends.html.md#mergeset.depends.Contains)       | `(ref, merge_commit, version) -> True | False | None`; `None` when nothing in the repository can say.                                                                                                                                                                       |
+| [`NO_NEXT_NUMBER`](_autosummary/mergeset.depends.html.md#mergeset.depends.NO_NEXT_NUMBER) | `1.0.1 to 1.0.2`, `1.0.1 => 1.0.2`, `"1.0.1" to version "1.0.2"` release the second.                                                                                                                                                                                        |
 
 ### Functions
 
@@ -5953,7 +5954,9 @@ that *explains* `Depends-On` does not depend on its example.
 | [`pypi_registry`](_autosummary/mergeset.depends.html.md#mergeset.depends.pypi_registry)(name, \*[, timeout])                | PyPI's record of `name`: released versions with upload times (yanked files and pre-releases left out, which a plain `pip install` would not take) and the project's home links.                                                                              |
 | [`registry_json`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_json)(registry, url, \*[, timeout])       | The JSON object a package registry serves at `url`, `None` for a 404.                                                                                                                                                                                        |
 | [`registry_release`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_release)(ref, merge_commit, \*[, ...])    | The registry's first release of the root Python package that holds the merge.                                                                                                                                                                                |
+| [`same_version`](_autosummary/mergeset.depends.html.md#mergeset.depends.same_version)(one, other)                          | Whether two texts say the same numbers: zeros before a number, or at the end, and a `v` say nothing.                                                                                                                                                         |
 | [`tag_release`](_autosummary/mergeset.depends.html.md#mergeset.depends.tag_release)(ref, merge_commit)                    | The newest tag (by commit date) contains the merge: the fallback of [`registry_release()`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_release).                                                                                                                     |
+| [`version_spellings`](_autosummary/mergeset.depends.html.md#mergeset.depends.version_spellings)(version)                        | How a repository may write a `version` of its index, as it is there first: PyPI drops the zeros that a date (a year and a month) is written with.                                                                                                            |
 | [`wait_until_ready`](_autosummary/mergeset.depends.html.md#mergeset.depends.wait_until_ready)(ask, \*, timeout[, ...])         | Ask again every `interval` seconds until ready, blocked, or `timeout`.                                                                                                                                                                                       |
 
 ### Classes
@@ -6057,6 +6060,14 @@ release must contain it. Absent, the `released` strategy decides.
 
 * **Type:**
   What a line may ask of a dependency, after the reference
+
+### mergeset.depends.NO_NEXT_NUMBER *= '(?![\\\\"\\'\`]?\\\\s\*(?:[Tt][Oo]\\\\b|[-=]>|\\\\u2192)\\\\s\*(?:[Vv]ersion\\\\s+)?[\\\\"\\'\`]?[Vv]?\\\\d)'*
+
+`1.0.1 to 1.0.2`, `1.0.1 =>
+1.0.2`, `"1.0.1" to version "1.0.2"` release the second.
+
+* **Type:**
+  Not before another number that the subject goes on to
 
 ### mergeset.depends.POLL_SECONDS *= 30.0*
 
@@ -6472,6 +6483,21 @@ this one and tells apart a change to another package of the same repository.
 * **Return type:**
   [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`None`](https://docs.python.org/3/builtins/constants.html#None), [`Unreleased`](_autosummary/mergeset.depends.html.md#mergeset.depends.Unreleased)]
 
+### mergeset.depends.same_version(one, other)
+
+Whether two texts say the same numbers: zeros before a number, or at the end, and
+a `v` say nothing. What follows the numbers (`rc1`, `.post1`) is compared as text.
+
+```pycon
+>>> same_version('2026.01.1', '2026.1.1'), same_version('v1.2', '1.2.0')
+(True, True)
+>>> same_version('1.2', '1.2.1'), same_version('1.2.0rc1', '1.2.0')
+(False, False)
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 ### mergeset.depends.tag_release(ref, merge_commit)
 
 The newest tag (by commit date) contains the merge: the fallback of [`registry_release()`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_release).
@@ -6490,6 +6516,25 @@ registry-aware `released=` that asks for the package’s version.
 
 * **Return type:**
   [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### mergeset.depends.version_spellings(version)
+
+How a repository may write a `version` of its index, as it is there first: PyPI
+drops the zeros that a date (a year and a month) is written with.
+
+```pycon
+>>> version_spellings('1.2.0')
+('1.2.0',)
+>>> version_spellings('2026.1.3')
+('2026.1.3', '2026.01.3', '2026.1.03', '2026.01.03')
+>>> version_spellings('2026.11.3'), version_spellings('24.4')
+(('2026.11.3', '2026.11.03'), ('24.4', '24.04'))
+>>> version_spellings('75.3.2'), version_spellings('26.0.1')
+(('75.3.2',), ('26.0.1',))
+```
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
 ### mergeset.depends.wait_until_ready(ask, \*, timeout, interval=30.0, sleep=<built-in function sleep>, clock=<built-in function monotonic>)
 
@@ -10076,8 +10121,8 @@ second half of that structure, which the package has so far left on the table:
 That has a consequence worth stating as a lemma, because it is what makes an
 unaffordable tier affordable:
 
-> \*\*Every maximal good set of the full oracle is contained in some maximal
-> good set of the screen.\*\* (If `S` passes everything then it passes the
+> **Every maximal good set of the full oracle is contained in some maximal
+> good set of the screen.** (If `S` passes everything then it passes the
 > screen, so it sits inside some maximal screen-passing set.)
 
 The maximal screen-passing sets are the **frontier**, and there are usually a
@@ -10111,14 +10156,14 @@ Two stages, and what each costs:
 1. **Screen** — the ordinary search ([`mergeset.analyze()`](_autosummary/mergeset.html.md#mergeset.analyze)), with the cheap
    tier as its validator. Pays the whole interior at cheap-tier prices and
    returns the frontier plus every conflict it found.
-2. **Confirm** — the same search again, one tier deeper, \*seeded with those
-   conflicts\* so it starts almost finished. Its candidates are frontier sets;
+2. **Confirm** — the same search again, one tier deeper, *seeded with those
+   conflicts* so it starts almost finished. Its candidates are frontier sets;
    its interior is answered from the screen’s log for free.
 
 If a deep tier is unavailable (no container daemon today) or unaffordable,
 stage 2 is skipped rather than degraded, and the answer is labelled with the
-depth it actually reached. \*\*A tier that did not run is not a tier that
-passed.\*\*
+depth it actually reached. **A tier that did not run is not a tier that
+passed.**
 
 ### Module Attributes
 
@@ -11212,7 +11257,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 16:07 UTC** from commit 0a9f97c on branch main, for **mergeset 0.0.100** (from pyproject.toml).
+This documentation was built on **2026-12-23 18:25 UTC** from commit f6dd081 on branch main, for **mergeset 0.0.101** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11221,7 +11266,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 0a9f97c6a20ec29fb0481f999e84019159b43c4c |
+| Commit              | f6dd08180f3e2afd1f261fe5fc40c349735ac5aa |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -11232,15 +11277,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51376436916                                                                   |
+| Run          | 51405408366                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 0a9f97c6a20ec29fb0481f999e84019159b43c4c (in the history of the built commit) |
+| Event commit | f6dd08180f3e2afd1f261fe5fc40c349735ac5aa (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.28  |
+| epythet  | 0.2.32  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -11259,14 +11304,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.100, the same as the documented version.
+Latest release: 0.0.101, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 0a9f97c6a20ec29fb0481f999e84019159b43c4c
-pip install "epythet==0.2.28"
+git checkout f6dd08180f3e2afd1f261fe5fc40c349735ac5aa
+pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

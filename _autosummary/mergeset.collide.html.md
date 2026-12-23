@@ -2,8 +2,8 @@
 
 Collisions: which other changes one change will run into, and on which files.
 
-The question a change asks when it opens, before anyone has merged anything: \*of
-the other changes in flight on this repository, which will I collide with?\* Two
+The question a change asks when it opens, before anyone has merged anything: *of
+the other changes in flight on this repository, which will I collide with?* Two
 answers are told apart, because one is a fact and the other a warning:
 
 - **conflict** (certain): merging both onto the base is a textual conflict.

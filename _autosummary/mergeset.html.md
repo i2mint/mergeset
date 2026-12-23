@@ -1580,8 +1580,8 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     `component_local`.
   * **component_local** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]) – Assert that the validator cannot see across
     components — i.e. that two changes touching disjoint files can never
-    fail together. True for a merge-only or per-file validator; \*\*false
-    for any whole-repo test run\*\*, which can fail on generated
+    fail together. True for a merge-only or per-file validator; **false
+    for any whole-repo test run**, which can fail on generated
     artifacts, barrel exports, snapshots, type checks or project-wide
     lint that no changed-file overlap predicts. When false (the
     default), the combined result is verified by a global search seeded

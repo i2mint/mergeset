@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-23T16:07:28Z",
+  "built_at": "2026-12-23T18:25:24Z",
   "package": {
     "name": "mergeset",
-    "version": "0.0.100",
+    "version": "0.0.101",
     "display_name": "mergeset",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "0a9f97c6a20ec29fb0481f999e84019159b43c4c",
-    "short_commit": "0a9f97c",
+    "commit": "f6dd08180f3e2afd1f261fe5fc40c349735ac5aa",
+    "short_commit": "f6dd081",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/mergeset",
-    "commit_url": "https://github.com/i2mint/mergeset/commit/0a9f97c6a20ec29fb0481f999e84019159b43c4c",
+    "commit_url": "https://github.com/i2mint/mergeset/commit/f6dd08180f3e2afd1f261fe5fc40c349735ac5aa",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/mergeset",
-    "sha": "0a9f97c6a20ec29fb0481f999e84019159b43c4c",
+    "sha": "f6dd08180f3e2afd1f261fe5fc40c349735ac5aa",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51376436916",
-    "run_url": "https://github.com/i2mint/mergeset/actions/runs/51376436916",
+    "run_id": "51405408366",
+    "run_url": "https://github.com/i2mint/mergeset/actions/runs/51405408366",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.28",
+    "epythet": "0.2.32",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -56,15 +56,15 @@
   },
   "site": {
     "modules_documented": 27,
-    "objects_documented": 720
+    "objects_documented": 723
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.100",
+    "latest": "0.0.101",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/mergeset && cd mergeset\ngit checkout 0a9f97c6a20ec29fb0481f999e84019159b43c4c\npip install \"epythet==0.2.28\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/mergeset && cd mergeset\ngit checkout f6dd08180f3e2afd1f261fe5fc40c349735ac5aa\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

@@ -71,6 +71,7 @@ that *explains* `Depends-On` does not depend on its example.
 | [`CurrentName`](#mergeset.depends.CurrentName)    | `repo -> str | None`.                                                                                                                                                                                                                                                       |
 | [`RegistryOf`](#mergeset.depends.RegistryOf)     | What PyPI says of a package, or `None` when it has no such package: `name -> Registry`.                                                                                                                                                                                     |
 | [`Contains`](#mergeset.depends.Contains)       | `(ref, merge_commit, version) -> True | False | None`; `None` when nothing in the repository can say.                                                                                                                                                                       |
+| [`NO_NEXT_NUMBER`](#mergeset.depends.NO_NEXT_NUMBER) | `1.0.1 to 1.0.2`, `1.0.1 => 1.0.2`, `"1.0.1" to version "1.0.2"` release the second.                                                                                                                                                                                        |
 
 ### Functions
 
@@ -94,7 +95,9 @@ that *explains* `Depends-On` does not depend on its example.
 | [`pypi_registry`](#mergeset.depends.pypi_registry)(name, \*[, timeout])                | PyPI's record of `name`: released versions with upload times (yanked files and pre-releases left out, which a plain `pip install` would not take) and the project's home links.                                                                              |
 | [`registry_json`](#mergeset.depends.registry_json)(registry, url, \*[, timeout])       | The JSON object a package registry serves at `url`, `None` for a 404.                                                                                                                                                                                        |
 | [`registry_release`](#mergeset.depends.registry_release)(ref, merge_commit, \*[, ...])    | The registry's first release of the root Python package that holds the merge.                                                                                                                                                                                |
+| [`same_version`](#mergeset.depends.same_version)(one, other)                          | Whether two texts say the same numbers: zeros before a number, or at the end, and a `v` say nothing.                                                                                                                                                         |
 | [`tag_release`](#mergeset.depends.tag_release)(ref, merge_commit)                    | The newest tag (by commit date) contains the merge: the fallback of [`registry_release()`](#mergeset.depends.registry_release).                                                                                                                     |
+| [`version_spellings`](#mergeset.depends.version_spellings)(version)                        | How a repository may write a `version` of its index, as it is there first: PyPI drops the zeros that a date (a year and a month) is written with.                                                                                                            |
 | [`wait_until_ready`](#mergeset.depends.wait_until_ready)(ask, \*, timeout[, ...])         | Ask again every `interval` seconds until ready, blocked, or `timeout`.                                                                                                                                                                                       |
 
 ### Classes
@@ -198,6 +201,14 @@ release must contain it. Absent, the `released` strategy decides.
 
 * **Type:**
   What a line may ask of a dependency, after the reference
+
+### mergeset.depends.NO_NEXT_NUMBER *= '(?![\\\\"\\'\`]?\\\\s\*(?:[Tt][Oo]\\\\b|[-=]>|\\\\u2192)\\\\s\*(?:[Vv]ersion\\\\s+)?[\\\\"\\'\`]?[Vv]?\\\\d)'*
+
+`1.0.1 to 1.0.2`, `1.0.1 =>
+1.0.2`, `"1.0.1" to version "1.0.2"` release the second.
+
+* **Type:**
+  Not before another number that the subject goes on to
 
 ### mergeset.depends.POLL_SECONDS *= 30.0*
 
@@ -613,6 +624,21 @@ this one and tells apart a change to another package of the same repository.
 * **Return type:**
   [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`None`](https://docs.python.org/3/builtins/constants.html#None), [`Unreleased`](#mergeset.depends.Unreleased)]
 
+### mergeset.depends.same_version(one, other)
+
+Whether two texts say the same numbers: zeros before a number, or at the end, and
+a `v` say nothing. What follows the numbers (`rc1`, `.post1`) is compared as text.
+
+```pycon
+>>> same_version('2026.01.1', '2026.1.1'), same_version('v1.2', '1.2.0')
+(True, True)
+>>> same_version('1.2', '1.2.1'), same_version('1.2.0rc1', '1.2.0')
+(False, False)
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 ### mergeset.depends.tag_release(ref, merge_commit)
 
 The newest tag (by commit date) contains the merge: the fallback of [`registry_release()`](#mergeset.depends.registry_release).
@@ -631,6 +657,25 @@ registry-aware `released=` that asks for the package’s version.
 
 * **Return type:**
   [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### mergeset.depends.version_spellings(version)
+
+How a repository may write a `version` of its index, as it is there first: PyPI
+drops the zeros that a date (a year and a month) is written with.
+
+```pycon
+>>> version_spellings('1.2.0')
+('1.2.0',)
+>>> version_spellings('2026.1.3')
+('2026.1.3', '2026.01.3', '2026.1.03', '2026.01.03')
+>>> version_spellings('2026.11.3'), version_spellings('24.4')
+(('2026.11.3', '2026.11.03'), ('24.4', '24.04'))
+>>> version_spellings('75.3.2'), version_spellings('26.0.1')
+(('75.3.2',), ('26.0.1',))
+```
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
 ### mergeset.depends.wait_until_ready(ask, \*, timeout, interval=30.0, sleep=<built-in function sleep>, clock=<built-in function monotonic>)
 

@@ -22,6 +22,7 @@ mergeset.depends
       CurrentName
       RegistryOf
       Contains
+      NO_NEXT_NUMBER
    
    .. rubric:: Functions
 
@@ -46,7 +47,9 @@ mergeset.depends
       pypi_registry
       registry_json
       registry_release
+      same_version
       tag_release
+      version_spellings
       wait_until_ready
    
    .. rubric:: Classes

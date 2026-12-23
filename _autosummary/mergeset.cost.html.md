@@ -15,8 +15,8 @@ the evaluation log already records the wall-clock duration of everything that
 has ever been run, so [`cost_from_log()`](#mergeset.cost.cost_from_log) reads back data the package has been
 storing all along.
 
-\*\*A cost model over CI timings has at least two regimes, because caching is what
-makes CI affordable.\*\* On a real run the base check — the empty set, evaluated
+**A cost model over CI timings has at least two regimes, because caching is what
+makes CI affordable.** On a real run the base check — the empty set, evaluated
 before anything else — took 51.2 s, while the nine candidate sets took 27.2 to
 37.2 s. The base check is not a small candidate set: it is the first evaluation,
 so it is the one that always pays the cold dependency install that every later

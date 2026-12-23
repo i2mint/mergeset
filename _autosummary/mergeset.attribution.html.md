@@ -24,8 +24,8 @@ Three signals, in increasing order of how much they prove:
 Everything here is a *hint*. A wrong hint costs the search one wasted check and
 then it falls back to unguided shrinking; it never decides a verdict.
 
-Once a conflict is found, one more question is cheap to ask: \*\*which way does
-it point?\*\* When the failing test is one a change brought (it is in that
+Once a conflict is found, one more question is cheap to ask: **which way does
+it point?** When the failing test is one a change brought (it is in that
 change’s oracle delta, [`mergeset.oracle_delta`](mergeset.oracle_delta.html.md#module-mergeset.oracle_delta)), the conflict reads “A’s
 test fails on B’s code”. That alone does not say who should move: A’s test may
 catch a real defect in B, or encode an assumption B legitimately changed. So A’s

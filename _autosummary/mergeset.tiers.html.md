@@ -14,8 +14,8 @@ second half of that structure, which the package has so far left on the table:
 That has a consequence worth stating as a lemma, because it is what makes an
 unaffordable tier affordable:
 
-> \*\*Every maximal good set of the full oracle is contained in some maximal
-> good set of the screen.\*\* (If `S` passes everything then it passes the
+> **Every maximal good set of the full oracle is contained in some maximal
+> good set of the screen.** (If `S` passes everything then it passes the
 > screen, so it sits inside some maximal screen-passing set.)
 
 The maximal screen-passing sets are the **frontier**, and there are usually a
@@ -49,14 +49,14 @@ Two stages, and what each costs:
 1. **Screen** — the ordinary search ([`mergeset.analyze()`](mergeset.html.md#mergeset.analyze)), with the cheap
    tier as its validator. Pays the whole interior at cheap-tier prices and
    returns the frontier plus every conflict it found.
-2. **Confirm** — the same search again, one tier deeper, \*seeded with those
-   conflicts\* so it starts almost finished. Its candidates are frontier sets;
+2. **Confirm** — the same search again, one tier deeper, *seeded with those
+   conflicts* so it starts almost finished. Its candidates are frontier sets;
    its interior is answered from the screen’s log for free.
 
 If a deep tier is unavailable (no container daemon today) or unaffordable,
 stage 2 is skipped rather than degraded, and the answer is labelled with the
-depth it actually reached. \*\*A tier that did not run is not a tier that
-passed.\*\*
+depth it actually reached. **A tier that did not run is not a tier that
+passed.**
 
 ### Module Attributes
 
