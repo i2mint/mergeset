@@ -55,7 +55,7 @@ import re
 import subprocess
 import time
 from datetime import timedelta
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from graphlib import CycleError, TopologicalSorter
 from typing import (
@@ -116,9 +116,12 @@ _RULE = re.compile(r"([-*_])(?:\s*\1){2,}\s*")
 #: Under a line of text, either makes it a heading.
 _UNDERLINE = re.compile(r"=+|-+")
 _NAMES_A_CHANGE = re.compile(r"#\d|/(?:pull|issues)/\d")
-#: What begins with a change, or a link to one, whatever comes after.
+#: What begins with a change, or a link to one, whatever comes after. "and" or "PR" may be
+#: said before it.
 _LEADS_WITH_A_CHANGE = re.compile(
-    r"(?:<|\[(?:[^\]]*\]\()?)?(?:https?://\S+/(?:pull|issues)/\d|(?:[\w.-]+/[\w.-]+)?#\d)"
+    r"(?:and\s+)?(?:(?:PRs?|pull requests?)[\s:]*)?\(?(?:<|\[(?:[^\]]*\]\()?)?"
+    r"(?:(?:https?://|(?:www\.)?github\.com/)\S+/(?:pull|issues)/\d|(?:[\w.-]+/[\w.-]+)?#\d)",
+    re.IGNORECASE,
 )
 #: How a template's line is filled in when there is nothing to name.
 _NOTHING = frozenset({"", "none", "nothing", "no", "n/a", "na"})
@@ -129,7 +132,7 @@ _TOKEN = re.compile(
      |(?P<short>(?P<srepo>[\w.-]+/[\w.-]+)?\#(?P<sn>\d+))
      |\(\s*(?P<needs>landed|released)\s*\)
      |(?P<sep>,|;|\band\b)
-     |(?P<end>\.\s*$)
+     |(?P<end>\.(?=\s|$))
     )""",
     re.IGNORECASE | re.VERBOSE,
 )
@@ -440,7 +443,9 @@ def _declarations(description: str) -> Iterator[Tuple[str, bool]]:
       that begins with one; an item that names none is skipped;
     - a heading, or another paragraph that is not in the list, ends it.
 
-    Right under a line that does name something, only references alone are read.
+    Right under a line that does name something, references alone are read, and so are
+    the items after them, up to one that is no change; what begins with one and says more
+    is refused, but for an item that is beside that line or further out.
     """
     lines = list(_prose(description))
     at = 0
@@ -466,7 +471,7 @@ def _declarations(description: str) -> Iterator[Tuple[str, bool]]:
     head: Optional[_Prose] = None  # the last ``Depends-On`` line, while it goes on
     is_open = False  # whether that line leaves something to name
     list_from = 0  # the least indent of an item of its list
-    any_read = False
+    in_list = False  # whether an item was read under a line that names something
     while at < len(lines):
         line, at = lines[at], at + 1
         named = _named_on(line)
@@ -476,29 +481,37 @@ def _declarations(description: str) -> Iterator[Tuple[str, bool]]:
                 head = None
                 continue
             head, is_open = line, not named or whole.endswith(",")
-            list_from, any_read = line.indent + line.is_item, bool(whole)
+            list_from, in_list = line.indent + line.is_item, False
             if whole:
                 yield whole, whole != named
             continue
         if head is None:
             continue
         whole = with_what_wraps(line, _plain(line.text), deeper=line.is_item)
-        if _only_refs(line.text) and (is_open or line.adjacent):
-            list_from = min(list_from, line.indent)
+        within = line.indent >= list_from
+        under = line.adjacent or (in_list and line.is_item and within)
+        if _only_refs(line.text) and (is_open or under):
+            list_from, in_list = min(list_from, line.indent), line.is_item
+        elif (
+            under
+            and (within or is_open or not line.is_item)
+            and not line.is_break
+            and _LEADS_WITH_A_CHANGE.match(whole)
+        ):
+            pass  # refused
         elif not is_open or line.is_break:
             head = None
             continue
         elif line.is_item:
-            if line.indent < list_from:
+            if not within:
                 head = None
                 continue
             if not _NAMES_A_CHANGE.search(whole):
                 continue
-        elif any_read or not _LEADS_WITH_A_CHANGE.match(whole):
+        elif not _LEADS_WITH_A_CHANGE.match(whole):
             if line.indent <= head.indent:
                 head = None
             continue
-        any_read = True
         yield whole, True
 
 
@@ -544,10 +557,10 @@ def declared(
     >>> declared(None)
     ()
     """
-    refs: Dict[ChangeRef, ChangeRef] = {}
+    refs: list = []
     for named, under in _declarations(text or ""):
         try:
-            found = _refs_in(named, repo=repo)
+            refs += _refs_in(named, repo=repo)
         except ValueError as exc:
             if not under:
                 raise
@@ -555,26 +568,23 @@ def declared(
                 f"{exc}. {named!r} is read as named by the {TRAILER} line above it; if it "
                 f"is not, put a heading between them, or remove that {TRAILER} line"
             ) from None
-        for ref in found:
-            kept = refs.get(ref)
-            if kept is None or _STRENGTH[ref.needs] > _STRENGTH[kept.needs]:
-                refs[ref] = ref
-    return tuple(_in_place(ref, repo) if repo else ref for ref in refs.values())
+    return tuple(_in_place(ref, repo) if repo else ref for ref in _strongest(refs))
 
 
 # --- the state of a dependency --------------------------------------------------------
 
 #: Where a change's state comes from: ``ref -> {'state': 'OPEN'|'MERGED'|'CLOSED',
 #: 'merge_commit': sha | None, 'title': str, 'body': str, 'base': branch,
-#: 'default_branch': branch}`` (``base`` and ``default_branch`` optional); raises
-#: ``CapabilityError`` when it cannot be read.
+#: 'default_branch': branch, 'repo': 'owner/name'}`` (the last three optional; ``repo`` is
+#: the name the repository has now); raises ``CapabilityError`` when it cannot be read.
 StateOf = Callable[[ChangeRef], Mapping]
 
 #: Whether a landed change is released: ``(ref, merge_commit) -> str | bool | None``.
 #: A release name (a tag, a version, ``name@version``, or several joined by commas) or
 #: ``True``: released. ``False`` or ``''``: the repository
 #: makes releases and none contains it yet. ``None``: the repository makes no
-#: releases, so landing is all a consumer can wait for. An :class:`Unreleased` is a
+#: releases, so landing is all a consumer can wait for. ``ref`` has the name its repository
+#: has now, whatever the line that declares it says. An :class:`Unreleased` is a
 #: ``False`` that says what is still to be released.
 Released = Callable[[ChangeRef, str], Union[str, bool, None, "Unreleased"]]
 
@@ -625,6 +635,7 @@ def _gh(*args: str, timeout: float = CALL_TIMEOUT) -> str:
 _PR_STATE = """
 query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
+    nameWithOwner
     defaultBranchRef { name }
     pullRequest(number: $number) {
       state title body baseRefName mergeCommit { oid }
@@ -664,7 +675,18 @@ def gh_state(ref: ChangeRef) -> dict:
         "body": pr.get("body") or "",
         "base": pr.get("baseRefName") or "",
         "default_branch": (repo.get("defaultBranchRef") or {}).get("name") or "",
+        "repo": repo.get("nameWithOwner") or "",
     }
+
+
+def _now_named(ref: ChangeRef, info: Mapping) -> ChangeRef:
+    """``ref`` under the name its repository has now, as ``info`` (:data:`StateOf`) gives
+    it: one that moved answers to its old name too, and the two are one change.
+
+    >>> str(_now_named(ChangeRef('old/lib', 1), {'repo': 'New/Lib'}))
+    'new/lib#1'
+    """
+    return replace(ref, repo=info.get("repo") or ref.repo)
 
 
 _NEWEST_TAG = """
@@ -1197,6 +1219,9 @@ class DependencyState:
     title: str = ""
     merge_commit: Optional[str] = None
     release: Optional[str] = None  # as ``released`` names it (see :data:`Released`)
+    #: ``ref`` as the lines that declare it name it, where that is an older name of its
+    #: repository.
+    also_named: Tuple[ChangeRef, ...] = ()
 
     @property
     def ready(self) -> bool:
@@ -1212,6 +1237,7 @@ class DependencyState:
             "title": self.title,
             "merge_commit": self.merge_commit,
             "release": self.release,
+            "also_named": list(map(str, self.also_named)),
         }
 
 
@@ -1221,8 +1247,8 @@ def dependency_state(
     state_of: StateOf = gh_state,
     released: Released = default_released,
 ) -> DependencyState:
-    """Where one dependency stands. Never raises for a dependency it cannot read:
-    that is :data:`UNKNOWN`, which is not ready.
+    """Where one dependency stands, under the name its repository has now. Never raises
+    for a dependency it cannot read: that is :data:`UNKNOWN`, which is not ready.
 
     >>> merged = lambda ref: {'state': 'MERGED', 'merge_commit': 'abc', 'title': 't'}
     >>> dependency_state(ChangeRef('a/b', 1), state_of=merged,
@@ -1232,10 +1258,24 @@ def dependency_state(
     ...                  released=lambda ref, sha: False).reason
     'landed, not yet in a release'
     """
+    [state] = check([ref], state_of=state_of, released=released).dependencies
+    return state
+
+
+def _read(ref: ChangeRef, state_of: StateOf) -> Mapping:
+    """What ``state_of`` says of ``ref``, or ``{'unread': why}``."""
     try:
-        info = state_of(ref)
+        return state_of(ref)
     except (CapabilityError, OSError, ValueError, KeyError) as exc:
-        return DependencyState(ref, UNKNOWN, f"its state could not be read: {exc}")
+        return {"unread": exc}
+
+
+def _judged(ref: ChangeRef, info: Mapping, released: Released) -> DependencyState:
+    """:func:`dependency_state`, given what was :func:`_read`."""
+    if "unread" in info:
+        return DependencyState(
+            ref, UNKNOWN, f"its state could not be read: {info['unread']}"
+        )
     state, title = info.get("state", ""), info.get("title", "")
     commit = info.get("merge_commit")
     if state == "OPEN":
@@ -1297,6 +1337,8 @@ class DependsReport:
     dependencies: Tuple[DependencyState, ...] = ()
     #: Declarations that could not be read: the change must not land on them unread.
     errors: Tuple[str, ...] = ()
+    #: The change asking, under the name its repository has now (:func:`check_change`).
+    ref: Optional[ChangeRef] = None
 
     @property
     def ready(self) -> bool:
@@ -1323,12 +1365,15 @@ def check(
     refs: Iterable[ChangeRef],
     *,
     change: str = "",
+    repo: Optional[str] = None,
     state_of: StateOf = gh_state,
     released: Released = default_released,
     workers: int = 8,
 ) -> DependsReport:
     """Whether a change that declares ``refs`` may land now. The dependencies are read
-    in parallel (``workers`` at a time), and reported in the order given.
+    in parallel (``workers`` at a time), and reported in the order given, each once and
+    under the name its repository has now. ``repo`` is the one the change is in, for a
+    dependency that is there too but was written with an older name (:func:`_in_place`).
 
     >>> states = {1: 'MERGED', 2: 'OPEN'}
     >>> state_of = lambda r: {'state': states[r.number], 'merge_commit': 'c'}
@@ -1341,13 +1386,40 @@ def check(
 
     refs = list(refs)
 
-    def one(ref):
-        return dependency_state(ref, state_of=state_of, released=released)
+    def each(judge, items):
+        if len(items) <= 1 or workers <= 1:
+            return tuple(map(judge, items))
+        with ThreadPoolExecutor(min(workers, len(items))) as pool:
+            return tuple(pool.map(judge, items))
 
-    if len(refs) <= 1 or workers <= 1:
-        return DependsReport(change, tuple(map(one, refs)))
-    with ThreadPoolExecutor(min(workers, len(refs))) as pool:
-        return DependsReport(change, tuple(pool.map(one, refs)))
+    infos = each(lambda ref: _read(ref, state_of), refs)
+    named = [_now_named(ref, info) for ref, info in zip(refs, infos)]
+    info_of = dict(zip(named, infos))
+    older: Dict[ChangeRef, Dict[ChangeRef, None]] = {ref: {} for ref in named}
+    for now, ref in zip(named, refs):
+        if ref != now:
+            older[now][ref] = None
+
+    def judged(ref: ChangeRef) -> DependencyState:
+        state = _judged(ref, info_of[ref], released)
+        return replace(state, also_named=tuple(older[ref]))
+
+    once = _strongest(_in_place(ref, repo) if repo else ref for ref in named)
+    return DependsReport(change, each(judged, once))
+
+
+def _strongest(refs: Iterable[ChangeRef]) -> Tuple[ChangeRef, ...]:
+    """Each change once, in order, with the strongest of what its lines ask.
+
+    >>> lib = ChangeRef('a/lib', 1)
+    >>> [ref.needs for ref in _strongest([lib, replace(lib, needs=RELEASED)])]
+    ['released']
+    """
+    kept: Dict[ChangeRef, ChangeRef] = {}
+    for ref in refs:
+        if ref not in kept or _STRENGTH[ref.needs] > _STRENGTH[kept[ref].needs]:
+            kept[ref] = ref
+    return tuple(kept.values())
 
 
 def check_change(
@@ -1362,7 +1434,9 @@ def check_change(
     the one entry point a lander asks.
 
     Reading the change itself raises (``CapabilityError``): its caller decides what an
-    unreadable change means. A declaration that cannot be read is in the report's
+    unreadable change means. The report's ``ref`` is the change under the name its
+    repository has now; with ``body``, ``state_of`` is asked about it as well, unless
+    ``body`` declares nothing. A declaration that cannot be read is in the report's
     ``errors``, and the report is not ready.
 
     A dependency that is still open may wait for ``ref`` in turn. To see it, what the open
@@ -1382,6 +1456,7 @@ def check_change(
                 read[change] = exc  # it may have taken half a minute to fail
         if isinstance(read[change], Exception):
             raise read[change]
+        read.setdefault(_now_named(change, read[change]), read[change])
         return read[change]
 
     if body is None:
@@ -1389,17 +1464,27 @@ def check_change(
     try:
         refs = declared(body, repo=ref.repo)
     except ValueError as exc:
-        return DependsReport(str(ref), (), (str(exc),))
-    report = check(refs, change=str(ref), state_of=read_once, released=released)
-    return _with_cycles_named(ref, refs, report, state_of=read_once, follow=follow)
+        now = _now_named(ref, read.get(ref, {}))
+        return DependsReport(str(now), (), (str(exc),), ref=now)
+    now = _now_named(ref, _read(ref, read_once) if refs else read.get(ref, {}))
+    report = check(
+        refs, change=str(now), repo=now.repo, state_of=read_once, released=released
+    )
+    return _with_cycles_named(
+        now,
+        replace(report, ref=now),
+        state_of=read_once,
+        already_read=read,
+        follow=follow,
+    )
 
 
 def _with_cycles_named(
     ref: ChangeRef,
-    declares: Tuple[ChangeRef, ...],
     report: DependsReport,
     *,
     state_of: StateOf,
+    already_read: Mapping,
     follow: int,
 ) -> DependsReport:
     """``report`` with the cycles its waiting dependencies are held by named.
@@ -1407,23 +1492,25 @@ def _with_cycles_named(
     A dependency that waits for ``ref`` in turn is blocked: only a person ends that. One
     held by a cycle of others is still waiting, for them. Only open changes are followed:
     what a landed one declared holds nothing any more. One that cannot be read ends its
-    branch, as does the limit ``follow``: nothing is named that was not seen.
+    branch, as does the limit ``follow`` on those not ``already_read``: nothing is named
+    that was not seen. A change
+    counts under the name its repository has now, whatever the line that names it says.
     """
-    from dataclasses import replace
+    now: Dict[ChangeRef, ChangeRef] = {}
 
     def needs(change: ChangeRef) -> Tuple[ChangeRef, ...]:
+        info = _read(change, state_of)
+        now[change] = _now_named(change, info)
+        if info.get("state") != "OPEN":
+            return ()
+        if now[change] == ref:
+            return tuple(dep.ref for dep in report.dependencies)
         try:
-            info = state_of(change)
-            if info.get("state") != "OPEN":
-                return ()
-            if change == ref:
-                return declares
-            return declared(info.get("body"), repo=change.repo)
-        except (CapabilityError, OSError, ValueError, KeyError):
+            return declared(info.get("body"), repo=now[change].repo)
+        except ValueError:
             return ()
 
     waiting = [dep.ref for dep in report.dependencies if dep.status == WAITING]
-    already_read = {ref, *(dep.ref for dep in report.dependencies)}
     graph: Dict[ChangeRef, Tuple[ChangeRef, ...]] = {}
     ahead = list(waiting)
     for change in ahead:  # grows as it goes: the nearest first
@@ -1435,6 +1522,10 @@ def _with_cycles_named(
             follow -= 1
         graph[change] = needs(change)
         ahead += graph[change]
+    graph = {
+        now[change]: tuple(now.get(need, need) for need in needed)
+        for change, needed in graph.items()
+    }
 
     def cycle(start: ChangeRef) -> Tuple[ChangeRef, ...]:
         """The shortest one through ``start`` and ``ref``, else any that holds ``start``."""
@@ -1485,8 +1576,6 @@ def _in_place(dep: ChangeRef, repo: str) -> ChangeRef:
     >>> _in_place(ChangeRef('a/lib', 3), 'me/app').needs is None
     True
     """
-    from dataclasses import replace
-
     if dep.needs is None and dep.repo.casefold() == repo.casefold():
         return replace(dep, needs=LANDED)
     return dep
@@ -1554,8 +1643,10 @@ def landing_order(
 ) -> Tuple[ChangeRef, ...]:
     """Every change in ``needs`` (and every change they need), each after what it needs.
 
-    ``needs`` maps a change to the changes it declares. A cycle cannot be landed in
-    any order; it raises a ``MergesetError`` naming it.
+    ``needs`` maps a change to the changes it declares. They are told apart by their
+    names, so take both from the reports of :func:`check_change` (``ref``, and that of each
+    dependency), which have the name of now for a repository that moved. A cycle cannot be
+    landed in any order; it raises a ``MergesetError`` naming it.
 
     >>> a, b, c = ChangeRef('o/a', 1), ChangeRef('o/b', 2), ChangeRef('o/c', 3)
     >>> [str(r) for r in landing_order({c: [a, b], b: [a]})]
