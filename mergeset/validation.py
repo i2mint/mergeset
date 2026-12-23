@@ -51,9 +51,11 @@ import string
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 import dataclasses
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from stat import S_ISDIR, S_ISREG
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple, Union
@@ -779,7 +781,7 @@ def run_tree(
             **group,
         )
     try:
-        out, err = proc.communicate(timeout=timeout)
+        out, err = _communicate(proc, timeout)
         return (out or "") + (err or ""), proc.returncode, False
     except subprocess.TimeoutExpired:
         pass
@@ -801,6 +803,54 @@ def run_tree(
                 except OSError:
                     pass
     return (out or "") + (err or ""), -1, True
+
+
+#: What ends the commands of the current thread, when the main one is interrupted.
+_ENDED_BY: "ContextVar[Optional[threading.Event]]" = ContextVar(
+    "mergeset_ended_by", default=None
+)
+
+#: How often a command that may be ended from another thread looks whether it is.
+_LOOK_EVERY_S = 0.25
+
+
+@contextmanager
+def ended_by(stop: threading.Event):
+    """Commands run in this block end, as by Ctrl-C, once ``stop`` is set.
+
+    For :func:`run_tree` in a thread: Python interrupts the main thread only.
+
+    >>> stop = threading.Event()
+    >>> stop.set()
+    >>> try:
+    ...     with ended_by(stop):
+    ...         run_tree("sleep 60", cwd=".", timeout=None, shell=True)
+    ... except KeyboardInterrupt:
+    ...     print("ended")
+    ended
+    """
+    token = _ENDED_BY.set(stop)
+    try:
+        yield
+    finally:
+        _ENDED_BY.reset(token)
+
+
+def _communicate(proc: subprocess.Popen, timeout: Optional[float]):
+    """``proc.communicate(timeout=)``, interrupted when :func:`ended_by` says so."""
+    stop = _ENDED_BY.get()
+    if stop is None:
+        return proc.communicate(timeout=timeout)
+    deadline = None if timeout is None else time.monotonic() + timeout
+    while not stop.is_set():
+        left = None if deadline is None else deadline - time.monotonic()
+        wait = _LOOK_EVERY_S if left is None else max(0.0, min(_LOOK_EVERY_S, left))
+        try:  # what was read is kept from one call to the next
+            return proc.communicate(timeout=wait)
+        except subprocess.TimeoutExpired:
+            if left is not None and left <= wait:
+                raise
+    raise KeyboardInterrupt
 
 
 @contextmanager

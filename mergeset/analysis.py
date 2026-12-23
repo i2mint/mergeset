@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import os
 import time
+from contextlib import closing
 from dataclasses import dataclass, field, replace
 from functools import partial
 from collections.abc import Mapping, MutableMapping
@@ -110,6 +111,7 @@ from mergeset.stacks import close_down
 from mergeset.sources import detect_stacks, size_weight
 from mergeset.stats import log_statistics
 from mergeset.storage import evaluation_lines
+from mergeset.together import run_together
 from mergeset.validation import (
     fingerprint_of,
     narrowed_validation,
@@ -504,6 +506,7 @@ def analyze(
     max_evaluations: Optional[int] = None,
     max_seconds: Optional[float] = None,
     max_sets: Optional[int] = None,
+    at_once: int = 1,
     worktree_root: Optional[str] = None,
     reuse_worktree: Optional[str] = None,
     oracle_classifier: Optional[Classifier] = default_oracle_classifier,
@@ -667,6 +670,14 @@ def analyze(
             recommended on it alone is run once for real.
         max_evaluations, max_seconds, max_sets: Budgets; partial results are
             always returned. Narrowed runs count against them.
+        at_once: How many sets may be validated at the same time, each in a
+            worktree of its own. While a failure is shrunk to a conflict, the sets
+            that may be needed next are run together: fewer waits, more runs, the
+            same conflict. Default 1, since only you know that two runs of
+            ``validate`` do not disturb each other (a port, a database, the
+            machine's memory). ``validate`` and ``on_event`` are then called from
+            several threads. One at a time in any case, with a note, with
+            ``reuse_worktree``, a ``resolver`` or ``fail_first``.
         reuse_worktree: Reuse one worktree for every evaluation instead of a
             fresh one, so an expensive setup step (``npm install``, a build
             cache) is paid once rather than per evaluation. Pair it with
@@ -698,6 +709,8 @@ def analyze(
     if isinstance(risk, str) and risk != HISTORY:
         raise ValueError(f"risk is a callable or {HISTORY!r}, not {risk!r}.")
     as_split(split_failures)  # a bad value is refused before anything is run
+    if at_once < 1:
+        raise ValueError(f"at_once is at least 1, not {at_once!r}.")
     if fail_first is True:
         fail_first = FailFirst()
     check_git_capability()
@@ -994,6 +1007,23 @@ def analyze(
                 "does not run them alone."
             )
 
+    evaluate_many = None
+    if at_once > 1:
+        needs_one = {
+            "they share the reused worktree": reuse_worktree,
+            "a conflict met by two sets would be offered to the resolver twice": resolver,
+            "fail_first chooses each probe from the last answer": fail_first,
+        }
+        why = next((why for why, given in needs_one.items() if given), None)
+        if why is not None:
+            analysis.notes.append(
+                f"at_once={at_once}: the sets were validated one at a time: {why}."
+            )
+        else:
+            evaluate, evaluate_many = _answering_many(
+                evaluate, recording_oracle, log, green=forge_passed, at_once=at_once
+            )
+
     # A real run, never answered from the log, whose row replaces the one it
     # contradicts (the log reads the most recent exact row): the one confirm rule.
     confirm = (
@@ -1204,6 +1234,7 @@ def analyze(
         state = find_maximal_good_sets(
             component,
             evaluate,
+            evaluate_many=evaluate_many,
             known_conflicts=component_conflicts,
             depends_on=analysis.stacks,
             weight=lambda cid: weights.get(cid, 1.0),
@@ -1284,6 +1315,7 @@ def analyze(
             global_state = find_maximal_good_sets(
                 [c.id for c in changes],
                 evaluate,
+                evaluate_many=evaluate_many,
                 # Batching can part the two sides of a textual conflict.
                 known_conflicts=_dedupe_conflicts(analysis.conflicts + known_conflicts),
                 depends_on=analysis.stacks,
@@ -1335,6 +1367,12 @@ def analyze(
         and not split
         and not (forge_passed and analysis.aborted),
     )
+    if evaluate_many is not None:
+        runs_made = sum(state.evaluations for state in analysis.searches)
+        waits = sum(state.rounds for state in analysis.searches)
+        analysis.notes.append(
+            f"at_once={at_once}: the search took {runs_made} runs in {waits} waits."
+        )
     if analysis.probing is not None:
         analysis.notes.extend(analysis.probing.notes())
     note_narrowing(analysis, narrow_failure, logs=[log])
@@ -1904,6 +1942,42 @@ def _answering_green(
         return evaluate(subset)
 
     return answer
+
+
+def _answering_many(
+    evaluate: Callable[[ChangeSet], Evaluation],
+    oracle: Callable[[ChangeSet], Evaluation],
+    log: EvaluationLog,
+    *,
+    green: AbstractSet[ChangeId],
+    at_once: int,
+) -> Tuple[Callable, Callable]:
+    """``evaluate``, and the same for a list of sets, run ``at_once`` at a time.
+
+    ``evaluate`` answers what costs no run (its ``remembers`` says which sets those are).
+    ``oracle`` runs the others, each recorded as it finishes, so an interrupt loses only
+    those that were running. The log is read and written by the calling thread only.
+    """
+
+    def remembers(subset: ChangeSet) -> bool:
+        known = bool(log.known(frozenset(subset)))
+        return known or (len(subset) == 1 and green.issuperset(subset))
+
+    def answer(subset: ChangeSet) -> Evaluation:
+        return evaluate(subset)
+
+    def answer_many(subsets: Sequence[ChangeSet]) -> List[Evaluation]:
+        subsets = [frozenset(subset) for subset in subsets]
+        unknown = [s for s in dict.fromkeys(subsets) if not remembers(s)]
+        ran = {}
+        with closing(run_together(oracle, unknown, at_once=at_once)) as finished:
+            for subset, evaluation in finished:
+                ran[subset] = log.record(evaluation)
+        return [ran[s] if s in ran else evaluate(s) for s in subsets]
+
+    answer.remembers = remembers
+    answer_many.at_once = at_once
+    return answer, answer_many
 
 
 def _run_vouched(

@@ -295,6 +295,18 @@ python -m mergeset prs OWNER/REPO --repo . \
 
 In the library: `analyze(..., fail_first=True, risk="history")`; `FailureHistory.from_rows(log.rows)` is the history, `FailFirst(...)` tunes it, and a validator's `rerun(tests=, files=, stages=)` (`rerun_validation`) runs only some of its checks.
 
+### Several sets at the same time: `--at-once`
+
+`--at-once 3` validates up to three sets side by side, each in a worktree of its own. While a failure is shrunk to its conflict, the sets that may be needed next are run together, so the same conflict is found in fewer waits, for more runs. In simulations of 16 changes (one broken on its own, and one pair):
+
+| at the same time | runs | waits |
+|---|---|---|
+| 1 | 19 | 19 |
+| 3 | 27 | 11 |
+| 7 | 40 | 9 |
+
+The default is 1, because only you know that two runs of your check do not disturb each other: a port, a shared database, the machine's memory. An interrupt ends all of them. The sets still run one at a time with `--reuse-worktree`, a resolver or `--fail-first`, and in the deeper tiers of `--tier`. In the library: `analyze(..., at_once=3)`.
+
 ## Measuring the log: `show-log --stats`
 
 Whether to batch changes, and how many at a time, depends on how often integration fails, whether failures are single changes or interactions, how much sooner failing runs end, and how flaky the tests are. The log already holds all four:

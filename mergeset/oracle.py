@@ -20,6 +20,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 import time
 from dataclasses import dataclass, replace
 from typing import Callable, Dict, Iterable, Mapping, Optional, Sequence, Tuple
@@ -195,6 +196,7 @@ def git_oracle(
     # on the change's own code, and reused by every set that holds it.
     guardable: Dict[ChangeId, Tuple[Tuple[str, ...], Tuple[str, ...]]] = {}
     unjudged: set = set()  # the changes that do not pass alone
+    guarding = threading.Lock()
 
     reused = (
         os.path.abspath(os.path.expanduser(reuse_worktree)) if reuse_worktree else None
@@ -338,7 +340,8 @@ def git_oracle(
             try:
                 validation = validate(worktree)
                 if validation.ok and rewriting:
-                    oracle_guard = guard(worktree, rewriting)
+                    with guarding:  # the baselines are judged once for all sets
+                        oracle_guard = guard(worktree, rewriting)
             finally:
                 if assisted_tree is not None and not keep_worktrees:
                     _remove_worktree(repo, assisted_tree)

@@ -526,6 +526,7 @@ def branches(
     no_pairwise: bool = False,
     no_decompose: bool = False,
     quiet: bool = False,
+    at_once: int = 1,
     max_batch: Optional[str] = None,
     failure_rate: Optional[float] = None,
     fail_first: bool = False,
@@ -629,6 +630,10 @@ def branches(
             the resolver once, up front, instead of excluding it.
         no_decompose: Do not split into independent file-overlap components.
         quiet: Suppress progress output.
+        at_once: How many sets may be validated at the same time, each in a
+            worktree of its own (with --tier, in the first tier). Fewer waits, more
+            runs. Default 1: only you know that two runs of the validation do not
+            disturb each other (a port, a database, the machine's memory).
         max_batch: Search at most this many changes together, then check the
             batches' answers as one set; ``auto`` sizes them from the failure
             rate and each component's number of changes. Default: no split.
@@ -682,6 +687,7 @@ def branches(
         no_pairwise=no_pairwise,
         no_decompose=no_decompose,
         quiet=quiet,
+        at_once=at_once,
         max_batch=max_batch,
         failure_rate=failure_rate,
         fail_first=fail_first,
@@ -732,6 +738,7 @@ def prs(
     quiet: bool = False,
     trust_green_ci: bool = False,
     green_check: list = None,
+    at_once: int = 1,
     max_batch: Optional[str] = None,
     failure_rate: Optional[float] = None,
     fail_first: bool = False,
@@ -794,6 +801,10 @@ def prs(
             the run before it.
         report_format: Repeatable — ``markdown``, ``html``, ``pdf``. Default:
             markdown and html. ``pdf`` needs ``pip install 'mergeset[pdf]'``.
+        at_once: How many sets may be validated at the same time, each in a
+            worktree of its own (with --tier, in the first tier). Fewer waits, more
+            runs. Default 1: only you know that two runs of the validation do not
+            disturb each other (a port, a database, the machine's memory).
         max_batch: Search at most this many changes together, then check the
             batches' answers as one set; ``auto`` sizes them from the failure
             rate and each component's number of changes. Default: no split.
@@ -864,6 +875,7 @@ def prs(
         no_pairwise=no_pairwise,
         no_decompose=no_decompose,
         quiet=quiet,
+        at_once=at_once,
         max_batch=max_batch,
         failure_rate=failure_rate,
         fail_first=fail_first,
@@ -922,6 +934,7 @@ def _run(
     quiet,
     title,
     trust_green_ci=False,
+    at_once=1,
     max_batch=None,
     failure_rate=None,
     fail_first=False,
@@ -1092,6 +1105,7 @@ def _run(
             ),
             pairwise_preoracle=False if no_pairwise else None,
             decompose=not no_decompose,
+            at_once=at_once,
             batch_size=_batch_size(max_batch),
             failure_rate=failure_rate,
             shrink=shrink,
