@@ -158,6 +158,27 @@ def test_a_python_folder_inside_a_published_package_is_part_of_it(inner):
         assert answer == (expected, 0)
 
 
+def test_an_npm_package_beside_or_around_a_python_folder_is_not_lost():
+    manifests = {
+        **IN_FOLDERS,
+        "py/sub/ext/pyproject.toml": _pyproject("ext"),
+        "py/sub/ext/package.json": "ext-js",
+    }
+    world = dict(manifests=manifests, on_pypi={"lib-sub": pypi(("0.1.1", 3))})
+    for hours, expected in [(3, "ext-js@1.1.0, lib-sub@0.1.1"), (-3, None)]:
+        on_npm = {"ext-js": npm(("1.1.0", hours))}
+        answer, asked = ask(["py/sub/ext/x.c"], on_npm=on_npm, **world)
+        assert answer == (expected or Unreleased("ext-js")) and not asked
+    # An npm package is not the Python package around a Python folder.
+    manifests = {
+        "pyproject.toml": "[project]",
+        "js/package.json": "lib-js",
+        "js/native/setup.py": "",
+    }
+    on_npm = {"lib-js": npm(("1.1.0", -3))}
+    assert ask(["js/native/x.c"], manifests=manifests, on_npm=on_npm) == ("1.0.1", 1)
+
+
 def test_a_subpackage_with_only_pre_releases_waits_for_its_first_release():
     files, on_pypi = ["py/sub/core.py"], {"lib-sub": pypi(homes=OURS)}
     answer, asked = ask(files, manifests=IN_FOLDERS, on_npm={}, on_pypi=on_pypi)
@@ -306,6 +327,12 @@ def test_many_tags_are_read_fifty_at_a_time(monkeypatch):
     assert calls.count("graphql") == 61 + 2  # a page a tag here, then two of files
 
 
+PASSED_OVER = (
+    " (0.3.81 is out, but reads as a fix of an older line: if it holds the change, "
+    "write (landed) after the reference)"
+)
+
+
 @pytest.mark.parametrize("tagged", [True, False])
 def test_a_release_of_an_older_line_does_not_hold_the_change(monkeypatch, tagged):
     """Gates #130 as langchain-core 0.3.81 showed it: out an hour after a merge that
@@ -314,7 +341,7 @@ def test_a_release_of_an_older_line_does_not_hold_the_change(monkeypatch, tagged
     _marks(monkeypatch, tags=tags, ahead=("lib-sub==1.2.6",))
     uploads = [("0.3.80", -900), ("1.2.5", -50), ("0.3.81", 1)]
     for later, expected in [
-        ([], Unreleased("Lib_Sub")),
+        ([], Unreleased("Lib_Sub" + ("" if tagged else PASSED_OVER))),
         ([("1.2.6", 9 * 24)], "Lib_Sub@1.2.6"),
     ]:
         answer = ask(

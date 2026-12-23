@@ -686,8 +686,13 @@ def package_release(
             package.registry.uploads,
             lambda version: contains(ref, merge_commit, package, version),
         )
-        what = package.name + _way_out(package, merged_at, now())
-        answers.append((what, version and f"{package.name}@{version}"))
+        if isinstance(version, Unreleased):
+            version, way_out = False, version.what
+        else:
+            way_out = _way_out(package, merged_at, now())
+        answers.append(
+            (package.name + way_out, version and f"{package.name}@{version}")
+        )
     return _all_released(answers, every=ref.needs == RELEASED)
 
 
