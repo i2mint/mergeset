@@ -492,10 +492,235 @@ def test_a_private_package_no_published_one_holds_is_asked_elsewhere_too():
     assert asked == ("@o/a@1.1.0", 1)  # makes no releases: nothing to wait for
 
 
+# --- a private npm package, inside the published ones that bundle it -------------------
+
+
+def _part(name, *, private=True, **said):
+    return json.dumps({"name": name, "private": private, **said})
+
+
+def _with_core(**said):
+    """A workspace whose private ``@o/core`` is in ``@o/a``, as ``said``, not in ``@o/ab``."""
+    core = {"packages/core/package.json": _part("@o/core")}
+    holder = {"packages/a/package.json": _part("@o/a", private=False, **said)}
+    return {**WORKSPACE, **core, **holder}
+
+
+CORE = ["packages/core/x.ts"]
+OUT = {"@o/a": npm(("1.1.0", 1)), "@o/ab": npm(("1.0.0", -1))}
+NOT_OUT = {**OUT, "@o/a": npm(("1.0.0", -1))}
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        {"devDependencies": {"@o/core": "workspace:*"}},
+        {"dependencies": {"@o/core": "^1"}, "bundleDependencies": ["@o/core"]},
+        {"devDependencies": {"core": "workspace:@o/core@*"}},
+    ],
+)
+def test_a_private_package_waits_for_the_published_one_that_bundles_it(said):
+    asked = dict(manifests=_with_core(**said), elsewhere=None)
+    assert ask(CORE, **asked, on_npm=OUT) == ("@o/a@1.1.0", 0)
+    answer, times = ask(CORE, **asked, on_npm=NOT_OUT)
+    assert not answer and times == 0
+    assert answer.what.startswith("@o/a (it depends on @o/core, which is private")
+    assert "write (landed) after the reference" in answer.what
+
+
+def test_a_private_package_is_followed_through_private_ones_and_round_a_cycle():
+    needs_core = {"dependencies": {"@o/core": "*", "@o/mid": "*"}}
+    manifests = {
+        **_with_core(devDependencies={"@o/mid": "*"}),
+        "packages/mid/package.json": _part("@o/mid", **needs_core),
+        "packages/core/package.json": _part("@o/core", dependencies={"@o/mid": "*"}),
+        "apps/site/package.json": _part("site", **needs_core),
+    }
+    asked = dict(manifests=manifests, elsewhere=None)
+    assert ask(CORE, **asked, on_npm=OUT) == ("@o/a@1.1.0", 0)
+    assert not ask(CORE, **asked, on_npm=NOT_OUT)[0]
+
+
+def test_a_package_that_the_change_touched_too_is_named_without_a_way_out():
+    asked = dict(manifests=_with_core(devDependencies={"@o/core": "*"}), on_npm=NOT_OUT)
+    answer = ask([*CORE, "packages/a/x.ts"], **asked, elsewhere=None)
+    assert answer == (Unreleased("@o/a"), 0)
+
+
+@pytest.mark.parametrize(
+    "manifests",
+    [
+        _with_core(),
+        _with_core(peerDependencies={"@o/core": "*"}),
+        _with_core(devDependencies=["@o/core"]),
+        {
+            **_with_core(),
+            "apps/site/package.json": _part("s", dependencies={"@o/core": ""}),
+        },
+    ],
+)
+def test_a_private_package_that_nothing_published_bundles_is_judged_as_before(
+    manifests,
+):
+    assert ask(CORE, manifests=manifests, on_npm=NOT_OUT, elsewhere=None) == (None, 1)
+    asked = ask(CORE, manifests=manifests, on_npm=NOT_OUT, elsewhere="v2")
+    assert asked == ("v2", 1)
+
+
+@pytest.mark.parametrize("name", ["@o/eslint-config", "eslint-config-o", "@o/tsconfig"])
+def test_the_settings_of_a_tool_are_in_no_release(name):
+    manifests = {
+        **_with_core(devDependencies={name: "workspace:*"}),
+        "packages/core/package.json": _part(name),
+    }
+    assert ask(CORE, manifests=manifests, on_npm=NOT_OUT, elsewhere=None) == (None, 1)
+
+
+def test_a_file_belongs_to_the_nearest_package_with_a_name():
+    manifests = {
+        **_with_core(devDependencies={"@o/core": "*"}),
+        "packages/core/cjs/package.json": '{"type": "commonjs"}',
+        "packages/core/py/pyproject.toml": "[project]",
+        "packages/core/open/package.json": _part("app", private=False),
+    }
+    asked = dict(manifests=manifests, on_npm=OUT, elsewhere=None)
+    assert ask(["packages/core/cjs/x.js"], **asked) == ("@o/a@1.1.0", 0)
+    assert ask(["packages/core/py/x.py"], **asked) == (None, 1)
+    assert ask(["packages/core/open/x.ts"], **asked) == (None, 1)
+
+
 def test_a_folder_that_holds_both_manifests_is_asked_both():
     both = {"pyproject.toml": "[project]", "package.json": "lib-js"}
     on_npm = {"lib-js": npm(("1.1.0", 1))}
     assert ask(["src/x"], manifests=both, on_npm=on_npm) == ("1.0.1, lib-js@1.1.0", 1)
+
+
+_NEEDS = {"devDependencies": {"@o/core": "workspace:*"}}
+_NEEDS_LIB = {"dependencies": {"lib": "^1"}}
+
+
+@pytest.mark.parametrize(
+    "beside",
+    [
+        {"pyproject.toml": "[project]"},
+        {"Cargo.toml": ""},
+        {"packages/core/Cargo.toml": ""},
+        {"packages/core/pyproject.toml": "[project]"},
+        {"package.json": _part("root-app", private=False)},
+    ],
+)
+def test_what_else_the_change_is_part_of_is_still_asked(beside):
+    asked = dict(manifests={**_with_core(**_NEEDS), **beside}, on_npm=OUT)
+    if "packages/core/pyproject.toml" in beside or "packages/core/Cargo.toml" in beside:
+        # The nearest manifest is not only npm's: what is bundled is judged all the same.
+        assert not ask(CORE, **{**asked, "on_npm": NOT_OUT}, elsewhere="v2")[0]
+    assert not ask(CORE, **asked, elsewhere=False)[0]
+    assert ask(CORE, **asked, elsewhere="v2")[0] == "v2, @o/a@1.1.0"
+
+
+@pytest.mark.parametrize(
+    "private",
+    [
+        {"package.json": _part("lib")},  # the root: a lock file would ask for @o/a
+        {"fixtures/lib/package.json": _part("lib")},
+        {"fixtures/lib/package.json": _part("lib", version="0.0.0")},
+    ],
+)
+def test_a_name_that_is_not_only_the_private_package_s_is_not_followed(private):
+    public = {} if "0.0.0" in str(private) else {"packages/lib/package.json": "lib"}
+    manifests = {
+        **WORKSPACE,
+        **private,
+        **public,
+        "packages/a/package.json": _part("@o/a", private=False, **_NEEDS_LIB),
+    }
+    on_npm = {**NOT_OUT, "lib": npm(("1.1.0", 1))}
+    changed = ["pnpm-lock.yaml", "fixtures/lib/x.ts"]
+    answer = ask(changed, manifests=manifests, on_npm=on_npm, elsewhere=None)
+    assert answer == (None, 1)
+
+
+def test_a_dependent_that_npm_does_not_know_is_not_waited_for():
+    demo = {"examples/demo/package.json": _part("demo", private=False, **_NEEDS)}
+    asked = dict(manifests={**_with_core(**_NEEDS), **demo}, on_npm=OUT)
+    assert ask(CORE, **asked, elsewhere="v2", needs=depends.RELEASED) == (
+        "@o/a@1.1.0",
+        0,
+    )
+
+
+def test_a_package_that_is_not_published_is_followed_though_it_does_not_say_private():
+    mid = {"packages/mid/package.json": _part("@o/mid", private=False, **_NEEDS)}
+    manifests = {**_with_core(devDependencies={"@o/mid": "*"}), **mid}
+    asked = dict(manifests=manifests, elsewhere=None)
+    assert ask(CORE, **asked, on_npm=OUT) == ("@o/a@1.1.0", 0)
+    assert not ask(CORE, **asked, on_npm=NOT_OUT)[0]
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        {"devDependencies": {"core": "link:../core"}},
+        {"devDependencies": {"core": "file:../core"}},
+        {"devDependencies": {"core": "workspace:../core"}},
+        {"devDependencies": {"core": "npm:@o/core"}},
+        {"dependencies": {"@o/core": ">=0.9 <3"}},
+    ],
+)
+def test_a_dependency_is_seen_however_it_is_written(said):
+    asked = dict(manifests=_with_core(**said), elsewhere=None)
+    assert not ask(CORE, **asked, on_npm=NOT_OUT)[0]
+
+
+@pytest.mark.parametrize(
+    "name, said, waits",
+    [
+        ("@o/eslint-utils", {"devDependencies": {"@o/eslint-utils": "*"}}, True),
+        ("@o/eslint-config", {"dependencies": {"@o/eslint-config": "*"}}, True),
+        ("@o/eslint-config", {"devDependencies": {"@o/eslint-config": "*"}}, False),
+    ],
+)
+def test_only_the_settings_of_a_tool_that_builds_are_left_out(name, said, waits):
+    manifests = {**_with_core(**said), "packages/core/package.json": _part(name)}
+    answer, _ = ask(CORE, manifests=manifests, on_npm=NOT_OUT, elsewhere=None)
+    assert (answer is not None) == waits
+
+
+def test_settings_do_not_link_a_private_package_to_a_published_one():
+    config = {"packages/config/package.json": _part("@o/eslint-config", **_NEEDS)}
+    manifests = {**_with_core(devDependencies={"@o/eslint-config": "*"}), **config}
+    assert ask(CORE, manifests=manifests, on_npm=NOT_OUT, elsewhere=None) == (None, 1)
+
+
+def test_the_manifests_are_read_together_when_the_reader_can():
+    manifests, read, calls = _with_core(**_NEEDS), [], []
+    texts = {
+        p: t if t[:1] == "{" else json.dumps({"name": t}) for p, t in manifests.items()
+    }
+
+    def one(repo, path, at):
+        read.append(path)
+        return texts.get(path)
+
+    def many(repo, paths, at):
+        calls.append(paths)
+        return {path: texts[path] for path in paths}
+
+    one.many = many
+    answer = package_release(
+        ChangeRef("o/lib", 12),
+        "sha12",
+        files_of=lambda ref: CORE,
+        manifests_of=lambda repo, at, files: list(manifests),
+        read_file_at=one,
+        npm_registry_of=OUT.get,
+        npm_contains=lambda *a: None,
+        commit_time=lambda repo, sha: MERGED,
+        elsewhere=lambda ref, sha: None,
+        now=lambda: MERGED + timedelta(days=1),
+    )
+    assert answer == "@o/a@1.1.0" and len(calls) == 1
+    assert "packages/ab/package.json" not in read
 
 
 # --- which version contains the merge -----------------------------------------------

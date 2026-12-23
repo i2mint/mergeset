@@ -11,7 +11,8 @@ next Python release. :func:`package_release`, the default ``released=`` of
    repository; or it waits for its first release, which a ``publishConfig`` or a line that
    asks for a release, ``(released)``, says) or a Python one; a package that is neither
    (an app npm does not know, a crate) is passed over when a published npm package holds
-   it, and else judged as in 4;
+   it, and else judged as in 4. A private npm package counts for the published ones
+   whose ``package.json`` depends on it, since they bundle it;
 2. an npm package is judged by npm: the first version, published since the merge, that was
    built from a commit containing it. The commit is what the provenance attestation and
    ``gitHead`` name, else the version's tag; when none can be read, the publication time
@@ -27,7 +28,8 @@ workspace's lock file, its workflows) hold nothing back when the change touched 
 a package is known by its manifest (:data:`MANIFESTS`).
 
 Not told apart yet: a Python subpackage PyPI does not know yet, or whose record there names
-no repository or another one; a private npm package that a published one bundles; and an npm
+no repository or another one; a private npm package that a published one bundles without
+naming it, or in a repository too large for GitHub to list whole; and an npm
 package without a ``publishConfig`` whose record on npm names another repository, or none
 and has no scope. Those are judged as the package that holds them. A repository that moved
 is known by the names it had, unless another one has taken the name since.
@@ -44,8 +46,8 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
-from posixpath import basename, dirname
-from typing import Callable, Dict, Iterable, Optional, Sequence, Tuple, Union
+from posixpath import basename, dirname, normpath
+from typing import Callable, Dict, Iterable, Mapping, Optional, Sequence, Tuple, Union
 from urllib.parse import quote
 
 from mergeset import depends as _depends
@@ -217,6 +219,12 @@ def gh_read_file_at(repo: str, path: str, at: str) -> Optional[str]:
     return _depends.gh_read_file(repo, path, at=at)
 
 
+#: A reader may offer to read several files of one commit at once: ``many(repo, paths, at)``.
+gh_read_file_at.many = lambda repo, paths, at: _gh_texts(
+    repo, {path: f"{at}:{path}" for path in paths}
+)
+
+
 def gh_npm_contains(
     ref: ChangeRef, merge_commit: str, package: NpmPackage, version: str
 ) -> Optional[bool]:
@@ -354,22 +362,28 @@ def gh_tags_of(repo: str, version: str) -> Sequence[str]:
 
 def gh_texts_at(repo: str, path: str, tags: Iterable[str]) -> Dict[str, Optional[str]]:
     """The text of ``path`` at each of ``tags``, ``None`` where it is not there."""
+    return _gh_texts(repo, {tag: f"refs/tags/{tag}:{path}" for tag in tags})
+
+
+def _gh_texts(repo: str, objects: Mapping[str, str]) -> Dict[str, Optional[str]]:
+    """``{key: text}`` of the files that git names so (``<commit>:<path>``), many in a
+    call; ``None`` for one that is not there, or is not text."""
     owner, name = repo.split("/", 1)
-    tags, texts = list(tags), {}
-    for start in range(0, len(tags), _FILES_IN_A_QUERY):
-        some = tags[start : start + _FILES_IN_A_QUERY]
+    keys, texts = list(objects), {}
+    for start in range(0, len(keys), _FILES_IN_A_QUERY):
+        some = keys[start : start + _FILES_IN_A_QUERY]
         files = " ".join(
-            f"t{i}: object(expression: {json.dumps(f'refs/tags/{tag}:{path}')})"
+            f"t{i}: object(expression: {json.dumps(objects[key])})"
             " { ... on Blob { text } }"
-            for i, tag in enumerate(some)
+            for i, key in enumerate(some)
         )
         query = (
             "query($owner: String!, $name: String!) "
             f"{{ repository(owner: $owner, name: $name) {{ {files} }} }}"
         )
         found = _depends._graphql(query, owner=owner, name=name).get("repository") or {}
-        for i, tag in enumerate(some):
-            texts[tag] = (found.get(f"t{i}") or {}).get("text")
+        for i, key in enumerate(some):
+            texts[key] = (found.get(f"t{i}") or {}).get("text")
     return texts
 
 
@@ -629,8 +643,9 @@ def package_release(
         """Whether its ``package.json`` could be published: not private, and with a name."""
         return npm_name(manifest(folder)) is not None
 
-    def on_npm(folder: str) -> Optional[NpmPackage]:
-        """The npm package this repository publishes from ``folder``, if it does."""
+    def on_npm(folder: str, *, first: bool = True) -> Optional[NpmPackage]:
+        """The npm package this repository publishes from ``folder``, if it does. One that
+        npm does not know waits for its ``first`` release when the line asks for one."""
         if _in_folder(folder, NPM_MANIFEST) not in manifests:
             return None
         text = manifest(folder)
@@ -640,8 +655,10 @@ def package_release(
         registry = npm_registry_of(name)
         if registry is None or not registry.uploads:
             # Beside a Python package's own manifest it is that package's tooling.
-            asked = ref.needs == RELEASED and not _holds(
-                manifests, folder, PYTHON_MANIFESTS
+            asked = (
+                first
+                and ref.needs == RELEASED
+                and not _holds(manifests, folder, PYTHON_MANIFESTS)
             )
             if meant is False or not (meant or asked):
                 return None
@@ -669,16 +686,75 @@ def package_release(
         return PythonPackage(name, folder, registry) if ours else None
 
     @lru_cache(maxsize=None)
+    def npm_manifests() -> Dict[str, dict]:
+        """``{folder: what its package.json says}``, all of them."""
+        paths = sorted(path for path in manifests if basename(path) == NPM_MANIFEST)
+        many = getattr(read_file_at, "many", None)
+        texts = many(ref.repo, paths, merge_commit) if many else {}
+        return {
+            dirname(path): _package_json(texts.get(path) or manifest(dirname(path)))
+            for path in paths
+        }
+
+    def is_part(folder: str) -> bool:
+        """Whether what depends on the name of the package in ``folder`` may bundle it: not
+        when a package here that is not private has that name too, nor for the root of a
+        workspace, which is no part of anything."""
+        name = _name_in(npm_manifests()[folder])
+        return bool(folder) and not any(
+            name and _name_in(said) == name and said.get("private") not in _TRUE
+            for other, said in npm_manifests().items()
+            if other != folder
+        )
+
+    @lru_cache(maxsize=None)
+    def bundling(part: str) -> Dict[NpmPackage, str]:
+        """``{published package: name}`` for those that bundle the private package in the
+        folder ``part``, directly or through others that are not published."""
+        found: Dict[NpmPackage, str] = {}
+        name = _name_in(npm_manifests()[part])
+        seen, ahead = {part}, [part]
+        while ahead:
+            inner = ahead.pop()
+            if not is_part(inner):
+                continue
+            for folder, said in npm_manifests().items():
+                if folder in seen or not _may_bundle(
+                    said, folder, npm_manifests(), inner
+                ):
+                    continue
+                package = on_npm(folder, first=False)
+                if package:
+                    found[package] = name
+                else:
+                    seen.add(folder)
+                    ahead.append(folder)
+        return found
+
+    @lru_cache(maxsize=None)
     def published(folder: str) -> Tuple[Package, ...]:
         return tuple(filter(None, (on_npm(folder), on_pypi(folder))))
 
     touched: Dict[Package, None] = {}  # in order, without repeats
     rest: Dict[str, None] = {}  # the folders elsewhere has to answer for
+    bundled: Dict[Package, str] = {}  # a package, and the private one it stands for
     # A change too large to list counts as touching every package.
     for path in manifests if files is None else files:
         packages, others = _owner(path, published, named, manifests)
         touched.update(dict.fromkeys(packages))
+        part = _private_package_of(path, manifest, manifests)
+        if part and (stand_for_it := bundling(part)):
+            bundled.update(stand_for_it)
+            # They answer for the private packages, and not for one in another language,
+            # or one that could be published.
+            others = [
+                f
+                for f in others
+                if _holds(manifests, f, PYTHON_MANIFESTS + OTHER_MANIFESTS) or named(f)
+            ]
         rest.update(dict.fromkeys(others))
+    bundled = {p: name for p, name in bundled.items() if p not in touched}
+    touched.update(dict.fromkeys(bundled))
     answers = []
     if rest or not touched:
         answer = elsewhere(ref, merge_commit)
@@ -707,6 +783,11 @@ def package_release(
             version, way_out = False, version.what
         else:
             way_out = _way_out(package, merged_at, now())
+        if package in bundled:
+            way_out = (
+                f" (it depends on {bundled[package]}, which is private: if it does not "
+                f"bundle it, write (landed) after the reference){way_out}"
+            )
         answers.append(
             (package.name + way_out, version and f"{package.name}@{version}")
         )
@@ -728,6 +809,89 @@ def _way_out(package: Package, merged_at: datetime, now: datetime) -> str:
     if last and max(merged_at - last, now - merged_at).days <= STALE_TAG_DAYS:
         return ""
     return if_never_released(package.index, package.registry)
+
+
+def _private_package_of(
+    path: str, manifest: Callable[[str], str], manifests: frozenset
+) -> Optional[str]:
+    """The folder of the private npm package that ``path`` belongs to, if it does; not the
+    root. A ``package.json`` without a name (``{"type": "commonjs"}``) is passed over."""
+    folder = dirname(path)
+    while folder:
+        if _in_folder(folder, NPM_MANIFEST) in manifests:
+            text = manifest(folder)
+            if _private_name(text):
+                return folder
+            if npm_name(text):
+                return None
+        if _holds(manifests, folder, PYTHON_MANIFESTS + OTHER_MANIFESTS):
+            return None
+        folder = dirname(folder)
+    return None
+
+
+#: The names that a workspace gives to the settings of its linters and compilers.
+_SETS_UP_A_TOOL = re.compile(
+    r"(?:^|[/-])(?:(?:eslint|prettier|stylelint|commitlint|typescript|ts)-config|tsconfig)"
+    r"(?:$|-)"
+)
+
+
+def _may_bundle(
+    package: dict, folder: str, packages: Mapping[str, dict], part: str
+) -> bool:
+    """Whether ``package``, the ``package.json`` of ``folder``, may hold a copy of the one in
+    the folder ``part`` once it is built: it depends on it, also only to build (a bundler
+    takes it from there), and on the one here, not on a stranger of that name on npm. What
+    the user brings (``peerDependencies``) is not in it, nor what sets up a tool.
+
+    >>> packages = {'core': {'name': '@o/core', 'version': '1.2.0'}, 'lint': {'name': 'eslint-config'}}
+    >>> def bundles(part, said, kind='devDependencies'):
+    ...     return _may_bundle({kind: said}, 'lib', packages, part)
+    >>> [bundles('core', said) for said in (
+    ...     {'@o/core': '^1.0.0'}, {'core': 'workspace:@o/core@*'}, {'core': 'link:../core'})]
+    [True, True, True]
+    >>> bundles('core', {'@o/core': '^2.0.0'}), bundles('core', {'@o/core': '*'}, 'peerDependencies')
+    (False, False)
+    >>> bundles('lint', {'eslint-config': '*'}), bundles('lint', {'eslint-config': '*'}, 'dependencies')
+    (False, True)
+    """
+    name = _name_in(packages[part]) or ""
+    in_it = (
+        package.get("bundleDependencies") or package.get("bundledDependencies") or ()
+    )
+    in_it = in_it is True or name in (in_it if isinstance(in_it, list) else ())
+    for kind in ("dependencies", "optionalDependencies", "devDependencies"):
+        wanted = package.get(kind)
+        for key, said in wanted.items() if isinstance(wanted, dict) else ():
+            if not _is_on(str(key), str(said), folder, name, packages[part], part):
+                continue
+            if in_it or kind != "devDependencies" or not _SETS_UP_A_TOOL.search(name):
+                return True
+    return False
+
+
+def _is_on(
+    key: str, said: str, folder: str, name: str, package: dict, part: str
+) -> bool:
+    """Whether ``"key": "said"`` in ``folder`` is a dependency on ``package``, here in
+    ``part`` under ``name``."""
+    protocol, _, rest = said.rpartition(":") if ":" in said else ("", "", said)
+    if protocol in ("link", "file", "portal", "workspace") and "/" in rest:
+        if rest[:1] == ".":
+            return normpath(f"{folder}/{rest}") == part
+    alias = re.fullmatch(r"(@?[^@]+)(?:@(.*))?", rest) if protocol else None
+    if alias and protocol in ("npm", "workspace") and re.match(r"@|[a-z]{2}", rest):
+        key, rest = alias.group(1), alias.group(2) or "*"
+    if key != name:
+        return False
+    if protocol and protocol != "npm":
+        return True
+    # A workspace takes the package here when its version will do, else the one on npm: a
+    # stranger's, when the one here has another major version.
+    ours = re.match(r"(\d+)[.]", str(package.get("version", "")))
+    theirs = re.fullmatch(r"[\^~=v]*(\d+)(?:[.][\w.+-]*)?", rest.strip())
+    return not (ours and theirs) or ours[1] == theirs[1]
 
 
 def _python_package_above(
@@ -865,11 +1029,35 @@ def npm_name(package_json: str) -> Optional[str]:
     >>> npm_name('{"name": "site", "private": true}'), npm_name('{'), npm_name('[]')
     (None, None, None)
     """
+    data = _package_json(package_json)
+    return None if data.get("private") in _TRUE else _name_in(data)
+
+
+def _private_name(package_json: str) -> Optional[str]:
+    """The name of a ``package.json`` that is private, else ``None``.
+
+    >>> _private_name('{"name": "@o/core", "private": true}')
+    '@o/core'
+    >>> _private_name('{"name": "@o/lib"}'), _private_name('{"private": true}')
+    (None, None)
+    """
+    data = _package_json(package_json)
+    return _name_in(data) if data.get("private") in _TRUE else None
+
+
+#: How a ``package.json`` says ``private``.
+_TRUE = (True, "true")
+
+
+def _package_json(text: str) -> dict:
+    """What a ``package.json`` says; nothing when it cannot be read."""
     try:
-        data = json.loads(package_json.lstrip("\ufeff"))
+        data = json.loads(text.lstrip("\ufeff"))
     except ValueError:
-        return None
-    if not isinstance(data, dict) or data.get("private") in (True, "true"):
-        return None
-    name = data.get("name")
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _name_in(package: dict) -> Optional[str]:
+    name = package.get("name")
     return name if isinstance(name, str) and name else None
