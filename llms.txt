@@ -33,7 +33,7 @@
 - [mergeset.tiers](_autosummary/mergeset.tiers.html.md): Tiered validation: a cheap oracle screens, an expensive one confirms.
 - [mergeset.validation](_autosummary/mergeset.validation.html.md): Validation functions: does this merged tree actually work?
 - [For AI agents](ai-agents.html.md): mergeset ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-23 06:01 UTC from commit ebdb801 on branch main, for mergese...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-23 07:34 UTC from commit 1154486 on branch main, for mergese...
 
 ## Optional
 

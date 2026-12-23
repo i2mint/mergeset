@@ -1,4 +1,4 @@
-> built 2026-12-23 06:01 UTC from ebdb801 (main) · mergeset 0.0.94. Details: build_info.json
+> built 2026-12-23 07:34 UTC from 1154486 (main) · mergeset 0.0.95. Details: build_info.json
 
 # index.html.md
 
@@ -3093,9 +3093,9 @@ Yield `(id_a, id_b, files)` for every pair that conflicts textually.
 most: every pair it finds is a size-2 conflict known before any test runs.
 Each pair is merged *onto base*, never against each other — see
 [`textual_conflict()`](_autosummary/mergeset.html.md#mergeset.textual_conflict) for why that distinction is not cosmetic. Each change is put
-on the base once, and each pair then costs one git process: starting processes is most
-of the time here, above all on Windows. A head that is no commit raises before the
-first pair.
+on the base once, and all its pairs then cost one git process: starting processes is
+most of the time here, above all on Windows. A head that is no commit raises before
+the first pair.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]
@@ -6390,7 +6390,7 @@ Two very different costs live here, and keeping them apart is the point:
 | [`changed_paths_status`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.changed_paths_status)(repo, base, head)           | `(status, path)` for each file a change touches: `A`, `M` or `D`.                                                                                                                                               |
 | [`check_git_capability`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.check_git_capability)()                           | Raise a fixable error if git is missing or too old for `merge-tree`.                                                                                                                                            |
 | [`create_integration_branch`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.create_integration_branch)(repo, name, base, ...) | Create a local branch holding `base` + all heads, for manual testing.                                                                                                                                           |
-| [`git`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git)(repo, \*args[, check, timeout])              | Run `git -C repo *args` and capture its output.                                                                                                                                                                 |
+| [`git`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git)(repo, \*args[, check, timeout, input])       | Run `git -C repo *args`, reading `input`, and capture its output.                                                                                                                                               |
 | [`git_names`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git_names)(repo, \*args)                          | What `git -C repo *args -z` lists, each entry as it is; empty when it fails.                                                                                                                                    |
 | [`git_version`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.git_version)()                                    | The installed git version as a tuple, e.g. `(2, 50, 1)`.                                                                                                                                                        |
 | [`is_ancestor`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.is_ancestor)(repo, ancestor, descendant)          | True iff `ancestor` is reachable from `descendant` (or equal to it).                                                                                                                                            |
@@ -6484,9 +6484,9 @@ unless `force` is passed explicitly, and never pushes anything.
 * **Returns:**
   `(created, message)`.
 
-### mergeset.gitops.git(repo, \*args, check=False, timeout=None)
+### mergeset.gitops.git(repo, \*args, check=False, timeout=None, input=None)
 
-Run `git -C repo *args` and capture its output.
+Run `git -C repo *args`, reading `input`, and capture its output.
 
 The output is git’s own, line endings included. A file name can hold bytes that are not
 UTF-8: they come back as lone surrogates, and are the same bytes again in a path or an
@@ -6585,9 +6585,9 @@ Yield `(id_a, id_b, files)` for every pair that conflicts textually.
 most: every pair it finds is a size-2 conflict known before any test runs.
 Each pair is merged *onto base*, never against each other — see
 [`textual_conflict()`](_autosummary/mergeset.gitops.html.md#mergeset.gitops.textual_conflict) for why that distinction is not cosmetic. Each change is put
-on the base once, and each pair then costs one git process: starting processes is most
-of the time here, above all on Windows. A head that is no commit raises before the
-first pair.
+on the base once, and all its pairs then cost one git process: starting processes is
+most of the time here, above all on Windows. A head that is no commit raises before
+the first pair.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]
@@ -10934,7 +10934,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 06:01 UTC** from commit ebdb801 on branch main, for **mergeset 0.0.94** (from pyproject.toml).
+This documentation was built on **2026-12-23 07:34 UTC** from commit 1154486 on branch main, for **mergeset 0.0.95** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -10943,7 +10943,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | ebdb801497d2e36ad3ab2eee6f6d40afcfbb1f87 |
+| Commit              | 115448690e92391000c81cc78ee288b1955766b1 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10954,9 +10954,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51260883167                                                                   |
+| Run          | 51276612709                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | ebdb801497d2e36ad3ab2eee6f6d40afcfbb1f87 (in the history of the built commit) |
+| Event commit | 115448690e92391000c81cc78ee288b1955766b1 (in the history of the built commit) |
 
 ## Tools
 
@@ -10981,13 +10981,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.94, the same as the documented version.
+Latest release: 0.0.95, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout ebdb801497d2e36ad3ab2eee6f6d40afcfbb1f87
+git checkout 115448690e92391000c81cc78ee288b1955766b1
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -24,7 +24,7 @@ Two very different costs live here, and keeping them apart is the point:
 | [`changed_paths_status`](#mergeset.gitops.changed_paths_status)(repo, base, head)           | `(status, path)` for each file a change touches: `A`, `M` or `D`.                                                                                                                                               |
 | [`check_git_capability`](#mergeset.gitops.check_git_capability)()                           | Raise a fixable error if git is missing or too old for `merge-tree`.                                                                                                                                            |
 | [`create_integration_branch`](#mergeset.gitops.create_integration_branch)(repo, name, base, ...) | Create a local branch holding `base` + all heads, for manual testing.                                                                                                                                           |
-| [`git`](#mergeset.gitops.git)(repo, \*args[, check, timeout])              | Run `git -C repo *args` and capture its output.                                                                                                                                                                 |
+| [`git`](#mergeset.gitops.git)(repo, \*args[, check, timeout, input])       | Run `git -C repo *args`, reading `input`, and capture its output.                                                                                                                                               |
 | [`git_names`](#mergeset.gitops.git_names)(repo, \*args)                          | What `git -C repo *args -z` lists, each entry as it is; empty when it fails.                                                                                                                                    |
 | [`git_version`](#mergeset.gitops.git_version)()                                    | The installed git version as a tuple, e.g. `(2, 50, 1)`.                                                                                                                                                        |
 | [`is_ancestor`](#mergeset.gitops.is_ancestor)(repo, ancestor, descendant)          | True iff `ancestor` is reachable from `descendant` (or equal to it).                                                                                                                                            |
@@ -118,9 +118,9 @@ unless `force` is passed explicitly, and never pushes anything.
 * **Returns:**
   `(created, message)`.
 
-### mergeset.gitops.git(repo, \*args, check=False, timeout=None)
+### mergeset.gitops.git(repo, \*args, check=False, timeout=None, input=None)
 
-Run `git -C repo *args` and capture its output.
+Run `git -C repo *args`, reading `input`, and capture its output.
 
 The output is git’s own, line endings included. A file name can hold bytes that are not
 UTF-8: they come back as lone surrogates, and are the same bytes again in a path or an
@@ -219,9 +219,9 @@ Yield `(id_a, id_b, files)` for every pair that conflicts textually.
 most: every pair it finds is a size-2 conflict known before any test runs.
 Each pair is merged *onto base*, never against each other — see
 [`textual_conflict()`](#mergeset.gitops.textual_conflict) for why that distinction is not cosmetic. Each change is put
-on the base once, and each pair then costs one git process: starting processes is most
-of the time here, above all on Windows. A head that is no commit raises before the
-first pair.
+on the base once, and all its pairs then cost one git process: starting processes is
+most of the time here, above all on Windows. A head that is no commit raises before
+the first pair.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]
