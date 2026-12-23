@@ -9,10 +9,22 @@ import pytest
 
 from conftest import py_command
 from conftest import run as git
-from mergeset import Change, analyze
-from mergeset.base import ValidationOutcome
+from mergeset import Change, analyze, cli
+from mergeset.analysis import _answering_many
+from mergeset.base import Evaluation, ValidationOutcome, Verdict
+from mergeset.log import EvaluationLog, MemoryLines
+from mergeset.oracle import git_oracle
+from mergeset.oracle_delta import git_oracle_deltas
 from mergeset.together import run_together
-from mergeset.validation import command_validation, ended_by, run_tree
+from mergeset.validation import (
+    KILL_GRACE_S,
+    Stop,
+    command_validation,
+    ended_by,
+    run_tree,
+)
+from test_oracle_delta import LOOSEN_TEST, _repo
+from test_run_tree import _alive
 
 posix_only = pytest.mark.skipif(os.name != "posix", reason="POSIX signals")
 
@@ -63,9 +75,8 @@ def _analyze(repo, tmp_path, name, **options):
         repo,
         [Change(id=c, head=c, base="main") for c in IDS],
         base="main",
-        decompose=False,
         log_path=str(tmp_path / f"{name}.jsonl"),
-        **options,
+        **{"decompose": False, **options},
     )
 
 
@@ -97,6 +108,54 @@ def test_the_same_answer_for_fewer_waits(eight, tmp_path, request):
 
 
 @pytest.mark.usefixtures("merges_by_copying")
+def test_the_search_after_the_components_runs_several_too(eight, tmp_path):
+    gauge = Gauge()
+    result = _analyze(
+        eight, tmp_path, "parts", validate=gauge, at_once=3, decompose=True
+    )
+    assert result.conflicts == [frozenset({"c2", "c5"})] and gauge.most > 1
+
+
+def test_what_ran_is_recorded_as_it_finishes_and_a_guess_as_one():
+    log = EvaluationLog(MemoryLines())
+    a, b, c, d = (frozenset(x) for x in "abcd")
+
+    def oracle(subset):
+        if subset == d:
+            while len(log.rows) < 3:
+                assert time.monotonic() < limit, "nothing is recorded before the last"
+                time.sleep(0.01)
+            raise RuntimeError("the machine is out of memory")
+        return Evaluation(subset, Verdict.PASS if subset == c else Verdict.FAIL)
+
+    limit = time.monotonic() + 30
+    _, answer_many = _answering_many(None, oracle, log, green=frozenset(), at_once=4)
+    with pytest.raises(RuntimeError, match="out of memory"):
+        answer_many([a, b, c, d])
+    # The search needs the first, and only might have needed the others.
+    assert {e.subset: e.guessed for e in log.rows} == {a: False, b: True, c: False}
+    assert log.known(a | c).verdict is Verdict.FAIL
+    assert log.known(b | c).verdict is None
+
+
+@pytest.mark.parametrize("command", ["branches", "prs"])
+def test_the_command_line_passes_it_on(eight, monkeypatch, command):
+    asked = {}
+
+    def analyze(*args, **options):
+        asked.update(options)
+        raise ValueError("stop here")
+
+    monkeypatch.setattr(cli, "_analyze", analyze)
+    monkeypatch.setattr(cli, "fetch_pull_requests", lambda *_, **__: [{"number": 1}])
+    change = Change(id="c0", head="c0", base="main")
+    monkeypatch.setattr(cli, "pr_changes", lambda *_, **__: [change])
+    argv = ["branches", "c0"] if command == "branches" else ["prs", "o/r"]
+    cli.main([*argv, "--repo", eight, "-b", "main", "--at-once", "3"])
+    assert asked["at_once"] == 3
+
+
+@pytest.mark.usefixtures("merges_by_copying")
 @pytest.mark.parametrize(
     "option", [{"reuse_worktree": "wt"}, {"fail_first": True}, {"resolver": print}]
 )
@@ -116,54 +175,110 @@ def test_at_least_one(eight, tmp_path):
         _analyze(eight, tmp_path, "none", at_once=0)
 
 
+def test_two_sets_with_one_rewritten_test_judge_it_once(tmp_path):
+    """Both pass at the same time, and both need the baseline of the change they share."""
+    repo = _repo(tmp_path, {"loosen": LOOSEN_TEST, "a": {"a": "a"}, "b": {"b": "b"}})
+    heads = {name: name for name in ("loosen", "a", "b")}
+    judged = []
+    oracle = git_oracle(
+        repo,
+        "main",
+        [Change(id=c, head=c, base="main") for c in heads],
+        validate=Gauge(),
+        oracle_deltas=git_oracle_deltas(repo, "main", heads),
+        on_event=lambda name, about: name == "oracle_baseline" and judged.append(about),
+    )
+    sets = [frozenset({"loosen", "a"}), frozenset({"loosen", "b"})]
+    answers = dict(run_together(oracle, sets, at_once=2))
+    assert all(answers[s].ok and answers[s].oracle_guard for s in sets)
+    assert [about["change"] for about in judged] == ["loosen"]
+
+
 def test_one_that_raises_ends_the_others(tmp_path):
-    started = time.monotonic()
+    started, asked = time.monotonic(), []
     slow = py_command(tmp_path, "slow", "import time; time.sleep(60)")
 
-    def run(command):
-        if command == "raise":
+    def run(question):
+        asked.append(question)
+        if question == "raise":
             time.sleep(0.5)
             raise RuntimeError("no such program")
         return run_tree(slow, cwd=str(tmp_path), timeout=None, shell=True)
 
     with pytest.raises(RuntimeError, match="no such program"):
-        dict(run_together(run, ["first", "raise", "never started"], at_once=2))
+        dict(run_together(run, ["first", "raise", "not started"], at_once=2))
+    assert time.monotonic() - started < 30
+    assert sorted(asked) == ["first", "raise"]
+
+
+def test_one_within_another_is_ended_too(tmp_path):
+    slow = py_command(tmp_path, "slow", "import time; time.sleep(60)")
+    started = time.monotonic()
+
+    def run(question):
+        if question == "raise":
+            time.sleep(0.5)
+            raise RuntimeError("no such program")
+        tree = lambda _: run_tree(slow, cwd=str(tmp_path), timeout=None, shell=True)
+        return dict(run_together(tree, [1, 2], at_once=2))
+
+    with pytest.raises(RuntimeError, match="no such program"):
+        dict(run_together(run, ["nested", "raise"], at_once=2))
     assert time.monotonic() - started < 30
 
 
 def test_a_time_limit_holds_in_a_thread_too(tmp_path):
     code = "import time; print('before', flush=True); time.sleep(60)"
     slow = py_command(tmp_path, "slow", code)
-    with ended_by(threading.Event()):
+    with ended_by(Stop()):
         out, _, timed_out = run_tree(slow, cwd=str(tmp_path), timeout=4, shell=True)
         assert timed_out and "before" in out
         assert run_tree("echo hi", cwd=str(tmp_path), timeout=None, shell=True)[1] == 0
 
 
 @posix_only
-def test_an_interrupt_ends_every_check(eight, tmp_path):
+@pytest.mark.parametrize("trap, interrupts", [("", 1), ("trap '' TERM; ", 2)])
+def test_an_interrupt_ends_every_check(eight, tmp_path, trap, interrupts):
+    """And one more, those that ignore the first signal, without their ten seconds."""
     pids = tmp_path / "pids"
     pids.mkdir()
+    over, sent = threading.Event(), []
 
-    def interrupt(*_):
-        raise KeyboardInterrupt
+    def interrupt():
+        deadline = time.monotonic() + 60
+        while len(list(pids.iterdir())) < 2 and time.monotonic() < deadline:
+            time.sleep(0.05)
+        for _ in range(interrupts):
+            if not over.wait(1):
+                sent.append(time.monotonic())
+                os.kill(os.getpid(), signal.SIGINT)
 
     # The whole set fails at once; what the search runs next, together, hangs.
     slow = command_validation(
-        f"test -e c0 -a -e c7 && exit 1; test -e c0 -o -e c7 || exit 0; "
-        f"echo $$ > {pids}/$$; sleep 300"
+        f"test -e c0 -a -e c7 && exit 1; test -e c0 -o -e c7 || exit 0; {trap}"
+        f"echo $$ > {pids}/$$; while :; do sleep 1; done",
+        timeout=300,
     )
-    before = signal.signal(signal.SIGALRM, interrupt)
-    signal.setitimer(signal.ITIMER_REAL, 6)
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)
+    thread = threading.Thread(target=interrupt)
     try:
         with pytest.raises(KeyboardInterrupt):
+            thread.start()
             _analyze(eight, tmp_path, "cut", validate=slow, at_once=3)
+        ended = time.monotonic()
     finally:
-        signal.setitimer(signal.ITIMER_REAL, 0)
-        signal.signal(signal.SIGALRM, before)
+        over.set()
+        thread.join()
+        signal.signal(signal.SIGINT, before)
     running = [int(p.name) for p in pids.iterdir()]
-    assert len(running) > 1, "the checks did not run together"
-    for pid in running:
-        with pytest.raises(ProcessLookupError):
-            os.kill(pid, 0)
+    try:
+        assert len(running) > 1, "the checks did not run together"
+        assert ended - sent[-1] < KILL_GRACE_S - 2, "it waited for the whole grace"
+        assert not any(map(_alive, running))
+    finally:
+        for pid in running:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
     assert len(git(eight, "worktree", "list").splitlines()) == 1

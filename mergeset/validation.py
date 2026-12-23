@@ -243,8 +243,8 @@ def inputs_digest(
 
     def file_digest(path: str, stat: os.stat_result) -> str:
         key = _stat_key(path, stat)
-        if cache is not None and key in cache:
-            return cache[key]
+        if cache is not None and (known := cache.get(key)) is not None:
+            return known
         reading_from = time.time_ns()
         # Open without blocking, then look at what was opened: between the
         # `stat` and here the path may have become a FIFO, and a plain `open`
@@ -805,23 +805,32 @@ def run_tree(
     return (out or "") + (err or ""), -1, True
 
 
-#: What ends the commands of the current thread, when the main one is interrupted.
-_ENDED_BY: "ContextVar[Optional[threading.Event]]" = ContextVar(
-    "mergeset_ended_by", default=None
-)
+class Stop:
+    """Says to the commands of other threads that they must end (:func:`ended_by`).
+
+    ``asked``: end as by Ctrl-C, with the usual grace. ``now``: the grace is over too.
+    """
+
+    def __init__(self) -> None:
+        self.asked, self.now = threading.Event(), threading.Event()
+
+
+#: What ends the commands of the current thread, besides an interrupt.
+_ENDED_BY: "ContextVar[Tuple[Stop, ...]]" = ContextVar("mergeset_ended_by", default=())
 
 #: How often a command that may be ended from another thread looks whether it is.
 _LOOK_EVERY_S = 0.25
 
 
 @contextmanager
-def ended_by(stop: threading.Event):
-    """Commands run in this block end, as by Ctrl-C, once ``stop`` is set.
+def ended_by(stop: Stop):
+    """Commands run in this block end, as by Ctrl-C, once ``stop`` is asked for.
 
-    For :func:`run_tree` in a thread: Python interrupts the main thread only.
+    For :func:`run_tree` in a thread: Python interrupts the main thread only. Within
+    another such block, either one ends them.
 
-    >>> stop = threading.Event()
-    >>> stop.set()
+    >>> stop = Stop()
+    >>> stop.asked.set()
     >>> try:
     ...     with ended_by(stop):
     ...         run_tree("sleep 60", cwd=".", timeout=None, shell=True)
@@ -829,7 +838,7 @@ def ended_by(stop: threading.Event):
     ...     print("ended")
     ended
     """
-    token = _ENDED_BY.set(stop)
+    token = _ENDED_BY.set((*_ENDED_BY.get(), stop))
     try:
         yield
     finally:
@@ -838,11 +847,11 @@ def ended_by(stop: threading.Event):
 
 def _communicate(proc: subprocess.Popen, timeout: Optional[float]):
     """``proc.communicate(timeout=)``, interrupted when :func:`ended_by` says so."""
-    stop = _ENDED_BY.get()
-    if stop is None:
+    stops = _ENDED_BY.get()
+    if not stops:
         return proc.communicate(timeout=timeout)
     deadline = None if timeout is None else time.monotonic() + timeout
-    while not stop.is_set():
+    while not any(stop.asked.is_set() for stop in stops):
         left = None if deadline is None else deadline - time.monotonic()
         wait = _LOOK_EVERY_S if left is None else max(0.0, min(_LOOK_EVERY_S, left))
         try:  # what was read is kept from one call to the next
@@ -901,7 +910,9 @@ def _end_group(proc: subprocess.Popen, *, grace: float, posix: bool) -> None:
     try:
         signal_group(signal.SIGTERM)
         deadline = time.monotonic() + grace
-        while time.monotonic() < deadline:
+        while time.monotonic() < deadline and not any(
+            stop.now.is_set() for stop in _ENDED_BY.get()
+        ):
             try:
                 os.killpg(proc.pid, 0)
             except (ProcessLookupError, PermissionError):

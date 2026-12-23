@@ -28,7 +28,8 @@ def confirming_run(
     (it replaces the one it contradicts, the log reading the most recent exact row).
     A stage that passed the set keeps its exact PASS, and one whose FAIL this run did
     not see for real (``ran``) is not run again: the run that made it confirmed or
-    adopted it, so a rerun over an old log stays free. A stage with no exact answer
+    adopted it, so a rerun over an old log stays free (but one it only guessed at,
+    :attr:`mergeset.base.Evaluation.guessed`, is run). A stage with no exact answer
     is run, as the chain would.
 
     ``stages`` pairs each tier's log with its oracle, in tier order, and is read when
@@ -46,7 +47,10 @@ def confirming_run(
         before = len(log.rows)
         for (own_log, oracle), name in zip(stages, names):
             known = own_log.known(subset)
-            if known.verdict is Verdict.FAIL and subset not in ran[name]:
+            unseen = subset not in ran[name] and not (
+                known.exact and known.exact.guessed
+            )
+            if known.verdict is Verdict.FAIL and unseen:
                 result = known.answer(subset)
             elif known.exact is not None and known.verdict is Verdict.PASS:
                 result = known.answer(subset)

@@ -41,11 +41,13 @@ from mergeset.base import (
 )
 from mergeset.gitops import (
     TEMP_ROOT_PREFIX,
+    add_worktree,
     git,
     git_names,
     is_ancestor,
     merged_worktree,
     remove_if_empty,
+    remove_worktree,
     resolve,
 )
 from mergeset.oracle_delta import (
@@ -634,7 +636,7 @@ def _new_worktree(repo, commit, worktree_root) -> Optional[str]:
     os.makedirs(root, exist_ok=True)
     path = tempfile.mkdtemp(prefix="assist-", dir=root)
     os.rmdir(path)
-    if not git(repo, "worktree", "add", "--detach", path, commit).ok:
+    if not add_worktree(repo, path, commit).ok:
         return None
     return path
 
@@ -658,8 +660,7 @@ def _remove_worktree(repo, path) -> None:
     """Remove a worktree, and the temporary folder made to hold it."""
     import tempfile
 
-    git(repo, "worktree", "remove", "--force", path)
-    git(repo, "worktree", "prune")
+    remove_worktree(repo, path)
     parent = os.path.dirname(path)
     if os.path.basename(parent).startswith(TEMP_ROOT_PREFIX) and os.path.samefile(
         os.path.dirname(parent), tempfile.gettempdir()

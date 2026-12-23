@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Iterable, Iterator, List, Optional, Sequence, Tuple
@@ -26,6 +27,12 @@ from mergeset.base import CapabilityError, ChangeId, MergeOutcome
 
 #: ``git merge-tree --write-tree`` needs this; it is also when ``--merge-base`` landed.
 MIN_GIT_VERSION = (2, 38)
+
+
+#: What writes to a repository is done by one thread at a time. git's processes trip over
+#: one another there, if rarely: ``worktree prune`` reads the entry that an ``add`` is
+#: writing, and Windows refuses the second of two that write the same object.
+_WRITING = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -253,30 +260,31 @@ def merge_sequence(
     Every merge is measured against the accumulated result rather than pairwise,
     which is what keeps a stale branch from manufacturing false conflicts.
     """
-    acc = resolve(repo, base)
-    merged: List[ChangeId] = []
-    for change_id, head in heads:
-        merged.append(change_id)
-        head_sha = resolve(repo, head)
-        tree, files, detail = _merge_tree(repo, acc, head_sha)
-        if tree is None:
-            return SequenceMerge(
-                ok=False, conflicting_files=files, order=merged, detail=detail
+    with _WRITING:
+        acc = resolve(repo, base)
+        merged: List[ChangeId] = []
+        for change_id, head in heads:
+            merged.append(change_id)
+            head_sha = resolve(repo, head)
+            tree, files, detail = _merge_tree(repo, acc, head_sha)
+            if tree is None:
+                return SequenceMerge(
+                    ok=False, conflicting_files=files, order=merged, detail=detail
+                )
+            commit = git(
+                repo,
+                "commit-tree",
+                tree,
+                "-p",
+                acc,
+                "-p",
+                head_sha,
+                "-m",
+                f"mergeset: merge {change_id}",
+                check=True,
             )
-        commit = git(
-            repo,
-            "commit-tree",
-            tree,
-            "-p",
-            acc,
-            "-p",
-            head_sha,
-            "-m",
-            f"mergeset: merge {change_id}",
-            check=True,
-        )
-        acc = commit.stdout.strip()
-    return SequenceMerge(ok=True, commit=acc, order=merged)
+            acc = commit.stdout.strip()
+        return SequenceMerge(ok=True, commit=acc, order=merged)
 
 
 def _merge_tree(
@@ -444,7 +452,7 @@ def merged_worktree(
     os.rmdir(path)  # `git worktree add` wants to create it
     added = False
     try:
-        add = git(repo, "worktree", "add", "--detach", path, merged.commit)
+        add = add_worktree(repo, path, merged.commit)
         if not add.ok:
             yield (
                 None,
@@ -460,10 +468,22 @@ def merged_worktree(
         yield path, outcome
     finally:
         if added and not keep:
-            git(repo, "worktree", "remove", "--force", path)
-            git(repo, "worktree", "prune")
+            remove_worktree(repo, path)
         if made_root and not (added and keep):
             remove_if_empty(root)
+
+
+def add_worktree(repo: str, path: str, commit: str, *, check: bool = False):
+    """A detached worktree of ``commit`` at ``path``; :func:`git`'s result."""
+    with _WRITING:
+        return git(repo, "worktree", "add", "--detach", path, commit, check=check)
+
+
+def remove_worktree(repo: str, path: str) -> None:
+    """Remove the worktree at ``path``, and what git keeps about it."""
+    with _WRITING:
+        git(repo, "worktree", "remove", "--force", path)
+        git(repo, "worktree", "prune")
 
 
 #: Prefix of the temporary folder made to hold one worktree.
@@ -486,7 +506,7 @@ def persistent_worktree(repo: str, base: str, path: str) -> str:
     directory. Returns ``path``.
     """
     if not os.path.isdir(os.path.join(path, ".git")) and not os.path.exists(path):
-        git(repo, "worktree", "add", "--detach", path, base, check=True)
+        add_worktree(repo, path, base, check=True)
     return path
 
 

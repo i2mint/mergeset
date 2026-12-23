@@ -297,15 +297,20 @@ In the library: `analyze(..., fail_first=True, risk="history")`; `FailureHistory
 
 ### Several sets at the same time: `--at-once`
 
-`--at-once 3` validates up to three sets side by side, each in a worktree of its own. While a failure is shrunk to its conflict, the sets that may be needed next are run together, so the same conflict is found in fewer waits, for more runs. In simulations of 16 changes (one broken on its own, and one pair):
+`--at-once 3` validates up to three sets side by side, each in a worktree of its own. While a failure is shrunk to its conflict, the sets that may be needed next are run together: fewer waits, for more runs. How many waits, in simulations of 16 changes that share no file (a wait is one run, or several at the same time; runs in parentheses):
 
-| at the same time | runs | waits |
-|---|---|---|
-| 1 | 19 | 19 |
-| 3 | 27 | 11 |
-| 7 | 40 | 9 |
+| | one at a time | `--at-once 3` | `--at-once 7` |
+|---|---|---|---|
+| one change broken on its own and one pair, with `--no-decompose` | 21 | 14 (29 runs) | 11 (42 runs) |
+| the same, by default | 30 | 26 (35 runs) | 24 (43 runs) |
+| three changes broken on their own, with `--no-decompose` | 22 | 18 (29 runs) | 16 (38 runs) |
+| the same, by default | 20 | 20 (20 runs) | 20 (20 runs) |
 
-The default is 1, because only you know that two runs of your check do not disturb each other: a port, a shared database, the machine's memory. An interrupt ends all of them. The sets still run one at a time with `--reuse-worktree`, a resolver or `--fail-first`, and in the deeper tiers of `--tier`. In the library: `analyze(..., at_once=3)`.
+So it is for `--no-decompose`, or changes that share files: only the full checks that shrink a failure run together. By default changes that share no file are first checked one by one, and those runs, a set that passes, the runs that confirm a conflict, narrowed checks and the split after two broken changes still take one wait each.
+
+The default is 1, because only you know that two runs of your check do not disturb each other: a port, a shared database, the machine's memory. An interrupt ends all of them (a check of your own in Python is waited for, unless it starts its programs through `mergeset.validation.run_tree`). The sets still run one at a time with `--reuse-worktree`, a resolver or `--fail-first`, and in the deeper tiers of `--tier`. In the library: `analyze(..., at_once=3)`.
+
+The conflicts found are the same, except where one change repairs another, or a budget ends the search: some of it then went to sets that were not needed. A set run only on a guess may fail by chance like any other; that failure is marked `guessed` in the log, says nothing about larger sets, and is run again before a conflict is made of it. Durations in the log are those of checks that ran side by side, so `show-log --stats` shows them longer than they are alone.
 
 ## Measuring the log: `show-log --stats`
 

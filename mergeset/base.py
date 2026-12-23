@@ -431,6 +431,10 @@ class Evaluation:
     #: merged tree after it passed (ADR 0045). ``None`` when nothing was
     #: rewritten, the set failed, or the row predates the guard.
     oracle_guard: Optional[OracleGuard] = None
+    #: True on the failure of a set run only because the search might have asked for it
+    #: next (``at_once``). Nobody ran it again, so it speaks for this very set and not for
+    #: larger ones, and it is run again before a conflict is made of it.
+    guessed: bool = False
     #: True when this came from the log rather than from a real run. Not
     #: serialized: it is a fact about *this* lookup, not about the evaluation.
     cached: bool = False
@@ -482,6 +486,7 @@ class Evaluation:
             "oracle_guard": (
                 self.oracle_guard.to_jdict() if self.oracle_guard else None
             ),
+            **({"guessed": True} if self.guessed else {}),
         }
 
     def _validation_jdict(self) -> Optional[dict]:
@@ -526,6 +531,7 @@ class Evaluation:
                 if d.get("oracle_guard")
                 else None
             ),
+            guessed=bool(d.get("guessed")),
         )
 
     @property

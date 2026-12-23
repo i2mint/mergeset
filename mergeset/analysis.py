@@ -673,11 +673,15 @@ def analyze(
         at_once: How many sets may be validated at the same time, each in a
             worktree of its own. While a failure is shrunk to a conflict, the sets
             that may be needed next are run together: fewer waits, more runs, the
-            same conflict. Default 1, since only you know that two runs of
+            same conflict (a budget may end on runs that were not needed). It helps
+            most with ``decompose=False``; everything but that shrinking still runs
+            one at a time. Default 1, since only you know that two runs of
             ``validate`` do not disturb each other (a port, a database, the
             machine's memory). ``validate`` and ``on_event`` are then called from
-            several threads. One at a time in any case, with a note, with
-            ``reuse_worktree``, a ``resolver`` or ``fail_first``.
+            several threads, and an interrupt waits for a ``validate`` that starts its
+            programs other than through :func:`mergeset.validation.run_tree`. One at a
+            time in any case, with a note, with ``reuse_worktree``, a ``resolver`` or
+            ``fail_first``.
         reuse_worktree: Reuse one worktree for every evaluation instead of a
             fresh one, so an expensive setup step (``npm install``, a build
             cache) is paid once rather than per evaluation. Pair it with
@@ -1826,7 +1830,13 @@ def _fallback_sets(
     through only as *unverified*. Recommending a set recorded as failing is the
     original defect this whole path was written to prevent.
     """
-    refuted = [s for s in combined if log.known(s).verdict is Verdict.FAIL]
+    # A failure seen once on a guess is enough here: these sets are run no more.
+    refuted = [
+        s
+        for s in combined
+        if log.known(s).verdict is not Verdict.PASS
+        and any(bad <= s for bad in log.failing)
+    ]
     for s in refuted:
         analysis.notes.append(
             f"Dropped the combined set {set_key(s)}: the log records it as "
@@ -1957,6 +1967,8 @@ def _answering_many(
     ``evaluate`` answers what costs no run (its ``remembers`` says which sets those are).
     ``oracle`` runs the others, each recorded as it finishes, so an interrupt loses only
     those that were running. The log is read and written by the calling thread only.
+    The search needs the first of a list, and guesses at the others: their failures are
+    recorded as such (a textual conflict is one whoever asks).
     """
 
     def remembers(subset: ChangeSet) -> bool:
@@ -1972,7 +1984,10 @@ def _answering_many(
         ran = {}
         with closing(run_together(oracle, unknown, at_once=at_once)) as finished:
             for subset, evaluation in finished:
-                ran[subset] = log.record(evaluation)
+                needed = subset == unknown[0] or evaluation.unresolved_conflict
+                ran[subset] = log.record(
+                    replace(evaluation, guessed=not (evaluation.ok or needed))
+                )
         return [ran[s] if s in ran else evaluate(s) for s in subsets]
 
     answer.remembers = remembers

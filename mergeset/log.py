@@ -647,7 +647,14 @@ class EvaluationLog:
         subset). A passing superset is a witness only when every change it
         holds beyond ``subset`` leaves the oracle alone: leaving out a change
         that edits or removes tests brings back the base's version of them,
-        which ``good`` was never judged by (ADR 0044).
+        which ``good`` was never judged by (ADR 0044). A failing subset is one only
+        when the search needed it: a set run on a guess may have failed by chance,
+        and nothing was built on it that would have shown so.
+
+        >>> log = EvaluationLog(MemoryLines())
+        >>> _ = log.record(Evaluation(frozenset("a"), Verdict.FAIL, guessed=True))
+        >>> log.known(frozenset("a")).verdict.value, log.known(frozenset("ab")).verdict
+        ('fail', None)
         """
         exact = self.exact(subset)
         if exact is not None:
@@ -656,7 +663,7 @@ class EvaluationLog:
             if subset <= good and not (good - subset) & self.rewrites_oracle:
                 return Known(Verdict.PASS, witness=good)
         for bad in self.failing:  # smallest first
-            if bad <= subset:
+            if bad <= subset and not self.exact(bad).guessed:
                 return Known(Verdict.FAIL, witness=bad)
         return Known(None)
 
