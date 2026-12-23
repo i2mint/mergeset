@@ -202,15 +202,20 @@ def test_a_folder_that_holds_an_npm_and_a_python_package_waits_for_both():
         assert answer == (expected or Unreleased("lib-sub")) and not asked
 
 
-def _marks(monkeypatch, *, tags={}, commits=(), ahead=()):
+def _marks(monkeypatch, *, tags={}, commits=(), ahead=(), total=None):
     """GitHub, behind the one function that calls it. ``tags``: tag -> the version that
     ``py/lib.sub/pyproject.toml`` says there (``None``: it is not there; ``""``: it says
     none); ``commits``: ``(sha, subject)`` to that file, newest first; ``ahead``: the tags
-    and commits that contain the merge."""
+    and commits that contain the merge; ``total``: how many tags GitHub counts."""
     calls, manifest = [], "py/lib.sub/pyproject.toml"
 
     def answer(asked):
         assert (asked["owner"], asked["name"]) == ("o", "lib")
+        named = re.findall(
+            r'(t\d+): ref\(qualifiedName: "refs/tags/([^"]+)"', asked["query"]
+        )
+        if named:  # some tags, by their whole names
+            return {t: {"name": tag} if tag in tags else None for t, tag in named}
         if "version" not in asked:  # the file at each tag
             files = re.findall(r'(t\d+): object\(expression: "([^"]+)"', asked["query"])
             answers = {}
@@ -225,7 +230,8 @@ def _marks(monkeypatch, *, tags={}, commits=(), ahead=()):
         start = int(asked["after"] or 0)  # a page holds one tag here
         info = {"hasNextPage": start + 1 < len(found), "endCursor": str(start + 1)}
         nodes = [{"name": tag} for tag in found[start : start + 1]]
-        return {"refs": {"nodes": nodes, "pageInfo": info}}
+        count = len(found) if total is None else total
+        return {"refs": {"nodes": nodes, "pageInfo": info, "totalCount": count}}
 
     def gh(*args):
         path = args[1]
@@ -1317,3 +1323,87 @@ def test_the_file_is_read_at_the_tag_and_not_at_a_branch_of_its_name(monkeypatch
     monkeypatch.setattr(depends, "_graphql", graphql)
     releases.gh_texts_at("o/lib", "py/pyproject.toml", ["v1"])
     assert 'object(expression: "refs/tags/v1:py/pyproject.toml")' in asked[0]
+
+
+@pytest.mark.parametrize("own", ["lib-sub_1.0.1", "Lib_Sub-v1.0.1", "Lib_Sub==1.0.1"])
+@pytest.mark.parametrize("said", ["1.0.1", ""])
+def test_among_very_many_tags_the_package_s_own_is_asked_for_by_name(
+    monkeypatch, own, said
+):
+    tags = {**{f"x{i}-1.0.1": "" for i in range(20)}, own: said}
+    calls = _marks(monkeypatch, tags=tags, total=1246)
+    assert _holds() is False
+    assert len(calls) == 4  # a page of tags, the names, the file, one comparison
+    _marks(monkeypatch, tags=tags, ahead=(own,), total=1246)
+    assert _holds() is True
+    # Written as nobody would guess, it still counts before a release is ruled in.
+    tags["LIB-SUB==1.0.1"] = said
+    _marks(monkeypatch, tags=tags, ahead=(own,), total=1246)
+    assert _holds() is False
+
+
+def test_the_names_are_asked_for_once_and_in_each_spelling_of_a_date(monkeypatch):
+    tags = {"x-2026.1.3": "0.9.0", "x-2026.01.03": "0.9.0"}
+    calls = _marks(monkeypatch, tags={**tags, "lib-sub-2026.01.03": "0.3"}, total=999)
+    assert _holds("2026.1.3") is False
+    # Four spellings, the names and their file; then a file, the commits, a comparison.
+    assert len(calls) <= 4 + 2 + 2 + 1 + 1 + 2
+    calls = _marks(monkeypatch, tags={**tags, "lib-sub-2026.01.03": ""}, total=999)
+    assert _holds("2026.1.3") is False and len(calls) == 4
+    assert "totalCount" in releases._TAGS
+
+
+def test_among_very_many_tags_all_are_read_when_none_has_its_name(monkeypatch):
+    tags = {**{f"x{i}-1.0.1": "0.9.0" for i in range(20)}, "odd-v1.0.1": "1.0.1"}
+    _marks(monkeypatch, tags=tags, total=1246)
+    assert _holds() is False
+    # So they are when the file at the tag of its name says another version.
+    _marks(
+        monkeypatch,
+        tags={**tags, "lib-sub-1.0.1": "0.3.0"},
+        ahead=("odd-v1.0.1",),
+        total=1246,
+    )
+    assert _holds() is True
+
+
+SIBLING = (
+    "Lib_Sub (1.0.1 is out, but a tag of that number does not hold the change, "
+    "and its name does not say whose it is: if the release does hold it, write (landed) "
+    "after the reference)"
+)
+
+
+@pytest.mark.parametrize(
+    "tags, what",
+    [
+        ({"sib-1.0.1": ""}, SIBLING),
+        ({"v1.0.1": ""}, SIBLING),
+        ({"lib-sub-1.0.1": ""}, "Lib_Sub"),  # its own: nothing to add
+        ({"lib-sub-1.0.1": "0.3.0", "sib-1.0.1": ""}, "Lib_Sub"),
+        ({"py-lib-sub-1.0.1": "", "v1.0.1": ""}, "Lib_Sub"),
+        ({"v1.0.1": "", "sib-1.0.1": "", "ahead": "sib-1.0.1"}, SIBLING),
+        ({"v1.0.1": "", "sib-1.0.1": "", "ahead": "v1.0.1"}, SIBLING),
+        # One that has its name, and holds the change, is not passed over in silence.
+        ({"lib-sub-1.0.1": None, "v1.0.1": "", "ahead": "lib-sub-1.0.1"}, "Lib_Sub"),
+        ({"lib-sub-1.0.1": None, "s-1.0.1": "", "ahead": "lib-sub-1.0.1"}, "Lib_Sub"),
+    ],
+)
+def test_a_wait_for_the_tags_of_a_sibling_says_how_to_go_on(monkeypatch, tags, what):
+    """At once, and not when it has lasted for a month."""
+    tags = dict(tags)
+    _marks(monkeypatch, ahead=(tags.pop("ahead", None),), tags=tags)
+    manifests = {"py/lib.sub/pyproject.toml": _pyproject("Lib_Sub")}
+    answer = package_release(
+        LIB,
+        SHA,
+        files_of=lambda ref: ["py/lib.sub/x.py"],
+        manifests_of=lambda repo, at, files: list(manifests),
+        read_file_at=lambda repo, path, at: manifests.get(path),
+        pypi_registry_of={"Lib_Sub": pypi(("1.0.1", 3), homes=OURS)}.get,
+        current_name=lambda repo: repo,
+        commit_time=lambda repo, sha: MERGED,
+        elsewhere=lambda ref, sha: None,
+        now=lambda: MERGED + timedelta(days=1),
+    )
+    assert answer == Unreleased(what)

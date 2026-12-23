@@ -47,7 +47,18 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
 from posixpath import basename, dirname, normpath
-from typing import Callable, Dict, Iterable, Mapping, Optional, Sequence, Tuple, Union
+from typing import (
+    Callable,
+    Dict,
+    Iterable,
+    Iterator,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+)
 from urllib.parse import quote
 
 from mergeset import depends as _depends
@@ -128,8 +139,11 @@ class PythonPackage(Package):
 #: version) -> True | False | None``; ``None`` when nothing says which commit made it.
 NpmContains = Callable[[ChangeRef, str, NpmPackage, str], Optional[bool]]
 
-#: The same for a Python package in a folder of its own.
-PythonContains = Callable[[ChangeRef, str, PythonPackage, str], Optional[bool]]
+#: The same for a Python package in a folder of its own. An :class:`Unreleased` is a
+#: ``False`` that is less sure, with what to say of it.
+PythonContains = Callable[
+    [ChangeRef, str, PythonPackage, str], Union[bool, None, Unreleased]
+]
 
 
 # --- what GitHub says ---------------------------------------------------------------
@@ -274,17 +288,55 @@ def gh_python_contains(
        says no version, a tag of any name may be the package's (``apache-arrow-26.0.1``
        for ``pyarrow``): they rule the release out when none contains the merge.
     """
+    verdict = _python_contains(ref, merge_commit, package, version)
+    return False if isinstance(verdict, Unreleased) else verdict
+
+
+def _python_contains(
+    ref: ChangeRef, merge_commit: str, package: PythonPackage, version: str
+) -> Union[bool, None, Unreleased]:
+    """:func:`gh_python_contains`, whose ``False`` is an :class:`Unreleased` when only
+    tags without the package's name say so: they are its own, or a sibling's when it is
+    never tagged itself."""
 
     def contains(commit: str) -> Optional[bool]:
         return _depends._is_ahead(ref.repo, merge_commit, commit)
 
+    def all_contain(tags: Sequence[str]) -> Optional[bool]:
+        verdicts = [contains(tag) for tag in tags[:_MAX_TAGS_COMPARED]]
+        if any(verdict is not None for verdict in verdicts):
+            return False not in verdicts
+        return None
+
+    def versions_said(tags: Iterable[str]) -> Dict[str, Optional[str]]:
+        """What the package's file says at each tag, ``None`` where it is not there."""
+        texts = gh_texts_at(ref.repo, package.manifest, tags)
+        return {t: None if s is None else _python_version(s) for t, s in texts.items()}
+
+    def says_it(said: Optional[str]) -> bool:
+        return bool(said) and _depends.same_version(said, version)
+
     called = _called(package)
     likely, others = {}, {}  # tag -> how near its name is to the package's
     spellings = _depends.version_spellings(version)
+    found, asked_by_name = {}, False
+    for spelling in spellings:
+        pages = _tag_pages(ref.repo, spelling)
+        found[spelling], count = next(pages)
+        if count > _MANY_TAGS and not asked_by_name:
+            # One tag of its own can rule the release out; to rule it in takes them all.
+            asked_by_name = True
+            own = _gh_tags_named(ref.repo, _own_tags(package.name, spellings))
+            said = versions_said(own)
+            sure = [tag for tag in own if said[tag] == "" or says_it(said[tag])]
+            if all_contain(sure) is False:
+                return False
+        for page, _count in pages:
+            found[spelling] += page
     tags_of_it = {
         tag: prefix
-        for said in spellings
-        for tag in gh_tags_of(ref.repo, said)
+        for said, tags in found.items()
+        for tag in tags
         if (prefix := _tag_prefix(tag, said)) is not None
     }
     for tag, prefix in tags_of_it.items():
@@ -297,24 +349,20 @@ def gh_python_contains(
             others[tag] = 0
     doubtful, unknown = [], []
     for tags in (likely, others):
-        said = {
-            tag: None if text is None else _python_version(text)
-            for tag, text in gh_texts_at(ref.repo, package.manifest, tags).items()
-        }
+        said = versions_said(tags)
         for rank in sorted(set(tags.values())):
             sure = []
             for tag in (tag for tag in tags if tags[tag] == rank):
                 named = tags is likely and rank == 0
-                says_it = said[tag] and _depends.same_version(said[tag], version)
-                if says_it or (named and said[tag] == ""):
+                if says_it(said[tag]) or (named and said[tag] == ""):
                     sure.append(tag)
                 elif tags is likely and (named or said[tag] == ""):
                     doubtful.append(tag)
                 elif said[tag] == "":
                     unknown.append(tag)
-            verdicts = [contains(tag) for tag in sure[:_MAX_TAGS_COMPARED]]
-            if any(verdict is not None for verdict in verdicts):
-                return False not in verdicts
+            verdict = all_contain(sure)
+            if verdict is not None:
+                return verdict
     bumped = _depends._bump_contains(
         ref.repo,
         merge_commit,
@@ -326,12 +374,19 @@ def gh_python_contains(
     )
     if bumped is not None:
         return bumped
-    if any(contains(tag) is False for tag in doubtful[:_MAX_TAGS_COMPARED]):
-        return False
     unknown = unknown[:_MAX_UNKNOWN_TAGS]
-    if unknown and all(contains(tag) is False for tag in unknown):
+    if not (
+        any(contains(tag) is False for tag in doubtful[:_MAX_TAGS_COMPARED])
+        or (unknown and all(contains(tag) is False for tag in unknown))
+    ):
+        return None
+    if any(likely[tag] < len(called) for tag in doubtful):
         return False
-    return None
+    return Unreleased(
+        f" ({version} is out, but a tag of that number does not hold the change, "
+        "and its name does not say whose it is: if the release does hold it, write "
+        "(landed) after the reference)"
+    )
 
 
 #: How many tags of one version are compared with the merge, a call for each.
@@ -341,6 +396,11 @@ _MAX_TAGS_COMPARED = 10
 #: the first that contains the merge ends the search.
 _MAX_UNKNOWN_TAGS = 50
 
+#: Above this many tags whose names hold a version, those that would have the package's
+#: name are asked for before the rest is listed, a hundred in a call: a change that waits
+#: is asked about again and again.
+_MANY_TAGS = 300
+
 #: How many files one GraphQL query reads.
 _FILES_IN_A_QUERY = 50
 
@@ -348,6 +408,7 @@ _TAGS = """
 query($owner: String!, $name: String!, $version: String!, $after: String!) {
   repository(owner: $owner, name: $name) {
     refs(refPrefix: "refs/tags/", query: $version, first: 100, after: $after) {
+      totalCount
       nodes { name }
       pageInfo { hasNextPage endCursor }
     }
@@ -358,18 +419,60 @@ query($owner: String!, $name: String!, $version: String!, $after: String!) {
 
 def gh_tags_of(repo: str, version: str) -> Sequence[str]:
     """The tags of ``repo`` whose name holds ``version``."""
+    return [tag for page, _count in _tag_pages(repo, version) for tag in page]
+
+
+def _tag_pages(repo: str, version: str) -> Iterator[Tuple[List[str], int]]:
+    """:func:`gh_tags_of`, a page for each call, with how many there are in all."""
     owner, name = repo.split("/", 1)
-    tags, after = [], ""
+    after = ""
     while True:
         page = _depends._graphql(
             _TAGS, owner=owner, name=name, version=version, after=after
         )
         refs = (page.get("repository") or {}).get("refs") or {}
-        tags += [node["name"] for node in refs.get("nodes") or ()]
+        yield (
+            [node["name"] for node in refs.get("nodes") or ()],
+            refs.get("totalCount") or 0,
+        )
         info = refs.get("pageInfo") or {}
         if not info.get("hasNextPage"):
-            return tags
+            return
         after = info["endCursor"]
+
+
+def _own_tags(name: str, spellings: Iterable[str]) -> Sequence[str]:
+    """How the tags of a package called ``name`` are usually written.
+
+    >>> tags = _own_tags('Lib_Sub', ['1.0'])
+    >>> {'Lib_Sub-1.0', 'lib-sub==1.0', 'lib_sub/v1.0', 'lib-sub@1.0'} <= set(tags)
+    True
+    """
+    plain = _plain(name)
+    names = dict.fromkeys((name, name.lower(), plain, plain.replace("-", "_")))
+    joints = ("-", "_", "/", "@", "==", "=", ".")
+    return [
+        f"{called}{joint}{v}{version}"
+        for called in names
+        for joint in joints
+        for v in ("", "v")
+        for version in spellings
+    ]
+
+
+def _gh_tags_named(repo: str, tags: Sequence[str]) -> Sequence[str]:
+    """Those of ``tags`` that ``repo`` has, in one call."""
+    owner, name = repo.split("/", 1)
+    refs = " ".join(
+        f"t{i}: ref(qualifiedName: {json.dumps(f'refs/tags/{tag}')}) {{ name }}"
+        for i, tag in enumerate(tags)
+    )
+    query = (
+        "query($owner: String!, $name: String!) "
+        f"{{ repository(owner: $owner, name: $name) {{ {refs} }} }}"
+    )
+    found = _depends._graphql(query, owner=owner, name=name).get("repository") or {}
+    return [tag for i, tag in enumerate(tags) if found.get(f"t{i}")]
 
 
 def gh_texts_at(repo: str, path: str, tags: Iterable[str]) -> Dict[str, Optional[str]]:
@@ -612,7 +715,7 @@ def package_release(
     npm_registry_of: RegistryOf = npm_registry,
     npm_contains: NpmContains = gh_npm_contains,
     pypi_registry_of: RegistryOf = pypi_registry,
-    python_contains: PythonContains = gh_python_contains,
+    python_contains: PythonContains = _python_contains,
     commit_time: CommitTime = gh_commit_time,
     current_name: CurrentName = gh_current_name,
     elsewhere: Released = registry_release,
