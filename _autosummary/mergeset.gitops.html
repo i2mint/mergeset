@@ -500,7 +500,10 @@ survive across evaluations; see
 <p><code class="docutils literal notranslate"><span class="pre">heads</span></code> maps change id -&gt; commit-ish. This is the pre-oracle that buys the
 most: every pair it finds is a size-2 conflict known before any test runs.
 Each pair is merged <em>onto base</em>, never against each other — see
-<a class="reference internal" href="#mergeset.gitops.textual_conflict" title="mergeset.gitops.textual_conflict"><code class="xref py py-func docutils literal notranslate"><span class="pre">textual_conflict()</span></code></a> for why that distinction is not cosmetic.</p>
+<a class="reference internal" href="#mergeset.gitops.textual_conflict" title="mergeset.gitops.textual_conflict"><code class="xref py py-func docutils literal notranslate"><span class="pre">textual_conflict()</span></code></a> for why that distinction is not cosmetic. Each change is put
+on the base once, and each pair then costs one git process: starting processes is most
+of the time here, above all on Windows. A head that is no commit raises before the
+first pair.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]]</span></p>
@@ -658,7 +661,7 @@ whether B then conflicts with <em>that</em>.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=7ffc8fc3"></script>
+      <script src="../_static/documentation_options.js?v=db840bda"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

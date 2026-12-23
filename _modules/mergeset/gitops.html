@@ -442,267 +442,283 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="258">    <span class="k">for</span> <span class="n">change_id</span><span class="p">,</span> <span class="n">head</span> <span class="ow">in</span> <span class="n">heads</span><span class="p">:</span>
 </span><span data-line="259">        <span class="n">merged</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">change_id</span><span class="p">)</span>
 </span><span data-line="260">        <span class="n">head_sha</span> <span class="o">=</span> <span class="n">resolve</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">head</span><span class="p">)</span>
-</span><span data-line="261">        <span class="n">result</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"merge-tree"</span><span class="p">,</span> <span class="s2">"--write-tree"</span><span class="p">,</span> <span class="s2">"-z"</span><span class="p">,</span> <span class="n">acc</span><span class="p">,</span> <span class="n">head_sha</span><span class="p">)</span>
-</span><span data-line="262">        <span class="k">if</span> <span class="ow">not</span> <span class="n">result</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
-</span><span data-line="263">            <span class="n">files</span><span class="p">,</span> <span class="n">messages</span> <span class="o">=</span> <span class="n">_parse_merge_tree_conflicts</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
-</span><span data-line="264">            <span class="k">return</span> <span class="n">SequenceMerge</span><span class="p">(</span>
-</span><span data-line="265">                <span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span data-line="266">                <span class="n">conflicting_files</span><span class="o">=</span><span class="n">files</span><span class="p">,</span>
-</span><span data-line="267">                <span class="n">order</span><span class="o">=</span><span class="n">merged</span><span class="p">,</span>
-</span><span data-line="268">                <span class="n">detail</span><span class="o">=</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">or</span> <span class="n">messages</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()[</span><span class="o">-</span><span class="mi">2000</span><span class="p">:],</span>
-</span><span data-line="269">            <span class="p">)</span>
-</span><span data-line="270">        <span class="n">tree</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\0</span><span class="s2">"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="271">        <span class="n">commit</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span>
-</span><span data-line="272">            <span class="n">repo</span><span class="p">,</span>
-</span><span data-line="273">            <span class="s2">"commit-tree"</span><span class="p">,</span>
-</span><span data-line="274">            <span class="n">tree</span><span class="p">,</span>
-</span><span data-line="275">            <span class="s2">"-p"</span><span class="p">,</span>
-</span><span data-line="276">            <span class="n">acc</span><span class="p">,</span>
-</span><span data-line="277">            <span class="s2">"-p"</span><span class="p">,</span>
-</span><span data-line="278">            <span class="n">head_sha</span><span class="p">,</span>
-</span><span data-line="279">            <span class="s2">"-m"</span><span class="p">,</span>
-</span><span data-line="280">            <span class="sa">f</span><span class="s2">"mergeset: merge </span><span class="si">{</span><span class="n">change_id</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="281">            <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="282">        <span class="p">)</span>
-</span><span data-line="283">        <span class="n">acc</span> <span class="o">=</span> <span class="n">commit</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="284">    <span class="k">return</span> <span class="n">SequenceMerge</span><span class="p">(</span><span class="n">ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">commit</span><span class="o">=</span><span class="n">acc</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="n">merged</span><span class="p">)</span></div>
+</span><span data-line="261">        <span class="n">tree</span><span class="p">,</span> <span class="n">files</span><span class="p">,</span> <span class="n">detail</span> <span class="o">=</span> <span class="n">_merge_tree</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">acc</span><span class="p">,</span> <span class="n">head_sha</span><span class="p">)</span>
+</span><span data-line="262">        <span class="k">if</span> <span class="n">tree</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="263">            <span class="k">return</span> <span class="n">SequenceMerge</span><span class="p">(</span>
+</span><span data-line="264">                <span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">conflicting_files</span><span class="o">=</span><span class="n">files</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="n">merged</span><span class="p">,</span> <span class="n">detail</span><span class="o">=</span><span class="n">detail</span>
+</span><span data-line="265">            <span class="p">)</span>
+</span><span data-line="266">        <span class="n">commit</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span>
+</span><span data-line="267">            <span class="n">repo</span><span class="p">,</span>
+</span><span data-line="268">            <span class="s2">"commit-tree"</span><span class="p">,</span>
+</span><span data-line="269">            <span class="n">tree</span><span class="p">,</span>
+</span><span data-line="270">            <span class="s2">"-p"</span><span class="p">,</span>
+</span><span data-line="271">            <span class="n">acc</span><span class="p">,</span>
+</span><span data-line="272">            <span class="s2">"-p"</span><span class="p">,</span>
+</span><span data-line="273">            <span class="n">head_sha</span><span class="p">,</span>
+</span><span data-line="274">            <span class="s2">"-m"</span><span class="p">,</span>
+</span><span data-line="275">            <span class="sa">f</span><span class="s2">"mergeset: merge </span><span class="si">{</span><span class="n">change_id</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="276">            <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="277">        <span class="p">)</span>
+</span><span data-line="278">        <span class="n">acc</span> <span class="o">=</span> <span class="n">commit</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="279">    <span class="k">return</span> <span class="n">SequenceMerge</span><span class="p">(</span><span class="n">ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">commit</span><span class="o">=</span><span class="n">acc</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="n">merged</span><span class="p">)</span></div>
 
-</span><span data-line="285">
-</span><span data-line="286">
-</span><span data-line="287"><span class="k">def</span><span class="w"> </span><span class="nf">_parse_merge_tree_conflicts</span><span class="p">(</span><span class="n">stdout</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="288"><span class="w">    </span><span class="sd">"""The conflicted paths, and git's messages, in ``merge-tree --write-tree -z`` output.</span>
-</span><span data-line="289">
-</span><span data-line="290"><span class="sd">    The format is NUL-separated: the tree's oid, ``&lt;mode&gt; &lt;object&gt; &lt;stage&gt;\\t&lt;path&gt;``</span>
-</span><span data-line="291"><span class="sd">    entries, an empty one, then for each message the number of paths, the paths, the kind</span>
-</span><span data-line="292"><span class="sd">    and the text. Without ``-z``, git quotes a path like ``café``, and the quoted form</span>
-</span><span data-line="293"><span class="sd">    names no file. The messages are for a person, so they hold each :func:`shown_name`.</span>
-</span><span data-line="294">
-</span><span data-line="295"><span class="sd">    &gt;&gt;&gt; _parse_merge_tree_conflicts(</span>
-</span><span data-line="296"><span class="sd">    ...     'abc123\\0' '100644 aaa 1\\tfoo.py\\0' '100644 bbb 2\\tfoo.py\\0' '\\0'</span>
-</span><span data-line="297"><span class="sd">    ...     '1\\0foo.py\\0Auto-merging\\0Auto-merging foo.py\\n\\0'</span>
-</span><span data-line="298"><span class="sd">    ... )</span>
-</span><span data-line="299"><span class="sd">    (['foo.py'], 'Auto-merging foo.py\\n')</span>
-</span><span data-line="300"><span class="sd">    """</span>
-</span><span data-line="301">    <span class="n">_tree</span><span class="p">,</span> <span class="o">*</span><span class="n">fields</span> <span class="o">=</span> <span class="n">stdout</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\0</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="302">    <span class="n">fields</span> <span class="o">=</span> <span class="nb">iter</span><span class="p">(</span><span class="n">fields</span><span class="p">)</span>
-</span><span data-line="303">    <span class="n">paths</span> <span class="o">=</span> <span class="p">[</span><span class="n">entry</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="nb">iter</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="nb">next</span><span class="p">(</span><span class="n">fields</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span> <span class="s2">""</span><span class="p">)]</span>
-</span><span data-line="304">    <span class="n">messages</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="305">    <span class="k">for</span> <span class="n">count</span> <span class="ow">in</span> <span class="n">fields</span><span class="p">:</span>
-</span><span data-line="306">        <span class="k">if</span> <span class="ow">not</span> <span class="n">count</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
-</span><span data-line="307">            <span class="k">break</span>
-</span><span data-line="308">        <span class="o">*</span><span class="n">named</span><span class="p">,</span> <span class="n">_kind</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">itertools</span><span class="o">.</span><span class="n">islice</span><span class="p">(</span><span class="n">fields</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">count</span><span class="p">)</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span>
-</span><span data-line="309">        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">named</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
-</span><span data-line="310">            <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">shown_name</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
-</span><span data-line="311">        <span class="n">messages</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span data-line="312">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">paths</span><span class="p">)),</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">messages</span><span class="p">)</span>
-</span><span data-line="313">
-</span><span data-line="314">
+</span><span data-line="280">
+</span><span data-line="281">
+</span><span data-line="282"><span class="k">def</span><span class="w"> </span><span class="nf">_merge_tree</span><span class="p">(</span>
+</span><span data-line="283">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">onto</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">head</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="284"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="285"><span class="w">    </span><span class="sd">"""The tree of ``head`` merged onto ``onto``, or ``None``, the conflicting files and</span>
+</span><span data-line="286"><span class="sd">    what git said of them."""</span>
+</span><span data-line="287">    <span class="n">result</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"merge-tree"</span><span class="p">,</span> <span class="s2">"--write-tree"</span><span class="p">,</span> <span class="s2">"-z"</span><span class="p">,</span> <span class="n">onto</span><span class="p">,</span> <span class="n">head</span><span class="p">)</span>
+</span><span data-line="288">    <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
+</span><span data-line="289">        <span class="k">return</span> <span class="n">result</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\0</span><span class="s2">"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="p">[],</span> <span class="s2">""</span>
+</span><span data-line="290">    <span class="n">files</span><span class="p">,</span> <span class="n">messages</span> <span class="o">=</span> <span class="n">_parse_merge_tree_conflicts</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
+</span><span data-line="291">    <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="n">files</span><span class="p">,</span> <span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">or</span> <span class="n">messages</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()[</span><span class="o">-</span><span class="mi">2000</span><span class="p">:]</span>
+</span><span data-line="292">
+</span><span data-line="293">
+</span><span data-line="294"><span class="k">def</span><span class="w"> </span><span class="nf">_parse_merge_tree_conflicts</span><span class="p">(</span><span class="n">stdout</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="295"><span class="w">    </span><span class="sd">"""The conflicted paths, and git's messages, in ``merge-tree --write-tree -z`` output.</span>
+</span><span data-line="296">
+</span><span data-line="297"><span class="sd">    The format is NUL-separated: the tree's oid, ``&lt;mode&gt; &lt;object&gt; &lt;stage&gt;\\t&lt;path&gt;``</span>
+</span><span data-line="298"><span class="sd">    entries, an empty one, then for each message the number of paths, the paths, the kind</span>
+</span><span data-line="299"><span class="sd">    and the text. Without ``-z``, git quotes a path like ``café``, and the quoted form</span>
+</span><span data-line="300"><span class="sd">    names no file. The messages are for a person, so they hold each :func:`shown_name`.</span>
+</span><span data-line="301">
+</span><span data-line="302"><span class="sd">    &gt;&gt;&gt; _parse_merge_tree_conflicts(</span>
+</span><span data-line="303"><span class="sd">    ...     'abc123\\0' '100644 aaa 1\\tfoo.py\\0' '100644 bbb 2\\tfoo.py\\0' '\\0'</span>
+</span><span data-line="304"><span class="sd">    ...     '1\\0foo.py\\0Auto-merging\\0Auto-merging foo.py\\n\\0'</span>
+</span><span data-line="305"><span class="sd">    ... )</span>
+</span><span data-line="306"><span class="sd">    (['foo.py'], 'Auto-merging foo.py\\n')</span>
+</span><span data-line="307"><span class="sd">    """</span>
+</span><span data-line="308">    <span class="n">_tree</span><span class="p">,</span> <span class="o">*</span><span class="n">fields</span> <span class="o">=</span> <span class="n">stdout</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\0</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="309">    <span class="n">fields</span> <span class="o">=</span> <span class="nb">iter</span><span class="p">(</span><span class="n">fields</span><span class="p">)</span>
+</span><span data-line="310">    <span class="n">paths</span> <span class="o">=</span> <span class="p">[</span><span class="n">entry</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\t</span><span class="s2">"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="nb">iter</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="nb">next</span><span class="p">(</span><span class="n">fields</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span> <span class="s2">""</span><span class="p">)]</span>
+</span><span data-line="311">    <span class="n">messages</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="312">    <span class="k">for</span> <span class="n">count</span> <span class="ow">in</span> <span class="n">fields</span><span class="p">:</span>
+</span><span data-line="313">        <span class="k">if</span> <span class="ow">not</span> <span class="n">count</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+</span><span data-line="314">            <span class="k">break</span>
+</span><span data-line="315">        <span class="o">*</span><span class="n">named</span><span class="p">,</span> <span class="n">_kind</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">itertools</span><span class="o">.</span><span class="n">islice</span><span class="p">(</span><span class="n">fields</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">count</span><span class="p">)</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span>
+</span><span data-line="316">        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">named</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+</span><span data-line="317">            <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">shown_name</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
+</span><span data-line="318">        <span class="n">messages</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="319">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">paths</span><span class="p">)),</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">messages</span><span class="p">)</span>
+</span><span data-line="320">
+</span><span data-line="321">
 <div class="viewcode-block" id="pairwise_textual_conflicts">
 <a class="viewcode-back" href="../../_autosummary/mergeset.gitops.html#mergeset.pairwise_textual_conflicts">[docs]</a>
-</span><span data-line="315"><span class="k">def</span><span class="w"> </span><span class="nf">pairwise_textual_conflicts</span><span class="p">(</span>
-</span><span data-line="316">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">heads</span><span class="p">:</span> <span class="nb">dict</span>
-</span><span data-line="317"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="n">ChangeId</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]:</span>
-</span><span data-line="318"><span class="w">    </span><span class="sd">"""Yield ``(id_a, id_b, files)`` for every pair that conflicts textually.</span>
-</span><span data-line="319">
-</span><span data-line="320"><span class="sd">    ``heads`` maps change id -&gt; commit-ish. This is the pre-oracle that buys the</span>
-</span><span data-line="321"><span class="sd">    most: every pair it finds is a size-2 conflict known before any test runs.</span>
-</span><span data-line="322"><span class="sd">    Each pair is merged *onto base*, never against each other — see</span>
-</span><span data-line="323"><span class="sd">    :func:`textual_conflict` for why that distinction is not cosmetic.</span>
-</span><span data-line="324"><span class="sd">    """</span>
-</span><span data-line="325">    <span class="n">ids</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">heads</span><span class="p">)</span>
-</span><span data-line="326">    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">ids</span><span class="p">):</span>
-</span><span data-line="327">        <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">ids</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]:</span>
-</span><span data-line="328">            <span class="n">files</span> <span class="o">=</span> <span class="n">textual_conflict</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">base</span><span class="p">,</span> <span class="n">heads</span><span class="p">[</span><span class="n">a</span><span class="p">],</span> <span class="n">heads</span><span class="p">[</span><span class="n">b</span><span class="p">])</span>
-</span><span data-line="329">            <span class="k">if</span> <span class="n">files</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="330">                <span class="k">yield</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">files</span></div>
+</span><span data-line="322"><span class="k">def</span><span class="w"> </span><span class="nf">pairwise_textual_conflicts</span><span class="p">(</span>
+</span><span data-line="323">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">heads</span><span class="p">:</span> <span class="nb">dict</span>
+</span><span data-line="324"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="n">ChangeId</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]:</span>
+</span><span data-line="325"><span class="w">    </span><span class="sd">"""Yield ``(id_a, id_b, files)`` for every pair that conflicts textually.</span>
+</span><span data-line="326">
+</span><span data-line="327"><span class="sd">    ``heads`` maps change id -&gt; commit-ish. This is the pre-oracle that buys the</span>
+</span><span data-line="328"><span class="sd">    most: every pair it finds is a size-2 conflict known before any test runs.</span>
+</span><span data-line="329"><span class="sd">    Each pair is merged *onto base*, never against each other — see</span>
+</span><span data-line="330"><span class="sd">    :func:`textual_conflict` for why that distinction is not cosmetic. Each change is put</span>
+</span><span data-line="331"><span class="sd">    on the base once, and each pair then costs one git process: starting processes is most</span>
+</span><span data-line="332"><span class="sd">    of the time here, above all on Windows. A head that is no commit raises before the</span>
+</span><span data-line="333"><span class="sd">    first pair.</span>
+</span><span data-line="334"><span class="sd">    """</span>
+</span><span data-line="335">    <span class="n">ids</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">heads</span><span class="p">)</span>
+</span><span data-line="336">    <span class="n">shas</span> <span class="o">=</span> <span class="p">{</span><span class="n">change_id</span><span class="p">:</span> <span class="n">resolve</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">heads</span><span class="p">[</span><span class="n">change_id</span><span class="p">])</span> <span class="k">for</span> <span class="n">change_id</span> <span class="ow">in</span> <span class="n">ids</span><span class="p">}</span>
+</span><span data-line="337">    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">ids</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]):</span>
+</span><span data-line="338">        <span class="n">on_base</span> <span class="o">=</span> <span class="n">merge_sequence</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">base</span><span class="p">,</span> <span class="p">[(</span><span class="n">a</span><span class="p">,</span> <span class="n">shas</span><span class="p">[</span><span class="n">a</span><span class="p">])])</span>
+</span><span data-line="339">        <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">ids</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]:</span>
+</span><span data-line="340">            <span class="k">if</span> <span class="n">on_base</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
+</span><span data-line="341">                <span class="n">tree</span><span class="p">,</span> <span class="n">files</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_merge_tree</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">on_base</span><span class="o">.</span><span class="n">commit</span><span class="p">,</span> <span class="n">shas</span><span class="p">[</span><span class="n">b</span><span class="p">])</span>
+</span><span data-line="342">                <span class="k">if</span> <span class="n">tree</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="343">                    <span class="k">continue</span>
+</span><span data-line="344">            <span class="k">else</span><span class="p">:</span>
+</span><span data-line="345">                <span class="n">files</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">on_base</span><span class="o">.</span><span class="n">conflicting_files</span><span class="p">)</span>
+</span><span data-line="346">            <span class="k">yield</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">files</span></div>
 
-</span><span data-line="331">
-</span><span data-line="332">
+</span><span data-line="347">
+</span><span data-line="348">
 <div class="viewcode-block" id="singleton_textual_conflicts">
 <a class="viewcode-back" href="../../_autosummary/mergeset.gitops.html#mergeset.singleton_textual_conflicts">[docs]</a>
-</span><span data-line="333"><span class="k">def</span><span class="w"> </span><span class="nf">singleton_textual_conflicts</span><span class="p">(</span>
-</span><span data-line="334">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">heads</span><span class="p">:</span> <span class="nb">dict</span>
-</span><span data-line="335"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]:</span>
-</span><span data-line="336"><span class="w">    </span><span class="sd">"""Yield ``(id, files)`` for every change that will not even merge onto base.</span>
-</span><span data-line="337">
-</span><span data-line="338"><span class="sd">    The cheapest check there is, and on real PR sets it fires more than you would</span>
-</span><span data-line="339"><span class="sd">    expect: a PR opened against a base branch that has since moved on is green on</span>
-</span><span data-line="340"><span class="sd">    GitHub and still unmergeable onto the base you actually care about.</span>
-</span><span data-line="341"><span class="sd">    """</span>
-</span><span data-line="342">    <span class="k">for</span> <span class="n">change_id</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">heads</span><span class="p">):</span>
-</span><span data-line="343">        <span class="n">result</span> <span class="o">=</span> <span class="n">merge_sequence</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">base</span><span class="p">,</span> <span class="p">[(</span><span class="n">change_id</span><span class="p">,</span> <span class="n">heads</span><span class="p">[</span><span class="n">change_id</span><span class="p">])])</span>
-</span><span data-line="344">        <span class="k">if</span> <span class="ow">not</span> <span class="n">result</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
-</span><span data-line="345">            <span class="k">yield</span> <span class="n">change_id</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">conflicting_files</span><span class="p">)</span></div>
+</span><span data-line="349"><span class="k">def</span><span class="w"> </span><span class="nf">singleton_textual_conflicts</span><span class="p">(</span>
+</span><span data-line="350">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">heads</span><span class="p">:</span> <span class="nb">dict</span>
+</span><span data-line="351"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]:</span>
+</span><span data-line="352"><span class="w">    </span><span class="sd">"""Yield ``(id, files)`` for every change that will not even merge onto base.</span>
+</span><span data-line="353">
+</span><span data-line="354"><span class="sd">    The cheapest check there is, and on real PR sets it fires more than you would</span>
+</span><span data-line="355"><span class="sd">    expect: a PR opened against a base branch that has since moved on is green on</span>
+</span><span data-line="356"><span class="sd">    GitHub and still unmergeable onto the base you actually care about.</span>
+</span><span data-line="357"><span class="sd">    """</span>
+</span><span data-line="358">    <span class="k">for</span> <span class="n">change_id</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">heads</span><span class="p">):</span>
+</span><span data-line="359">        <span class="n">result</span> <span class="o">=</span> <span class="n">merge_sequence</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">base</span><span class="p">,</span> <span class="p">[(</span><span class="n">change_id</span><span class="p">,</span> <span class="n">heads</span><span class="p">[</span><span class="n">change_id</span><span class="p">])])</span>
+</span><span data-line="360">        <span class="k">if</span> <span class="ow">not</span> <span class="n">result</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
+</span><span data-line="361">            <span class="k">yield</span> <span class="n">change_id</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">conflicting_files</span><span class="p">)</span></div>
 
-</span><span data-line="346">
-</span><span data-line="347">
+</span><span data-line="362">
+</span><span data-line="363">
 <div class="viewcode-block" id="merged_worktree">
 <a class="viewcode-back" href="../../_autosummary/mergeset.gitops.html#mergeset.merged_worktree">[docs]</a>
-</span><span data-line="348"><span class="nd">@contextmanager</span>
-</span><span data-line="349"><span class="k">def</span><span class="w"> </span><span class="nf">merged_worktree</span><span class="p">(</span>
-</span><span data-line="350">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="351">    <span class="n">base</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="352">    <span class="n">heads</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span>
-</span><span data-line="353">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="354">    <span class="n">root</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="355">    <span class="n">keep</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="356">    <span class="n">reuse</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="357"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">MergeOutcome</span><span class="p">]]:</span>
-</span><span data-line="358"><span class="w">    </span><span class="sd">"""Materialize ``base`` plus every head in a worktree, ready for validation.</span>
-</span><span data-line="359">
-</span><span data-line="360"><span class="sd">    The merge itself happens in the object database (:func:`merge_sequence`), so</span>
-</span><span data-line="361"><span class="sd">    a conflicted set costs milliseconds and never touches the filesystem at all.</span>
-</span><span data-line="362"><span class="sd">    Only a *clean* set gets checked out — which is the only case where anything</span>
-</span><span data-line="363"><span class="sd">    wanted to run tests anyway.</span>
-</span><span data-line="364">
-</span><span data-line="365"><span class="sd">    Yields ``(worktree_path, outcome)``. On a conflict the path is ``None`` and</span>
-</span><span data-line="366"><span class="sd">    the outcome names the change that failed (``outcome.order[-1]``) and the</span>
-</span><span data-line="367"><span class="sd">    conflicting files — that attribution is what lets the solver shrink straight</span>
-</span><span data-line="368"><span class="sd">    to the suspects instead of halving blindly.</span>
-</span><span data-line="369">
-</span><span data-line="370"><span class="sd">    Args:</span>
-</span><span data-line="371"><span class="sd">        reuse: An existing worktree to check the merge commit out into, instead</span>
-</span><span data-line="372"><span class="sd">            of creating a fresh one. This is the seam that makes expensive</span>
-</span><span data-line="373"><span class="sd">            per-tree setup (``npm install``, a virtualenv, a build cache)</span>
-</span><span data-line="374"><span class="sd">            survive across evaluations; see</span>
-</span><span data-line="375"><span class="sd">            :func:`mergeset.validation.staged_validation`.</span>
-</span><span data-line="376"><span class="sd">    """</span>
-</span><span data-line="377">    <span class="n">merged</span> <span class="o">=</span> <span class="n">merge_sequence</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">base</span><span class="p">,</span> <span class="n">heads</span><span class="p">)</span>
-</span><span data-line="378">    <span class="k">if</span> <span class="ow">not</span> <span class="n">merged</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
-</span><span data-line="379">        <span class="k">yield</span> <span class="p">(</span>
-</span><span data-line="380">            <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="381">            <span class="n">MergeOutcome</span><span class="p">(</span>
-</span><span data-line="382">                <span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span data-line="383">                <span class="n">conflicting_files</span><span class="o">=</span><span class="n">merged</span><span class="o">.</span><span class="n">conflicting_files</span><span class="p">,</span>
-</span><span data-line="384">                <span class="n">order</span><span class="o">=</span><span class="n">merged</span><span class="o">.</span><span class="n">order</span><span class="p">,</span>
-</span><span data-line="385">                <span class="n">detail</span><span class="o">=</span><span class="n">merged</span><span class="o">.</span><span class="n">detail</span><span class="p">,</span>
-</span><span data-line="386">            <span class="p">),</span>
-</span><span data-line="387">        <span class="p">)</span>
-</span><span data-line="388">        <span class="k">return</span>
-</span><span data-line="389">    <span class="n">outcome</span> <span class="o">=</span> <span class="n">MergeOutcome</span><span class="p">(</span><span class="n">ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="n">merged</span><span class="o">.</span><span class="n">order</span><span class="p">,</span> <span class="n">detail</span><span class="o">=</span><span class="n">merged</span><span class="o">.</span><span class="n">commit</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="390">
-</span><span data-line="391">    <span class="k">if</span> <span class="n">reuse</span><span class="p">:</span>
-</span><span data-line="392">        <span class="n">reuse</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">reuse</span><span class="p">)))</span>
-</span><span data-line="393">        <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">reuse</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">git</span><span class="p">(</span><span class="n">reuse</span><span class="p">,</span> <span class="s2">"rev-parse"</span><span class="p">,</span> <span class="s2">"--git-dir"</span><span class="p">)</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
-</span><span data-line="394">            <span class="k">yield</span> <span class="p">(</span>
-</span><span data-line="395">                <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="396">                <span class="n">MergeOutcome</span><span class="p">(</span>
-</span><span data-line="397">                    <span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span data-line="398">                    <span class="n">reason</span><span class="o">=</span><span class="s2">"error"</span><span class="p">,</span>
-</span><span data-line="399">                    <span class="n">order</span><span class="o">=</span><span class="n">merged</span><span class="o">.</span><span class="n">order</span><span class="p">,</span>
-</span><span data-line="400">                    <span class="n">detail</span><span class="o">=</span><span class="p">(</span>
-</span><span data-line="401">                        <span class="sa">f</span><span class="s2">"reuse_worktree=</span><span class="si">{</span><span class="n">reuse</span><span class="si">!r}</span><span class="s2"> is not a git worktree. Create one "</span>
-</span><span data-line="402">                        <span class="s2">"with mergeset.gitops.persistent_worktree(repo, base, path), "</span>
-</span><span data-line="403">                        <span class="s2">"and pass an absolute path (it must be a str, not True)."</span>
-</span><span data-line="404">                    <span class="p">),</span>
-</span><span data-line="405">                <span class="p">),</span>
-</span><span data-line="406">            <span class="p">)</span>
-</span><span data-line="407">            <span class="k">return</span>
-</span><span data-line="408">        <span class="n">checkout</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">reuse</span><span class="p">,</span> <span class="s2">"checkout"</span><span class="p">,</span> <span class="s2">"--force"</span><span class="p">,</span> <span class="s2">"--detach"</span><span class="p">,</span> <span class="n">merged</span><span class="o">.</span><span class="n">commit</span><span class="p">)</span>
-</span><span data-line="409">        <span class="k">if</span> <span class="ow">not</span> <span class="n">checkout</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
+</span><span data-line="364"><span class="nd">@contextmanager</span>
+</span><span data-line="365"><span class="k">def</span><span class="w"> </span><span class="nf">merged_worktree</span><span class="p">(</span>
+</span><span data-line="366">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="367">    <span class="n">base</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="368">    <span class="n">heads</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span>
+</span><span data-line="369">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="370">    <span class="n">root</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="371">    <span class="n">keep</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="372">    <span class="n">reuse</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="373"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">MergeOutcome</span><span class="p">]]:</span>
+</span><span data-line="374"><span class="w">    </span><span class="sd">"""Materialize ``base`` plus every head in a worktree, ready for validation.</span>
+</span><span data-line="375">
+</span><span data-line="376"><span class="sd">    The merge itself happens in the object database (:func:`merge_sequence`), so</span>
+</span><span data-line="377"><span class="sd">    a conflicted set costs milliseconds and never touches the filesystem at all.</span>
+</span><span data-line="378"><span class="sd">    Only a *clean* set gets checked out — which is the only case where anything</span>
+</span><span data-line="379"><span class="sd">    wanted to run tests anyway.</span>
+</span><span data-line="380">
+</span><span data-line="381"><span class="sd">    Yields ``(worktree_path, outcome)``. On a conflict the path is ``None`` and</span>
+</span><span data-line="382"><span class="sd">    the outcome names the change that failed (``outcome.order[-1]``) and the</span>
+</span><span data-line="383"><span class="sd">    conflicting files — that attribution is what lets the solver shrink straight</span>
+</span><span data-line="384"><span class="sd">    to the suspects instead of halving blindly.</span>
+</span><span data-line="385">
+</span><span data-line="386"><span class="sd">    Args:</span>
+</span><span data-line="387"><span class="sd">        reuse: An existing worktree to check the merge commit out into, instead</span>
+</span><span data-line="388"><span class="sd">            of creating a fresh one. This is the seam that makes expensive</span>
+</span><span data-line="389"><span class="sd">            per-tree setup (``npm install``, a virtualenv, a build cache)</span>
+</span><span data-line="390"><span class="sd">            survive across evaluations; see</span>
+</span><span data-line="391"><span class="sd">            :func:`mergeset.validation.staged_validation`.</span>
+</span><span data-line="392"><span class="sd">    """</span>
+</span><span data-line="393">    <span class="n">merged</span> <span class="o">=</span> <span class="n">merge_sequence</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">base</span><span class="p">,</span> <span class="n">heads</span><span class="p">)</span>
+</span><span data-line="394">    <span class="k">if</span> <span class="ow">not</span> <span class="n">merged</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
+</span><span data-line="395">        <span class="k">yield</span> <span class="p">(</span>
+</span><span data-line="396">            <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="397">            <span class="n">MergeOutcome</span><span class="p">(</span>
+</span><span data-line="398">                <span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span data-line="399">                <span class="n">conflicting_files</span><span class="o">=</span><span class="n">merged</span><span class="o">.</span><span class="n">conflicting_files</span><span class="p">,</span>
+</span><span data-line="400">                <span class="n">order</span><span class="o">=</span><span class="n">merged</span><span class="o">.</span><span class="n">order</span><span class="p">,</span>
+</span><span data-line="401">                <span class="n">detail</span><span class="o">=</span><span class="n">merged</span><span class="o">.</span><span class="n">detail</span><span class="p">,</span>
+</span><span data-line="402">            <span class="p">),</span>
+</span><span data-line="403">        <span class="p">)</span>
+</span><span data-line="404">        <span class="k">return</span>
+</span><span data-line="405">    <span class="n">outcome</span> <span class="o">=</span> <span class="n">MergeOutcome</span><span class="p">(</span><span class="n">ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="n">merged</span><span class="o">.</span><span class="n">order</span><span class="p">,</span> <span class="n">detail</span><span class="o">=</span><span class="n">merged</span><span class="o">.</span><span class="n">commit</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="406">
+</span><span data-line="407">    <span class="k">if</span> <span class="n">reuse</span><span class="p">:</span>
+</span><span data-line="408">        <span class="n">reuse</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">reuse</span><span class="p">)))</span>
+</span><span data-line="409">        <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">reuse</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">git</span><span class="p">(</span><span class="n">reuse</span><span class="p">,</span> <span class="s2">"rev-parse"</span><span class="p">,</span> <span class="s2">"--git-dir"</span><span class="p">)</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
 </span><span data-line="410">            <span class="k">yield</span> <span class="p">(</span>
 </span><span data-line="411">                <span class="kc">None</span><span class="p">,</span>
 </span><span data-line="412">                <span class="n">MergeOutcome</span><span class="p">(</span>
 </span><span data-line="413">                    <span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
 </span><span data-line="414">                    <span class="n">reason</span><span class="o">=</span><span class="s2">"error"</span><span class="p">,</span>
 </span><span data-line="415">                    <span class="n">order</span><span class="o">=</span><span class="n">merged</span><span class="o">.</span><span class="n">order</span><span class="p">,</span>
-</span><span data-line="416">                    <span class="n">detail</span><span class="o">=</span><span class="sa">f</span><span class="s2">"could not check out into </span><span class="si">{</span><span class="n">reuse</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">checkout</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="417">                <span class="p">),</span>
-</span><span data-line="418">            <span class="p">)</span>
-</span><span data-line="419">            <span class="k">return</span>
-</span><span data-line="420">        <span class="n">git</span><span class="p">(</span><span class="n">reuse</span><span class="p">,</span> <span class="s2">"clean"</span><span class="p">,</span> <span class="s2">"-fd"</span><span class="p">)</span>
-</span><span data-line="421">        <span class="k">yield</span> <span class="n">reuse</span><span class="p">,</span> <span class="n">outcome</span>
-</span><span data-line="422">        <span class="k">return</span>
-</span><span data-line="423">
-</span><span data-line="424">    <span class="n">made_root</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">root</span>
-</span><span data-line="425">    <span class="n">root</span> <span class="o">=</span> <span class="n">root</span> <span class="ow">or</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="n">TEMP_ROOT_PREFIX</span><span class="p">)</span>
-</span><span data-line="426">    <span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="427">    <span class="n">path</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"wt-"</span><span class="p">,</span> <span class="nb">dir</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
-</span><span data-line="428">    <span class="n">os</span><span class="o">.</span><span class="n">rmdir</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>  <span class="c1"># `git worktree add` wants to create it</span>
-</span><span data-line="429">    <span class="n">added</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span data-line="430">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="431">        <span class="n">add</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"worktree"</span><span class="p">,</span> <span class="s2">"add"</span><span class="p">,</span> <span class="s2">"--detach"</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">merged</span><span class="o">.</span><span class="n">commit</span><span class="p">)</span>
-</span><span data-line="432">        <span class="k">if</span> <span class="ow">not</span> <span class="n">add</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
-</span><span data-line="433">            <span class="k">yield</span> <span class="p">(</span>
-</span><span data-line="434">                <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="435">                <span class="n">MergeOutcome</span><span class="p">(</span>
-</span><span data-line="436">                    <span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span data-line="437">                    <span class="n">reason</span><span class="o">=</span><span class="s2">"error"</span><span class="p">,</span>
-</span><span data-line="438">                    <span class="n">order</span><span class="o">=</span><span class="n">merged</span><span class="o">.</span><span class="n">order</span><span class="p">,</span>
-</span><span data-line="439">                    <span class="n">detail</span><span class="o">=</span><span class="sa">f</span><span class="s2">"could not create worktree: </span><span class="si">{</span><span class="n">add</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="440">                <span class="p">),</span>
-</span><span data-line="441">            <span class="p">)</span>
-</span><span data-line="442">            <span class="k">return</span>
-</span><span data-line="443">        <span class="n">added</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="444">        <span class="k">yield</span> <span class="n">path</span><span class="p">,</span> <span class="n">outcome</span>
-</span><span data-line="445">    <span class="k">finally</span><span class="p">:</span>
-</span><span data-line="446">        <span class="k">if</span> <span class="n">added</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">keep</span><span class="p">:</span>
-</span><span data-line="447">            <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"worktree"</span><span class="p">,</span> <span class="s2">"remove"</span><span class="p">,</span> <span class="s2">"--force"</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
-</span><span data-line="448">            <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"worktree"</span><span class="p">,</span> <span class="s2">"prune"</span><span class="p">)</span>
-</span><span data-line="449">        <span class="k">if</span> <span class="n">made_root</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">added</span> <span class="ow">and</span> <span class="n">keep</span><span class="p">):</span>
-</span><span data-line="450">            <span class="n">remove_if_empty</span><span class="p">(</span><span class="n">root</span><span class="p">)</span></div>
+</span><span data-line="416">                    <span class="n">detail</span><span class="o">=</span><span class="p">(</span>
+</span><span data-line="417">                        <span class="sa">f</span><span class="s2">"reuse_worktree=</span><span class="si">{</span><span class="n">reuse</span><span class="si">!r}</span><span class="s2"> is not a git worktree. Create one "</span>
+</span><span data-line="418">                        <span class="s2">"with mergeset.gitops.persistent_worktree(repo, base, path), "</span>
+</span><span data-line="419">                        <span class="s2">"and pass an absolute path (it must be a str, not True)."</span>
+</span><span data-line="420">                    <span class="p">),</span>
+</span><span data-line="421">                <span class="p">),</span>
+</span><span data-line="422">            <span class="p">)</span>
+</span><span data-line="423">            <span class="k">return</span>
+</span><span data-line="424">        <span class="n">checkout</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">reuse</span><span class="p">,</span> <span class="s2">"checkout"</span><span class="p">,</span> <span class="s2">"--force"</span><span class="p">,</span> <span class="s2">"--detach"</span><span class="p">,</span> <span class="n">merged</span><span class="o">.</span><span class="n">commit</span><span class="p">)</span>
+</span><span data-line="425">        <span class="k">if</span> <span class="ow">not</span> <span class="n">checkout</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
+</span><span data-line="426">            <span class="k">yield</span> <span class="p">(</span>
+</span><span data-line="427">                <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="428">                <span class="n">MergeOutcome</span><span class="p">(</span>
+</span><span data-line="429">                    <span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span data-line="430">                    <span class="n">reason</span><span class="o">=</span><span class="s2">"error"</span><span class="p">,</span>
+</span><span data-line="431">                    <span class="n">order</span><span class="o">=</span><span class="n">merged</span><span class="o">.</span><span class="n">order</span><span class="p">,</span>
+</span><span data-line="432">                    <span class="n">detail</span><span class="o">=</span><span class="sa">f</span><span class="s2">"could not check out into </span><span class="si">{</span><span class="n">reuse</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">checkout</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="433">                <span class="p">),</span>
+</span><span data-line="434">            <span class="p">)</span>
+</span><span data-line="435">            <span class="k">return</span>
+</span><span data-line="436">        <span class="n">git</span><span class="p">(</span><span class="n">reuse</span><span class="p">,</span> <span class="s2">"clean"</span><span class="p">,</span> <span class="s2">"-fd"</span><span class="p">)</span>
+</span><span data-line="437">        <span class="k">yield</span> <span class="n">reuse</span><span class="p">,</span> <span class="n">outcome</span>
+</span><span data-line="438">        <span class="k">return</span>
+</span><span data-line="439">
+</span><span data-line="440">    <span class="n">made_root</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">root</span>
+</span><span data-line="441">    <span class="n">root</span> <span class="o">=</span> <span class="n">root</span> <span class="ow">or</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="n">TEMP_ROOT_PREFIX</span><span class="p">)</span>
+</span><span data-line="442">    <span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="443">    <span class="n">path</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"wt-"</span><span class="p">,</span> <span class="nb">dir</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
+</span><span data-line="444">    <span class="n">os</span><span class="o">.</span><span class="n">rmdir</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>  <span class="c1"># `git worktree add` wants to create it</span>
+</span><span data-line="445">    <span class="n">added</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="446">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="447">        <span class="n">add</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"worktree"</span><span class="p">,</span> <span class="s2">"add"</span><span class="p">,</span> <span class="s2">"--detach"</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">merged</span><span class="o">.</span><span class="n">commit</span><span class="p">)</span>
+</span><span data-line="448">        <span class="k">if</span> <span class="ow">not</span> <span class="n">add</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
+</span><span data-line="449">            <span class="k">yield</span> <span class="p">(</span>
+</span><span data-line="450">                <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="451">                <span class="n">MergeOutcome</span><span class="p">(</span>
+</span><span data-line="452">                    <span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span data-line="453">                    <span class="n">reason</span><span class="o">=</span><span class="s2">"error"</span><span class="p">,</span>
+</span><span data-line="454">                    <span class="n">order</span><span class="o">=</span><span class="n">merged</span><span class="o">.</span><span class="n">order</span><span class="p">,</span>
+</span><span data-line="455">                    <span class="n">detail</span><span class="o">=</span><span class="sa">f</span><span class="s2">"could not create worktree: </span><span class="si">{</span><span class="n">add</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="456">                <span class="p">),</span>
+</span><span data-line="457">            <span class="p">)</span>
+</span><span data-line="458">            <span class="k">return</span>
+</span><span data-line="459">        <span class="n">added</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="460">        <span class="k">yield</span> <span class="n">path</span><span class="p">,</span> <span class="n">outcome</span>
+</span><span data-line="461">    <span class="k">finally</span><span class="p">:</span>
+</span><span data-line="462">        <span class="k">if</span> <span class="n">added</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">keep</span><span class="p">:</span>
+</span><span data-line="463">            <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"worktree"</span><span class="p">,</span> <span class="s2">"remove"</span><span class="p">,</span> <span class="s2">"--force"</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+</span><span data-line="464">            <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"worktree"</span><span class="p">,</span> <span class="s2">"prune"</span><span class="p">)</span>
+</span><span data-line="465">        <span class="k">if</span> <span class="n">made_root</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">added</span> <span class="ow">and</span> <span class="n">keep</span><span class="p">):</span>
+</span><span data-line="466">            <span class="n">remove_if_empty</span><span class="p">(</span><span class="n">root</span><span class="p">)</span></div>
 
-</span><span data-line="451">
-</span><span data-line="452">
-</span><span data-line="453"><span class="c1">#: Prefix of the temporary folder made to hold one worktree.</span>
-</span><span data-line="454"><span class="n">TEMP_ROOT_PREFIX</span> <span class="o">=</span> <span class="s2">"mergeset-"</span>
-</span><span data-line="455">
-</span><span data-line="456">
+</span><span data-line="467">
+</span><span data-line="468">
+</span><span data-line="469"><span class="c1">#: Prefix of the temporary folder made to hold one worktree.</span>
+</span><span data-line="470"><span class="n">TEMP_ROOT_PREFIX</span> <span class="o">=</span> <span class="s2">"mergeset-"</span>
+</span><span data-line="471">
+</span><span data-line="472">
 <div class="viewcode-block" id="remove_if_empty">
 <a class="viewcode-back" href="../../_autosummary/mergeset.gitops.html#mergeset.remove_if_empty">[docs]</a>
-</span><span data-line="457"><span class="k">def</span><span class="w"> </span><span class="nf">remove_if_empty</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="458"><span class="w">    </span><span class="sd">"""Remove ``folder`` if nothing is in it; leave it alone otherwise."""</span>
-</span><span data-line="459">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="460">        <span class="n">os</span><span class="o">.</span><span class="n">rmdir</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
-</span><span data-line="461">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="462">        <span class="k">pass</span></div>
+</span><span data-line="473"><span class="k">def</span><span class="w"> </span><span class="nf">remove_if_empty</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="474"><span class="w">    </span><span class="sd">"""Remove ``folder`` if nothing is in it; leave it alone otherwise."""</span>
+</span><span data-line="475">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="476">        <span class="n">os</span><span class="o">.</span><span class="n">rmdir</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
+</span><span data-line="477">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="478">        <span class="k">pass</span></div>
 
-</span><span data-line="463">
-</span><span data-line="464">
+</span><span data-line="479">
+</span><span data-line="480">
 <div class="viewcode-block" id="persistent_worktree">
 <a class="viewcode-back" href="../../_autosummary/mergeset.gitops.html#mergeset.persistent_worktree">[docs]</a>
-</span><span data-line="465"><span class="k">def</span><span class="w"> </span><span class="nf">persistent_worktree</span><span class="p">(</span><span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="466"><span class="w">    </span><span class="sd">"""Create (once) a worktree meant to be reused across many evaluations.</span>
-</span><span data-line="467">
-</span><span data-line="468"><span class="sd">    Reusing one tree is what makes an expensive setup step amortizable: install</span>
-</span><span data-line="469"><span class="sd">    dependencies once, then check out each candidate merge into the same</span>
-</span><span data-line="470"><span class="sd">    directory. Returns ``path``.</span>
-</span><span data-line="471"><span class="sd">    """</span>
-</span><span data-line="472">    <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">".git"</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
-</span><span data-line="473">        <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"worktree"</span><span class="p">,</span> <span class="s2">"add"</span><span class="p">,</span> <span class="s2">"--detach"</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">base</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="474">    <span class="k">return</span> <span class="n">path</span></div>
+</span><span data-line="481"><span class="k">def</span><span class="w"> </span><span class="nf">persistent_worktree</span><span class="p">(</span><span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="482"><span class="w">    </span><span class="sd">"""Create (once) a worktree meant to be reused across many evaluations.</span>
+</span><span data-line="483">
+</span><span data-line="484"><span class="sd">    Reusing one tree is what makes an expensive setup step amortizable: install</span>
+</span><span data-line="485"><span class="sd">    dependencies once, then check out each candidate merge into the same</span>
+</span><span data-line="486"><span class="sd">    directory. Returns ``path``.</span>
+</span><span data-line="487"><span class="sd">    """</span>
+</span><span data-line="488">    <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">".git"</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+</span><span data-line="489">        <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"worktree"</span><span class="p">,</span> <span class="s2">"add"</span><span class="p">,</span> <span class="s2">"--detach"</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">base</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="490">    <span class="k">return</span> <span class="n">path</span></div>
 
-</span><span data-line="475">
-</span><span data-line="476">
+</span><span data-line="491">
+</span><span data-line="492">
 <div class="viewcode-block" id="create_integration_branch">
 <a class="viewcode-back" href="../../_autosummary/mergeset.gitops.html#mergeset.create_integration_branch">[docs]</a>
-</span><span data-line="477"><span class="k">def</span><span class="w"> </span><span class="nf">create_integration_branch</span><span class="p">(</span>
-</span><span data-line="478">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="479">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="480">    <span class="n">base</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="481">    <span class="n">heads</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span>
-</span><span data-line="482">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="483">    <span class="n">force</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="484"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="485"><span class="w">    </span><span class="sd">"""Create a local branch holding ``base`` + all heads, for manual testing.</span>
-</span><span data-line="486">
-</span><span data-line="487"><span class="sd">    Only ever creates *new* local branches. Never touches an existing branch</span>
-</span><span data-line="488"><span class="sd">    unless ``force`` is passed explicitly, and never pushes anything.</span>
-</span><span data-line="489">
-</span><span data-line="490"><span class="sd">    Returns:</span>
-</span><span data-line="491"><span class="sd">        ``(created, message)``.</span>
-</span><span data-line="492"><span class="sd">    """</span>
-</span><span data-line="493">    <span class="n">exists</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"rev-parse"</span><span class="p">,</span> <span class="s2">"--verify"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"refs/heads/</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">ok</span>
-</span><span data-line="494">    <span class="k">if</span> <span class="n">exists</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">force</span><span class="p">:</span>
-</span><span data-line="495">        <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"branch </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> already exists; refusing to touch it"</span>
-</span><span data-line="496">    <span class="k">with</span> <span class="n">merged_worktree</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">base</span><span class="p">,</span> <span class="n">heads</span><span class="p">)</span> <span class="k">as</span> <span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">outcome</span><span class="p">):</span>
-</span><span data-line="497">        <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="498">            <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"merge failed: </span><span class="si">{</span><span class="n">outcome</span><span class="o">.</span><span class="n">detail</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'conflict'</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="499">        <span class="n">sha</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"rev-parse"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="500">    <span class="n">res</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"branch"</span><span class="p">,</span> <span class="s2">"--force"</span> <span class="k">if</span> <span class="n">force</span> <span class="k">else</span> <span class="s2">"--no-track"</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">sha</span><span class="p">)</span>
-</span><span data-line="501">    <span class="k">if</span> <span class="ow">not</span> <span class="n">res</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
-</span><span data-line="502">        <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="n">res</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="503">    <span class="k">return</span> <span class="kc">True</span><span class="p">,</span> <span class="n">sha</span></div>
+</span><span data-line="493"><span class="k">def</span><span class="w"> </span><span class="nf">create_integration_branch</span><span class="p">(</span>
+</span><span data-line="494">    <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="495">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="496">    <span class="n">base</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="497">    <span class="n">heads</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">ChangeId</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span>
+</span><span data-line="498">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="499">    <span class="n">force</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="500"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="501"><span class="w">    </span><span class="sd">"""Create a local branch holding ``base`` + all heads, for manual testing.</span>
+</span><span data-line="502">
+</span><span data-line="503"><span class="sd">    Only ever creates *new* local branches. Never touches an existing branch</span>
+</span><span data-line="504"><span class="sd">    unless ``force`` is passed explicitly, and never pushes anything.</span>
+</span><span data-line="505">
+</span><span data-line="506"><span class="sd">    Returns:</span>
+</span><span data-line="507"><span class="sd">        ``(created, message)``.</span>
+</span><span data-line="508"><span class="sd">    """</span>
+</span><span data-line="509">    <span class="n">exists</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"rev-parse"</span><span class="p">,</span> <span class="s2">"--verify"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"refs/heads/</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">ok</span>
+</span><span data-line="510">    <span class="k">if</span> <span class="n">exists</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">force</span><span class="p">:</span>
+</span><span data-line="511">        <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"branch </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> already exists; refusing to touch it"</span>
+</span><span data-line="512">    <span class="k">with</span> <span class="n">merged_worktree</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">base</span><span class="p">,</span> <span class="n">heads</span><span class="p">)</span> <span class="k">as</span> <span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">outcome</span><span class="p">):</span>
+</span><span data-line="513">        <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="514">            <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"merge failed: </span><span class="si">{</span><span class="n">outcome</span><span class="o">.</span><span class="n">detail</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'conflict'</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="515">        <span class="n">sha</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"rev-parse"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="516">    <span class="n">res</span> <span class="o">=</span> <span class="n">git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"branch"</span><span class="p">,</span> <span class="s2">"--force"</span> <span class="k">if</span> <span class="n">force</span> <span class="k">else</span> <span class="s2">"--no-track"</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">sha</span><span class="p">)</span>
+</span><span data-line="517">    <span class="k">if</span> <span class="ow">not</span> <span class="n">res</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
+</span><span data-line="518">        <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="n">res</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="519">    <span class="k">return</span> <span class="kc">True</span><span class="p">,</span> <span class="n">sha</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -731,7 +747,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=7ffc8fc3"></script>
+      <script src="../../_static/documentation_options.js?v=db840bda"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

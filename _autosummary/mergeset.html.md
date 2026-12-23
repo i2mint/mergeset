@@ -2277,13 +2277,32 @@ The canonical use is a lockfile: install dependencies again only when
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### mergeset.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, finish_shrink=True, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
+### mergeset.find_maximal_good_sets(changes, evaluate, \*, evaluate_many=None, at_once=None, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, finish_shrink=True, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
 
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
 * **Parameters:**
   * **changes** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – The change ids in play.
   * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], `OutcomeLike`]) – The (cached, log-backed) oracle.
+  * **evaluate_many** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[`OutcomeLike`]]]) – The same oracle for a batch of sets, `[set, ...] -> [outcome,
+    ...]`, for machines that are idle (`culpa.in_threads(evaluate,
+    workers=8)`). A failure is then shrunk with the sets it may need next run
+    together (`culpa.ahead`): the same conflict, for fewer waits
+    (`SearchState.rounds`) and more runs. Everything else goes through
+    `evaluate`: the next set to try, a `narrow` check, `confirm`. Every run
+    counts against the budgets. Under `max_evaluations`, sets are guessed at
+    only with the runs left beyond what a pair may still take (`4 log2(n)`). The
+    answer can still be less than one set at a time finds: with 16 at once, it was
+    in 87 of 750 random searches with 5 to 90 runs (55 with 7 at once).
+    An oracle whose passes take more `runs` than its failures can also pass the
+    budget by most of a batch: what a pass costs is not known until the first one.
+    An `ERROR` for a set only guessed at ends nothing (an exception does). Not
+    used with a `shrink` that is not known to choose by the answers alone
+    (picire’s): one of yours that does says `shrink.asks_in_turn = True`.
+    Choosing a batch replays the shrink from its start, which is nothing beside a
+    run, but for `shrink_linear()` on many hundreds of changes: minutes in all.
+  * **at_once** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – The most sets in one batch. Default: what `evaluate_many.at_once` says
+    (`in_threads` says its `workers`), else `culpa.ahead.AT_ONCE`.
   * **known_conflicts** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – Conflicts already known for free — e.g. textual
     `git merge-tree` conflicts and singletons whose own CI is red.
     These cost zero evaluations and prune enormously.
@@ -2711,7 +2730,10 @@ Yield `(id_a, id_b, files)` for every pair that conflicts textually.
 `heads` maps change id -> commit-ish. This is the pre-oracle that buys the
 most: every pair it finds is a size-2 conflict known before any test runs.
 Each pair is merged *onto base*, never against each other — see
-[`textual_conflict()`](#mergeset.textual_conflict) for why that distinction is not cosmetic.
+[`textual_conflict()`](#mergeset.textual_conflict) for why that distinction is not cosmetic. Each change is put
+on the base once, and each pair then costs one git process: starting processes is most
+of the time here, above all on Windows. A head that is no commit raises before the
+first pair.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]

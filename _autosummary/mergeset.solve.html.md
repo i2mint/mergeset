@@ -46,7 +46,7 @@ How many changes a search must have found failing alone before it splits. One br
 change says little about the others; after two, splitting costs no more runs than going
 one at a time when few are broken, and drops fewer changes that need another (#127).
 
-### *class* mergeset.solve.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, maximality_proven=True, cheapest_proven=True, stopped_because='', error='', suspected_flakes=list())
+### *class* mergeset.solve.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, maximality_proven=True, cheapest_proven=True, stopped_because='', error='', suspected_flakes=list(), rounds=0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -82,6 +82,14 @@ still grow (possible with `depends_on` only).
 
 Of `evaluations`, how many ran a narrowed check (only the failing
 tests, #72) rather than the full validation.
+
+#### rounds *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+the `evaluations`, or fewer when
+`evaluate_many` ran several of them together.
+
+* **Type:**
+  How many times the search waited for runs
 
 #### suspected_flakes *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
 
@@ -165,13 +173,32 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### mergeset.solve.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, finish_shrink=True, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
+### mergeset.solve.find_maximal_good_sets(changes, evaluate, \*, evaluate_many=None, at_once=None, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, finish_shrink=True, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
 
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
 * **Parameters:**
   * **changes** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – The change ids in play.
   * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], `OutcomeLike`]) – The (cached, log-backed) oracle.
+  * **evaluate_many** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[`OutcomeLike`]]]) – The same oracle for a batch of sets, `[set, ...] -> [outcome,
+    ...]`, for machines that are idle (`culpa.in_threads(evaluate,
+    workers=8)`). A failure is then shrunk with the sets it may need next run
+    together (`culpa.ahead`): the same conflict, for fewer waits
+    (`SearchState.rounds`) and more runs. Everything else goes through
+    `evaluate`: the next set to try, a `narrow` check, `confirm`. Every run
+    counts against the budgets. Under `max_evaluations`, sets are guessed at
+    only with the runs left beyond what a pair may still take (`4 log2(n)`). The
+    answer can still be less than one set at a time finds: with 16 at once, it was
+    in 87 of 750 random searches with 5 to 90 runs (55 with 7 at once).
+    An oracle whose passes take more `runs` than its failures can also pass the
+    budget by most of a batch: what a pass costs is not known until the first one.
+    An `ERROR` for a set only guessed at ends nothing (an exception does). Not
+    used with a `shrink` that is not known to choose by the answers alone
+    (picire’s): one of yours that does says `shrink.asks_in_turn = True`.
+    Choosing a batch replays the shrink from its start, which is nothing beside a
+    run, but for [`shrink_linear()`](#mergeset.solve.shrink_linear) on many hundreds of changes: minutes in all.
+  * **at_once** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – The most sets in one batch. Default: what `evaluate_many.at_once` says
+    (`in_threads` says its `workers`), else `culpa.ahead.AT_ONCE`.
   * **known_conflicts** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – Conflicts already known for free — e.g. textual
     `git merge-tree` conflicts and singletons whose own CI is red.
     These cost zero evaluations and prune enormously.

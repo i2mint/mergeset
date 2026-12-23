@@ -218,7 +218,10 @@ Yield `(id_a, id_b, files)` for every pair that conflicts textually.
 `heads` maps change id -> commit-ish. This is the pre-oracle that buys the
 most: every pair it finds is a size-2 conflict known before any test runs.
 Each pair is merged *onto base*, never against each other — see
-[`textual_conflict()`](#mergeset.gitops.textual_conflict) for why that distinction is not cosmetic.
+[`textual_conflict()`](#mergeset.gitops.textual_conflict) for why that distinction is not cosmetic. Each change is put
+on the base once, and each pair then costs one git process: starting processes is most
+of the time here, above all on Windows. A head that is no commit raises before the
+first pair.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]
