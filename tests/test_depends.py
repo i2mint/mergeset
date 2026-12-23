@@ -142,6 +142,10 @@ def test_a_line_may_be_bold_or_in_a_list(text):
         "- ```\n  Depends-On: o/lib#1\n  ```",
         "- Depends-On: none",
         "**Depends-On:** N/A",
+        "**Depends-On:** _none_",
+        "Depends-On: None (docs only)",
+        "Depends-On: \u2014",
+        "- <!-- e.g.\n  Depends-On: o/lib#1\n  -->",
         "It has a\nDepends-On\n\n- o/lib#1",  # the end of a sentence
     ],
 )
@@ -161,6 +165,8 @@ def test_what_is_beside_a_declaration_or_shows_one_declares_nothing(text):
         "Depends-On:\no/lib#1 (the reader)",
         "Depends-On:\n[o/lib#1](https://github.com/o/lib/pull/1)",
         "Depends-On:\no/lib#1,\no/lib#2 (the docs)",
+        "Depends-On:\no/lib#1\no/lib#2 (the docs)",
+        "Depends-On:\n[Add the reader](https://github.com/o/lib/pull/1)",
     ],
 )
 def test_a_change_named_among_other_words_refuses(text):
@@ -222,6 +228,7 @@ def test_code_in_a_list_does_not_hide_what_is_declared_after_it(code):
         "text <!-- not closed in its paragraph",
         "- item\n  <!-- not closed in its item",
         "- item\n<!-- not in it\n```\n-->",
+        "- <!-- in it\n  ```\n  x\n  -->",
         "Run this:\n    ---\n    and:\n",
     ],
 )
@@ -240,6 +247,7 @@ def test_a_hostile_description_is_read_at_once():
         "**Depends-On" + "*" * size + "x",
         "<!--" * (size // 4),
         "`<!--" * (size // 5),
+        "Depends-On: " + "_" * size + "(" * 9 + "x",
         "Depends-On:\n" + "- #1\n" * (size // 5),
     ):
         started = time.monotonic()
@@ -253,6 +261,12 @@ def test_a_hostile_description_is_read_at_once():
 def test_a_reference_nobody_can_check_raises_rather_than_passing():
     with pytest.raises(ValueError):
         declared("Depends-On: the library change")
+    with pytest.raises(ValueError):
+        declared("Depends-On: none of the others, only the library change")
+    with pytest.raises(ValueError):
+        declared("Depends-On: none, or o/lib#1")
+    with pytest.raises(ValueError):
+        declared("Depends-On: none (but see o/lib#1)")
     with pytest.raises(ValueError, match="names no repository"):
         declared("Depends-On: #12")
 
@@ -526,8 +540,8 @@ def test_looking_for_a_cycle_reads_a_limited_number_of_changes():
 
 
 def test_the_change_that_asks_is_not_counted_in_the_limit():
-    """The last of as many as are followed by default, and the way back after them."""
-    others = ", ".join(f"#{n}" for n in range(100, 100 + FOLLOW))
+    """More than are followed by default, and the way back after them."""
+    others = ", ".join(f"#{n}" for n in range(100, 100 + FOLLOW + 5))
     bodies = {5: "Depends-On: #6", 6: f"Depends-On: {others}, #5"}
     state_of, asked = _one_forge(bodies)
     report = check_change(ChangeRef("o/a", 5), state_of=state_of)
@@ -536,8 +550,12 @@ def test_the_change_that_asks_is_not_counted_in_the_limit():
 
 def test_the_nearest_changes_are_followed_first():
     """A long branch does not use up the limit before a cycle two steps away."""
-    bodies = {n: f"Depends-On: #{n + 1}" for n in range(100, 200)}
-    bodies |= {5: "Depends-On: #6", 6: "Depends-On: #100, #7", 7: "Depends-On: #5"}
+    bodies = {n: f"Depends-On: #{n + 1}" for n in range(100, 500)}
+    bodies |= {
+        5: "Depends-On: #6",
+        6: "Depends-On: #100, #7, #300",
+        7: "Depends-On: #5",
+    }
     state_of, _ = _one_forge(bodies)
     report = check_change(ChangeRef("o/a", 5), state_of=state_of, follow=3)
     assert report.blocked

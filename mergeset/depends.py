@@ -117,10 +117,10 @@ _UNDERLINE = re.compile(r"=+|-+")
 _NAMES_A_CHANGE = re.compile(r"#\d|/(?:pull|issues)/\d")
 #: What begins with a change, or a link to one, whatever comes after.
 _LEADS_WITH_A_CHANGE = re.compile(
-    r"[<\[]?(?:https?://\S+/(?:pull|issues)/\d|(?:[\w.-]+/[\w.-]+)?#\d)"
+    r"(?:<|\[(?:[^\]]*\]\()?)?(?:https?://\S+/(?:pull|issues)/\d|(?:[\w.-]+/[\w.-]+)?#\d)"
 )
 #: How a template's line is filled in when there is nothing to name.
-_NOTHING = frozenset({"none", "n/a", "na", "nothing"})
+_NOTHING = frozenset({"", "none", "nothing", "no", "n/a", "na"})
 #: One piece of a ``Depends-On`` line: a reference, what it needs, or a separator.
 _TOKEN = re.compile(
     r"""\s*(?:
@@ -354,7 +354,8 @@ def _prose(description: str) -> Iterator[_Prose]:
         starts, is_item = indent, False
         while bullet := _BULLET.match(text):
             text = text[bullet.end() :]
-            is_item, starts = True, starts + bullet.end() + (not text)
+            alone = not text and not bullet.group()[-1].isspace()
+            is_item, starts = True, starts + bullet.end() + alone
             if not deep:
                 items.append(starts)
         text = text.strip()
@@ -389,6 +390,20 @@ def _only_refs(text: str, *, after: str = "") -> bool:
         return bool(_plain(text) and _refs_in(after + _plain(text), repo="any/repo"))
     except ValueError:
         return False
+
+
+def _says_nothing(text: str) -> bool:
+    """Whether a template's line was filled in to say that there is nothing to name.
+
+    >>> [_says_nothing(t) for t in ('None (docs only)', '_n/a_.', 'none of the others')]
+    [True, True, False]
+    """
+    around = " _.()-\u2013\u2014"
+    said = text.casefold().strip(around)
+    word, _, remark = said.partition("(")
+    return said in _NOTHING or (
+        word.strip(around) in _NOTHING - {""} and not _NAMES_A_CHANGE.search(remark)
+    )
 
 
 def _named_on(line: _Prose) -> Optional[str]:
@@ -436,7 +451,7 @@ def _declarations(description: str) -> Iterator[Tuple[str, bool]]:
         parts = [named] if named else []
         while at < len(lines) and lines[at].wraps and _named_on(lines[at]) is None:
             text = _plain(lines[at].text)
-            more = deeper or not parts or parts[-1].endswith(",")
+            more = deeper or not named or parts[-1].endswith(",")
             if not (
                 _only_refs(text, after="any/repo#1 ")
                 or (more and _LEADS_WITH_A_CHANGE.match(text))
@@ -456,7 +471,7 @@ def _declarations(description: str) -> Iterator[Tuple[str, bool]]:
         named = _named_on(line)
         if named is not None:
             whole = with_what_wraps(line, named, deeper=False)
-            if whole.casefold().rstrip(".") in _NOTHING:
+            if whole and _says_nothing(whole):
                 head = None
                 continue
             head, is_open = line, not named or whole.endswith(",")
@@ -1205,7 +1220,8 @@ def check_change(
     ``errors``, and the report is not ready.
 
     A dependency that is still open may wait for ``ref`` in turn. To see it, what the open
-    changes declare is read too, ``follow`` of them at most (0: none), each once.
+    changes declare is read too, each once: those of the report, ``ref``, and at most
+    ``follow`` others.
 
     >>> check_change(ChangeRef('o/app', 5), body='Depends-On: the library').errors
     ("cannot read 'the library' in a Depends-On line: write a pull request url, owner/name#N or #N, optionally followed by (landed) or (released), one or more per line separated by commas",)
