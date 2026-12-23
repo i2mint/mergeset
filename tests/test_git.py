@@ -11,7 +11,7 @@ import pytest
 
 from mergeset import gitops
 from mergeset.analysis import _presence, analyze
-from mergeset.base import ValidationOutcome, Verdict
+from mergeset.base import CapabilityError, ValidationOutcome, Verdict
 from mergeset.cli import _egress
 from mergeset.gitops import (
     _parse_merge_tree_conflicts,
@@ -129,7 +129,7 @@ def test_pairwise_preoracle_finds_exactly_the_real_pair(repo):
     assert found == {("a", "c")}
 
 
-def test_pairs_are_checked_with_one_process_each_and_the_same_answer(repo, monkeypatch):
+def test_pairs_are_checked_in_few_processes_with_the_same_answer(repo, monkeypatch):
     """`main` has moved on, so that `feat-c` conflicts with it too."""
     run(repo, "merge", "-q", "--no-edit", "feat-a")
     heads = {b: b for b in ["feat-a", "feat-b", "feat-c", "feat-d"]}
@@ -148,9 +148,34 @@ def test_pairs_are_checked_with_one_process_each_and_the_same_answer(repo, monke
 
     monkeypatch.setattr(gitops, "git", counting)
     assert list(pairwise_textual_conflicts(repo, "main", heads)) == one_by_one
-    # Three of them put on the base, and the pairs whose first change merges onto it.
-    assert asked.count("merge-tree") == 3 + 5
-    assert len(asked) == 4 + (4 + 4 + 3) + 5  # and the heads, read once
+    # All put on the base together; then, for each that merges, its pairs together.
+    assert asked == ["rev-parse", "merge-tree"] + 2 * ["commit-tree", "merge-tree"]
+
+    # A git that cannot do several in one process (before 2.39).
+    def old(repo, *args, **kwargs):
+        if "--stdin" in args:
+            return gitops.GitResult(129, "", "usage: git merge-tree")
+        return real(repo, *args, **kwargs)
+
+    monkeypatch.setattr(gitops, "git", old)
+    assert list(pairwise_textual_conflicts(repo, "main", heads)) == one_by_one
+
+
+def test_a_change_without_common_history_does_not_hide_the_others(repo):
+    """git ends at the merge it cannot try, before it said anything of the next ones."""
+    run(repo, "checkout", "-q", "--orphan", "alone")
+    run(repo, "commit", "-qm", "alone")
+    heads = {"a": "feat-a", "alone": "alone", "b": "feat-b", "c": "feat-c"}
+    assert list(singleton_textual_conflicts(repo, "main", heads)) == [("alone", [])]
+    found = {(a, b) for a, b, _ in pairwise_textual_conflicts(repo, "main", heads)}
+    assert found == {("a", "alone"), ("a", "c"), ("alone", "b"), ("alone", "c")}
+
+
+def test_a_head_that_is_no_commit_is_named(repo):
+    heads = {"a": "feat-a", "b": "no-such-branch"}
+    for conflicts in (singleton_textual_conflicts, pairwise_textual_conflicts):
+        with pytest.raises(CapabilityError, match="no-such-branch"):
+            list(conflicts(repo, "main", heads))
 
 
 def test_end_to_end_merge_only_analysis(repo, tmp_path):

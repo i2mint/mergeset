@@ -43,9 +43,13 @@ class GitResult:
 
 
 def git(
-    repo: str, *args: str, check: bool = False, timeout: Optional[float] = None
+    repo: str,
+    *args: str,
+    check: bool = False,
+    timeout: Optional[float] = None,
+    input: Optional[str] = None,
 ) -> GitResult:
-    """Run ``git -C repo *args`` and capture its output.
+    """Run ``git -C repo *args``, reading ``input``, and capture its output.
 
     The output is git's own, line endings included. A file name can hold bytes that are not
     UTF-8: they come back as lone surrogates, and are the same bytes again in a path or an
@@ -55,7 +59,10 @@ def git(
     True
     """
     proc = subprocess.run(
-        ["git", "-C", str(repo), *args], capture_output=True, timeout=timeout
+        ["git", "-C", str(repo), *args],
+        input=None if input is None else input.encode(),
+        capture_output=True,
+        timeout=timeout,
     )
     result = GitResult(proc.returncode, _text(proc.stdout), _text(proc.stderr))
     if check and not result.ok:
@@ -158,6 +165,22 @@ def resolve(repo: str, rev: str) -> str:
     return git(
         repo, "rev-parse", "--verify", f"{rev}^{{commit}}", check=True
     ).stdout.strip()
+
+
+def _resolve_all(repo: str, revs: Sequence[str]) -> List[str]:
+    """:func:`resolve` of each of ``revs``, from one git process when all are commits."""
+    shas = git(repo, "rev-parse", *(f"{rev}^{{commit}}" for rev in revs)).stdout.split()
+    # What is no commit is printed as it was given.
+    if len(shas) == len(revs) and all(re.fullmatch("[0-9a-f]+", s) for s in shas):
+        return shas
+    return [resolve(repo, rev) for rev in revs]  # says which one is wrong
+
+
+def _commit_merge(repo: str, tree: str, onto: str, head: str, change: ChangeId) -> str:
+    """A commit of ``tree``, the merge of ``head`` onto ``onto``."""
+    message = f"mergeset: merge {change}"
+    args = ("commit-tree", tree, "-p", onto, "-p", head, "-m", message)
+    return git(repo, *args, check=True).stdout.strip()
 
 
 def is_ancestor(repo: str, ancestor: str, descendant: str) -> bool:
@@ -263,19 +286,7 @@ def merge_sequence(
             return SequenceMerge(
                 ok=False, conflicting_files=files, order=merged, detail=detail
             )
-        commit = git(
-            repo,
-            "commit-tree",
-            tree,
-            "-p",
-            acc,
-            "-p",
-            head_sha,
-            "-m",
-            f"mergeset: merge {change_id}",
-            check=True,
-        )
-        acc = commit.stdout.strip()
+        acc = _commit_merge(repo, tree, acc, head_sha, change_id)
     return SequenceMerge(ok=True, commit=acc, order=merged)
 
 
@@ -289,6 +300,51 @@ def _merge_tree(
         return result.stdout.split("\0")[0].strip(), [], ""
     files, messages = _parse_merge_tree_conflicts(result.stdout)
     return None, files, (result.stderr or messages).strip()[-2000:]
+
+
+def _merge_trees(
+    repo: str, onto: str, heads: Sequence[str]
+) -> List[Tuple[Optional[str], List[str]]]:
+    """What :func:`_merge_tree` says of each head merged onto ``onto`` alone, the tree or
+    ``None`` and the conflicting files, from one git process.
+
+    Where git cannot do them all in one (before 2.39, or a merge it cannot try, which ends
+    the others too), each is asked for on its own.
+    """
+    if len(heads) > 1:
+        lines = "".join(f"{onto} {head}\n" for head in heads)
+        result = git(repo, "merge-tree", "--write-tree", "--stdin", input=lines)
+        if result.ok:
+            merges = list(_parse_merge_trees(result.stdout))
+            if len(merges) == len(heads):
+                return merges
+    return [_merge_tree(repo, onto, head)[:2] for head in heads]
+
+
+def _parse_merge_trees(stdout: str) -> Iterator[Tuple[Optional[str], List[str]]]:
+    """``(tree or None, conflicting files)`` for each merge of ``merge-tree --stdin``.
+
+    Each merge is what it is on its own (:func:`_parse_merge_tree_conflicts`), between
+    whether it is clean (``1``) or not (``0``) and one NUL more.
+
+    >>> list(_parse_merge_trees(
+    ...     '1\0abc\0' '\0'
+    ...     '0\0def\0' '100644 aaa 2\ta b.txt\0' '\0'
+    ...     '1\0a b.txt\0Auto-merging\0Auto-merging a b.txt\n\0' '\0'
+    ...     '1\0fed\0' '\0'))
+    [('abc', []), (None, ['a b.txt']), ('fed', [])]
+    """
+    fields = iter(stdout.split("\0"))
+    for clean in fields:
+        if clean not in ("0", "1"):
+            return  # the end, or nothing this knows how to read
+        tree = next(fields, "")
+        if clean == "1":
+            next(fields, "")
+            yield tree, []
+        else:
+            files, _messages = _read_conflicts(fields)
+            yield None, files
 
 
 def _parse_merge_tree_conflicts(stdout: str) -> Tuple[List[str], str]:
@@ -306,7 +362,12 @@ def _parse_merge_tree_conflicts(stdout: str) -> Tuple[List[str], str]:
     (['foo.py'], 'Auto-merging foo.py\\n')
     """
     _tree, *fields = stdout.split("\0")
-    fields = iter(fields)
+    return _read_conflicts(iter(fields))
+
+
+def _read_conflicts(fields: Iterator[str]) -> Tuple[List[str], str]:
+    """The conflicted paths and the messages of one merge, read from ``fields``, and the
+    field after them."""
     paths = [entry.split("\t", 1)[1] for entry in iter(lambda: next(fields, ""), "")]
     messages = []
     for count in fields:
@@ -328,22 +389,23 @@ def pairwise_textual_conflicts(
     most: every pair it finds is a size-2 conflict known before any test runs.
     Each pair is merged *onto base*, never against each other — see
     :func:`textual_conflict` for why that distinction is not cosmetic. Each change is put
-    on the base once, and each pair then costs one git process: starting processes is most
-    of the time here, above all on Windows. A head that is no commit raises before the
-    first pair.
+    on the base once, and all its pairs then cost one git process: starting processes is
+    most of the time here, above all on Windows. A head that is no commit raises before
+    the first pair.
     """
     ids = sorted(heads)
-    shas = {change_id: resolve(repo, heads[change_id]) for change_id in ids}
-    for i, a in enumerate(ids[:-1]):
-        on_base = merge_sequence(repo, base, [(a, shas[a])])
-        for b in ids[i + 1 :]:
-            if on_base.ok:
-                tree, files, _ = _merge_tree(repo, on_base.commit, shas[b])
-                if tree is not None:
-                    continue
-            else:
-                files = list(on_base.conflicting_files)
-            yield a, b, files
+    onto, *shas = _resolve_all(repo, [base, *(heads[i] for i in ids)])
+    on_base = _merge_trees(repo, onto, shas[:-1])
+    for i, (a, (tree, files)) in enumerate(zip(ids, on_base)):
+        others = range(i + 1, len(ids))
+        if tree is None:
+            merges = [(None, files)] * len(others)
+        else:
+            commit = _commit_merge(repo, tree, onto, shas[i], a)
+            merges = _merge_trees(repo, commit, [shas[j] for j in others])
+        for j, (merged, conflicting) in zip(others, merges):
+            if merged is None:
+                yield a, ids[j], list(conflicting)
 
 
 def singleton_textual_conflicts(
@@ -355,10 +417,11 @@ def singleton_textual_conflicts(
     expect: a PR opened against a base branch that has since moved on is green on
     GitHub and still unmergeable onto the base you actually care about.
     """
-    for change_id in sorted(heads):
-        result = merge_sequence(repo, base, [(change_id, heads[change_id])])
-        if not result.ok:
-            yield change_id, list(result.conflicting_files)
+    ids = sorted(heads)
+    onto, *shas = _resolve_all(repo, [base, *(heads[i] for i in ids)])
+    for change_id, (tree, files) in zip(ids, _merge_trees(repo, onto, shas)):
+        if tree is None:
+            yield change_id, files
 
 
 @contextmanager
