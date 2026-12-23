@@ -182,7 +182,8 @@ next Python release. <a class="reference internal" href="#mergeset.releases.pack
 repository; or it waits for its first release, which a <code class="docutils literal notranslate"><span class="pre">publishConfig</span></code> or a line that
 asks for a release, <code class="docutils literal notranslate"><span class="pre">(released)</span></code>, says) or a Python one; a package that is neither
 (an app npm does not know, a crate) is passed over when a published npm package holds
-it, and else judged as in 4;</p></li>
+it, and else judged as in 4. A private npm package counts for the published ones
+whose <code class="docutils literal notranslate"><span class="pre">package.json</span></code> depends on it, since they bundle it;</p></li>
 <li><p>an npm package is judged by npm: the first version, published since the merge, that was
 built from a commit containing it. The commit is what the provenance attestation and
 <code class="docutils literal notranslate"><span class="pre">gitHead</span></code> name, else the version’s tag; when none can be read, the publication time
@@ -197,7 +198,8 @@ package at the root, or the repository’s tags.</p></li>
 workspace’s lock file, its workflows) hold nothing back when the change touched a package;
 a package is known by its manifest (<code class="xref py py-data docutils literal notranslate"><span class="pre">MANIFESTS</span></code>).</p>
 <p>Not told apart yet: a Python subpackage PyPI does not know yet, or whose record there names
-no repository or another one; a private npm package that a published one bundles; and an npm
+no repository or another one; a private npm package that a published one bundles without
+naming it, or in a repository too large for GitHub to list whole; and an npm
 package without a <code class="docutils literal notranslate"><span class="pre">publishConfig</span></code> whose record on npm names another repository, or none
 and has no scope. Those are judged as the package that holds them. A repository that moved
 is known by the names it had, unless another one has taken the name since.</p>
@@ -610,7 +612,7 @@ seams of its own: the ones given here do not reach it.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=bf4bdb9e"></script>
+      <script src="../_static/documentation_options.js?v=a02dbd69"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -1,4 +1,4 @@
-> built 2026-12-23 15:43 UTC from f0f11ec (main) · mergeset 0.0.99. Details: build_info.json
+> built 2026-12-23 16:07 UTC from 0a9f97c (main) · mergeset 0.0.100. Details: build_info.json
 
 # index.html.md
 
@@ -99,7 +99,8 @@ Each dependency is **ready**, **waiting** (open, or landed and not yet released:
 |----------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | an npm package that the repository publishes                               | npm: the first version since the merge that was built from a commit containing it (the commit npm recorded, else the version’s tag, else the publication time)                                                                                     |
 | a Python package that the repository publishes, at the root or in a folder | PyPI, the same way (a tag, else the commit that says `Updated version to X`, else the upload time). For a package in a folder, a tag of that version counts, however it is written, when the package’s own `pyproject.toml` there says the version |
-| an app that npm does not know, or a private package                        | the package that holds it. With `(released)` in the line, or a `publishConfig`, a package npm does not know waits for its first release                                                                                                            |
+| a private npm package                                                      | the published ones here that depend on it, directly or through others that are not published, since they bundle it; when there are none, as an app                                                                                                 |
+| an app that npm does not know                                              | the package that holds it. With `(released)` in the line, or a `publishConfig`, a package npm does not know waits for its first release                                                                                                            |
 | a package in another language (`Cargo.toml`, `go.mod`…), or anything else  | the repository’s newest tag; no tags means it makes no releases, and landing is enough                                                                                                                                                             |
 
 A package whose record names an old address of its repository is still that repository’s own, unless another repository has taken the address since.
@@ -108,7 +109,7 @@ A file outside any package (a lock file, a workflow) holds nothing back when the
 
 - a Python package in a folder that is not on PyPI yet, whose project links there do not name this repository, or whose `pyproject.toml` has no `[project]` name, is judged as the Python package that holds it. When none does, the repository’s tags judge it, and without tags landing is enough;
 - when neither a tag nor a commit tells what a version was built from, the first one uploaded after the merge reads as holding it, even if it was built just before. A fix of an older line (0.3.81 when 1.2.5 is out) does not count. After a high version uploaded by mistake, the normal ones read as such fixes too: the message names the one passed over;
-- a private npm package is not followed to the published one that bundles it;
+- a private npm package is followed to every published one that depends on it, also when it only helps to build or test it: such a line waits for a release that is not needed, and its message says so. Not followed: the settings of a linter or a compiler (`eslint-config`, `tsconfig`…) that are only a `devDependencies`, a private package whose name one that is not private has here too, and `peerDependencies`. In a repository too large for GitHub to list whole, only the packages in the folders above the changed files are seen. The published package answers alone: a private app that uses the same package, and is released by tags, is not waited for;
 - an npm package whose record on npm names another repository, or none and has no scope, is judged as the package that holds it; with a `publishConfig` it is **unknown** instead;
 - a repository whose newest tag is much older than the merge is **unknown**, and one that tags each package (`name@1.2.3`) reads any package’s later tag as this one’s.
 
@@ -8222,7 +8223,8 @@ next Python release. [`package_release()`](_autosummary/mergeset.releases.html.m
    repository; or it waits for its first release, which a `publishConfig` or a line that
    asks for a release, `(released)`, says) or a Python one; a package that is neither
    (an app npm does not know, a crate) is passed over when a published npm package holds
-   it, and else judged as in 4;
+   it, and else judged as in 4. A private npm package counts for the published ones
+   whose `package.json` depends on it, since they bundle it;
 2. an npm package is judged by npm: the first version, published since the merge, that was
    built from a commit containing it. The commit is what the provenance attestation and
    `gitHead` name, else the version’s tag; when none can be read, the publication time
@@ -8238,7 +8240,8 @@ workspace’s lock file, its workflows) hold nothing back when the change touche
 a package is known by its manifest (`MANIFESTS`).
 
 Not told apart yet: a Python subpackage PyPI does not know yet, or whose record there names
-no repository or another one; a private npm package that a published one bundles; and an npm
+no repository or another one; a private npm package that a published one bundles without
+naming it, or in a repository too large for GitHub to list whole; and an npm
 package without a `publishConfig` whose record on npm names another repository, or none
 and has no scope. Those are judged as the package that holds them. A repository that moved
 is known by the names it had, unless another one has taken the name since.
@@ -11209,7 +11212,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 15:43 UTC** from commit f0f11ec on branch main, for **mergeset 0.0.99** (from pyproject.toml).
+This documentation was built on **2026-12-23 16:07 UTC** from commit 0a9f97c on branch main, for **mergeset 0.0.100** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11218,7 +11221,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | f0f11ecf381059889ecde4d2e71ba105909a1c77 |
+| Commit              | 0a9f97c6a20ec29fb0481f999e84019159b43c4c |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -11229,9 +11232,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51371465910                                                                   |
+| Run          | 51376436916                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | f0f11ecf381059889ecde4d2e71ba105909a1c77 (in the history of the built commit) |
+| Event commit | 0a9f97c6a20ec29fb0481f999e84019159b43c4c (in the history of the built commit) |
 
 ## Tools
 
@@ -11256,13 +11259,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.99, the same as the documented version.
+Latest release: 0.0.100, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout f0f11ecf381059889ecde4d2e71ba105909a1c77
+git checkout 0a9f97c6a20ec29fb0481f999e84019159b43c4c
 pip install "epythet==0.2.28"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

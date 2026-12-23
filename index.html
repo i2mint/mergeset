@@ -266,10 +266,13 @@ data-aria-dark="Switch to auto color mode">
 <tr class="row-odd"><td><p>a Python package that the repository publishes, at the root or in a folder</p></td>
 <td><p>PyPI, the same way (a tag, else the commit that says <code class="docutils literal notranslate"><span class="pre">Updated</span> <span class="pre">version</span> <span class="pre">to</span> <span class="pre">X</span></code>, else the upload time). For a package in a folder, a tag of that version counts, however it is written, when the package’s own <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> there says the version</p></td>
 </tr>
-<tr class="row-even"><td><p>an app that npm does not know, or a private package</p></td>
+<tr class="row-even"><td><p>a private npm package</p></td>
+<td><p>the published ones here that depend on it, directly or through others that are not published, since they bundle it; when there are none, as an app</p></td>
+</tr>
+<tr class="row-odd"><td><p>an app that npm does not know</p></td>
 <td><p>the package that holds it. With <code class="docutils literal notranslate"><span class="pre">(released)</span></code> in the line, or a <code class="docutils literal notranslate"><span class="pre">publishConfig</span></code>, a package npm does not know waits for its first release</p></td>
 </tr>
-<tr class="row-odd"><td><p>a package in another language (<code class="docutils literal notranslate"><span class="pre">Cargo.toml</span></code>, <code class="docutils literal notranslate"><span class="pre">go.mod</span></code>…), or anything else</p></td>
+<tr class="row-even"><td><p>a package in another language (<code class="docutils literal notranslate"><span class="pre">Cargo.toml</span></code>, <code class="docutils literal notranslate"><span class="pre">go.mod</span></code>…), or anything else</p></td>
 <td><p>the repository’s newest tag; no tags means it makes no releases, and landing is enough</p></td>
 </tr>
 </tbody>
@@ -280,7 +283,7 @@ data-aria-dark="Switch to auto color mode">
 <ul class="simple">
 <li><p>a Python package in a folder that is not on PyPI yet, whose project links there do not name this repository, or whose <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> has no <code class="docutils literal notranslate"><span class="pre">[project]</span></code> name, is judged as the Python package that holds it. When none does, the repository’s tags judge it, and without tags landing is enough;</p></li>
 <li><p>when neither a tag nor a commit tells what a version was built from, the first one uploaded after the merge reads as holding it, even if it was built just before. A fix of an older line (0.3.81 when 1.2.5 is out) does not count. After a high version uploaded by mistake, the normal ones read as such fixes too: the message names the one passed over;</p></li>
-<li><p>a private npm package is not followed to the published one that bundles it;</p></li>
+<li><p>a private npm package is followed to every published one that depends on it, also when it only helps to build or test it: such a line waits for a release that is not needed, and its message says so. Not followed: the settings of a linter or a compiler (<code class="docutils literal notranslate"><span class="pre">eslint-config</span></code>, <code class="docutils literal notranslate"><span class="pre">tsconfig</span></code>…) that are only a <code class="docutils literal notranslate"><span class="pre">devDependencies</span></code>, a private package whose name one that is not private has here too, and <code class="docutils literal notranslate"><span class="pre">peerDependencies</span></code>. In a repository too large for GitHub to list whole, only the packages in the folders above the changed files are seen. The published package answers alone: a private app that uses the same package, and is released by tags, is not waited for;</p></li>
 <li><p>an npm package whose record on npm names another repository, or none and has no scope, is judged as the package that holds it; with a <code class="docutils literal notranslate"><span class="pre">publishConfig</span></code> it is <strong>unknown</strong> instead;</p></li>
 <li><p>a repository whose newest tag is much older than the merge is <strong>unknown</strong>, and one that tags each package (<code class="docutils literal notranslate"><span class="pre">name&#64;1.2.3</span></code>) reads any package’s later tag as this one’s.</p></li>
 </ul>
@@ -594,7 +597,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 15:43 UTC from <a href="https://github.com/i2mint/mergeset/commit/f0f11ecf381059889ecde4d2e71ba105909a1c77">f0f11ec</a> (main) · mergeset 0.0.99 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 16:07 UTC from <a href="https://github.com/i2mint/mergeset/commit/0a9f97c6a20ec29fb0481f999e84019159b43c4c">0a9f97c</a> (main) · mergeset 0.0.100 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -629,7 +632,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=bf4bdb9e"></script>
+      <script src="_static/documentation_options.js?v=a02dbd69"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

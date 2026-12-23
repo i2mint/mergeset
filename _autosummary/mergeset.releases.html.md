@@ -13,7 +13,8 @@ next Python release. [`package_release()`](#mergeset.releases.package_release), 
    repository; or it waits for its first release, which a `publishConfig` or a line that
    asks for a release, `(released)`, says) or a Python one; a package that is neither
    (an app npm does not know, a crate) is passed over when a published npm package holds
-   it, and else judged as in 4;
+   it, and else judged as in 4. A private npm package counts for the published ones
+   whose `package.json` depends on it, since they bundle it;
 2. an npm package is judged by npm: the first version, published since the merge, that was
    built from a commit containing it. The commit is what the provenance attestation and
    `gitHead` name, else the version’s tag; when none can be read, the publication time
@@ -29,7 +30,8 @@ workspace’s lock file, its workflows) hold nothing back when the change touche
 a package is known by its manifest (`MANIFESTS`).
 
 Not told apart yet: a Python subpackage PyPI does not know yet, or whose record there names
-no repository or another one; a private npm package that a published one bundles; and an npm
+no repository or another one; a private npm package that a published one bundles without
+naming it, or in a repository too large for GitHub to list whole; and an npm
 package without a `publishConfig` whose record on npm names another repository, or none
 and has no scope. Those are judged as the package that holds them. A repository that moved
 is known by the names it had, unless another one has taken the name since.

@@ -34,7 +34,7 @@
 - [mergeset.together](_autosummary/mergeset.together.html.md): Several checks at the same time, each in a working copy of its own.
 - [mergeset.validation](_autosummary/mergeset.validation.html.md): Validation functions: does this merged tree actually work?
 - [For AI agents](ai-agents.html.md): mergeset ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-23 15:43 UTC from commit f0f11ec on branch main, for mergese...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-23 16:07 UTC from commit 0a9f97c on branch main, for mergese...
 
 ## Optional
 
