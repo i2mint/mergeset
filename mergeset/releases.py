@@ -27,10 +27,10 @@ workspace's lock file, its workflows) hold nothing back when the change touched 
 a package is known by its manifest (:data:`MANIFESTS`).
 
 Not told apart yet: a Python subpackage PyPI does not know yet, or whose record there names
-no repository or another one; a private npm package that a published one
-bundles, and an npm package without a ``publishConfig`` whose record on npm names another
-repository (an old address of this one), or none and has no scope. Those are judged as the
-package that holds them.
+no repository or another one; a private npm package that a published one bundles; and an npm
+package without a ``publishConfig`` whose record on npm names another repository, or none
+and has no scope. Those are judged as the package that holds them. A repository that moved
+is known by the names it had, unless another one has taken the name since.
 
 Every source is a keyword argument with a default that reads GitHub, npm or PyPI, so the rules
 are tested without them. What is read at a merged commit never changes and is remembered
@@ -59,8 +59,10 @@ from mergeset.depends import (
     RegistryOf,
     Released,
     Unreleased,
+    CurrentName,
     first_release_since,
     gh_commit_time,
+    gh_current_name,
     if_never_released,
     is_home_of,
     pypi_registry,
@@ -575,6 +577,7 @@ def package_release(
     pypi_registry_of: RegistryOf = pypi_registry,
     python_contains: PythonContains = gh_python_contains,
     commit_time: CommitTime = gh_commit_time,
+    current_name: CurrentName = gh_current_name,
     elsewhere: Released = registry_release,
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
 ) -> Union[str, bool, None, Unreleased]:
@@ -585,7 +588,8 @@ def package_release(
     ``None`` when nothing the change touched is ever released.
 
     ``elsewhere`` answers for what is neither an npm package nor a Python one in a folder
-    of its own. A repository with no manifest of either kind is asked nothing else.
+    of its own. A repository with no manifest of either kind is asked nothing else. It has
+    seams of its own: the ones given here do not reach it.
 
     >>> day = lambda n: datetime(2026, 1, n, tzinfo=timezone.utc)
     >>> texts = {'js/package.json': '{"name": "lib-js"}', 'pyproject.toml': ''}
@@ -602,6 +606,7 @@ def package_release(
     >>> ask(['js/src/index.ts', 'lib/core.py']).what
     'the rest of the repository'
     """
+    current_name = lru_cache(maxsize=None)(current_name)  # for this answer only
     files = files_of(ref)
     if files is not None:
         files = tuple(files)
@@ -641,7 +646,7 @@ def package_release(
             if meant is False or not (meant or asked):
                 return None
             registry = Registry()  # its first release is still to come
-        elif not _is_ours(name, registry, ref.repo):
+        elif not _is_ours(name, registry, ref.repo, current_name=current_name):
             if meant:
                 raise CapabilityError(
                     f"npm does not say that {name} is published from {ref.repo}: "
@@ -660,7 +665,7 @@ def package_release(
         # An example named `app` is not the `app` of a stranger, who may name no home.
         if registry is None or not registry.homes:
             return None
-        ours = is_home_of(registry, ref.repo)
+        ours = is_home_of(registry, ref.repo, current_name=current_name)
         return PythonPackage(name, folder, registry) if ours else None
 
     @lru_cache(maxsize=None)
@@ -810,7 +815,9 @@ def _in_folder(folder: str, name: str) -> str:
     return f"{folder}/{name}" if folder else name
 
 
-def _is_ours(name: str, registry: Registry, repo: str) -> bool:
+def _is_ours(
+    name: str, registry: Registry, repo: str, *, current_name: CurrentName
+) -> bool:
     """Whether npm's ``name`` is this repository's: its record points at ``repo``.
 
     A record that names no repository is taken for a scoped name only: ``frontend`` or
@@ -818,7 +825,7 @@ def _is_ours(name: str, registry: Registry, repo: str) -> bool:
     """
     if not registry.homes:
         return name.startswith("@")
-    return is_home_of(registry, repo)
+    return is_home_of(registry, repo, current_name=current_name)
 
 
 def _means_to_publish(package_json: str) -> Optional[bool]:
