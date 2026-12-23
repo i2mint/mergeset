@@ -2004,6 +2004,10 @@ only (import blocks, changelog entries, adjacent independent edits, lockfile
 regeneration), and an explicit refusal whenever the resolution requires
 guessing intent. Anything it does resolve is flagged and its diff kept.
 
+`command` is the program’s name or path. It is run as `command -p` in the worktree
+and reads the prompt on its standard input, not as an argument: on Windows npm installs
+`claude` as a `.cmd` file, and `cmd.exe` would cut it at its first line break.
+
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]], [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 

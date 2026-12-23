@@ -1,4 +1,4 @@
-> built 2026-12-23 04:30 UTC from ee459bc (main) · mergeset 0.0.90. Details: build_info.json
+> built 2026-12-23 04:36 UTC from 5570e8d (main) · mergeset 0.0.91. Details: build_info.json
 
 # index.html.md
 
@@ -2357,6 +2357,10 @@ The policy is in the prompt and is deliberately narrow: mechanical conflicts
 only (import blocks, changelog entries, adjacent independent edits, lockfile
 regeneration), and an explicit refusal whenever the resolution requires
 guessing intent. Anything it does resolve is flagged and its diff kept.
+
+`command` is the program’s name or path. It is run as `command -p` in the worktree
+and reads the prompt on its standard input, not as an argument: on Windows npm installs
+`claude` as a `.cmd` file, and `cmd.exe` would cut it at its first line break.
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]], [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
@@ -7471,6 +7475,10 @@ only (import blocks, changelog entries, adjacent independent edits, lockfile
 regeneration), and an explicit refusal whenever the resolution requires
 guessing intent. Anything it does resolve is flagged and its diff kept.
 
+`command` is the program’s name or path. It is run as `command -p` in the worktree
+and reads the prompt on its standard input, not as an argument: on Windows npm installs
+`claude` as a `.cmd` file, and `cmd.exe` would cut it at its first line break.
+
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]], [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
@@ -10379,26 +10387,27 @@ gave (i2mint/mergeset#39).
 
 ### Functions
 
-| [`act_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.act_validation)(\*[, job, timeout, env, inputs])    | A validator that runs the repository's GitHub Actions locally with `act`.                                                  |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
-| [`callable_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.callable_validation)(func)                          | Adapt a plain user callable into a validator.                                                                              |
-| [`check_narrow_template`](_autosummary/mergeset.validation.html.md#mergeset.validation.check_narrow_template)(template)                    | `template` if it names only `{tests}` and `{files}`; else `ValueError`.                                                    |
-| [`check_validation_capability`](_autosummary/mergeset.validation.html.md#mergeset.validation.check_validation_capability)(path[, runner])        | Raise a *fixable* error if `runner` cannot work on `path`.                                                                 |
-| [`command_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.command_validation)(command, \*[, timeout, ...])    | A validator that runs an arbitrary shell command in the merged worktree.                                                   |
-| [`detect_runner`](_autosummary/mergeset.validation.html.md#mergeset.validation.detect_runner)(path)                                | Guess how this project is tested; `None` if nothing is recognizable.                                                       |
-| [`file_fingerprint`](_autosummary/mergeset.validation.html.md#mergeset.validation.file_fingerprint)(\*paths)                          | A fingerprint function over the contents of the given repo-relative files.                                                 |
-| [`fingerprint_of`](_autosummary/mergeset.validation.html.md#mergeset.validation.fingerprint_of)(validate)                           | What `validate` runs, as a short string -- or `None` when it cannot say.                                                   |
-| [`flake_tolerant`](_autosummary/mergeset.validation.html.md#mergeset.validation.flake_tolerant)(validate, \*[, retries])            | Re-run a failing validation `retries` times before believing it.                                                           |
-| [`inputs_digest`](_autosummary/mergeset.validation.html.md#mergeset.validation.inputs_digest)(paths, \*[, cache])                  | A digest of each path's current contents, keyed by its real path.                                                          |
-| [`js_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.js_validation)(\*[, install, build, test, ...])     | A staged validator shaped like a JavaScript project.                                                                       |
-| [`merge_only_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.merge_only_validation)()                            | A validator that accepts anything that merged cleanly.                                                                     |
-| [`narrowed_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.narrowed_validation)(validate, outcome)             | The cheapest check that reproduces the failure in `outcome`, or `None`.                                                    |
-| [`pytest_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.pytest_validation)(\*[, args, timeout, env, ...])   | A validator that runs the project's pytest suite, fail-fast by default.                                                    |
-| [`recorded_fingerprint`](_autosummary/mergeset.validation.html.md#mergeset.validation.recorded_fingerprint)(validate)                     | The fingerprint a log row records for `validate`: never `None`.                                                            |
-| [`rerun_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.rerun_validation)(validate, \*[, tests, ...])       | `validate` running only `tests`, `files` and whole `stages`; `None` if it cannot.                                          |
-| [`run_tree`](_autosummary/mergeset.validation.html.md#mergeset.validation.run_tree)(cmd, \*, cwd, timeout[, env, shell, ...]) | Run `cmd` and return `(output, returncode, timed_out)`, stdout then stderr.                                                |
-| [`shell_quote`](_autosummary/mergeset.validation.html.md#mergeset.validation.shell_quote)(argument, \*[, windows])               | `argument` as one word of a shell command, for the shell stages run in.                                                    |
-| [`staged_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.staged_validation)(stages, \*[, env, inputs])       | Run an ordered list of [`ValidationStage`](_autosummary/mergeset.validation.html.md#mergeset.validation.ValidationStage) steps, reporting which one failed. |
+| [`act_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.act_validation)(\*[, job, timeout, env, inputs])    | A validator that runs the repository's GitHub Actions locally with `act`.                                                                                                  |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`callable_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.callable_validation)(func)                          | Adapt a plain user callable into a validator.                                                                                                                              |
+| [`check_narrow_template`](_autosummary/mergeset.validation.html.md#mergeset.validation.check_narrow_template)(template)                    | `template` if it names only `{tests}` and `{files}`; else `ValueError`.                                                                                                    |
+| [`check_validation_capability`](_autosummary/mergeset.validation.html.md#mergeset.validation.check_validation_capability)(path[, runner])        | Raise a *fixable* error if `runner` cannot work on `path`.                                                                                                                 |
+| [`command_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.command_validation)(command, \*[, timeout, ...])    | A validator that runs an arbitrary shell command in the merged worktree.                                                                                                   |
+| [`detect_runner`](_autosummary/mergeset.validation.html.md#mergeset.validation.detect_runner)(path)                                | Guess how this project is tested; `None` if nothing is recognizable.                                                                                                       |
+| [`file_fingerprint`](_autosummary/mergeset.validation.html.md#mergeset.validation.file_fingerprint)(\*paths)                          | A fingerprint function over the contents of the given repo-relative files.                                                                                                 |
+| [`fingerprint_of`](_autosummary/mergeset.validation.html.md#mergeset.validation.fingerprint_of)(validate)                           | What `validate` runs, as a short string -- or `None` when it cannot say.                                                                                                   |
+| [`flake_tolerant`](_autosummary/mergeset.validation.html.md#mergeset.validation.flake_tolerant)(validate, \*[, retries])            | Re-run a failing validation `retries` times before believing it.                                                                                                           |
+| [`inputs_digest`](_autosummary/mergeset.validation.html.md#mergeset.validation.inputs_digest)(paths, \*[, cache])                  | A digest of each path's current contents, keyed by its real path.                                                                                                          |
+| [`js_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.js_validation)(\*[, install, build, test, ...])     | A staged validator shaped like a JavaScript project.                                                                                                                       |
+| [`merge_only_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.merge_only_validation)()                            | A validator that accepts anything that merged cleanly.                                                                                                                     |
+| [`narrowed_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.narrowed_validation)(validate, outcome)             | The cheapest check that reproduces the failure in `outcome`, or `None`.                                                                                                    |
+| [`pytest_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.pytest_validation)(\*[, args, timeout, env, ...])   | A validator that runs the project's pytest suite, fail-fast by default.                                                                                                    |
+| [`recorded_fingerprint`](_autosummary/mergeset.validation.html.md#mergeset.validation.recorded_fingerprint)(validate)                     | The fingerprint a log row records for `validate`: never `None`.                                                                                                            |
+| [`rerun_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.rerun_validation)(validate, \*[, tests, ...])       | `validate` running only `tests`, `files` and whole `stages`; `None` if it cannot.                                                                                          |
+| [`run_program`](_autosummary/mergeset.validation.html.md#mergeset.validation.run_program)(cmd, \*, cwd[, env])                   | [`run_tree()`](_autosummary/mergeset.validation.html.md#mergeset.validation.run_tree) for a program found by its name on every system: on Windows npm's are `.cmd` files, which only a shell starts. |
+| [`run_tree`](_autosummary/mergeset.validation.html.md#mergeset.validation.run_tree)(cmd, \*, cwd, timeout[, env, shell, ...]) | Run `cmd` and return `(output, returncode, timed_out)`, stdout then stderr.                                                                                                |
+| [`shell_quote`](_autosummary/mergeset.validation.html.md#mergeset.validation.shell_quote)(argument, \*[, windows])               | `argument` as one word of a shell command, for the shell stages run in.                                                                                                    |
+| [`staged_validation`](_autosummary/mergeset.validation.html.md#mergeset.validation.staged_validation)(stages, \*[, env, inputs])       | Run an ordered list of [`ValidationStage`](_autosummary/mergeset.validation.html.md#mergeset.validation.ValidationStage) steps, reporting which one failed.                                                 |
 
 ### Classes
 
@@ -10754,9 +10763,22 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`ValidationOutcome`](_autosummary/mergeset.base.html.md#mergeset.base.ValidationOutcome)]]
 
-### mergeset.validation.run_tree(cmd, `*`, cwd, timeout, env=None, shell=False, grace=10.0)
+### mergeset.validation.run_program(cmd, `*`, cwd, env=None, \*\*options)
+
+[`run_tree()`](_autosummary/mergeset.validation.html.md#mergeset.validation.run_tree) for a program found by its name on every system: on Windows npm’s
+are `.cmd` files, which only a shell starts.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int), [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
+
+### mergeset.validation.run_tree(cmd, `*`, cwd, timeout, env=None, shell=False, grace=10.0, input=None, encoding=None)
 
 Run `cmd` and return `(output, returncode, timed_out)`, stdout then stderr.
+
+`input` is what the command reads on its standard input (nothing by default), and
+`encoding` the one of all three streams (the machine’s own by default). It is given
+as a file, so that a command that never reads it is still timed out (on Windows a pipe
+is written before the time is counted).
 
 The command runs in a process group of its own (a session on POSIX), and a
 timeout ends **the whole group**: SIGTERM, `grace` seconds, then SIGKILL.
@@ -10769,7 +10791,8 @@ pipe after the SIGKILL, the call stops waiting after `grace` and returns the
 output read so far: on POSIX it ends within `timeout + 2 * grace`. On Windows
 `taskkill /T` ends the tree it can still find (not a grandchild whose parent
 already exited).
-A timed-out run’s `returncode` is -1.
+A timed-out run’s `returncode` is -1. An interrupt (Ctrl-C) ends the group too: the
+terminal sends it to this process’s group only.
 
 ```pycon
 >>> run_tree("echo hi", cwd=".", timeout=30, shell=True)
@@ -10870,18 +10893,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 04:30 UTC** from commit ee459bc on branch main, for **mergeset 0.0.90** (from pyproject.toml).
+This documentation was built on **2026-12-23 04:36 UTC** from commit 5570e8d on branch main, for **mergeset 0.0.91** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.90) is behind the latest release on PyPI (0.0.91): `pip install mergeset` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | ee459bcd7eac58d16a37e5fd28dcaa48de6b9f95 |
+| Commit              | 5570e8d18cfa8784c0142868237010ee8eb56c14 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10892,9 +10913,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51247041380                                                                   |
+| Run          | 51247896987                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | ee459bcd7eac58d16a37e5fd28dcaa48de6b9f95 (in the history of the built commit) |
+| Event commit | 5570e8d18cfa8784c0142868237010ee8eb56c14 (in the history of the built commit) |
 
 ## Tools
 
@@ -10919,13 +10940,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.91, newer than the documented version (0.0.90).
+Latest release: 0.0.91, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout ee459bcd7eac58d16a37e5fd28dcaa48de6b9f95
+git checkout 5570e8d18cfa8784c0142868237010ee8eb56c14
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -134,6 +134,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.validation.pytest_validation"><code class="docutils literal notranslate"><span class="pre">pytest_validation()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.recorded_fingerprint"><code class="docutils literal notranslate"><span class="pre">recorded_fingerprint()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.rerun_validation"><code class="docutils literal notranslate"><span class="pre">rerun_validation()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.validation.run_program"><code class="docutils literal notranslate"><span class="pre">run_program()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.run_tree"><code class="docutils literal notranslate"><span class="pre">run_tree()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.shell_quote"><code class="docutils literal notranslate"><span class="pre">shell_quote()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.validation.staged_validation"><code class="docutils literal notranslate"><span class="pre">staged_validation()</span></code></a></li>
@@ -295,13 +296,16 @@ gave (i2mint/mergeset#39).</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.rerun_validation" title="mergeset.validation.rerun_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rerun_validation</span></code></a>(validate, *[, tests, ...])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">validate</span></code> running only <code class="docutils literal notranslate"><span class="pre">tests</span></code>, <code class="docutils literal notranslate"><span class="pre">files</span></code> and whole <code class="docutils literal notranslate"><span class="pre">stages</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> if it cannot.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.run_tree" title="mergeset.validation.run_tree"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_tree</span></code></a>(cmd, *, cwd, timeout[, env, shell, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.run_program" title="mergeset.validation.run_program"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_program</span></code></a>(cmd, *, cwd[, env])</p></td>
+<td><p><a class="reference internal" href="#mergeset.validation.run_tree" title="mergeset.validation.run_tree"><code class="xref py py-func docutils literal notranslate"><span class="pre">run_tree()</span></code></a> for a program found by its name on every system: on Windows npm's are <code class="docutils literal notranslate"><span class="pre">.cmd</span></code> files, which only a shell starts.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.run_tree" title="mergeset.validation.run_tree"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_tree</span></code></a>(cmd, *, cwd, timeout[, env, shell, ...])</p></td>
 <td><p>Run <code class="docutils literal notranslate"><span class="pre">cmd</span></code> and return <code class="docutils literal notranslate"><span class="pre">(output,</span> <span class="pre">returncode,</span> <span class="pre">timed_out)</span></code>, stdout then stderr.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.shell_quote" title="mergeset.validation.shell_quote"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shell_quote</span></code></a>(argument, *[, windows])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.shell_quote" title="mergeset.validation.shell_quote"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shell_quote</span></code></a>(argument, *[, windows])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">argument</span></code> as one word of a shell command, for the shell stages run in.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.validation.staged_validation" title="mergeset.validation.staged_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">staged_validation</span></code></a>(stages, *[, env, inputs])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mergeset.validation.staged_validation" title="mergeset.validation.staged_validation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">staged_validation</span></code></a>(stages, *[, env, inputs])</p></td>
 <td><p>Run an ordered list of <a class="reference internal" href="#mergeset.validation.ValidationStage" title="mergeset.validation.ValidationStage"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValidationStage</span></code></a> steps, reporting which one failed.</p></td>
 </tr>
 </tbody>
@@ -736,9 +740,25 @@ checks, its PASS says nothing about the rest.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="mergeset.validation.run_program">
+<span class="sig-prename descclassname"><span class="pre">mergeset.validation.</span></span><span class="sig-name descname"><span class="pre">run_program</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cmd</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">env</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/validation.html#run_program"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.validation.run_program" title="Link to this definition">#</a></dt>
+<dd><p><a class="reference internal" href="#mergeset.validation.run_tree" title="mergeset.validation.run_tree"><code class="xref py py-func docutils literal notranslate"><span class="pre">run_tree()</span></code></a> for a program found by its name on every system: on Windows npm’s
+are <code class="docutils literal notranslate"><span class="pre">.cmd</span></code> files, which only a shell starts.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="mergeset.validation.run_tree">
-<span class="sig-prename descclassname"><span class="pre">mergeset.validation.</span></span><span class="sig-name descname"><span class="pre">run_tree</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cmd</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">env</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shell</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">grace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/validation.html#run_tree"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.validation.run_tree" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">mergeset.validation.</span></span><span class="sig-name descname"><span class="pre">run_tree</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cmd</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">env</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shell</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">grace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">input</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">encoding</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/validation.html#run_tree"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.validation.run_tree" title="Link to this definition">#</a></dt>
 <dd><p>Run <code class="docutils literal notranslate"><span class="pre">cmd</span></code> and return <code class="docutils literal notranslate"><span class="pre">(output,</span> <span class="pre">returncode,</span> <span class="pre">timed_out)</span></code>, stdout then stderr.</p>
+<p><code class="docutils literal notranslate"><span class="pre">input</span></code> is what the command reads on its standard input (nothing by default), and
+<code class="docutils literal notranslate"><span class="pre">encoding</span></code> the one of all three streams (the machine’s own by default). It is given
+as a file, so that a command that never reads it is still timed out (on Windows a pipe
+is written before the time is counted).</p>
 <p>The command runs in a process group of its own (a session on POSIX), and a
 timeout ends <strong>the whole group</strong>: SIGTERM, <code class="docutils literal notranslate"><span class="pre">grace</span></code> seconds, then SIGKILL.
 <code class="docutils literal notranslate"><span class="pre">subprocess.run(timeout=)</span></code> kills only the process it started: the shell of a
@@ -750,7 +770,8 @@ pipe after the SIGKILL, the call stops waiting after <code class="docutils liter
 output read so far: on POSIX it ends within <code class="docutils literal notranslate"><span class="pre">timeout</span> <span class="pre">+</span> <span class="pre">2</span> <span class="pre">*</span> <span class="pre">grace</span></code>. On Windows
 <code class="docutils literal notranslate"><span class="pre">taskkill</span> <span class="pre">/T</span></code> ends the tree it can still find (not a grandchild whose parent
 already exited).
-A timed-out run’s <code class="docutils literal notranslate"><span class="pre">returncode</span></code> is -1.</p>
+A timed-out run’s <code class="docutils literal notranslate"><span class="pre">returncode</span></code> is -1. An interrupt (Ctrl-C) ends the group too: the
+terminal sends it to this process’s group only.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">run_tree</span><span class="p">(</span><span class="s2">"echo hi"</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="s2">"."</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span data-line="2"><span class="go">('hi\n', 0, False)</span>
 </span></pre></div>
@@ -849,7 +870,7 @@ contents join the fingerprint (see <a class="reference internal" href="#mergeset
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=38a06c88"></script>
+      <script src="../_static/documentation_options.js?v=9cd8e891"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
