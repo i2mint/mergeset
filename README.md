@@ -78,12 +78,12 @@ mergeset depends owner/app#5 --wait 1800  # ask every 30 s for up to 30 minutes
 ```
 
 ```python
-from mergeset import ChangeRef, check_dependencies, declared_dependencies, landing_order
+from mergeset import ChangeRef, check_change_dependencies, landing_order
 
-refs = declared_dependencies(pr_body, repo="owner/app")
-report = check_dependencies(refs, change="owner/app#5", repo="owner/app")
+changes = [ChangeRef("owner/app", 5), ChangeRef("owner/lib", 12)]
+reports = [check_change_dependencies(change) for change in changes]
 order = landing_order(
-    {ChangeRef("owner/app", 5): [dep.ref for dep in report.dependencies]}
+    {report.ref: [dep.ref for dep in report.dependencies] for report in reports}
 )  # each change after what it needs
 ```
 

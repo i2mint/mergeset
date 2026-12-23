@@ -180,6 +180,12 @@ def test_what_is_beside_a_declaration_or_shows_one_declares_nothing(text):
         "Depends-On:\n\nPR o/lib#1",
         "## Depends-On\n\nPull request #1",
         "Depends-On:\nPR: https://github.com/o/lib/pull/1",
+        "Depends-On:\nPR#1",
+        "Depends-On:\n(o/lib#1)",
+        "Depends-On:\ngithub.com/o/lib/pull/1",
+        "Depends-On: o/lib#1\n- PR#2",
+        "Depends-On: o/lib#1\nand o/lib#2 (the docs)",
+        "Depends-On: o/lib#1\n- o/lib#2\n\n- o/lib#3 (the docs)",
     ],
 )
 def test_a_change_named_among_other_words_refuses(text):
@@ -201,7 +207,11 @@ def test_a_change_named_among_other_words_refuses(text):
         "Depends-On: o/lib#1.\no/lib#2",
         "Depends-On: o/lib#1. o/lib#2.",
         "Depends-On:\n- o/lib#1\n\n- o/lib#2",
+        "Depends-On: o/lib#1\n\n- o/lib#3 (the docs)\n\nDepends-On: o/lib#2",
         # What is not of it
+        "- Depends-On: o/lib#1, o/lib#2\n- #12 is fixed by this",
+        "- **Depends-On:** o/lib#1, o/lib#2\n- #12: the follow-up\n- tests: yes",
+        "* x\n  Depends-On: o/lib#1, o/lib#2\n* #3 y",
         "Depends-On: o/lib#1, o/lib#2\n\no/lib#3 is another matter.",
         "Depends-On: o/lib#1, o/lib#2\n\n- o/lib#3 (the docs)",
         "Depends-On: o/lib#1, o/lib#2\n- closes o/lib#3",
@@ -1208,6 +1218,52 @@ def test_a_cycle_through_an_old_name_is_one(asking):
     bodies["new/app#5"] = ""
     body = "Depends-On: new/lib#1"
     assert check_change(ChangeRef(asking, 5), body=body, state_of=state_of).blocked
+
+
+def test_what_was_read_under_another_name_is_not_read_again():
+    """So it is followed past the limit too, which is on what is read."""
+    bodies = {
+        "new/app#5": "Depends-On: new/lib#1",
+        "new/lib#1": "Depends-On: old/app#5",
+    }
+    state_of, asked = _moved_forge(bodies)
+    assert check_change(ChangeRef("old/app", 5), state_of=state_of, follow=0).blocked
+    assert asked == ["old/app#5", "new/lib#1"]
+
+
+def test_the_order_of_changes_asked_for_by_their_old_names():
+    bodies = {
+        "new/app#5": "Depends-On: old/lib#1",
+        "new/lib#1": "Depends-On: old/core#2",
+        "new/core#2": "",
+    }
+    asked = [ChangeRef("old/app", 5), ChangeRef("old/lib", 1), ChangeRef("old/core", 2)]
+
+    def order():
+        state_of, _ = _moved_forge(bodies)
+        reports = [check_change(ref, state_of=state_of) for ref in asked]
+        assert [r.change for r in reports] == [str(r.ref) for r in reports]
+        return landing_order({r.ref: [d.ref for d in r.dependencies] for r in reports})
+
+    assert list(map(str, order())) == ["new/core#2", "new/lib#1", "new/app#5"]
+    bodies["new/core#2"] = "Depends-On: old/app#5"
+    with pytest.raises(MergesetError, match="cycle"):
+        order()
+
+
+def test_the_report_keeps_the_older_names_that_were_written():
+    text = "Depends-On: old/lib#1, new/lib#1, new/lib#2, Old/Lib#1"
+    state_of, _ = _moved_forge({"new/app#5": text})
+    report = check_change(ChangeRef("new/app", 5), state_of=state_of)
+    assert [list(map(str, d.also_named)) for d in report.dependencies] == [
+        ["old/lib#1"],
+        [],
+    ]
+    assert report.to_jdict()["dependencies"][0]["also_named"] == ["old/lib#1"]
+    # And a line that cannot be read is said of the change by its name of now
+    state_of, _ = _moved_forge({"new/app#5": "Depends-On: the library"})
+    report = check_change(ChangeRef("old/app", 5), state_of=state_of)
+    assert report.errors and report.change == "new/app#5"
 
 
 def test_a_cycle_of_others_through_an_old_name_is_one():
