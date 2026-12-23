@@ -50,8 +50,7 @@ def _changed(worktree):
     return [f"src/{f.name}" for f in sorted(Path(worktree, "src").glob("*.py"))]
 
 
-def _changes():
-    names = [f"c{i:02d}" for i in range(16)]
+def _changes(names=tuple(f"c{i:02d}" for i in range(16))):
     return [Change(id=n, head=n, base="main") for n in names]
 
 
@@ -71,8 +70,9 @@ def _runs(analysis):
     return sum(state.evaluations for state in analysis.searches)
 
 
-def test_splitting_gives_the_same_answer_for_fewer_runs(many, tmp_path):
-    split = _analyze(many, tmp_path, "on")
+def test_splitting_gives_the_same_answer_for_fewer_runs(many, tmp_path, request):
+    split = _analyze(many, tmp_path, "on")  # the one search here with every real merge
+    request.getfixturevalue("merges_by_copying")
     one_by_one = _analyze(many, tmp_path, "off", split_failures=False)
     for analysis in (split, one_by_one):
         assert {next(iter(c)) for c in analysis.conflicts} == BROKEN
@@ -80,6 +80,7 @@ def test_splitting_gives_the_same_answer_for_fewer_runs(many, tmp_path):
     assert _runs(split) < _runs(one_by_one)
 
 
+@pytest.mark.usefixtures("merges_by_copying")
 def test_a_failure_that_names_its_suspects_is_not_split(many, tmp_path):
     def names_the_file(worktree):
         guilty = [f for f in _changed(worktree) if Path(f).stem in BROKEN]
@@ -94,6 +95,7 @@ def test_a_failure_that_names_its_suspects_is_not_split(many, tmp_path):
     assert {next(iter(c)) for c in analysis.conflicts} == BROKEN
 
 
+@pytest.mark.usefixtures("merges_by_copying")
 def test_a_strategy_of_ones_own_is_used(many, tmp_path):
     asked = []
 
@@ -105,6 +107,7 @@ def test_a_strategy_of_ones_own_is_used(many, tmp_path):
     assert len(asked) == 1 and len(asked[0]) == 14  # after the second culprit
 
 
+@pytest.mark.usefixtures("merges_by_copying")
 def test_the_deeper_tiers_split_too(many, tmp_path):
     def answer(name, **kwargs):
         asked = []
@@ -137,6 +140,7 @@ def _spy(asked):
     return spy
 
 
+@pytest.mark.usefixtures("merges_by_copying")
 def test_the_risks_reach_the_split(many, tmp_path):
     asked = []
     risk = {"c05": 0.3, "c00": None, "c03": float("nan"), "c01": 7}
@@ -159,6 +163,20 @@ def test_a_set_with_a_change_that_rewrites_tests_is_not_split():
     assert split(["a", "b"], refuse) == Split() and not asked
 
 
+#: Enough for a split once two culprits are found, and few to merge.
+FEW = ("c00", "c01", "c02", "c05", "c06", "c11")
+
+
+@pytest.mark.usefixtures("merges_by_copying")
+def test_a_few_changes_are_split(many, tmp_path):
+    """What the rewriter below turns off."""
+    asked = []
+    options = dict(base="main", decompose=False, split_failures=_spy(asked))
+    log = str(tmp_path / "few.jsonl")
+    analyze(many, _changes(FEW), validate=_validate, log_path=log, **options)
+    assert len(asked) == 1
+
+
 @pytest.mark.parametrize("tiered", [False, True])
 def test_a_rewriter_among_the_changes_keeps_the_search_one_at_a_time(
     many, tmp_path, tiered
@@ -174,7 +192,7 @@ def test_a_rewriter_among_the_changes_keeps_the_search_one_at_a_time(
     run(many, "commit", "-qam", "rewrite it")
     run(many, "checkout", "-q", "main")
     asked = []
-    changes = [Change(id="rewriter", head="rewriter", base="tested"), *_changes()]
+    changes = [Change(id="rewriter", head="rewriter", base="tested"), *_changes(FEW)]
     options = dict(base="tested", decompose=False, split_failures=_spy(asked))
     if tiered:
         found = analyze_tiered(
@@ -193,9 +211,11 @@ def test_a_rewriter_among_the_changes_keeps_the_search_one_at_a_time(
             log_path=str(tmp_path / "rewriter.jsonl"),
             **options,
         )
-    assert {next(iter(c)) for c in analysis.conflicts} == BROKEN and not asked
+    assert {next(iter(c)) for c in analysis.conflicts} == BROKEN & set(FEW)
+    assert not asked
 
 
+@pytest.mark.usefixtures("merges_by_copying")
 def test_fail_first_turns_the_default_off(many, tmp_path, monkeypatch):
     """Splitting saves failing runs, which the probe already makes cheap."""
     asked = []
