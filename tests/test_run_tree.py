@@ -5,6 +5,8 @@ the gate's grandchildren ran on as orphans after the timeout.
 """
 
 import os
+import signal
+import sys
 import time
 
 import pytest
@@ -31,14 +33,27 @@ def _alive(pid: int) -> bool:
 
 
 def test_a_command_that_finishes_gives_its_output_and_code(tmp_path):
-    import sys
-
     script = "import sys; print('out'); print('err', file=sys.stderr); sys.exit(3)"
     out, code, timed_out = run_tree(
         [sys.executable, "-c", script], cwd=str(tmp_path), timeout=30
     )
     assert (code, timed_out) == (3, False)
     assert "out" in out and "err" in out
+
+
+def test_a_command_reads_its_input(tmp_path):
+    script = (
+        "import sys; b = sys.stdin.buffer.read(); "
+        "sys.stdout.buffer.write(b.replace(b'\\r', b'').upper())"
+    )
+    out, _, _ = run_tree(
+        [sys.executable, "-c", script],
+        cwd=str(tmp_path),
+        timeout=30,
+        input="a\nb \u00e9\u6f22\n",
+        encoding="utf-8",
+    )
+    assert out == "A\nB \u00e9\u6f22\n"
 
 
 @posix_only
@@ -59,6 +74,35 @@ def test_a_timeout_returns_though_a_grandchild_holds_the_pipe(tmp_path):
     while _alive(child) and time.monotonic() < deadline:
         time.sleep(0.1)
     assert not _alive(child), "the grandchild outlived the timeout"
+
+
+@posix_only
+def test_an_interrupt_ends_what_was_running(tmp_path):
+    """It runs in a session of its own, which the terminal's Ctrl-C does not reach."""
+    pid_file = tmp_path / "child.pid"
+
+    def interrupt(*_):
+        raise KeyboardInterrupt
+
+    before = signal.signal(signal.SIGALRM, interrupt)
+    signal.setitimer(signal.ITIMER_REAL, 1.5)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            run_tree(
+                f"sleep 300 & echo $! > {pid_file}; wait",
+                cwd=str(tmp_path),
+                timeout=60,
+                shell=True,
+                grace=2,
+            )
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, before)
+    child = int(pid_file.read_text())
+    deadline = time.monotonic() + 5
+    while _alive(child) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert not _alive(child), "the command outlived the interrupt"
 
 
 @posix_only
