@@ -29,10 +29,10 @@ workspace’s lock file, its workflows) hold nothing back when the change touche
 a package is known by its manifest (`MANIFESTS`).
 
 Not told apart yet: a Python subpackage PyPI does not know yet, or whose record there names
-no repository or another one; a private npm package that a published one
-bundles, and an npm package without a `publishConfig` whose record on npm names another
-repository (an old address of this one), or none and has no scope. Those are judged as the
-package that holds them.
+no repository or another one; a private npm package that a published one bundles; and an npm
+package without a `publishConfig` whose record on npm names another repository, or none
+and has no scope. Those are judged as the package that holds them. A repository that moved
+is known by the names it had, unless another one has taken the name since.
 
 Every source is a keyword argument with a default that reads GitHub, npm or PyPI, so the rules
 are tested without them. What is read at a merged commit never changes and is remembered
@@ -251,7 +251,7 @@ unless there is nothing else: npm then installs the latest of them.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Registry`](mergeset.depends.html.md#mergeset.depends.Registry)]
 
-### mergeset.releases.package_release(ref, merge_commit, \*, files_of=<functools._lru_cache_wrapper object>, manifests_of=<functools._lru_cache_wrapper object>, read_file_at=<function gh_read_file_at>, npm_registry_of=<function npm_registry>, npm_contains=<function gh_npm_contains>, pypi_registry_of=<function pypi_registry>, python_contains=<function gh_python_contains>, commit_time=<functools._lru_cache_wrapper object>, elsewhere=<function registry_release>, now=<function <lambda>>)
+### mergeset.releases.package_release(ref, merge_commit, \*, files_of=<functools._lru_cache_wrapper object>, manifests_of=<functools._lru_cache_wrapper object>, read_file_at=<function gh_read_file_at>, npm_registry_of=<function npm_registry>, npm_contains=<function gh_npm_contains>, pypi_registry_of=<function pypi_registry>, python_contains=<function gh_python_contains>, commit_time=<functools._lru_cache_wrapper object>, current_name=<function gh_current_name>, elsewhere=<function registry_release>, now=<function <lambda>>)
 
 The release of every package the change touched (see the module’s docstring).
 
@@ -260,7 +260,8 @@ Returns the release (`'@scope/lib@1.2.0'`; several are joined by commas), an
 `None` when nothing the change touched is ever released.
 
 `elsewhere` answers for what is neither an npm package nor a Python one in a folder
-of its own. A repository with no manifest of either kind is asked nothing else.
+of its own. A repository with no manifest of either kind is asked nothing else. It has
+seams of its own: the ones given here do not reach it.
 
 ```pycon
 >>> day = lambda n: datetime(2026, 1, n, tzinfo=timezone.utc)

@@ -271,12 +271,14 @@ data-aria-dark="Switch to auto color mode">
 </tbody>
 </table>
 </div>
+<p>A package whose record names an old address of its repository is still that repository’s own, unless another repository has taken the address since.</p>
 <p>A file outside any package (a lock file, a workflow) holds nothing back when the change also touched a package; with a package at the root there is no such file, since everything belongs to it. What this cannot tell, so check by hand and write <code class="docutils literal notranslate"><span class="pre">(landed)</span></code> after the reference once it is out:</p>
 <ul class="simple">
 <li><p>a Python package in a folder that is not on PyPI yet, whose project links there do not name this repository, or whose <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> has no <code class="docutils literal notranslate"><span class="pre">[project]</span></code> name, is judged as the Python package that holds it. When none does, the repository’s tags judge it, and without tags landing is enough;</p></li>
 <li><p>when neither a tag nor a commit tells what a version was built from, the first one uploaded after the merge reads as holding it, even if it was built just before. A fix of an older line (0.3.81 when 1.2.5 is out) does not count. After a high version uploaded by mistake, the normal ones read as such fixes too: the message names the one passed over;</p></li>
 <li><p>a private npm package is not followed to the published one that bundles it;</p></li>
-<li><p>an npm package whose record on npm names another repository (an old address of this one), or none and has no scope, is judged as the package that holds it; with a <code class="docutils literal notranslate"><span class="pre">publishConfig</span></code> it is <strong>unknown</strong> instead;</p></li>
+<li><p>a change named under an old address of its repository and under the new one reads as two changes: a cycle between them is not seen, and a reference to the same repository waits for a release. Write the address it has now;</p></li>
+<li><p>an npm package whose record on npm names another repository, or none and has no scope, is judged as the package that holds it; with a <code class="docutils literal notranslate"><span class="pre">publishConfig</span></code> it is <strong>unknown</strong> instead;</p></li>
 <li><p>a repository whose newest tag is much older than the merge is <strong>unknown</strong>, and one that tags each package (<code class="docutils literal notranslate"><span class="pre">name&#64;1.2.3</span></code>) reads any package’s later tag as this one’s.</p></li>
 </ul>
 <p>Two keyword arguments say where the answers come from: <code class="docutils literal notranslate"><span class="pre">state_of=</span></code> (default: GitHub, through <code class="docutils literal notranslate"><span class="pre">gh</span></code>) and <code class="docutils literal notranslate"><span class="pre">released=</span></code> (default: <code class="docutils literal notranslate"><span class="pre">mergeset.releases.package_release</span></code>, on top of <code class="docutils literal notranslate"><span class="pre">registry_release</span></code> for PyPI and <code class="docutils literal notranslate"><span class="pre">tag_release</span></code> for tags).</p>
@@ -549,7 +551,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 04:36 UTC from <a href="https://github.com/i2mint/mergeset/commit/5570e8d18cfa8784c0142868237010ee8eb56c14">5570e8d</a> (main) · mergeset 0.0.91 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 05:27 UTC from <a href="https://github.com/i2mint/mergeset/commit/0de48648ad357518692f4fb8aa12518956d232ee">0de4864</a> (main) · mergeset 0.0.92 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -584,7 +586,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=9cd8e891"></script>
+      <script src="_static/documentation_options.js?v=ab2062fb"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

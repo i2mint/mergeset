@@ -68,6 +68,7 @@ that *explains* `Depends-On` does not depend on its example.
 | [`STALE_TAG_DAYS`](#mergeset.depends.STALE_TAG_DAYS) | A newest tag older than the merge by more than this many days says the repository no longer tags its releases (it publishes without a tag), so a tag cannot tell.                                                       |
 | [`ReadFile`](#mergeset.depends.ReadFile)       | The text of a file at a repository's default branch, or `None` when it has none: `(repo, path) -> str | None`.                                                                                                          |
 | [`CommitTime`](#mergeset.depends.CommitTime)     | `(repo, sha) -> datetime`.                                                                                                                                                                                              |
+| [`CurrentName`](#mergeset.depends.CurrentName)    | `repo -> str | None`.                                                                                                                                                                                                   |
 | [`RegistryOf`](#mergeset.depends.RegistryOf)     | What PyPI says of a package, or `None` when it has no such package: `name -> Registry`.                                                                                                                                 |
 | [`Contains`](#mergeset.depends.Contains)       | `(ref, merge_commit, version) -> True | False | None`; `None` when nothing in the repository can say.                                                                                                                   |
 
@@ -82,11 +83,12 @@ that *explains* `Depends-On` does not depend on its example.
 | [`describe`](#mergeset.depends.describe)(report)                                     | The report in a few lines, for a person or a model.                                                                                                                                                                                                          |
 | [`first_release_since`](#mergeset.depends.first_release_since)(merged_at, uploads, contains)    | The first version uploaded at or after `merged_at` that contains the merge; `False` when there is none, or an [`Unreleased`](#mergeset.depends.Unreleased) that says which one was passed over and how to go on if it does contain the merge. |
 | [`gh_commit_time`](#mergeset.depends.gh_commit_time)(repo, sha)                            | When the commit was committed, from the GitHub API.                                                                                                                                                                                                          |
+| [`gh_current_name`](#mergeset.depends.gh_current_name)(repo)                                | The name `repo` has now: GitHub answers for a repository under the names it had, until another one takes the name.                                                                                                                                           |
 | [`gh_read_file`](#mergeset.depends.gh_read_file)(repo, path, \*[, at])                   | `path` of `repo` at a commit or tag (default: its default branch), or `None` when there is none.                                                                                                                                                             |
 | [`gh_release_contains`](#mergeset.depends.gh_release_contains)(ref, merge_commit, version)      | Whether release `version` contains the merge, from the repository's own marks of that release, strongest first.                                                                                                                                              |
 | [`gh_state`](#mergeset.depends.gh_state)(ref)                                        | The default `state_of`: the pull request and its repository's default branch, in one GraphQL call.                                                                                                                                                           |
 | [`if_never_released`](#mergeset.depends.if_never_released)(index, registry)                   | What to add to the name of a package that may never be released on `index`, so that nobody waits for it for ever.                                                                                                                                            |
-| [`is_home_of`](#mergeset.depends.is_home_of)(registry, repo)                           | Whether the package's own links point at `repo` (a name PyPI gives to a stranger is not this repository's release).                                                                                                                                          |
+| [`is_home_of`](#mergeset.depends.is_home_of)(registry, repo, \*[, current_name])       | Whether the package's own links point at `repo` (a name PyPI gives to a stranger is not this repository's release), under the name it has or one it had: a release keeps the address of the day it was made.                                                 |
 | [`landing_order`](#mergeset.depends.landing_order)(needs)                                 | Every change in `needs` (and every change they need), each after what it needs.                                                                                                                                                                              |
 | [`parse_ref`](#mergeset.depends.parse_ref)(text, \*[, repo])                          | One reference: a PR url, `owner/name#N`, or `#N` in `repo`.                                                                                                                                                                                                  |
 | [`pypi_registry`](#mergeset.depends.pypi_registry)(name, \*[, timeout])                   | PyPI's record of `name`: released versions with upload times (yanked files and pre-releases left out, which a plain `pip install` would not take) and the project's home links.                                                                              |
@@ -143,6 +145,15 @@ True | False | None`; `None` when nothing in the repository can say.
   Whether the release `version` contains the merge
 
 alias of `Callable`[[[`ChangeRef`](#mergeset.depends.ChangeRef), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### mergeset.depends.CurrentName
+
+`repo -> str | None`.
+
+* **Type:**
+  The name a repository has now, given one it has or had
+
+alias of `Callable`[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
 ### *class* mergeset.depends.DependencyState(ref, status, reason, title='', merge_commit=None, release=None)
 
@@ -425,6 +436,15 @@ When the commit was committed, from the GitHub API.
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
 
+### mergeset.depends.gh_current_name(repo)
+
+The name `repo` has now: GitHub answers for a repository under the names it had,
+until another one takes the name. `None` when there is none by that name, or GitHub
+shows it to nobody (HTTP 451, a takedown). Not remembered: it may change.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### mergeset.depends.gh_read_file(repo, path, `*`, at=None)
 
 `path` of `repo` at a commit or tag (default: its default branch), or `None`
@@ -473,10 +493,21 @@ that nobody waits for it for ever.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### mergeset.depends.is_home_of(registry, repo)
+### mergeset.depends.is_home_of(registry, repo, \*, current_name=<function gh_current_name>)
 
 Whether the package’s own links point at `repo` (a name PyPI gives to a stranger
-is not this repository’s release). A package that names no home at all is taken.
+is not this repository’s release), under the name it has or one it had: a release
+keeps the address of the day it was made. A package that names no home at all is taken.
+When a link cannot be read and no other one is `repo`, that is an error, not a “no”.
+
+```pycon
+>>> moved = {'old/lib': 'new/lib', 'new/lib': 'new/lib'}.get
+>>> record = Registry(homes=('https://github.com/old/lib/issues',))
+>>> is_home_of(record, 'new/lib', current_name=moved)
+True
+>>> is_home_of(record, 'new/other', current_name=moved)
+False
+```
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -537,7 +568,7 @@ The JSON object a package registry serves at `url`, `None` for a 404.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### mergeset.depends.registry_release(ref, merge_commit, \*, read_file=<function gh_read_file>, commit_time=<functools._lru_cache_wrapper object>, registry_of=<function pypi_registry>, contains=<function gh_release_contains>, fallback=None)
+### mergeset.depends.registry_release(ref, merge_commit, \*, read_file=<function gh_read_file>, commit_time=<functools._lru_cache_wrapper object>, registry_of=<function pypi_registry>, contains=<function gh_release_contains>, current_name=<function gh_current_name>, fallback=None)
 
 The registry’s first release of the root Python package that holds the merge.
 

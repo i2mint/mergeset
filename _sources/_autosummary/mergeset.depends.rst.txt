@@ -19,6 +19,7 @@ mergeset.depends
       STALE_TAG_DAYS
       ReadFile
       CommitTime
+      CurrentName
       RegistryOf
       Contains
    
@@ -34,6 +35,7 @@ mergeset.depends
       describe
       first_release_since
       gh_commit_time
+      gh_current_name
       gh_read_file
       gh_release_contains
       gh_state
