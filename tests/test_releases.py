@@ -3,6 +3,7 @@
 import base64
 import io
 import json
+import re
 import urllib.error
 from datetime import datetime, timedelta, timezone
 
@@ -19,7 +20,7 @@ from mergeset.depends import (
     Unreleased,
     dependency_state,
 )
-from mergeset.releases import NpmPackage, package_release
+from mergeset.releases import NpmPackage, PythonPackage, package_release
 
 LIB = ChangeRef("o/lib", 12)
 MERGED = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
@@ -57,9 +58,11 @@ def ask(
     contains=lambda *a: None,
     needs=None,
     now=1,
+    on_pypi=None,
+    python_contains=lambda *a: None,
 ):
     """``package_release`` over dicts: ``manifests`` maps a path to its text, or to the
-    npm name it publishes; Returns the answer and how often elsewhere was asked, ``now`` days after the merge."""
+    npm name it publishes; ``python_contains=None`` leaves the default. Returns the answer and how often elsewhere was asked, ``now`` days after the merge."""
     asked = []
 
     def text(value):
@@ -75,6 +78,8 @@ def ask(
         ),
         npm_registry_of=on_npm.get,
         npm_contains=contains,
+        pypi_registry_of=(on_pypi or {}).get,
+        **({"python_contains": python_contains} if python_contains else {}),
         commit_time=lambda repo, sha: MERGED,
         elsewhere=lambda ref, sha: asked.append(ref) or elsewhere,
         now=lambda: MERGED + timedelta(days=now),
@@ -83,6 +88,298 @@ def ask(
 
 
 BESIDE = {"pyproject.toml": "[project]", "js/package.json": "lib-js"}
+
+
+# --- a Python package in a folder of its own ----------------------------------------
+
+
+def _pyproject(name):
+    return f'[project]\nname = "{name}"\n'
+
+
+IN_FOLDERS = {
+    "pyproject.toml": _pyproject("lib"),
+    "py/sub/pyproject.toml": _pyproject("lib-sub"),
+}
+FIXTURE = "py/sub/tests/data/p/pyproject.toml"
+pypi = npm  # an index's record has one form
+
+
+def test_a_python_subpackage_is_judged_by_its_own_releases():
+    """Gates #130: the root's 1.0.1, out since the merge, does not hold this change."""
+    files = ["py/sub/lib_sub/core.py"]
+    old = {"lib-sub": pypi(("0.1.0", -5))}
+    answer, asked = ask(files, manifests=IN_FOLDERS, on_npm={}, on_pypi=old)
+    assert answer == Unreleased("lib-sub") and not asked
+    new = {"lib-sub": pypi(("0.1.0", -5), ("0.1.1", 3))}
+    seen = []
+
+    def contains(ref, sha, package, version):
+        seen.append((package.name, package.folder, version))
+
+    answer = ask(
+        files, manifests=IN_FOLDERS, on_npm={}, on_pypi=new, python_contains=contains
+    )
+    assert answer == ("lib-sub@0.1.1", 0)
+    assert seen == [("lib-sub", "py/sub", "0.1.1")]
+
+
+def test_a_change_to_the_root_and_a_subpackage_waits_for_both():
+    files = ["lib/core.py", "py/sub/lib_sub/core.py"]
+    old, new = ({"lib-sub": pypi(("0.1.1", at))} for at in (-5, 3))
+    world = dict(manifests=IN_FOLDERS, on_npm={})
+    assert ask(files, on_pypi=new, **world) == ("1.0.1, lib-sub@0.1.1", 1)
+    assert ask(files, on_pypi=old, **world) == (Unreleased("lib-sub"), 1)
+    answer, _ = ask(files, on_pypi=new, elsewhere=False, **world)
+    assert answer == Unreleased("the rest of the repository")
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        None,  # an example, or one that is not out yet
+        pypi(("9.0", 3), homes=("https://github.com/someone/else",)),
+        pypi(("9.0", 3), homes=()),  # a stranger's, for all PyPI says
+    ],
+)
+def test_a_python_folder_pypi_does_not_tie_to_the_repository_is_the_root_s(record):
+    files, on_pypi = ["py/sub/core.py"], {"lib-sub": record} if record else {}
+    answer = ask(files, manifests=IN_FOLDERS, on_npm={}, on_pypi=on_pypi)
+    assert answer == ("1.0.1", 1)
+
+
+@pytest.mark.parametrize("inner", ["py/sub/lib_sub/_ext/setup.py", FIXTURE])
+def test_a_python_folder_inside_a_published_package_is_part_of_it(inner):
+    manifests = {**IN_FOLDERS, inner: _pyproject("ext")}
+    path = inner.rpartition("/")[0] + "/x.c"
+    for hours, expected in [(3, "lib-sub@0.1.1"), (-3, Unreleased("lib-sub"))]:
+        on_pypi = {"lib-sub": pypi(("0.1.1", hours))}
+        answer = ask([path], manifests=manifests, on_npm={}, on_pypi=on_pypi)
+        assert answer == (expected, 0)
+
+
+def test_an_npm_package_beside_or_around_a_python_folder_is_not_lost():
+    manifests = {
+        **IN_FOLDERS,
+        "py/sub/ext/pyproject.toml": _pyproject("ext"),
+        "py/sub/ext/package.json": "ext-js",
+    }
+    world = dict(manifests=manifests, on_pypi={"lib-sub": pypi(("0.1.1", 3))})
+    for hours, expected in [(3, "ext-js@1.1.0, lib-sub@0.1.1"), (-3, None)]:
+        on_npm = {"ext-js": npm(("1.1.0", hours))}
+        answer, asked = ask(["py/sub/ext/x.c"], on_npm=on_npm, **world)
+        assert answer == (expected or Unreleased("ext-js")) and not asked
+    # An npm package is not the Python package around a Python folder.
+    manifests = {
+        "pyproject.toml": "[project]",
+        "js/package.json": "lib-js",
+        "js/native/setup.py": "",
+    }
+    on_npm = {"lib-js": npm(("1.1.0", -3))}
+    assert ask(["js/native/x.c"], manifests=manifests, on_npm=on_npm) == ("1.0.1", 1)
+
+
+def test_a_subpackage_with_only_pre_releases_waits_for_its_first_release():
+    files, on_pypi = ["py/sub/core.py"], {"lib-sub": pypi(homes=OURS)}
+    answer, asked = ask(files, manifests=IN_FOLDERS, on_npm={}, on_pypi=on_pypi)
+    assert not asked and answer.what.startswith(
+        "lib-sub (no stable version on PyPI yet"
+    )
+
+
+def test_a_folder_that_holds_an_npm_and_a_python_package_waits_for_both():
+    manifests = {
+        "b/package.json": "lib-js",
+        "b/pyproject.toml": _pyproject("lib-sub"),
+    }
+    on_npm = {"lib-js": npm(("1.1.0", 3))}
+    for hours, expected in [(3, "lib-js@1.1.0, lib-sub@0.1.1"), (-3, None)]:
+        on_pypi = {"lib-sub": pypi(("0.1.1", hours))}
+        answer, asked = ask(
+            ["b/x.ts"], manifests=manifests, on_npm=on_npm, on_pypi=on_pypi
+        )
+        assert answer == (expected or Unreleased("lib-sub")) and not asked
+
+
+def _marks(monkeypatch, *, tags={}, commits=(), ahead=()):
+    """GitHub, behind the one function that calls it. ``tags``: tag -> the version that
+    ``py/lib.sub/pyproject.toml`` says there (``None``: it is not there; ``""``: it says
+    none); ``commits``: ``(sha, subject)`` to that file, newest first; ``ahead``: the tags
+    and commits that contain the merge."""
+    calls, manifest = [], "py/lib.sub/pyproject.toml"
+
+    def answer(asked):
+        assert (asked["owner"], asked["name"]) == ("o", "lib")
+        if "version" not in asked:  # the file at each tag
+            files = re.findall(r'(t\d+): object\(expression: "([^"]+)"', asked["query"])
+            answers = {}
+            for alias, at in files:
+                tag, _, path = at.removeprefix("refs/tags/").partition(":")
+                assert path == manifest
+                said = f'version = "{tags[tag]}"\n' if tags[tag] else ""
+                text = _pyproject("Lib_Sub") + said
+                answers[alias] = None if tags[tag] is None else {"text": text}
+            return answers
+        found = [tag for tag in tags if asked["version"] in tag]
+        start = int(asked["after"] or 0)  # a page holds one tag here
+        info = {"hasNextPage": start + 1 < len(found), "endCursor": str(start + 1)}
+        nodes = [{"name": tag} for tag in found[start : start + 1]]
+        return {"refs": {"nodes": nodes, "pageInfo": info}}
+
+    def gh(*args):
+        path = args[1]
+        calls.append(path)
+        if path == "graphql":
+            asked = dict(a.split("=", 1) for a in args if re.match(r"\w+=", a))
+            return json.dumps({"data": {"repository": answer(asked)}})
+        if "/compare/" in path:
+            head = path.split("...")[1].split("?")[0]
+            assert head in tags or head in dict(commits)
+            return "ahead\n" if head in ahead else "diverged\n"
+        assert f"/commits?path={manifest}&" in path
+        return "".join(f"{sha}\t{subject}\n" for sha, subject in commits)
+
+    monkeypatch.setattr(depends, "_gh", gh)
+    return calls
+
+
+SUB = PythonPackage("Lib_Sub", "py/lib.sub", pypi())
+
+
+def _holds(version="1.0.1"):
+    return releases.gh_python_contains(LIB, SHA, SUB, version)
+
+
+@pytest.mark.parametrize(
+    "tag",
+    [
+        "lib-sub==1.0.1",  # langchain
+        "lib-sub_1.0.1",  # azure
+        "Lib.Sub@1.0.1",
+        "py-lib-sub/1.0.1",  # its folder's path, as airflow
+        "py-1.0.1",  # polars
+        "python-v1.0.1",  # autogen
+        "v1.0.1",  # safetensors
+    ],
+)
+def test_a_tag_at_which_the_package_says_the_version_is_its_release(monkeypatch, tag):
+    others = {"other-v1.0.1": "0.9.0", "older-v1.0.1": None, "lib-sub-1.0.10": "1.0.1"}
+    for ahead, expected in [((tag,), True), (tuple(others), False)]:
+        _marks(monkeypatch, tags={**others, tag: "1.0.1"}, ahead=ahead)
+        assert _holds() is expected
+
+
+@pytest.mark.parametrize(
+    "tag, said, if_ahead, if_not",
+    [
+        ("lib-sub-v1.0.1", "", True, False),  # its version is set when building
+        ("lib-sub-v1.0.1", "0.0.0", True, False),
+        ("lib-sub@1.0.1", "0.3.0", None, False),  # perhaps an npm package's
+        ("lib-sub@1.0.1", None, None, False),
+        ("lib.sub-v1.0.1", "0.3.0", None, False),
+        ("v1.0.1", "", None, False),
+        ("v1.0.1", "0.3.0", None, None),  # another package's
+        ("v1.0.1", None, None, None),
+        ("py-1.0.1", "", None, False),  # `apache-arrow-26.0.1` for pyarrow
+        ("py-1.0.1", "0.3.0", None, None),
+        ("py-1.0.1", None, None, None),
+    ],
+)
+def test_a_tag_the_file_does_not_confirm(monkeypatch, tag, said, if_ahead, if_not):
+    _marks(monkeypatch, tags={tag: said}, ahead=(tag,))
+    assert _holds() is if_ahead
+    _marks(monkeypatch, tags={tag: said})
+    assert _holds() is if_not
+
+
+def test_tags_of_unknown_names_deny_only_when_none_holds_the_merge(monkeypatch):
+    tags = {"js-1.0.1": "", "py-1.0.1": ""}
+    _marks(monkeypatch, tags=tags, ahead=("js-1.0.1",))
+    assert _holds() is None
+    _marks(monkeypatch, tags=tags)
+    assert _holds() is False
+
+
+def test_the_nearest_name_decides_and_all_its_tags_must_hold_the_merge(monkeypatch):
+    tags = {"v1.0.1": "1.0.1", "lib-sub-v1.0.1": "1.0.1", "x-v1.0.1": "1.0.1"}
+    calls = _marks(monkeypatch, tags=tags, ahead=("v1.0.1", "x-v1.0.1"))
+    assert _holds() is False
+    assert sum("/compare/" in call for call in calls) == 1
+    tags = {"lib-sub-v1.0.1": "1.0.1", "lib-sub@1.0.1": "1.0.1"}
+    _marks(monkeypatch, tags=tags, ahead=("lib-sub@1.0.1",))
+    assert _holds() is False
+
+
+def test_without_a_tag_the_oldest_bump_of_the_package_decides(monkeypatch):
+    commits = (
+        ("later", "lib.sub version 1.0.1, again"),
+        ("bump", "**CI** lib-sub version 1.0.1 [skip ci]"),
+        ("other", "Bump requests from 1.0.0 to 1.0.1"),
+    )
+    calls = _marks(monkeypatch, commits=commits, ahead=("later", "bump"))
+    assert _holds() is True
+    assert len(calls) == 3  # the tags, the commits, one comparison
+    _marks(monkeypatch, commits=commits, ahead=("later",))
+    assert _holds() is False
+    _marks(monkeypatch, commits=commits[2:], ahead=("other",))
+    assert _holds() is None
+    # An npm package's tag, of the same name, says less than the bump.
+    _marks(
+        monkeypatch, tags={"lib-sub@1.0.1": "0.3.0"}, commits=commits, ahead=("bump",)
+    )
+    assert _holds() is True
+
+
+def test_many_tags_are_read_fifty_at_a_time(monkeypatch):
+    tags = {f"x{i}-1.0.1": "0.9.0" for i in range(60)}
+    calls = _marks(monkeypatch, tags={**tags, "py-1.0.1": "1.0.1"})
+    assert _holds() is False
+    assert calls.count("graphql") == 61 + 2  # a page a tag here, then two of files
+
+
+PASSED_OVER = (
+    " (0.3.81 is out, but reads as a fix of an older line: if it holds the change, "
+    "write (landed) after the reference)"
+)
+
+
+@pytest.mark.parametrize("tagged", [True, False])
+def test_a_release_of_an_older_line_does_not_hold_the_change(monkeypatch, tagged):
+    """Gates #130 as langchain-core 0.3.81 showed it: out an hour after a merge that
+    1.2.6, days later, was the first to contain. With tags, and with no mark at all."""
+    tags = {"lib-sub==0.3.81": "0.3.81", "lib-sub==1.2.6": "1.2.6"} if tagged else {}
+    _marks(monkeypatch, tags=tags, ahead=("lib-sub==1.2.6",))
+    uploads = [("0.3.80", -900), ("1.2.5", -50), ("0.3.81", 1)]
+    for later, expected in [
+        ([], Unreleased("Lib_Sub" + ("" if tagged else PASSED_OVER))),
+        ([("1.2.6", 9 * 24)], "Lib_Sub@1.2.6"),
+    ]:
+        answer = ask(
+            ["py/lib.sub/core.py"],
+            manifests={"py/lib.sub/pyproject.toml": _pyproject("Lib_Sub")},
+            on_npm={},
+            on_pypi={"Lib_Sub": pypi(*uploads, *later)},
+            python_contains=None,  # the default, over `_marks`
+        )
+        assert answer == (expected, 0)
+
+
+@pytest.mark.parametrize("restarted", [-48, 2])
+def test_a_package_that_starts_its_numbers_again_is_not_held_for_ever(restarted):
+    uploads = [("2024.1", -24 * 90), ("1.0.0", restarted), ("1.0.1", 3)]
+    answer, _ = ask(
+        ["py/sub/a.py"],
+        manifests=IN_FOLDERS,
+        on_npm={},
+        on_pypi={"lib-sub": pypi(*uploads)},
+    )
+    assert answer == ("lib-sub@1.0.0" if restarted > 0 else "lib-sub@1.0.1")
+
+
+def test_a_subpackage_that_has_not_published_for_long_says_what_to_do():
+    on_pypi = {"lib-sub": pypi(("0.1.0", -24 * 90))}
+    answer, _ = ask(["py/sub/a.py"], manifests=IN_FOLDERS, on_npm={}, on_pypi=on_pypi)
+    assert answer.what.startswith("lib-sub (last on PyPI on 2026-03-03: ")
 
 
 # --- which package a file belongs to ------------------------------------------------

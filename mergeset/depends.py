@@ -70,6 +70,7 @@ from typing import (
     Tuple,
     Union,
 )
+from urllib.parse import quote
 
 from mergeset.base import CapabilityError, MergesetError
 
@@ -875,11 +876,15 @@ def pypi_registry(name: str, *, timeout: float = CALL_TIMEOUT) -> Optional[Regis
 
 
 def _project_name(pyproject: str) -> Optional[str]:
-    """``[project].name`` of a ``pyproject.toml`` text, or ``None``.
+    return _project_field(pyproject, "name")
 
-    >>> _project_name('[build-system]\\nrequires = []\\n[project]\\nname = "my-pkg"\\n')
+
+def _project_field(pyproject: str, key: str) -> Optional[str]:
+    """``[project].<key>`` of a ``pyproject.toml`` text, when it is a text, or ``None``.
+
+    >>> _project_field('[build-system]\\nrequires = []\\n[project]\\nname = "my-pkg"\\n', 'name')
     'my-pkg'
-    >>> _project_name('[tool.x]\\nname = "no"\\n') is None
+    >>> _project_field('[tool.x]\\nname = "no"\\n', 'name') is None
     True
     """
     try:
@@ -891,12 +896,11 @@ def _project_name(pyproject: str) -> Optional[str]:
             tomllib = None
     if tomllib is not None:
         try:
-            name = (tomllib.loads(pyproject.lstrip("\ufeff")).get("project") or {}).get(
-                "name"
-            )
+            project = tomllib.loads(pyproject.lstrip("\ufeff")).get("project") or {}
+            value = project.get(key)
         except (ValueError, AttributeError):
             return None
-        return name if isinstance(name, str) and name else None
+        return value if isinstance(value, str) and value else None
     match = re.search(
         r"^\[project\]\s*(?:#.*)?$(?P<body>(?:(?!^\[).*\n?)*)",
         pyproject.lstrip("\ufeff"),
@@ -904,10 +908,10 @@ def _project_name(pyproject: str) -> Optional[str]:
     )
     if not match:
         return None
-    name = re.search(
-        r"^\s*name\s*=\s*[\"']([^\"']+)[\"']", match.group("body"), re.MULTILINE
+    value = re.search(
+        rf"^\s*{key}\s*=\s*[\"']([^\"']+)[\"']", match.group("body"), re.MULTILINE
     )
-    return name.group(1) if name else None
+    return value.group(1) if value else None
 
 
 def _is_ahead(repo: str, base: str, head: str) -> Optional[bool]:
@@ -946,18 +950,26 @@ def gh_release_contains(
         rf"\b(?:updated|bump(?:ed)?)\s+(?:the\s+)?version\s+(?:to\s+)?v?{re.escape(version)}(?!\w)(?![.+-]\S)",
         re.IGNORECASE,
     )
+    return _bump_contains(ref.repo, merge_commit, "pyproject.toml", bump.search)
+
+
+def _bump_contains(
+    repo: str, merge_commit: str, path: str, is_bump: Callable[[str], object]
+) -> Optional[bool]:
+    """Whether the oldest of the latest commits touching ``path`` whose subject
+    ``is_bump`` contains the merge; ``None`` when there is none."""
     out = _gh(
         "api",
-        f"repos/{ref.repo}/commits?path=pyproject.toml&per_page=100",
+        f"repos/{repo}/commits?path={quote(path)}&per_page=100",
         "--jq",
         '.[] | [.sha, (.commit.message | split("\\n")[0])] | @tsv',
     )
     found = [
         line.partition("\t")[0]
         for line in out.splitlines()
-        if bump.search(line.partition("\t")[2])
+        if is_bump(line.partition("\t")[2])
     ]
-    return _is_ahead(ref.repo, merge_commit, found[-1]) if found else None  # oldest
+    return _is_ahead(repo, merge_commit, found[-1]) if found else None
 
 
 def registry_release(
@@ -969,7 +981,7 @@ def registry_release(
     registry_of: RegistryOf = pypi_registry,
     contains: Contains = gh_release_contains,
     fallback: Optional[Released] = None,
-) -> Union[str, bool, None]:
+) -> Union[str, bool, None, Unreleased]:
     """The registry's first release of the root Python package that holds the merge.
 
     For a repository that publishes a Python package (a ``[project].name`` in its default
@@ -985,13 +997,14 @@ def registry_release(
     ``fallback`` (default :func:`tag_release`) decides for a repository that is not a
     published Python package: no ``pyproject.toml`` or ``[project]`` name, a name PyPI does
     not know or one that belongs to another project, or a package whose last upload is
-    more than :data:`STALE_TAG_DAYS` older than the merge (it no longer publishes there).
+    more than :data:`STALE_TAG_DAYS` older than the merge (perhaps it no longer publishes
+    there). When a package that PyPI ties to this repository is in that last case and the
+    repository has no tag either, its next release is not out yet: it waits, and says so.
     A registry that cannot be read raises ``CapabilityError`` (the dependency is then
     unknown, never ready).
 
     Only the root package is asked: :func:`mergeset.releases.package_release` is built on
-    this one and tells a change to an npm package of the same repository apart. A Python
-    subpackage is not told apart; write ``(landed)`` or ``(released)`` where that matters.
+    this one and tells apart a change to another package of the same repository.
     """
     fallback = fallback or tag_release
     pyproject = read_file(ref.repo, "pyproject.toml")
@@ -1005,11 +1018,37 @@ def registry_release(
     if max(at for _v, at in registry.uploads) < merged_at - timedelta(
         days=STALE_TAG_DAYS
     ):
-        return fallback(ref, merge_commit)  # it stopped publishing: tags may still tell
-    return first_release_since(
+        answer = fallback(ref, merge_commit)  # tags may still tell
+        if answer is None and registry.homes:  # else it may be a stranger's
+            return Unreleased(name + if_never_released("PyPI", registry))
+        return answer
+    version = first_release_since(
         merged_at,
         registry.uploads,
         lambda version: contains(ref, merge_commit, version),
+    )
+    if isinstance(version, Unreleased):
+        return Unreleased(name + version.what)
+    return version
+
+
+def if_never_released(index: str, registry: Registry) -> str:
+    """What to add to the name of a package that may never be released on ``index``, so
+    that nobody waits for it for ever.
+
+    >>> from datetime import datetime
+    >>> if_never_released("PyPI", Registry((("1.0", datetime(2024, 5, 1)),)))
+    ' (last on PyPI on 2024-05-01: if it is not released there, write (landed) after the reference)'
+    >>> if_never_released("npm", Registry())
+    ' (not on npm yet: if it is not released there, write (landed) after the reference)'
+    """
+    last = max((at for _version, at in registry.uploads), default=None)
+    if last:
+        known = f"last on {index} on {last:%Y-%m-%d}"
+    else:
+        known = f"{'no stable version' if registry.homes else 'not'} on {index} yet"
+    return (
+        f" ({known}: if it is not released there, write (landed) after the reference)"
     )
 
 
@@ -1017,17 +1056,75 @@ def first_release_since(
     merged_at: "datetime",
     uploads: Iterable[Tuple[str, "datetime"]],
     contains: Callable[[str], Optional[bool]],
-) -> Union[str, bool]:
-    """The first version uploaded at or after ``merged_at`` that ``contains`` does not
-    deny; ``False`` when there is none.
+) -> Union[str, bool, Unreleased]:
+    """The first version uploaded at or after ``merged_at`` that contains the merge;
+    ``False`` when there is none, or an :class:`Unreleased` that says which one was passed
+    over and how to go on if it does contain the merge.
 
-    >>> first_release_since(3, [('1.2', 5), ('1.1', 4), ('1.0', 1)], {'1.1': False}.get)
-    '1.2'
+    A version nobody can place (``contains`` answers ``None``) is taken to contain it,
+    unless it continues an older line (:func:`_continues_an_older_line`), which is built
+    from a branch of its own.
+
+    >>> uploads = [('2.0', 2), ('1.8', 1), ('1.9', 5), ('2.1', 6)]
+    >>> first_release_since(3, uploads, {}.get)
+    '2.1'
+    >>> first_release_since(3, uploads, {'1.9': True}.get)
+    '1.9'
+    >>> first_release_since(3, uploads, {'2.1': False}.get).what
+    ' (1.9 is out, but reads as a fix of an older line: if it holds the change, write (landed) after the reference)'
+    >>> first_release_since(3, uploads, {'1.9': False, '2.1': False}.get)
+    False
     """
-    for _at, version in sorted((at, v) for v, at in uploads if at >= merged_at):
-        if contains(version) is not False:
+    passed_over = None
+    uploads = sorted((at, version) for version, at in uploads)
+    for i, (at, version) in enumerate(uploads):
+        if at < merged_at:
+            continue
+        verdict = contains(version)
+        if verdict is None and _continues_an_older_line(
+            version, [earlier for _at, earlier in uploads[:i]]
+        ):
+            passed_over = version
+        elif verdict is not False:
             return version
-    return False
+    if passed_over is None:
+        return False
+    return Unreleased(
+        f" ({passed_over} is out, but reads as a fix of an older line: if it holds the "
+        "change, write (landed) after the reference)"
+    )
+
+
+def _continues_an_older_line(version: str, before: Sequence[str]) -> bool:
+    """Whether ``version`` fixes an older line, given those out ``before`` it, in order:
+    a higher one is out, and its own line (the same first number) is older than that one.
+    A package that starts its numbers again, with a first number it never had, has no
+    such line.
+
+    >>> _continues_an_older_line('0.3.81', ['0.3.79', '1.2.5', '0.3.80'])
+    True
+    >>> _continues_an_older_line('1.0.1', ['2024.1', '1.0.0'])
+    False
+    >>> _continues_an_older_line('1.10', ['1.8', '1.9'])
+    False
+    """
+    highest = max(before, key=_numbers, default=version)
+    if _numbers(highest) <= _numbers(version):
+        return False
+    line = _numbers(version)[:1]
+    return any(_numbers(v)[:1] == line for v in before[: before.index(highest)])
+
+
+def _numbers(version: str) -> Tuple[int, ...]:
+    """
+    >>> _numbers('v1.10.0-rc.1'), _numbers('0.0'), _numbers('dev')
+    ((1, 10), (0,), ())
+    """
+    numbers = re.match(r"v?(\d+(?:\.\d+)*)", version)
+    values = [int(n) for n in numbers.group(1).split(".")] if numbers else []
+    while len(values) > 1 and not values[-1]:
+        values.pop()
+    return tuple(values)
 
 
 def is_home_of(registry: Registry, repo: str) -> bool:

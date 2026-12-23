@@ -808,10 +808,46 @@ def test_a_package_whose_links_point_elsewhere_is_a_stranger_and_falls_back():
     assert registry_release(LIB, "sha12", **named) == "1.0.1"
 
 
-def test_a_package_that_stopped_publishing_long_before_the_merge_falls_back_to_tags():
-    seams, calls = _registry(_uploads(("0.1.0", -24 * 900)), tags=None)
-    assert registry_release(LIB, "sha12", **seams) is None
+def test_a_package_that_has_not_published_for_long_is_judged_by_tags_or_waits():
+    long_ago = _uploads(("0.1.0", -24 * 900))
+    seams, calls = _registry(long_ago, tags="v2")
+    assert registry_release(LIB, "sha12", **seams) == "v2"
     assert len(calls) == 1
+    # A package that names no home may be a stranger's: the tags alone judge.
+    assert (
+        registry_release(LIB, "sha12", **_registry(long_ago, tags=None, homes=())[0])
+        is None
+    )
+    # No tag either: it has published, so its next release is not out yet (#130).
+    seams, _ = _registry(long_ago, tags=None)
+    answer = registry_release(LIB, "sha12", **seams)
+    assert not answer and answer is not None
+    assert answer.what.startswith("lib-pkg (last on PyPI on ")
+    assert "write (landed) after the reference" in answer.what
+
+
+def test_a_version_passed_over_as_an_older_line_is_named_with_the_way_out():
+    """1.90 was a slip for 1.9: with no tag, nothing tells 1.9 from a fix of an old line."""
+    slip = _uploads(("1.8", -48), ("1.90", -24), ("1.9", 1), ("1.10", 2))
+    seams, _ = _registry(slip)
+    answer = registry_release(LIB, "sha12", **seams)
+    assert not answer and answer.what.startswith("lib-pkg (1.10 is out, but reads as")
+    assert "write (landed) after the reference" in answer.what
+    placed, _ = _registry(slip, contains=lambda ref, sha, version: version == "1.9")
+    assert registry_release(LIB, "sha12", **placed) == "1.9"
+
+
+def test_a_line_left_behind_after_the_merge_is_an_older_line_too():
+    uploads = _uploads(("1.8", -48), ("2.0", 1), ("1.9", 2), ("2.1", 3))
+    seams, _ = _registry(
+        uploads, contains=lambda ref, sha, version: False if version == "2.0" else None
+    )
+    assert registry_release(LIB, "sha12", **seams) == "2.1"
+
+
+def test_a_version_uploaded_at_the_very_moment_of_the_merge_counts():
+    seams, _ = _registry(_uploads(("1.0", -1), ("1.1", 0)))
+    assert registry_release(LIB, "sha12", **seams) == "1.1"
 
 
 def test_a_dependency_on_a_stale_tag_repository_reads_ready_through_the_default_strategy():
@@ -892,7 +928,7 @@ def _fake_gh(monkeypatch, *, tags=(), commits=(), ahead=()):
                     "`gh api repos/x/compare` failed: gh: Not Found (HTTP 404)"
                 )
             return "ahead\n" if head in ahead else "diverged\n"
-        assert "/commits?path=pyproject.toml" in path
+        assert "/commits?path=pyproject.toml&" in path
         return "".join(f"{sha}\t{subject}\n" for sha, subject in commits)
 
     monkeypatch.setattr(depends, "_gh", gh)

@@ -11,24 +11,29 @@ next Python release. :func:`package_release`, the default ``released=`` of
    repository; or it waits for its first release, which a ``publishConfig`` or a line that
    asks for a release, ``(released)``, says) or a Python one; a package that is neither
    (an app npm does not know, a crate) is passed over when a published npm package holds
-   it, and else judged as in 3;
+   it, and else judged as in 4;
 2. an npm package is judged by npm: the first version, published since the merge, that was
    built from a commit containing it. The commit is what the provenance attestation and
    ``gitHead`` name, else the version's tag; when none can be read, the publication time
    decides;
-3. everything else is judged as before, by ``elsewhere`` (:func:`registry_release`).
+3. a Python package in a folder of its own is judged by PyPI in the same way, when PyPI
+   knows the name in its ``pyproject.toml`` and points back to this repository: a tag of
+   the version that is the package's, else its bump commit, else the upload time;
+4. everything else is judged by ``elsewhere`` (:func:`registry_release`): the Python
+   package at the root, or the repository's tags.
 
 The change is released when every package it touched is. Files outside any package (a
 workspace's lock file, its workflows) hold nothing back when the change touched a package;
 a package is known by its manifest (:data:`MANIFESTS`).
 
-Not told apart yet: a Python subpackage, a private npm package that a published one
+Not told apart yet: a Python subpackage PyPI does not know yet, or whose record there names
+no repository or another one; a private npm package that a published one
 bundles, and an npm package without a ``publishConfig`` whose record on npm names another
 repository (an old address of this one), or none and has no scope. Those are judged as the
 package that holds them.
 
-Every source is a keyword argument with a default that reads GitHub or npm, so the rules
-are tested without either. What is read at a merged commit never changes and is remembered
+Every source is a keyword argument with a default that reads GitHub, npm or PyPI, so the rules
+are tested without them. What is read at a merged commit never changes and is remembered
 for the life of the process: a wait that asks every few seconds reads it once.
 """
 
@@ -40,7 +45,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
 from posixpath import basename, dirname
-from typing import Callable, Dict, Optional, Sequence, Tuple, Union
+from typing import Callable, Dict, Iterable, Optional, Sequence, Tuple, Union
 from urllib.parse import quote
 
 from mergeset import depends as _depends
@@ -56,13 +61,16 @@ from mergeset.depends import (
     Unreleased,
     first_release_since,
     gh_commit_time,
+    if_never_released,
     is_home_of,
+    pypi_registry,
     registry_release,
 )
 
 NPM_URL = "https://registry.npmjs.org/{name}"
 NPM_MANIFEST = "package.json"
-PYTHON_MANIFESTS = ("pyproject.toml", "setup.py", "setup.cfg")
+PYPROJECT = "pyproject.toml"
+PYTHON_MANIFESTS = (PYPROJECT, "setup.py", "setup.cfg")
 
 #: Packages released neither on npm nor on PyPI: their repository's tags judge them.
 OTHER_MANIFESTS = ("Cargo.toml", "go.mod", "pom.xml", "composer.json", "mix.exs")
@@ -84,22 +92,40 @@ ReadFileAt = Callable[[str, str, str], Optional[str]]
 
 
 @dataclass(frozen=True)
-class NpmPackage:
-    """An npm package of a repository: its name, its folder ('' at the root), and what
-    npm says of it."""
+class Package:
+    """A package a repository publishes: its name, its folder ('' at the root), and what
+    its index says of it."""
 
     name: str
     folder: str
     registry: Registry
 
+    index = "npm"
+    manifest_name = NPM_MANIFEST
+
     @property
     def manifest(self) -> str:
-        return _in_folder(self.folder, NPM_MANIFEST)
+        return _in_folder(self.folder, self.manifest_name)
+
+
+class NpmPackage(Package):
+    """A package on npm."""
+
+
+class PythonPackage(Package):
+    """A package on PyPI, in a folder of its own: the one at the root is judged by
+    :func:`~mergeset.depends.registry_release`."""
+
+    index = "PyPI"
+    manifest_name = PYPROJECT
 
 
 #: Whether a version of an npm package contains the merge: ``(ref, merge_commit, package,
 #: version) -> True | False | None``; ``None`` when nothing says which commit made it.
 NpmContains = Callable[[ChangeRef, str, NpmPackage, str], Optional[bool]]
+
+#: The same for a Python package in a folder of its own.
+PythonContains = Callable[[ChangeRef, str, PythonPackage, str], Optional[bool]]
 
 
 # --- what GitHub says ---------------------------------------------------------------
@@ -221,7 +247,208 @@ def gh_npm_contains(
     return None
 
 
-#: What a ``package.json`` says when its version is set only on publishing.
+def gh_python_contains(
+    ref: ChangeRef, merge_commit: str, package: PythonPackage, version: str
+) -> Optional[bool]:
+    """Whether ``version`` of ``package``, which is not at the root of its repository, was
+    built from a commit that contains the merge; ``None`` when the repository cannot say.
+
+    1. A tag of that version, however it is written (``name==1.2.0``, ``py-1.2.0``,
+       ``v1.2.0``...), at which the package's own ``pyproject.toml`` says ``version``: the
+       same tag may be another package's. One that has the package's name is believed also
+       when the file says none, since the version is then set when building.
+    2. The oldest of the latest commits to that file whose subject is a bump to
+       ``version`` (:func:`_is_bump_of`).
+    3. A tag that is probably the package's, but that the file does not confirm, rules the
+       release out when it does not contain the merge. It never rules one in. When the file
+       says no version, a tag of any name may be the package's (``apache-arrow-26.0.1``
+       for ``pyarrow``): they rule the release out when none contains the merge.
+    """
+
+    def contains(commit: str) -> Optional[bool]:
+        return _depends._is_ahead(ref.repo, merge_commit, commit)
+
+    called = _called(package)
+    likely, others = {}, {}  # tag -> how near its name is to the package's
+    for tag in gh_tags_of(ref.repo, version):
+        prefix = _tag_prefix(tag, version)
+        if prefix is None:
+            continue
+        name = _plain(prefix)
+        if name in called:
+            likely[tag] = called.index(name)
+        elif not name:
+            likely[tag] = len(called)
+        else:
+            others[tag] = 0
+    doubtful, unknown = [], []
+    for tags in (likely, others):
+        said = {
+            tag: None if text is None else _python_version(text)
+            for tag, text in gh_texts_at(ref.repo, package.manifest, tags).items()
+        }
+        for rank in sorted(set(tags.values())):
+            sure = []
+            for tag in (tag for tag in tags if tags[tag] == rank):
+                named = tags is likely and rank == 0
+                if said[tag] == version or (named and said[tag] == ""):
+                    sure.append(tag)
+                elif tags is likely and (named or said[tag] == ""):
+                    doubtful.append(tag)
+                elif said[tag] == "":
+                    unknown.append(tag)
+            verdicts = [contains(tag) for tag in sure[:_MAX_TAGS_COMPARED]]
+            if any(verdict is not None for verdict in verdicts):
+                return False not in verdicts
+    bumped = _depends._bump_contains(
+        ref.repo,
+        merge_commit,
+        package.manifest,
+        lambda subject: _is_bump_of(subject, version, called),
+    )
+    if bumped is not None:
+        return bumped
+    if any(contains(tag) is False for tag in doubtful[:_MAX_TAGS_COMPARED]):
+        return False
+    unknown = unknown[:_MAX_TAGS_COMPARED]
+    if unknown and all(contains(tag) is False for tag in unknown):
+        return False
+    return None
+
+
+#: How many tags of one version are compared with the merge, a call for each.
+_MAX_TAGS_COMPARED = 10
+
+#: How many files one GraphQL query reads.
+_FILES_IN_A_QUERY = 50
+
+_TAGS = """
+query($owner: String!, $name: String!, $version: String!, $after: String!) {
+  repository(owner: $owner, name: $name) {
+    refs(refPrefix: "refs/tags/", query: $version, first: 100, after: $after) {
+      nodes { name }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}
+"""
+
+
+def gh_tags_of(repo: str, version: str) -> Sequence[str]:
+    """The tags of ``repo`` whose name holds ``version``."""
+    owner, name = repo.split("/", 1)
+    tags, after = [], ""
+    while True:
+        page = _depends._graphql(
+            _TAGS, owner=owner, name=name, version=version, after=after
+        )
+        refs = (page.get("repository") or {}).get("refs") or {}
+        tags += [node["name"] for node in refs.get("nodes") or ()]
+        info = refs.get("pageInfo") or {}
+        if not info.get("hasNextPage"):
+            return tags
+        after = info["endCursor"]
+
+
+def gh_texts_at(repo: str, path: str, tags: Iterable[str]) -> Dict[str, Optional[str]]:
+    """The text of ``path`` at each of ``tags``, ``None`` where it is not there."""
+    owner, name = repo.split("/", 1)
+    tags, texts = list(tags), {}
+    for start in range(0, len(tags), _FILES_IN_A_QUERY):
+        some = tags[start : start + _FILES_IN_A_QUERY]
+        files = " ".join(
+            f"t{i}: object(expression: {json.dumps(f'refs/tags/{tag}:{path}')})"
+            " { ... on Blob { text } }"
+            for i, tag in enumerate(some)
+        )
+        query = (
+            "query($owner: String!, $name: String!) "
+            f"{{ repository(owner: $owner, name: $name) {{ {files} }} }}"
+        )
+        found = _depends._graphql(query, owner=owner, name=name).get("repository") or {}
+        for i, tag in enumerate(some):
+            texts[tag] = (found.get(f"t{i}") or {}).get("text")
+    return texts
+
+
+def _python_version(pyproject: str) -> str:
+    """The version a ``pyproject.toml`` says; ``""`` when it says none, or a placeholder.
+
+    >>> _python_version('[project]\\nversion = "1.2.0"'), _python_version('[project]')
+    ('1.2.0', '')
+    """
+    version = _depends._project_field(pyproject, "version") or ""
+    return "" if _PLACEHOLDER.match(version) else version
+
+
+def _tag_prefix(tag: str, version: str) -> Optional[str]:
+    """What ``tag`` says before ``version``, or ``None`` when it is not a tag of it.
+
+    >>> [_tag_prefix(t, '1.2.0') for t in ('lib-core==1.2.0', 'lib/v1.2.0', 'v1.2.0')]
+    ['lib-core', 'lib', '']
+    >>> [_tag_prefix(t, '1.2.0') for t in ('lib-11.2.0', 'lib-1.2.0rc1', 'lib-1.2.0.1')]
+    [None, None, None]
+    """
+    found = re.fullmatch(rf"(?:(.*?)[-_.@/=]+)?v?{re.escape(version)}", tag)
+    return (found.group(1) or "") if found else None
+
+
+def _plain(name: str) -> str:
+    """``name`` as PyPI compares names, a folder's slashes taken for dashes.
+
+    >>> _plain('My_Pkg.core'), _plain('providers/amazon')
+    ('my-pkg-core', 'providers-amazon')
+    """
+    return re.sub(r"[-_./]+", "-", name).strip("-").lower()
+
+
+def _called(package: Package) -> Sequence[str]:
+    """What the marks of a release may call ``package``, the surest first: its name, its
+    folder's path, its folder's name.
+
+    >>> _called(Package('langchain-core', 'libs/core', Registry()))
+    ('langchain-core', 'libs-core', 'core')
+    """
+    names = (package.name, package.folder, basename(package.folder))
+    return tuple(dict.fromkeys(map(_plain, names)))
+
+
+def _is_bump_of(subject: str, version: str, called: Sequence[str]) -> bool:
+    """Whether a commit to a package's manifest releases ``version`` of it, by its subject:
+    up to the version it says nothing but that, with the package's name or without.
+
+    >>> called = ('langchain-core', 'libs-core', 'core')
+    >>> [_is_bump_of(s, '1.9.6', called) for s in (
+    ...     'release(core): 1.9.6', '**CI** langchain_core version 1.9.6 [skip ci]',
+    ...     'Bump version to 1.9.6 (#12)', 'Release v1.9.6', 'Python: Prepare 1.9.6 release',
+    ...     'Bump core from 1.9.5 to 1.9.6', 'Python Core 1.9.6')]
+    [True, True, True, True, True, True, True]
+    >>> [_is_bump_of(s, '1.9.6', called) for s in (
+    ...     'Bump requests from 1.9.5 to 1.9.6', 'Require core 1.9.6', 'release(core): 1.9.60',
+    ...     'langchain-core-extra version 1.9.6', 'release(openai): 1.9.6',
+    ...     'chore(core): bump mypy to 1.9.6', 'Revert "release(core): 1.9.6"', '1.9.6',
+    ...     'Bump version from 1.9.6 to 1.9.7', 'Bump version: 1.9.6 \u2192 1.9.7')]
+    [False, False, False, False, False, False, False, False, False, False]
+    """
+    next_one = r"(?!\s*(?:to|->|\u2192)\s*v?\d)"  # `1.9.6 to 1.9.7` releases the latter
+    said = re.search(
+        rf"(?<![\w.])v?{re.escape(version)}(?!\w)(?![.+-]\S){next_one}", subject
+    )
+    if not said:
+        return False
+    before, count = _plain(subject[: said.start()]), 0
+    for name in called:
+        before, n = re.subn(rf"(?<![\w-]){re.escape(name)}(?![\w-])", " ", before)
+        count += n
+    act = r"(?:version|releas(?:e|ed|ing)|bump(?:s|ed)?|publish(?:ed)?|prepare)"
+    filler = rf"(?:{act}|ci|chore|build|formatted|code|updated?|set|the|new|for|from|to|a|v|python|package)"
+    if re.sub(rf"\b{filler}\b|[\W\d_]+", "", before):
+        return False
+    return bool(count or re.search(rf"\b{act}\b", _plain(subject)))
+
+
+#: What a ``package.json`` or a ``pyproject.toml`` says when its version is set only on
+#: publishing.
 _PLACEHOLDER = re.compile(r"0\.0\.0(?:[-+]|$)")
 
 
@@ -345,6 +572,8 @@ def package_release(
     read_file_at: ReadFileAt = gh_read_file_at,
     npm_registry_of: RegistryOf = npm_registry,
     npm_contains: NpmContains = gh_npm_contains,
+    pypi_registry_of: RegistryOf = pypi_registry,
+    python_contains: PythonContains = gh_python_contains,
     commit_time: CommitTime = gh_commit_time,
     elsewhere: Released = registry_release,
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
@@ -355,8 +584,8 @@ def package_release(
     :class:`~mergeset.depends.Unreleased` naming the packages still to be released, or
     ``None`` when nothing the change touched is ever released.
 
-    ``elsewhere`` answers for what is not an npm package. A repository without a
-    ``package.json`` is asked nothing else.
+    ``elsewhere`` answers for what is neither an npm package nor a Python one in a folder
+    of its own. A repository with no manifest of either kind is asked nothing else.
 
     >>> day = lambda n: datetime(2026, 1, n, tzinfo=timezone.utc)
     >>> texts = {'js/package.json': '{"name": "lib-js"}', 'pyproject.toml': ''}
@@ -377,11 +606,15 @@ def package_release(
     if files is not None:
         files = tuple(files)
     manifests = frozenset(manifests_of(ref.repo, merge_commit, files))
-    if not any(basename(path) == NPM_MANIFEST for path in manifests):
+    if not any(
+        basename(path) == NPM_MANIFEST
+        or (basename(path) == PYPROJECT and dirname(path))
+        for path in manifests
+    ):
         return elsewhere(ref, merge_commit)
 
-    def manifest(folder: str) -> str:
-        path = _in_folder(folder, NPM_MANIFEST)
+    def manifest(folder: str, name: str = NPM_MANIFEST) -> str:
+        path = _in_folder(folder, name)
         text = read_file_at(ref.repo, path, merge_commit)
         if text is None:  # it is listed: an app is not concluded from a failed read
             raise CapabilityError(f"{path} of {ref.repo} could not be read")
@@ -391,8 +624,7 @@ def package_release(
         """Whether its ``package.json`` could be published: not private, and with a name."""
         return npm_name(manifest(folder)) is not None
 
-    @lru_cache(maxsize=None)
-    def published(folder: str) -> Optional[NpmPackage]:
+    def on_npm(folder: str) -> Optional[NpmPackage]:
         """The npm package this repository publishes from ``folder``, if it does."""
         if _in_folder(folder, NPM_MANIFEST) not in manifests:
             return None
@@ -419,13 +651,28 @@ def package_release(
             return None
         return NpmPackage(name, folder, registry)
 
-    touched: Dict[NpmPackage, None] = {}  # in order, without repeats
+    def on_pypi(folder: str) -> Optional[PythonPackage]:
+        """The Python package this repository publishes from ``folder``, not the root."""
+        if not folder or _in_folder(folder, PYPROJECT) not in manifests:
+            return None
+        name = _depends._project_name(manifest(folder, PYPROJECT))
+        registry = pypi_registry_of(name) if name else None
+        # An example named `app` is not the `app` of a stranger, who may name no home.
+        if registry is None or not registry.homes:
+            return None
+        ours = is_home_of(registry, ref.repo)
+        return PythonPackage(name, folder, registry) if ours else None
+
+    @lru_cache(maxsize=None)
+    def published(folder: str) -> Tuple[Package, ...]:
+        return tuple(filter(None, (on_npm(folder), on_pypi(folder))))
+
+    touched: Dict[Package, None] = {}  # in order, without repeats
     rest: Dict[str, None] = {}  # the folders elsewhere has to answer for
     # A change too large to list counts as touching every package.
     for path in manifests if files is None else files:
-        package, others = _owner(path, published, named, manifests)
-        if package is not None:
-            touched[package] = None
+        packages, others = _owner(path, published, named, manifests)
+        touched.update(dict.fromkeys(packages))
         rest.update(dict.fromkeys(others))
     answers = []
     if rest or not touched:
@@ -443,66 +690,84 @@ def package_release(
 
     merged_at = commit_time(ref.repo, merge_commit)
     for package in touched:
+        contains = (
+            python_contains if isinstance(package, PythonPackage) else npm_contains
+        )
         version = first_release_since(
             merged_at,
             package.registry.uploads,
-            lambda version: npm_contains(ref, merge_commit, package, version),
+            lambda version: contains(ref, merge_commit, package, version),
         )
-        what = package.name + _way_out(package.registry, merged_at, now())
-        answers.append((what, version and f"{package.name}@{version}"))
+        if isinstance(version, Unreleased):
+            version, way_out = False, version.what
+        else:
+            way_out = _way_out(package, merged_at, now())
+        answers.append(
+            (package.name + way_out, version and f"{package.name}@{version}")
+        )
     return _all_released(answers, every=ref.needs == RELEASED)
 
 
-def _way_out(registry: Registry, merged_at: datetime, now: datetime) -> str:
-    """What to add to the name of a package that may never be released, so that nobody
-    waits for it for ever: npm has none of it, or its last version, or the merge itself,
-    is long past (:data:`~mergeset.depends.STALE_TAG_DAYS`).
+def _way_out(package: Package, merged_at: datetime, now: datetime) -> str:
+    """:func:`~mergeset.depends.if_never_released` for a package its index has none of, or
+    whose last version, or the merge itself, is long past
+    (:data:`~mergeset.depends.STALE_TAG_DAYS`); else nothing.
 
     >>> day = lambda n: datetime(2026, 5, n)
-    >>> _way_out(Registry((('1.0', day(1)),)), day(9), day(10))
+    >>> _way_out(Package('a', '', Registry((('1.0', day(1)),))), day(9), day(10))
     ''
-    >>> _way_out(Registry((('1.0', datetime(2024, 5, 1)),)), day(9), day(10))
+    >>> _way_out(Package('a', '', Registry((('1.0', datetime(2024, 5, 1)),))), day(9), day(10))
     ' (last on npm on 2024-05-01: if it is not released there, write (landed) after the reference)'
-    >>> _way_out(Registry(), day(9), day(10))
-    ' (not on npm yet: if it is not released there, write (landed) after the reference)'
     """
-    last = max((at for _version, at in registry.uploads), default=None)
-    if last is None:
-        known = "not on npm yet"
-    elif max(merged_at - last, now - merged_at).days > STALE_TAG_DAYS:
-        known = f"last on npm on {last:%Y-%m-%d}"
-    else:
+    last = max((at for _version, at in package.registry.uploads), default=None)
+    if last and max(merged_at - last, now - merged_at).days <= STALE_TAG_DAYS:
         return ""
-    return (
-        f" ({known}: if it is not released there, write (landed) after the reference)"
-    )
+    return if_never_released(package.index, package.registry)
+
+
+def _python_package_above(
+    folder: str, published: Callable[[str], Sequence[Package]]
+) -> Sequence[Package]:
+    """The nearest published Python package in a folder that holds ``folder``, if any."""
+    while folder:
+        folder = dirname(folder)
+        found = [p for p in published(folder) if isinstance(p, PythonPackage)]
+        if found:
+            return found
+    return ()
 
 
 def _owner(
     path: str,
-    published: Callable[[str], Optional[NpmPackage]],
+    published: Callable[[str], Sequence[Package]],
     named: Callable[[str], bool],
     manifests: frozenset,
-) -> Tuple[Optional[NpmPackage], Sequence[str]]:
-    """``(the npm package path belongs to, the folders elsewhere has to answer for)``.
+) -> Tuple[Sequence[Package], Sequence[str]]:
+    """``(the published packages path belongs to, the folders elsewhere answers for)``.
 
-    Elsewhere is asked for a file of a Python package with no published npm package
-    nearer, and for one in a folder that holds both. It is asked too for a file that no
-    published npm package holds but another package does: one in another language, or an
-    npm one npm does not know. The root of a workspace that names no package (``named``)
-    is not one: its lock file and workflows are nobody's.
+    A folder can hold two packages, an npm one and a Python one. Elsewhere is asked for a
+    file of the Python package at the root, and of one that PyPI does not tie to this
+    repository and no published Python package holds, with no published npm package
+    nearer. It is asked too for a file that no published package holds but another one
+    does: one in another language, or an npm one npm does not know. The root of a
+    workspace that names no package (``named``) is not one: its lock file and workflows
+    are nobody's.
     """
     folder, others = dirname(path), []
     while True:
-        package = published(folder)
+        packages = published(folder)
         python = _holds(manifests, folder, PYTHON_MANIFESTS)
-        if package is not None or python:
-            return package, [folder] if python else []
+        if python and not any(isinstance(p, PythonPackage) for p in packages):
+            # PyPI does not tie it to this repository: it is part of the one around it.
+            around = _python_package_above(folder, published)
+            return (*packages, *around), [] if around else [folder]
+        if packages:
+            return packages, []
         npm = _holds(manifests, folder, (NPM_MANIFEST,)) and (folder or named(folder))
         if npm or _holds(manifests, folder, OTHER_MANIFESTS):
             others.append(folder)
         if not folder:
-            return None, others
+            return (), others
         folder = dirname(folder)
 
 
