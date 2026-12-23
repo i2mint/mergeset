@@ -22,8 +22,9 @@ from typing import (
     Mapping,
     Optional,
     Protocol,
-    Sequence,
     runtime_checkable,
+    Sequence,
+    Tuple,
 )
 
 from culpa.base import Verdict as _CulpaVerdict  # noqa: E402

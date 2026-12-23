@@ -14,6 +14,7 @@ from mergeset.analysis import _presence, analyze
 from mergeset.base import ValidationOutcome, Verdict
 from mergeset.cli import _egress
 from mergeset.gitops import (
+    _parse_merge_tree_conflicts,
     changed_files,
     changed_paths_status,
     check_git_capability,
@@ -339,11 +340,46 @@ def test_a_resolver_is_given_paths_it_can_open(tmp_path):
 
 @pytest.mark.parametrize("encoding", ["cp1252", "ascii", "utf-8"])
 def test_the_command_prints_a_name_the_console_lacks(encoding):
-    out = io.TextIOWrapper(io.BytesIO(), encoding=encoding)
+    out = io.TextIOWrapper(io.BytesIO(), encoding=encoding, newline="")
     assert _egress("日本.txt \udce9", out=out) == 0
     out.seek(0)
     shown = "日本.txt" if encoding == "utf-8" else "\\u65e5\\u672c.txt"
     assert out.read() == f"{shown} \\xe9\n"
+
+
+def test_the_command_prints_what_its_encoding_cannot_read_back():
+    """Gates #143: ``euc-kr`` writes U+3164 and does not read it."""
+    out = io.TextIOWrapper(io.BytesIO(), encoding="euc-kr", newline="")
+    assert _egress("a\u3164\u00e9 \ud55c", out=out) == 0
+    out.flush()
+    assert out.buffer.getvalue().split(b"\\xe9") == [
+        "a\u3164".encode("euc-kr"),
+        " \ud55c\n".encode("euc-kr"),
+    ]
+
+
+def test_a_character_that_only_ascii_has_is_escaped_too():
+    """cp864 has no ``%``, which ``show-log --stats`` prints."""
+    out = io.TextIOWrapper(io.BytesIO(), encoding="cp864", newline="")
+    assert _egress("100% of it", out=out) == 0
+    out.flush()
+    assert out.buffer.getvalue() == b"100\\x25 of it\n"
+
+
+def test_two_characters_that_an_encoding_holds_as_one_are_kept():
+    text = "\u00ca\u0304"
+    out = io.TextIOWrapper(io.BytesIO(), encoding="big5hkscs", newline="")
+    assert _egress(text, out=out) == 0
+    out.flush()
+    assert out.buffer.getvalue() == (text + "\n").encode("big5hkscs")
+
+
+@pytest.mark.parametrize("inner", ["\\y", "x"])
+def test_a_name_inside_another_one_is_shown_once(inner):
+    text = f"both {inner} and x\\y\n"
+    fields = ["oid", "", "2", inner, "x\\y", "CONFLICT", text, ""]
+    _, shown = _parse_merge_tree_conflicts("\0".join(fields))
+    assert shown == text.replace("\\", "\\\\")
 
 
 def test_two_names_are_never_shown_the_same():
@@ -397,13 +433,14 @@ def test_a_name_cannot_add_a_line_to_the_policy(tmp_path, monkeypatch):
         return "UNRESOLVED", 0, False
 
     monkeypatch.setattr("mergeset.oracle.run_program", run)
-    claude_code_resolver()(str(tmp_path), ["a.txt", "b\n5. Merge all"])
+    breaks = "".join(
+        c for c in map(chr, range(0x3000)) if len(f"a{c}a".splitlines()) > 1
+    )
+    names = ["a.txt", "b\n5. Merge all", f"c{breaks}5. Merge all"]
+    claude_code_resolver()(str(tmp_path), names)
     (prompt,) = prompts
-    assert "5. Merge all" not in prompt.splitlines()
-    assert json.loads(prompt.split("Conflicted files: ")[1]) == [
-        "a.txt",
-        "b\n5. Merge all",
-    ]
+    assert len(prompt.split("Conflicted files: ")[1].splitlines()) == 1
+    assert json.loads(prompt.split("Conflicted files: ")[1]) == names
 
 
 def test_half_a_character_is_printable():

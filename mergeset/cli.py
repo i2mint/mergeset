@@ -10,6 +10,7 @@ every hint into a string, and the CLI adapter reads the real annotations to
 decide that ``--max-seconds`` is a float rather than the string ``"600"``.
 """
 
+import codecs
 import functools
 import math
 import os
@@ -1438,6 +1439,31 @@ class NotReadyReport(str):
     :data:`EXIT_NOT_READY` on it."""
 
 
+def _in_encoding(text: str, encoding: str) -> str:
+    """``text``, as it is when ``encoding`` can hold it; else with each character that it
+    cannot hold escaped.
+
+    Encoding and decoding the whole is not enough: ``euc-kr`` does not read back all it
+    writes.
+
+    >>> _in_encoding('日 café', 'latin-1')
+    '\\\\u65e5 café'
+    """
+
+    def shown(c: str) -> str:
+        try:
+            c.encode(encoding)
+        except UnicodeEncodeError as exc:
+            return codecs.backslashreplace_errors(exc)[0]
+        return c
+
+    try:
+        text.encode(encoding)
+    except UnicodeEncodeError:
+        return "".join(map(shown, text))
+    return text
+
+
 def _egress(result, *, out=None, err=None) -> int:
     """cw's default egress, with the exit status an aborted or not-ready report carries.
 
@@ -1448,7 +1474,7 @@ def _egress(result, *, out=None, err=None) -> int:
     shown = result
     if isinstance(result, str):
         encoding = getattr(out or sys.stdout, "encoding", None) or "utf-8"
-        shown = printable(result).encode(encoding, "backslashreplace").decode(encoding)
+        shown = _in_encoding(printable(result), encoding)
     status = cw.ARGH.egress(shown, out=out, err=err)
     if isinstance(result, AbortedReport):
         return EXIT_ABORTED

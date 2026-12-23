@@ -269,6 +269,7 @@ def test_a_program_that_needs_the_projects_folder_is_not_taken_for_a_broken_one(
     [
         # The same words for a plugin that a change deleted, asked with the same options.
         "print('No module named plug'); sys.exit(1 if os.getenv('PYTEST_PLUGINS') else 0)",
+        "print('No module named plug'); sys.exit(1 if os.getenv('PYTEST_ADDOPTS') else 0)",
         # A crash that says nothing is not known to be the launcher's.
         "sys.exit(1 if '--version' in sys.argv else 139)",
     ],
@@ -277,7 +278,7 @@ def test_only_the_same_failure_with_nothing_of_the_project_is_the_launchers(
     tmp_path, monkeypatch, code
 ):
     path, work = _launcher(tmp_path, monkeypatch, "pytest", f"import os, sys\n{code}\n")
-    env = {"PATH": path, "PYTEST_PLUGINS": "plug"}
+    env = {"PATH": path, "PYTEST_PLUGINS": "plug", "PYTEST_ADDOPTS": "-p plug"}
     assert not pytest_validation(env=env)(str(work)).ok
 
 

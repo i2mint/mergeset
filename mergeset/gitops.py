@@ -313,9 +313,9 @@ def _parse_merge_tree_conflicts(stdout: str) -> Tuple[List[str], str]:
         if not count.isdigit():
             break
         *named, _kind, text = itertools.islice(fields, int(count) + 2)
-        for name in sorted(named, key=len, reverse=True):
-            text = text.replace(name, shown_name(name))
-        messages.append(text)
+        # In one pass, the longest first: a name may hold another one.
+        names = "|".join(map(re.escape, sorted(named, key=len, reverse=True)))
+        messages.append(re.sub(names, lambda m: shown_name(m[0]), text))
     return list(dict.fromkeys(paths)), "".join(messages)
 
 
