@@ -1780,11 +1780,12 @@ def _record_what_may_be_claimed(
 
         return "; ".join(one(s) for s in sets)
 
-    analysis.unverified_sets = (
-        []
-        if trusted
-        else [s for s in analysis.maximal_sets if shallower_than_entered(s)]
-    )
+    analysis.unverified_sets = [
+        s
+        for s in analysis.maximal_sets
+        if shallower_than_entered(s)
+        and not (trusted and not any(map(shallower_than_entered, analysis.parts_of(s))))
+    ]
     chain = " -> ".join(names)
     if deepest == names[-1] and not analysis.unverified_sets:
         analysis.notes.append(

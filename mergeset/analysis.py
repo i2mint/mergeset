@@ -395,6 +395,11 @@ class Analysis:
             return self.searches[-1].exhausted
         return self.exhausted
 
+    def parts_of(self, subset: ChangeSet) -> List[ChangeSet]:
+        """What ``subset`` has in each of the components; itself when there are none."""
+        parts = [subset & component for component in self.components or [subset]]
+        return [part for part in parts if part] or [subset]
+
     @property
     def aborted(self) -> Optional[str]:
         """Why a search stopped on an ``ERROR``, or ``None``.
@@ -1266,12 +1271,16 @@ def analyze(
         if not found and not split and not state.exhausted:
             # One each when there are several: every choice of theirs is a set to report.
             limit = max_sets if len(batches) == 1 else 1
+            known = dict(
+                conflicts=analysis.conflicts + known_conflicts, parents=analysis.stacks
+            )
             found = _established(
                 log,
                 within=component,
-                conflicts=analysis.conflicts + known_conflicts,
-                parents=analysis.stacks,
-                inferred=True,
+                # Beside a set that ran, one that is only inferred would make a whole
+                # that did not.
+                inferred=not _established(log, within={c.id for c in changes}, **known),
+                **known,
             )[:limit]
             if found and not state.error:
                 cut_short.append(
@@ -2200,14 +2209,18 @@ def _mark_unverified(
     superset existed it would be the answer instead.
 
     ``trusted`` (the validator declared itself component-local) means combining
-    is sound by contract, so nothing is flagged but the ``unchecked`` sets, which
-    are flagged whatever ``trusted`` says.
+    is sound by contract, so a set is verified too when its part in each component
+    is. The ``unchecked`` sets are flagged whatever ``trusted`` says.
     """
+
+    def passed(s: ChangeSet) -> bool:
+        return bool(log.exact(s)) and log.exact(s).verdict is Verdict.PASS
+
     analysis.unverified_sets = [
         s
         for s in analysis.maximal_sets
         if s in unchecked
-        or not (trusted or (log.exact(s) and log.exact(s).verdict is Verdict.PASS))
+        or not (passed(s) or (trusted and all(map(passed, analysis.parts_of(s)))))
     ]
     if analysis.unverified_sets:
         analysis.notes.append(

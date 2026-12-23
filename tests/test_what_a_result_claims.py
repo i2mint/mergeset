@@ -1,5 +1,6 @@
 """A result says no more than it knows: a search cut short, a failure seen on a guess."""
 
+import os
 from dataclasses import replace
 
 import pytest
@@ -11,6 +12,7 @@ from mergeset.log import EvaluationLog
 from mergeset.report import html_report, markdown_report
 from mergeset.tiers import tier_lines
 from mergeset.validation import command_validation
+from conftest import run
 from test_batching import _analyze, _keys, four  # noqa: F401
 
 CONFLICT = "test ! -e a || test ! -e c"
@@ -54,6 +56,87 @@ def test_only_a_search_that_finished_says_that_nothing_is_good(
         assert ("this is not a finding." in page) != result.answered
         assert "Plan 1" not in page.split("<script>")[0]
     assert result.answered or budget is not None
+
+
+# x is what makes y pass, and both change one file: {x, y} passes, {y} would not.
+X_FIXES_Y = "test ! -e y || test -e x"
+
+
+@pytest.fixture
+def x_fixes_y(four):  # noqa: F811
+    for branch in "xy":
+        run(four, "checkout", "-qb", branch, "main")
+        for name, text in {branch: branch, "shared": "same"}.items():
+            with open(os.path.join(four, name), "w") as f:
+                f.write(text)
+        run(four, "add", "-A")
+        run(four, "commit", "-qm", branch)
+    run(four, "checkout", "-q", "main")
+    return four
+
+
+@pytest.mark.parametrize("budget", [0, 1])
+@pytest.mark.parametrize("tiered", [True, False])
+def test_a_set_that_is_only_inferred_is_never_given_as_verified(
+    x_fixes_y, tmp_path, tiered, budget
+):
+    def judge(red=(), **limit):
+        given = dict(base="main", **limit)
+        if tiered:
+            tiers = [Tier("only", command_validation(X_FIXES_Y))]
+            changes = _changes("xy", red=red)
+            return analyze_tiered(x_fixes_y, changes, tiers=tiers, **given).analysis
+        return analyze(
+            x_fixes_y,
+            _changes("xy", red=red),
+            validate=command_validation(X_FIXES_Y),
+            log_path=str(tmp_path / "log.jsonl"),
+            component_local=True,
+            **given,
+        )
+
+    first = judge()
+    assert _keys(first.maximal_sets) == [("x", "y")] and not first.unverified_sets
+    then = judge(red="x", max_evaluations=budget)
+    assert set(then.unverified_sets) == {s for s in then.maximal_sets if s}
+
+
+def test_a_set_that_ran_is_offered_before_one_that_is_inferred(four, tmp_path):  # noqa: F811
+    given = dict(
+        base="main",
+        validate=command_validation("test ! -e b || test -e a"),
+        log_path=str(tmp_path / "log.jsonl"),
+    )
+    analyze(four, _changes("d"), **given)
+    analyze(four, _changes("ab"), max_evaluations=1, decompose=False, **given)
+    result = analyze(four, _changes("abd", red="a"), max_evaluations=0, **given)
+    assert _keys(result.maximal_sets) == [("d",)] and not result.unverified_sets
+
+
+def test_what_passed_and_was_ruled_out_after_is_not_said_to_conflict(
+    four,
+    tmp_path,  # noqa: F811
+):
+    def green(name):
+        head, base = (run(four, "rev-parse", r).strip() for r in (name, "main"))
+        said = {"ci": "success", "ci_green": True, "ci_succeeded": ("tests",)}
+        meta = {**said, "base_sha": base, "head_sha": head}
+        return Change(id=name, head=name, base="main", meta=meta)
+
+    two_pairs = "(test ! -e a || test ! -e b) && (test ! -e c || test ! -e d)"
+    result = analyze(
+        four,
+        [green(c) for c in "abcd"],
+        base="main",
+        validate=command_validation(two_pairs),
+        log_path=str(tmp_path / "log.jsonl"),
+        trust_green_ci=True,
+        component_local=True,
+    )
+    assert result.answered and not any(result.maximal_sets) and result.log.passing
+    for page in _pages(result):
+        assert "Every candidate conflicts." not in page
+        assert "Some passed when they ran" in page
 
 
 def test_a_base_that_fails_blames_no_change(four, tmp_path):  # noqa: F811

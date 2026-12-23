@@ -524,7 +524,14 @@ def _no_good_set(analysis: Analysis, plans: Sequence[dict]) -> Optional[str]:
         c for conflict in analysis.conflicts if len(conflict) == 1 for c in conflict
     }
     alone.update(analysis.singleton_conflicts)
-    if analysis.answered or alone.issuperset(c.id for c in analysis.changes):
+    if alone.issuperset(c.id for c in analysis.changes):
+        return "No good set was found. Every candidate conflicts."
+    if analysis.answered:
+        if any(analysis.log.passing):
+            return (
+                "No good set is left. Some passed when they ran and were ruled out "
+                "after: the notes say why."
+            )
         return "No good set was found. Every candidate conflicts."
     return (
         "No good set was found yet: the search stopped before it had tried them all, so "
