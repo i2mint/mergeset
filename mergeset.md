@@ -1,4 +1,4 @@
-> built 2026-12-23 18:25 UTC from f6dd081 (main) · mergeset 0.0.101. Details: build_info.json
+> built 2026-12-23 20:33 UTC from 80c8f42 (main) · mergeset 0.0.102. Details: build_info.json
 
 # index.html.md
 
@@ -108,7 +108,8 @@ A package whose record names an old address of its repository is still that repo
 A file outside any package (a lock file, a workflow) holds nothing back when the change also touched a package; with a package at the root there is no such file, since everything belongs to it. What this cannot tell, so check by hand and write `(landed)` after the reference once it is out:
 
 - a Python package in a folder that is not on PyPI yet, whose project links there do not name this repository, or whose `pyproject.toml` has no `[project]` name, is judged as the Python package that holds it. When none does, the repository’s tags judge it, and without tags landing is enough;
-- when neither a tag nor a commit tells what a version was built from, the first one uploaded after the merge reads as holding it, even if it was built just before. A fix of an older line (0.3.81 when 1.2.5 is out) does not count. After a high version uploaded by mistake, the normal ones read as such fixes too: the message names the one passed over;
+- when neither a tag nor a commit tells what a version was built from, the first one uploaded after the merge reads as holding it, even if it was built just before. A fix of an older line (0.3.81 when 1.2.5 is out) does not count. After a high version uploaded by mistake, or numbers tried and given up (1.0, 2024.1, then 1.1), the normal ones read as such fixes too: the message names the one passed over;
+- a Python package whose version is set while it is built, and that is never tagged, is judged by the tags of a package beside it that have the same numbers. When these rule the release out, the message says so;
 - a private npm package is followed to every published one that depends on it, also when it only helps to build or test it: such a line waits for a release that is not needed, and its message says so. Not followed: the settings of a linter or a compiler (`eslint-config`, `tsconfig`…) that are only a `devDependencies`, a private package whose name one that is not private has here too, and `peerDependencies`. In a repository too large for GitHub to list whole, only the packages in the folders above the changed files are seen. The published package answers alone: a private app that uses the same package, and is released by tags, is not waited for;
 - an npm package whose record on npm names another repository, or none and has no scope, is judged as the package that holds it; with a `publishConfig` it is **unknown** instead;
 - a repository whose newest tag is much older than the merge is **unknown**, and one that tags each package (`name@1.2.3`) reads any package’s later tag as this one’s.
@@ -6296,7 +6297,8 @@ over and how to go on if it does contain the merge.
 
 A version nobody can place (`contains` answers `None`) is taken to contain it,
 unless it continues an older line (`_continues_an_older_line()`), which is built
-from a branch of its own.
+from a branch of its own. `contains` can also answer an [`Unreleased`](_autosummary/mergeset.depends.html.md#mergeset.depends.Unreleased): no, as
+far as it can tell, with what to say of it.
 
 ```pycon
 >>> uploads = [('2.0', 2), ('1.8', 1), ('1.9', 5), ('2.1', 6)]
@@ -6308,6 +6310,8 @@ from a branch of its own.
 ' (1.9 is out, but reads as a fix of an older line: if it holds the change, write (landed) after the reference)'
 >>> first_release_since(3, uploads, {'1.9': False, '2.1': False}.get)
 False
+>>> first_release_since(3, uploads, {'1.9': False, '2.1': Unreleased(' (?)')}.get)
+Unreleased(what=' (?)')
 ```
 
 * **Return type:**
@@ -8384,9 +8388,10 @@ its index says of it.
 
 ### mergeset.releases.PythonContains
 
-The same for a Python package in a folder of its own.
+The same for a Python package in a folder of its own. An `Unreleased` is a
+`False` that is less sure, with what to say of it.
 
-alias of `Callable`[[[`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`PythonPackage`](_autosummary/mergeset.releases.html.md#mergeset.releases.PythonPackage), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+alias of `Callable`[[[`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`PythonPackage`](_autosummary/mergeset.releases.html.md#mergeset.releases.PythonPackage), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`None`](https://docs.python.org/3/builtins/constants.html#None) | [`Unreleased`](_autosummary/mergeset.depends.html.md#mergeset.depends.Unreleased)]
 
 ### *class* mergeset.releases.PythonPackage(name, folder, registry)
 
@@ -8508,7 +8513,7 @@ unless there is nothing else: npm then installs the latest of them.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Registry`](_autosummary/mergeset.depends.html.md#mergeset.depends.Registry)]
 
-### mergeset.releases.package_release(ref, merge_commit, \*, files_of=<functools._lru_cache_wrapper object>, manifests_of=<functools._lru_cache_wrapper object>, read_file_at=<function gh_read_file_at>, npm_registry_of=<function npm_registry>, npm_contains=<function gh_npm_contains>, pypi_registry_of=<function pypi_registry>, python_contains=<function gh_python_contains>, commit_time=<functools._lru_cache_wrapper object>, current_name=<function gh_current_name>, elsewhere=<function registry_release>, now=<function <lambda>>)
+### mergeset.releases.package_release(ref, merge_commit, \*, files_of=<functools._lru_cache_wrapper object>, manifests_of=<functools._lru_cache_wrapper object>, read_file_at=<function gh_read_file_at>, npm_registry_of=<function npm_registry>, npm_contains=<function gh_npm_contains>, pypi_registry_of=<function pypi_registry>, python_contains=<function \_python_contains>, commit_time=<functools._lru_cache_wrapper object>, current_name=<function gh_current_name>, elsewhere=<function registry_release>, now=<function <lambda>>)
 
 The release of every package the change touched (see the module’s docstring).
 
@@ -11257,7 +11262,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 18:25 UTC** from commit f6dd081 on branch main, for **mergeset 0.0.101** (from pyproject.toml).
+This documentation was built on **2026-12-23 20:33 UTC** from commit 80c8f42 on branch main, for **mergeset 0.0.102** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11266,7 +11271,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | f6dd08180f3e2afd1f261fe5fc40c349735ac5aa |
+| Commit              | 80c8f42d630f0f24578187b4a8d254a4af51cc00 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -11277,9 +11282,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51405408366                                                                   |
+| Run          | 51431189988                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | f6dd08180f3e2afd1f261fe5fc40c349735ac5aa (in the history of the built commit) |
+| Event commit | 80c8f42d630f0f24578187b4a8d254a4af51cc00 (in the history of the built commit) |
 
 ## Tools
 
@@ -11304,13 +11309,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.101, the same as the documented version.
+Latest release: 0.0.102, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout f6dd08180f3e2afd1f261fe5fc40c349735ac5aa
+git checkout 80c8f42d630f0f24578187b4a8d254a4af51cc00
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

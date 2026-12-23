@@ -437,7 +437,8 @@ over and how to go on if it does contain the merge.
 
 A version nobody can place (`contains` answers `None`) is taken to contain it,
 unless it continues an older line (`_continues_an_older_line()`), which is built
-from a branch of its own.
+from a branch of its own. `contains` can also answer an [`Unreleased`](#mergeset.depends.Unreleased): no, as
+far as it can tell, with what to say of it.
 
 ```pycon
 >>> uploads = [('2.0', 2), ('1.8', 1), ('1.9', 5), ('2.1', 6)]
@@ -449,6 +450,8 @@ from a branch of its own.
 ' (1.9 is out, but reads as a fix of an older line: if it holds the change, write (landed) after the reference)'
 >>> first_release_since(3, uploads, {'1.9': False, '2.1': False}.get)
 False
+>>> first_release_since(3, uploads, {'1.9': False, '2.1': Unreleased(' (?)')}.get)
+Unreleased(what=' (?)')
 ```
 
 * **Return type:**

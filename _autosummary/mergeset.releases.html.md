@@ -129,9 +129,10 @@ its index says of it.
 
 ### mergeset.releases.PythonContains
 
-The same for a Python package in a folder of its own.
+The same for a Python package in a folder of its own. An `Unreleased` is a
+`False` that is less sure, with what to say of it.
 
-alias of `Callable`[[[`ChangeRef`](mergeset.depends.html.md#mergeset.depends.ChangeRef), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`PythonPackage`](#mergeset.releases.PythonPackage), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+alias of `Callable`[[[`ChangeRef`](mergeset.depends.html.md#mergeset.depends.ChangeRef), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`PythonPackage`](#mergeset.releases.PythonPackage), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`None`](https://docs.python.org/3/builtins/constants.html#None) | [`Unreleased`](mergeset.depends.html.md#mergeset.depends.Unreleased)]
 
 ### *class* mergeset.releases.PythonPackage(name, folder, registry)
 
@@ -253,7 +254,7 @@ unless there is nothing else: npm then installs the latest of them.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Registry`](mergeset.depends.html.md#mergeset.depends.Registry)]
 
-### mergeset.releases.package_release(ref, merge_commit, \*, files_of=<functools._lru_cache_wrapper object>, manifests_of=<functools._lru_cache_wrapper object>, read_file_at=<function gh_read_file_at>, npm_registry_of=<function npm_registry>, npm_contains=<function gh_npm_contains>, pypi_registry_of=<function pypi_registry>, python_contains=<function gh_python_contains>, commit_time=<functools._lru_cache_wrapper object>, current_name=<function gh_current_name>, elsewhere=<function registry_release>, now=<function <lambda>>)
+### mergeset.releases.package_release(ref, merge_commit, \*, files_of=<functools._lru_cache_wrapper object>, manifests_of=<functools._lru_cache_wrapper object>, read_file_at=<function gh_read_file_at>, npm_registry_of=<function npm_registry>, npm_contains=<function gh_npm_contains>, pypi_registry_of=<function pypi_registry>, python_contains=<function \_python_contains>, commit_time=<functools._lru_cache_wrapper object>, current_name=<function gh_current_name>, elsewhere=<function registry_release>, now=<function <lambda>>)
 
 The release of every package the change touched (see the module’s docstring).
 

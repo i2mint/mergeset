@@ -282,7 +282,8 @@ data-aria-dark="Switch to auto color mode">
 <p>A file outside any package (a lock file, a workflow) holds nothing back when the change also touched a package; with a package at the root there is no such file, since everything belongs to it. What this cannot tell, so check by hand and write <code class="docutils literal notranslate"><span class="pre">(landed)</span></code> after the reference once it is out:</p>
 <ul class="simple">
 <li><p>a Python package in a folder that is not on PyPI yet, whose project links there do not name this repository, or whose <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> has no <code class="docutils literal notranslate"><span class="pre">[project]</span></code> name, is judged as the Python package that holds it. When none does, the repository’s tags judge it, and without tags landing is enough;</p></li>
-<li><p>when neither a tag nor a commit tells what a version was built from, the first one uploaded after the merge reads as holding it, even if it was built just before. A fix of an older line (0.3.81 when 1.2.5 is out) does not count. After a high version uploaded by mistake, the normal ones read as such fixes too: the message names the one passed over;</p></li>
+<li><p>when neither a tag nor a commit tells what a version was built from, the first one uploaded after the merge reads as holding it, even if it was built just before. A fix of an older line (0.3.81 when 1.2.5 is out) does not count. After a high version uploaded by mistake, or numbers tried and given up (1.0, 2024.1, then 1.1), the normal ones read as such fixes too: the message names the one passed over;</p></li>
+<li><p>a Python package whose version is set while it is built, and that is never tagged, is judged by the tags of a package beside it that have the same numbers. When these rule the release out, the message says so;</p></li>
 <li><p>a private npm package is followed to every published one that depends on it, also when it only helps to build or test it: such a line waits for a release that is not needed, and its message says so. Not followed: the settings of a linter or a compiler (<code class="docutils literal notranslate"><span class="pre">eslint-config</span></code>, <code class="docutils literal notranslate"><span class="pre">tsconfig</span></code>…) that are only a <code class="docutils literal notranslate"><span class="pre">devDependencies</span></code>, a private package whose name one that is not private has here too, and <code class="docutils literal notranslate"><span class="pre">peerDependencies</span></code>. In a repository too large for GitHub to list whole, only the packages in the folders above the changed files are seen. The published package answers alone: a private app that uses the same package, and is released by tags, is not waited for;</p></li>
 <li><p>an npm package whose record on npm names another repository, or none and has no scope, is judged as the package that holds it; with a <code class="docutils literal notranslate"><span class="pre">publishConfig</span></code> it is <strong>unknown</strong> instead;</p></li>
 <li><p>a repository whose newest tag is much older than the merge is <strong>unknown</strong>, and one that tags each package (<code class="docutils literal notranslate"><span class="pre">name&#64;1.2.3</span></code>) reads any package’s later tag as this one’s.</p></li>
@@ -597,7 +598,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 18:25 UTC from <a href="https://github.com/i2mint/mergeset/commit/f6dd08180f3e2afd1f261fe5fc40c349735ac5aa">f6dd081</a> (main) · mergeset 0.0.101 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 20:33 UTC from <a href="https://github.com/i2mint/mergeset/commit/80c8f42d630f0f24578187b4a8d254a4af51cc00">80c8f42</a> (main) · mergeset 0.0.102 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -632,7 +633,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=04553970"></script>
+      <script src="_static/documentation_options.js?v=33adb31a"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

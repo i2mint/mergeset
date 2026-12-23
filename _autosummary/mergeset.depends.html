@@ -806,7 +806,8 @@ for a dependency it cannot read: that is <code class="xref py py-data docutils l
 over and how to go on if it does contain the merge.</p>
 <p>A version nobody can place (<code class="docutils literal notranslate"><span class="pre">contains</span></code> answers <code class="docutils literal notranslate"><span class="pre">None</span></code>) is taken to contain it,
 unless it continues an older line (<code class="xref py py-func docutils literal notranslate"><span class="pre">_continues_an_older_line()</span></code>), which is built
-from a branch of its own.</p>
+from a branch of its own. <code class="docutils literal notranslate"><span class="pre">contains</span></code> can also answer an <a class="reference internal" href="#mergeset.depends.Unreleased" title="mergeset.depends.Unreleased"><code class="xref py py-class docutils literal notranslate"><span class="pre">Unreleased</span></code></a>: no, as
+far as it can tell, with what to say of it.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">uploads</span> <span class="o">=</span> <span class="p">[(</span><span class="s1">'2.0'</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="p">(</span><span class="s1">'1.8'</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="s1">'1.9'</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="p">(</span><span class="s1">'2.1'</span><span class="p">,</span> <span class="mi">6</span><span class="p">)]</span>
 </span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">first_release_since</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">uploads</span><span class="p">,</span> <span class="p">{}</span><span class="o">.</span><span class="n">get</span><span class="p">)</span>
 </span><span data-line="3"><span class="go">'2.1'</span>
@@ -816,6 +817,8 @@ from a branch of its own.</p>
 </span><span data-line="7"><span class="go">' (1.9 is out, but reads as a fix of an older line: if it holds the change, write (landed) after the reference)'</span>
 </span><span data-line="8"><span class="gp">&gt;&gt;&gt; </span><span class="n">first_release_since</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">uploads</span><span class="p">,</span> <span class="p">{</span><span class="s1">'1.9'</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s1">'2.1'</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span><span class="o">.</span><span class="n">get</span><span class="p">)</span>
 </span><span data-line="9"><span class="go">False</span>
+</span><span data-line="10"><span class="gp">&gt;&gt;&gt; </span><span class="n">first_release_since</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">uploads</span><span class="p">,</span> <span class="p">{</span><span class="s1">'1.9'</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s1">'2.1'</span><span class="p">:</span> <span class="n">Unreleased</span><span class="p">(</span><span class="s1">' (?)'</span><span class="p">)}</span><span class="o">.</span><span class="n">get</span><span class="p">)</span>
+</span><span data-line="11"><span class="go">Unreleased(what=' (?)')</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -1158,7 +1161,7 @@ was closed, or waits for the change in turn. The last report is returned either 
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=04553970"></script>
+      <script src="../_static/documentation_options.js?v=33adb31a"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
