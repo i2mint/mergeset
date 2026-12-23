@@ -1195,6 +1195,7 @@ def analyze(
         whole=log.rewrites_oracle,
     )
     per_component: List[List[ChangeSet]] = []
+    cut_short: List[str] = []  # what to say of answers taken from the log
     for component in batches:
         if any(state.error for state in analysis.searches):
             break  # an ERROR cannot be cured by asking again (ADR 0036)
@@ -1220,12 +1221,19 @@ def analyze(
         analysis.conflicts.extend(state.conflicts)
         found = [s for s in state.maximal_good_sets or () if s]
         if not found and not split and not state.exhausted:
-            found = _established_within(component, log)[:max_sets]
-            if found:
-                analysis.notes.append(
+            # One each when there are several: every choice of theirs is a set to report.
+            limit = max_sets if len(batches) == 1 else 1
+            found = _established(
+                log,
+                within=component,
+                conflicts=analysis.conflicts + known_conflicts,
+                parents=analysis.stacks,
+            )[:limit]
+            if found and not state.error:
+                cut_short.append(
                     f"The search of {len(component)} changes stopped before it had an "
-                    "answer, so what it found is the largest sets the log records as "
-                    "*passing*: re-run with a larger budget."
+                    "answer. For these, the sets below rest on the largest the log records "
+                    "as *passing*: re-run with a larger budget."
                 )
         per_component.append(found or [frozenset()])
 
@@ -1233,10 +1241,19 @@ def analyze(
     # When split there are too many of them to be worth a fallback: the log's
     # own passing sets are used instead.
     def combined() -> List[ChangeSet]:
+        analysis.notes.extend(cut_short)
         return combine_components(per_component)
 
     def fallback() -> List[ChangeSet]:
-        return _fallback_sets([] if split else combined(), log, analysis)
+        established = _established(
+            log,
+            within={c.id for c in changes},
+            conflicts=analysis.conflicts + known_conflicts,
+            parents=analysis.stacks,
+        )
+        return _fallback_sets(
+            [] if split else combined(), log, analysis, established=established
+        )
 
     if len(batches) <= 1 or (component_local and not split):
         analysis.components_combined = True
@@ -1753,7 +1770,11 @@ def unmatched_log_notes(log: EvaluationLog, *, label: str = "") -> List[str]:
 
 
 def _fallback_sets(
-    combined: Sequence[ChangeSet], log: EvaluationLog, analysis: "Analysis"
+    combined: Sequence[ChangeSet],
+    log: EvaluationLog,
+    analysis: "Analysis",
+    *,
+    established: List[ChangeSet],
 ) -> List[ChangeSet]:
     """Combined sets to fall back on when the global search produced nothing.
 
@@ -1780,26 +1801,49 @@ def _fallback_sets(
     # Nothing combinable survives. Rather than report nothing, report what was
     # actually established: the largest sets the log records as passing. They
     # are smaller than the answer, and they are true, which is the right trade.
-    established = log.maximal_passing_sets()
     if established:
         analysis.notes.append(
             "Every combined set was refuted, so the sets below are the largest "
             "the log records as *passing*. They are what was established within "
             "the budget, not the maximal answer — re-run with a larger budget."
         )
-    return established
+    return established or [s for s in log.maximal_passing_sets() if not s]
 
 
-def _established_within(
-    component: AbstractSet[ChangeId], log: EvaluationLog
+def _established(
+    log: EvaluationLog,
+    *,
+    within: AbstractSet[ChangeId],
+    conflicts: Iterable[ChangeSet],
+    parents: Mapping[ChangeId, ChangeId],
 ) -> List[ChangeSet]:
-    """The largest sets of ``component``'s changes the log records as passing, if any."""
-    passing = [s for s in log.passing if s and s <= component]
-    return [
+    """The largest sets of changes ``within`` that the log records as passing and that may
+    be recommended: none holds a conflict (a change excluded since, say) or a stacked
+    change without its parent.
+
+    >>> log = EvaluationLog(MemoryLines())
+    >>> for passed in ("ab", "bc", "c", "e"):
+    ...     _ = log.record(Evaluation(frozenset(passed), Verdict.PASS))
+    >>> sets = lambda **given: [
+    ...     set_key(s) for s in _established(
+    ...         log, **{"within": set("abce"), "conflicts": [], "parents": {}, **given})
+    ... ]
+    >>> sets()
+    [('a', 'b'), ('b', 'c'), ('e',)]
+    >>> sets(conflicts=[frozenset("b")], parents={"e": "a"})
+    [('c',)]
+    """
+    conflicts = list(conflicts)
+    passing = [
         s
-        for s in dict.fromkeys(passing)
-        if log.known(s).verdict is Verdict.PASS and not any(s < t for t in passing)
+        for s in dict.fromkeys(log.passing)
+        if s
+        and s <= within
+        and log.known(s).verdict is Verdict.PASS
+        and close_down(s, parents) == s
+        and not any(conflict <= s for conflict in conflicts)
     ]
+    return [s for s in passing if not any(s < other for other in passing)]
 
 
 def green_ci_changes(

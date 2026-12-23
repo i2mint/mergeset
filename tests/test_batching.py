@@ -7,7 +7,7 @@ import pytest
 from mergeset import analyze, cli
 from mergeset.base import Change, set_key
 from mergeset.validation import command_validation
-from conftest import run
+from conftest import py_command, run
 
 
 @pytest.fixture
@@ -168,6 +168,73 @@ def test_a_number_cuts_every_component(four, tmp_path):
     assert sorted(map(len, result.components)) == [2, 2]
     tried = {set_key(e.subset) for e in result.log}
     assert {("a",), ("b",), ("c",), ("d",), ("a", "b", "c", "d")} <= tried
+
+
+@pytest.mark.parametrize("batch_size", [None, 2])
+def test_what_passed_before_a_change_was_excluded_is_not_recommended(
+    four, tmp_path, batch_size
+):
+    """``a`` and ``b`` passed together; then ``a``'s own CI went red."""
+
+    def search(changes, **options):
+        return analyze(
+            four,
+            changes,
+            base="main",
+            validate=command_validation("test ! -e d"),
+            decompose=False,
+            log_path=str(tmp_path / "log.jsonl"),
+            **options,
+        )
+
+    def changes(ids, **meta):
+        return [
+            Change(id=c, head=c, base="main", meta=meta if c == "a" else {})
+            for c in ids
+        ]
+
+    assert _keys(search(changes("ab")).maximal_sets) == [("a", "b")]
+    result = search(
+        changes("abcd", ci="failure"), max_evaluations=1, batch_size=batch_size
+    )
+    assert not any("a" in s for s in result.maximal_sets)
+
+
+def test_searches_cut_short_do_not_multiply_their_answers(four, tmp_path):
+    """Two components of four, the first and the last of each failing together. Each
+    leaves two largest sets, and every choice of one from each was reported."""
+    for group in "xy":
+        for n in range(4):  # each shares a file with the next
+            run(four, "checkout", "-qb", f"{group}{n}", "main")
+            for name in (f"{group}-{n}", f"{group}-{n + 1}"):
+                with open(os.path.join(four, name), "w") as f:
+                    f.write("x")
+            run(four, "add", "-A")
+            run(four, "commit", "-qm", "m")
+    code = (
+        "import os, sys; has = os.path.exists; "
+        "sys.exit(any(has(g + '-0') and has(g + '-4') for g in 'xy'))"
+    )
+    several = 0
+    for budget in (3, 4, 5):
+        result = analyze(
+            four,
+            [
+                Change(id=f"{g}{n}", head=f"{g}{n}", base="main")
+                for g in "xy"
+                for n in range(4)
+            ],
+            base="main",
+            validate=command_validation(py_command(tmp_path, "check", code)),
+            log_path=str(tmp_path / f"{budget}.jsonl"),
+            max_evaluations=budget,
+            component_local=True,
+        )
+        assert len(result.components) == 2
+        if any("stopped before it had an answer" in n for n in result.notes):
+            several += len(result.log.maximal_passing_sets()) > 2
+            assert len(result.maximal_sets) == 1
+    assert several
 
 
 def test_auto_with_nothing_measured_does_not_split(four, tmp_path):
