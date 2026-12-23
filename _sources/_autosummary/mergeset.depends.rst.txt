@@ -37,6 +37,7 @@ mergeset.depends
       gh_read_file
       gh_release_contains
       gh_state
+      if_never_released
       is_home_of
       landing_order
       parse_ref

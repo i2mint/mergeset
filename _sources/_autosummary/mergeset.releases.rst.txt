@@ -14,6 +14,7 @@ mergeset.releases
       ManifestsOf
       ReadFileAt
       NpmContains
+      PythonContains
    
    .. rubric:: Functions
 
@@ -22,7 +23,10 @@ mergeset.releases
       gh_files
       gh_manifests
       gh_npm_contains
+      gh_python_contains
       gh_read_file_at
+      gh_tags_of
+      gh_texts_at
       npm_built_from
       npm_name
       npm_registry
@@ -33,4 +37,6 @@ mergeset.releases
    .. autosummary::
    
       NpmPackage
+      Package
+      PythonPackage
    

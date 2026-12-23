@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-23T03:10:44Z",
+  "built_at": "2026-12-23T04:30:58Z",
   "package": {
     "name": "mergeset",
-    "version": "0.0.89",
+    "version": "0.0.90",
     "display_name": "mergeset",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "048114db79b9cdba2fb4d55b965b5ab8f1e11952",
-    "short_commit": "048114d",
+    "commit": "ee459bcd7eac58d16a37e5fd28dcaa48de6b9f95",
+    "short_commit": "ee459bc",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/mergeset",
-    "commit_url": "https://github.com/i2mint/mergeset/commit/048114db79b9cdba2fb4d55b965b5ab8f1e11952",
+    "commit_url": "https://github.com/i2mint/mergeset/commit/ee459bcd7eac58d16a37e5fd28dcaa48de6b9f95",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/mergeset",
-    "sha": "048114db79b9cdba2fb4d55b965b5ab8f1e11952",
+    "sha": "ee459bcd7eac58d16a37e5fd28dcaa48de6b9f95",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51234492084",
-    "run_url": "https://github.com/i2mint/mergeset/actions/runs/51234492084",
+    "run_id": "51247041380",
+    "run_url": "https://github.com/i2mint/mergeset/actions/runs/51247041380",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,20 +56,20 @@
   },
   "site": {
     "modules_documented": 26,
-    "objects_documented": 692
+    "objects_documented": 699
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.90",
+    "latest": "0.0.91",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/mergeset && cd mergeset\ngit checkout 048114db79b9cdba2fb4d55b965b5ab8f1e11952\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/mergeset && cd mergeset\ngit checkout ee459bcd7eac58d16a37e5fd28dcaa48de6b9f95\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.0.89) is behind the latest release on PyPI (0.0.90): `pip install mergeset` gives newer code than these docs describe."
+      "The documented version (0.0.90) is behind the latest release on PyPI (0.0.91): `pip install mergeset` gives newer code than these docs describe."
     ]
   }
 }

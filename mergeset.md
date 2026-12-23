@@ -1,4 +1,4 @@
-> built 2026-12-23 03:10 UTC from 048114d (main) · mergeset 0.0.89. Details: build_info.json
+> built 2026-12-23 04:30 UTC from ee459bc (main) · mergeset 0.0.90. Details: build_info.json
 
 # index.html.md
 
@@ -95,16 +95,17 @@ Each dependency is **ready**, **waiting** (open, or landed and not yet released:
 
 **Released** means that every package the change touched is out:
 
-| The change touched                                                        | Judged by                                                                                                                                                      |
-|---------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| an npm package that the repository publishes                              | npm: the first version since the merge that was built from a commit containing it (the commit npm recorded, else the version’s tag, else the publication time) |
-| the Python package at the root                                            | PyPI, the same way (a tag, else the `Updated version to X` commit, else the upload time)                                                                       |
-| an app that npm does not know, or a private package                       | the package that holds it. With `(released)` in the line, or a `publishConfig`, a package npm does not know waits for its first release                        |
-| a package in another language (`Cargo.toml`, `go.mod`…), or anything else | the repository’s newest tag; no tags means it makes no releases, and landing is enough                                                                         |
+| The change touched                                                         | Judged by                                                                                                                                                                                                                                          |
+|----------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| an npm package that the repository publishes                               | npm: the first version since the merge that was built from a commit containing it (the commit npm recorded, else the version’s tag, else the publication time)                                                                                     |
+| a Python package that the repository publishes, at the root or in a folder | PyPI, the same way (a tag, else the commit that says `Updated version to X`, else the upload time). For a package in a folder, a tag of that version counts, however it is written, when the package’s own `pyproject.toml` there says the version |
+| an app that npm does not know, or a private package                        | the package that holds it. With `(released)` in the line, or a `publishConfig`, a package npm does not know waits for its first release                                                                                                            |
+| a package in another language (`Cargo.toml`, `go.mod`…), or anything else  | the repository’s newest tag; no tags means it makes no releases, and landing is enough                                                                                                                                                             |
 
 A file outside any package (a lock file, a workflow) holds nothing back when the change also touched a package; with a package at the root there is no such file, since everything belongs to it. What this cannot tell, so check by hand and write `(landed)` after the reference once it is out:
 
-- a change to a Python subpackage reads as released with the root package;
+- a Python package in a folder that is not on PyPI yet, whose project links there do not name this repository, or whose `pyproject.toml` has no `[project]` name, is judged as the Python package that holds it. When none does, the repository’s tags judge it, and without tags landing is enough;
+- when neither a tag nor a commit tells what a version was built from, the first one uploaded after the merge reads as holding it, even if it was built just before. A fix of an older line (0.3.81 when 1.2.5 is out) does not count. After a high version uploaded by mistake, the normal ones read as such fixes too: the message names the one passed over;
 - a private npm package is not followed to the published one that bundles it;
 - an npm package whose record on npm names another repository (an old address of this one), or none and has no scope, is judged as the package that holds it; with a `publishConfig` it is **unknown** instead;
 - a repository whose newest tag is much older than the merge is **unknown**, and one that tags each package (`name@1.2.3`) reads any package’s later tag as this one’s.
@@ -5786,26 +5787,27 @@ that *explains* `Depends-On` does not depend on its example.
 
 ### Functions
 
-| [`check`](_autosummary/mergeset.depends.html.md#mergeset.depends.check)(refs, \*[, change, state_of, released, ...])   | Whether a change that declares `refs` may land now.                                                                                                                                                                                             |
-|-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`check_change`](_autosummary/mergeset.depends.html.md#mergeset.depends.check_change)(ref, \*[, body, state_of, ...])         | Read change `ref`'s description (or take `body`) and check what it declares: the one entry point a lander asks.                                                                                                                                 |
-| [`declared`](_autosummary/mergeset.depends.html.md#mergeset.depends.declared)(text, \*[, repo])                           | The changes a description declares it depends on, in order, without repeats.                                                                                                                                                                    |
-| [`default_released`](_autosummary/mergeset.depends.html.md#mergeset.depends.default_released)(ref, merge_commit)                  | The default `released`: [`mergeset.releases.package_release()`](_autosummary/mergeset.releases.html.md#mergeset.releases.package_release), which judges each package the change touched (imported when asked: it is built on this module). |
-| [`dependency_state`](_autosummary/mergeset.depends.html.md#mergeset.depends.dependency_state)(ref, \*[, state_of, released])      | Where one dependency stands.                                                                                                                                                                                                                    |
-| [`describe`](_autosummary/mergeset.depends.html.md#mergeset.depends.describe)(report)                                     | The report in a few lines, for a person or a model.                                                                                                                                                                                             |
-| [`first_release_since`](_autosummary/mergeset.depends.html.md#mergeset.depends.first_release_since)(merged_at, uploads, contains)    | The first version uploaded at or after `merged_at` that `contains` does not deny; `False` when there is none.                                                                                                                                   |
-| [`gh_commit_time`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_commit_time)(repo, sha)                            | When the commit was committed, from the GitHub API.                                                                                                                                                                                             |
-| [`gh_read_file`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_read_file)(repo, path, \*[, at])                   | `path` of `repo` at a commit or tag (default: its default branch), or `None` when there is none.                                                                                                                                                |
-| [`gh_release_contains`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_release_contains)(ref, merge_commit, version)      | Whether release `version` contains the merge, from the repository's own marks of that release, strongest first.                                                                                                                                 |
-| [`gh_state`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_state)(ref)                                        | The default `state_of`: the pull request and its repository's default branch, in one GraphQL call.                                                                                                                                              |
-| [`is_home_of`](_autosummary/mergeset.depends.html.md#mergeset.depends.is_home_of)(registry, repo)                           | Whether the package's own links point at `repo` (a name PyPI gives to a stranger is not this repository's release).                                                                                                                             |
-| [`landing_order`](_autosummary/mergeset.depends.html.md#mergeset.depends.landing_order)(needs)                                 | Every change in `needs` (and every change they need), each after what it needs.                                                                                                                                                                 |
-| [`parse_ref`](_autosummary/mergeset.depends.html.md#mergeset.depends.parse_ref)(text, \*[, repo])                          | One reference: a PR url, `owner/name#N`, or `#N` in `repo`.                                                                                                                                                                                     |
-| [`pypi_registry`](_autosummary/mergeset.depends.html.md#mergeset.depends.pypi_registry)(name, \*[, timeout])                   | PyPI's record of `name`: released versions with upload times (yanked files and pre-releases left out, which a plain `pip install` would not take) and the project's home links.                                                                 |
-| [`registry_json`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_json)(registry, url, \*[, timeout])          | The JSON object a package registry serves at `url`, `None` for a 404.                                                                                                                                                                           |
-| [`registry_release`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_release)(ref, merge_commit, \*[, ...])       | The registry's first release of the root Python package that holds the merge.                                                                                                                                                                   |
-| [`tag_release`](_autosummary/mergeset.depends.html.md#mergeset.depends.tag_release)(ref, merge_commit)                       | The newest tag (by commit date) contains the merge: the fallback of [`registry_release()`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_release).                                                                                                        |
-| [`wait_until_ready`](_autosummary/mergeset.depends.html.md#mergeset.depends.wait_until_ready)(ask, \*, timeout[, ...])            | Ask again every `interval` seconds until ready, blocked, or `timeout`.                                                                                                                                                                          |
+| [`check`](_autosummary/mergeset.depends.html.md#mergeset.depends.check)(refs, \*[, change, state_of, released, ...])   | Whether a change that declares `refs` may land now.                                                                                                                                                                                                          |
+|-------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`check_change`](_autosummary/mergeset.depends.html.md#mergeset.depends.check_change)(ref, \*[, body, state_of, ...])         | Read change `ref`'s description (or take `body`) and check what it declares: the one entry point a lander asks.                                                                                                                                              |
+| [`declared`](_autosummary/mergeset.depends.html.md#mergeset.depends.declared)(text, \*[, repo])                           | The changes a description declares it depends on, in order, without repeats.                                                                                                                                                                                 |
+| [`default_released`](_autosummary/mergeset.depends.html.md#mergeset.depends.default_released)(ref, merge_commit)                  | The default `released`: [`mergeset.releases.package_release()`](_autosummary/mergeset.releases.html.md#mergeset.releases.package_release), which judges each package the change touched (imported when asked: it is built on this module).              |
+| [`dependency_state`](_autosummary/mergeset.depends.html.md#mergeset.depends.dependency_state)(ref, \*[, state_of, released])      | Where one dependency stands.                                                                                                                                                                                                                                 |
+| [`describe`](_autosummary/mergeset.depends.html.md#mergeset.depends.describe)(report)                                     | The report in a few lines, for a person or a model.                                                                                                                                                                                                          |
+| [`first_release_since`](_autosummary/mergeset.depends.html.md#mergeset.depends.first_release_since)(merged_at, uploads, contains)    | The first version uploaded at or after `merged_at` that contains the merge; `False` when there is none, or an [`Unreleased`](_autosummary/mergeset.depends.html.md#mergeset.depends.Unreleased) that says which one was passed over and how to go on if it does contain the merge. |
+| [`gh_commit_time`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_commit_time)(repo, sha)                            | When the commit was committed, from the GitHub API.                                                                                                                                                                                                          |
+| [`gh_read_file`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_read_file)(repo, path, \*[, at])                   | `path` of `repo` at a commit or tag (default: its default branch), or `None` when there is none.                                                                                                                                                             |
+| [`gh_release_contains`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_release_contains)(ref, merge_commit, version)      | Whether release `version` contains the merge, from the repository's own marks of that release, strongest first.                                                                                                                                              |
+| [`gh_state`](_autosummary/mergeset.depends.html.md#mergeset.depends.gh_state)(ref)                                        | The default `state_of`: the pull request and its repository's default branch, in one GraphQL call.                                                                                                                                                           |
+| [`if_never_released`](_autosummary/mergeset.depends.html.md#mergeset.depends.if_never_released)(index, registry)                   | What to add to the name of a package that may never be released on `index`, so that nobody waits for it for ever.                                                                                                                                            |
+| [`is_home_of`](_autosummary/mergeset.depends.html.md#mergeset.depends.is_home_of)(registry, repo)                           | Whether the package's own links point at `repo` (a name PyPI gives to a stranger is not this repository's release).                                                                                                                                          |
+| [`landing_order`](_autosummary/mergeset.depends.html.md#mergeset.depends.landing_order)(needs)                                 | Every change in `needs` (and every change they need), each after what it needs.                                                                                                                                                                              |
+| [`parse_ref`](_autosummary/mergeset.depends.html.md#mergeset.depends.parse_ref)(text, \*[, repo])                          | One reference: a PR url, `owner/name#N`, or `#N` in `repo`.                                                                                                                                                                                                  |
+| [`pypi_registry`](_autosummary/mergeset.depends.html.md#mergeset.depends.pypi_registry)(name, \*[, timeout])                   | PyPI's record of `name`: released versions with upload times (yanked files and pre-releases left out, which a plain `pip install` would not take) and the project's home links.                                                                              |
+| [`registry_json`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_json)(registry, url, \*[, timeout])          | The JSON object a package registry serves at `url`, `None` for a 404.                                                                                                                                                                                        |
+| [`registry_release`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_release)(ref, merge_commit, \*[, ...])       | The registry's first release of the root Python package that holds the merge.                                                                                                                                                                                |
+| [`tag_release`](_autosummary/mergeset.depends.html.md#mergeset.depends.tag_release)(ref, merge_commit)                       | The newest tag (by commit date) contains the merge: the fallback of [`registry_release()`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_release).                                                                                                                     |
+| [`wait_until_ready`](_autosummary/mergeset.depends.html.md#mergeset.depends.wait_until_ready)(ask, \*, timeout[, ...])            | Ask again every `interval` seconds until ready, blocked, or `timeout`.                                                                                                                                                                                       |
 
 ### Classes
 
@@ -6107,16 +6109,28 @@ me/app#5 declares no dependency (no Depends-On line): nothing to wait for.
 
 ### mergeset.depends.first_release_since(merged_at, uploads, contains)
 
-The first version uploaded at or after `merged_at` that `contains` does not
-deny; `False` when there is none.
+The first version uploaded at or after `merged_at` that contains the merge;
+`False` when there is none, or an [`Unreleased`](_autosummary/mergeset.depends.html.md#mergeset.depends.Unreleased) that says which one was passed
+over and how to go on if it does contain the merge.
+
+A version nobody can place (`contains` answers `None`) is taken to contain it,
+unless it continues an older line (`_continues_an_older_line()`), which is built
+from a branch of its own.
 
 ```pycon
->>> first_release_since(3, [('1.2', 5), ('1.1', 4), ('1.0', 1)], {'1.1': False}.get)
-'1.2'
+>>> uploads = [('2.0', 2), ('1.8', 1), ('1.9', 5), ('2.1', 6)]
+>>> first_release_since(3, uploads, {}.get)
+'2.1'
+>>> first_release_since(3, uploads, {'1.9': True}.get)
+'1.9'
+>>> first_release_since(3, uploads, {'2.1': False}.get).what
+' (1.9 is out, but reads as a fix of an older line: if it holds the change, write (landed) after the reference)'
+>>> first_release_since(3, uploads, {'1.9': False, '2.1': False}.get)
+False
 ```
 
 * **Return type:**
-  [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
+  [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`Unreleased`](_autosummary/mergeset.depends.html.md#mergeset.depends.Unreleased)]
 
 ### mergeset.depends.gh_commit_time(repo, sha)
 
@@ -6156,6 +6170,22 @@ in one GraphQL call.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### mergeset.depends.if_never_released(index, registry)
+
+What to add to the name of a package that may never be released on `index`, so
+that nobody waits for it for ever.
+
+```pycon
+>>> from datetime import datetime
+>>> if_never_released("PyPI", Registry((("1.0", datetime(2024, 5, 1)),)))
+' (last on PyPI on 2024-05-01: if it is not released there, write (landed) after the reference)'
+>>> if_never_released("npm", Registry())
+' (not on npm yet: if it is not released there, write (landed) after the reference)'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### mergeset.depends.is_home_of(registry, repo)
 
@@ -6238,16 +6268,17 @@ published since.
 `fallback` (default [`tag_release()`](_autosummary/mergeset.depends.html.md#mergeset.depends.tag_release)) decides for a repository that is not a
 published Python package: no `pyproject.toml` or `[project]` name, a name PyPI does
 not know or one that belongs to another project, or a package whose last upload is
-more than [`STALE_TAG_DAYS`](_autosummary/mergeset.depends.html.md#mergeset.depends.STALE_TAG_DAYS) older than the merge (it no longer publishes there).
+more than [`STALE_TAG_DAYS`](_autosummary/mergeset.depends.html.md#mergeset.depends.STALE_TAG_DAYS) older than the merge (perhaps it no longer publishes
+there). When a package that PyPI ties to this repository is in that last case and the
+repository has no tag either, its next release is not out yet: it waits, and says so.
 A registry that cannot be read raises `CapabilityError` (the dependency is then
 unknown, never ready).
 
 Only the root package is asked: [`mergeset.releases.package_release()`](_autosummary/mergeset.releases.html.md#mergeset.releases.package_release) is built on
-this one and tells a change to an npm package of the same repository apart. A Python
-subpackage is not told apart; write `(landed)` or `(released)` where that matters.
+this one and tells apart a change to another package of the same repository.
 
 * **Return type:**
-  [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+  [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`None`](https://docs.python.org/3/builtins/constants.html#None), [`Unreleased`](_autosummary/mergeset.depends.html.md#mergeset.depends.Unreleased)]
 
 ### mergeset.depends.tag_release(ref, merge_commit)
 
@@ -7944,24 +7975,29 @@ next Python release. [`package_release()`](_autosummary/mergeset.releases.html.m
    repository; or it waits for its first release, which a `publishConfig` or a line that
    asks for a release, `(released)`, says) or a Python one; a package that is neither
    (an app npm does not know, a crate) is passed over when a published npm package holds
-   it, and else judged as in 3;
+   it, and else judged as in 4;
 2. an npm package is judged by npm: the first version, published since the merge, that was
    built from a commit containing it. The commit is what the provenance attestation and
    `gitHead` name, else the version’s tag; when none can be read, the publication time
    decides;
-3. everything else is judged as before, by `elsewhere` (`registry_release()`).
+3. a Python package in a folder of its own is judged by PyPI in the same way, when PyPI
+   knows the name in its `pyproject.toml` and points back to this repository: a tag of
+   the version that is the package’s, else its bump commit, else the upload time;
+4. everything else is judged by `elsewhere` (`registry_release()`): the Python
+   package at the root, or the repository’s tags.
 
 The change is released when every package it touched is. Files outside any package (a
 workspace’s lock file, its workflows) hold nothing back when the change touched a package;
 a package is known by its manifest (`MANIFESTS`).
 
-Not told apart yet: a Python subpackage, a private npm package that a published one
+Not told apart yet: a Python subpackage PyPI does not know yet, or whose record there names
+no repository or another one; a private npm package that a published one
 bundles, and an npm package without a `publishConfig` whose record on npm names another
 repository (an old address of this one), or none and has no scope. Those are judged as the
 package that holds them.
 
-Every source is a keyword argument with a default that reads GitHub or npm, so the rules
-are tested without either. What is read at a merged commit never changes and is remembered
+Every source is a keyword argument with a default that reads GitHub, npm or PyPI, so the rules
+are tested without them. What is read at a merged commit never changes and is remembered
 for the life of the process: a wait that asks every few seconds reads it once.
 
 ### Module Attributes
@@ -7973,23 +8009,29 @@ for the life of the process: a wait that asks every few seconds reads it once.
 | [`ManifestsOf`](_autosummary/mergeset.releases.html.md#mergeset.releases.ManifestsOf)       | `(repo, commit, files) -> paths`.                                                                              |
 | [`ReadFileAt`](_autosummary/mergeset.releases.html.md#mergeset.releases.ReadFileAt)        | `(repo, path, at)`.                                                                                            |
 | [`NpmContains`](_autosummary/mergeset.releases.html.md#mergeset.releases.NpmContains)       | `(ref, merge_commit, package, version) -> True | False | None`; `None` when nothing says which commit made it. |
+| [`PythonContains`](_autosummary/mergeset.releases.html.md#mergeset.releases.PythonContains)    | The same for a Python package in a folder of its own.                                                          |
 
 ### Functions
 
-| [`gh_files`](_autosummary/mergeset.releases.html.md#mergeset.releases.gh_files)(ref)                                    | The files of a merged pull request, a renamed one under both its names; `None` when GitHub does not list them all.                 |
-|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
-| [`gh_manifests`](_autosummary/mergeset.releases.html.md#mergeset.releases.gh_manifests)(repo, commit[, files])              | The `MANIFESTS` of `repo` at `commit`.                                                                                             |
-| [`gh_npm_contains`](_autosummary/mergeset.releases.html.md#mergeset.releases.gh_npm_contains)(ref, merge_commit, package, ...) | Whether `version` of `package` was built from a commit that contains the merge.                                                    |
-| [`gh_read_file_at`](_autosummary/mergeset.releases.html.md#mergeset.releases.gh_read_file_at)(repo, path, at)                  | `path` of `repo` at the commit or tag `at`; `None` when it has none.                                                               |
-| [`npm_built_from`](_autosummary/mergeset.releases.html.md#mergeset.releases.npm_built_from)(name, version)                    | The commits npm says `version` was built from: the provenance attestation's, and `gitHead` (what the publisher's checkout was on). |
-| [`npm_name`](_autosummary/mergeset.releases.html.md#mergeset.releases.npm_name)(package_json)                           | The name a `package.json` publishes under; `None` when it is private, has no name, or cannot be read.                              |
-| [`npm_registry`](_autosummary/mergeset.releases.html.md#mergeset.releases.npm_registry)(name)                               | npm's record of `name`: its versions with their publication times, and the repository it names.                                    |
-| [`package_release`](_autosummary/mergeset.releases.html.md#mergeset.releases.package_release)(ref, merge_commit, \*[, ...])    | The release of every package the change touched (see the module's docstring).                                                      |
+| [`gh_files`](_autosummary/mergeset.releases.html.md#mergeset.releases.gh_files)(ref)                                    | The files of a merged pull request, a renamed one under both its names; `None` when GitHub does not list them all.                                                  |
+|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`gh_manifests`](_autosummary/mergeset.releases.html.md#mergeset.releases.gh_manifests)(repo, commit[, files])              | The `MANIFESTS` of `repo` at `commit`.                                                                                                                              |
+| [`gh_npm_contains`](_autosummary/mergeset.releases.html.md#mergeset.releases.gh_npm_contains)(ref, merge_commit, package, ...) | Whether `version` of `package` was built from a commit that contains the merge.                                                                                     |
+| [`gh_python_contains`](_autosummary/mergeset.releases.html.md#mergeset.releases.gh_python_contains)(ref, merge_commit, ...)       | Whether `version` of `package`, which is not at the root of its repository, was built from a commit that contains the merge; `None` when the repository cannot say. |
+| [`gh_read_file_at`](_autosummary/mergeset.releases.html.md#mergeset.releases.gh_read_file_at)(repo, path, at)                  | `path` of `repo` at the commit or tag `at`; `None` when it has none.                                                                                                |
+| [`gh_tags_of`](_autosummary/mergeset.releases.html.md#mergeset.releases.gh_tags_of)(repo, version)                        | The tags of `repo` whose name holds `version`.                                                                                                                      |
+| [`gh_texts_at`](_autosummary/mergeset.releases.html.md#mergeset.releases.gh_texts_at)(repo, path, tags)                    | The text of `path` at each of `tags`, `None` where it is not there.                                                                                                 |
+| [`npm_built_from`](_autosummary/mergeset.releases.html.md#mergeset.releases.npm_built_from)(name, version)                    | The commits npm says `version` was built from: the provenance attestation's, and `gitHead` (what the publisher's checkout was on).                                  |
+| [`npm_name`](_autosummary/mergeset.releases.html.md#mergeset.releases.npm_name)(package_json)                           | The name a `package.json` publishes under; `None` when it is private, has no name, or cannot be read.                                                               |
+| [`npm_registry`](_autosummary/mergeset.releases.html.md#mergeset.releases.npm_registry)(name)                               | npm's record of `name`: its versions with their publication times, and the repository it names.                                                                     |
+| [`package_release`](_autosummary/mergeset.releases.html.md#mergeset.releases.package_release)(ref, merge_commit, \*[, ...])    | The release of every package the change touched (see the module's docstring).                                                                                       |
 
 ### Classes
 
-| [`NpmPackage`](_autosummary/mergeset.releases.html.md#mergeset.releases.NpmPackage)(name, folder, registry)   | An npm package of a repository: its name, its folder ('' at the root), and what npm says of it.   |
-|---------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
+| [`NpmPackage`](_autosummary/mergeset.releases.html.md#mergeset.releases.NpmPackage)(name, folder, registry)    | A package on npm.                                                                                                                                                                  |
+|----------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`Package`](_autosummary/mergeset.releases.html.md#mergeset.releases.Package)(name, folder, registry)       | A package a repository publishes: its name, its folder ('' at the root), and what its index says of it.                                                                            |
+| [`PythonPackage`](_autosummary/mergeset.releases.html.md#mergeset.releases.PythonPackage)(name, folder, registry) | A package on PyPI, in a folder of its own: the one at the root is judged by [`registry_release()`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_release). |
 
 ### mergeset.releases.FilesOf
 
@@ -8027,10 +8069,9 @@ alias of `Callable`[[[`ChangeRef`](_autosummary/mergeset.depends.html.md#mergese
 
 ### *class* mergeset.releases.NpmPackage(name, folder, registry)
 
-Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+Bases: [`Package`](_autosummary/mergeset.releases.html.md#mergeset.releases.Package)
 
-An npm package of a repository: its name, its folder (’’ at the root), and what
-npm says of it.
+A package on npm.
 
 ### mergeset.releases.OTHER_MANIFESTS *= ('Cargo.toml', 'go.mod', 'pom.xml', 'composer.json', 'mix.exs')*
 
@@ -8038,6 +8079,26 @@ their repository’s tags judge them.
 
 * **Type:**
   Packages released neither on npm nor on PyPI
+
+### *class* mergeset.releases.Package(name, folder, registry)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A package a repository publishes: its name, its folder (’’ at the root), and what
+its index says of it.
+
+### mergeset.releases.PythonContains
+
+The same for a Python package in a folder of its own.
+
+alias of `Callable`[[[`ChangeRef`](_autosummary/mergeset.depends.html.md#mergeset.depends.ChangeRef), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`PythonPackage`](_autosummary/mergeset.releases.html.md#mergeset.releases.PythonPackage), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### *class* mergeset.releases.PythonPackage(name, folder, registry)
+
+Bases: [`Package`](_autosummary/mergeset.releases.html.md#mergeset.releases.Package)
+
+A package on PyPI, in a folder of its own: the one at the root is judged by
+[`registry_release()`](_autosummary/mergeset.depends.html.md#mergeset.depends.registry_release).
 
 ### mergeset.releases.ReadFileAt
 
@@ -8078,6 +8139,25 @@ version is set when publishing) and the tag does not contain the merge.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
+### mergeset.releases.gh_python_contains(ref, merge_commit, package, version)
+
+Whether `version` of `package`, which is not at the root of its repository, was
+built from a commit that contains the merge; `None` when the repository cannot say.
+
+1. A tag of that version, however it is written (`name==1.2.0`, `py-1.2.0`,
+   `v1.2.0`…), at which the package’s own `pyproject.toml` says `version`: the
+   same tag may be another package’s. One that has the package’s name is believed also
+   when the file says none, since the version is then set when building.
+2. The oldest of the latest commits to that file whose subject is a bump to
+   `version` (`_is_bump_of()`).
+3. A tag that is probably the package’s, but that the file does not confirm, rules the
+   release out when it does not contain the merge. It never rules one in. When the file
+   says no version, a tag of any name may be the package’s (`apache-arrow-26.0.1`
+   for `pyarrow`): they rule the release out when none contains the merge.
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
+
 ### mergeset.releases.gh_read_file_at(repo, path, at)
 
 `path` of `repo` at the commit or tag `at`; `None` when it has none. Read
@@ -8085,6 +8165,20 @@ once at a commit; each time at a tag, which may not be there yet.
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.releases.gh_tags_of(repo, version)
+
+The tags of `repo` whose name holds `version`.
+
+* **Return type:**
+  [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.releases.gh_texts_at(repo, path, tags)
+
+The text of `path` at each of `tags`, `None` where it is not there.
+
+* **Return type:**
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 ### mergeset.releases.npm_built_from(name, version)
 
@@ -8119,7 +8213,7 @@ unless there is nothing else: npm then installs the latest of them.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Registry`](_autosummary/mergeset.depends.html.md#mergeset.depends.Registry)]
 
-### mergeset.releases.package_release(ref, merge_commit, \*, files_of=<functools._lru_cache_wrapper object>, manifests_of=<functools._lru_cache_wrapper object>, read_file_at=<function gh_read_file_at>, npm_registry_of=<function npm_registry>, npm_contains=<function gh_npm_contains>, commit_time=<functools._lru_cache_wrapper object>, elsewhere=<function registry_release>, now=<function <lambda>>)
+### mergeset.releases.package_release(ref, merge_commit, \*, files_of=<functools._lru_cache_wrapper object>, manifests_of=<functools._lru_cache_wrapper object>, read_file_at=<function gh_read_file_at>, npm_registry_of=<function npm_registry>, npm_contains=<function gh_npm_contains>, pypi_registry_of=<function pypi_registry>, python_contains=<function gh_python_contains>, commit_time=<functools._lru_cache_wrapper object>, elsewhere=<function registry_release>, now=<function <lambda>>)
 
 The release of every package the change touched (see the module’s docstring).
 
@@ -8127,8 +8221,8 @@ Returns the release (`'@scope/lib@1.2.0'`; several are joined by commas), an
 [`Unreleased`](_autosummary/mergeset.depends.html.md#mergeset.depends.Unreleased) naming the packages still to be released, or
 `None` when nothing the change touched is ever released.
 
-`elsewhere` answers for what is not an npm package. A repository without a
-`package.json` is asked nothing else.
+`elsewhere` answers for what is neither an npm package nor a Python one in a folder
+of its own. A repository with no manifest of either kind is asked nothing else.
 
 ```pycon
 >>> day = lambda n: datetime(2026, 1, n, tzinfo=timezone.utc)
@@ -10776,18 +10870,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 03:10 UTC** from commit 048114d on branch main, for **mergeset 0.0.89** (from pyproject.toml).
+This documentation was built on **2026-12-23 04:30 UTC** from commit ee459bc on branch main, for **mergeset 0.0.90** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.89) is behind the latest release on PyPI (0.0.90): `pip install mergeset` gives newer code than these docs describe.
+- The documented version (0.0.90) is behind the latest release on PyPI (0.0.91): `pip install mergeset` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 048114db79b9cdba2fb4d55b965b5ab8f1e11952 |
+| Commit              | ee459bcd7eac58d16a37e5fd28dcaa48de6b9f95 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10798,9 +10892,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51234492084                                                                   |
+| Run          | 51247041380                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 048114db79b9cdba2fb4d55b965b5ab8f1e11952 (in the history of the built commit) |
+| Event commit | ee459bcd7eac58d16a37e5fd28dcaa48de6b9f95 (in the history of the built commit) |
 
 ## Tools
 
@@ -10825,13 +10919,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.90, newer than the documented version (0.0.89).
+Latest release: 0.0.91, newer than the documented version (0.0.90).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 048114db79b9cdba2fb4d55b965b5ab8f1e11952
+git checkout ee459bcd7eac58d16a37e5fd28dcaa48de6b9f95
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
