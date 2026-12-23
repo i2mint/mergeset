@@ -76,16 +76,21 @@ def test_a_timeout_returns_though_a_grandchild_holds_the_pipe(tmp_path):
     assert not _alive(child), "the grandchild outlived the timeout"
 
 
+_STUBBORN = "trap '' TERM; echo $$ > {}; while :; do sleep 1; done"
+
+
 @posix_only
 @pytest.mark.parametrize(
-    "command, interrupts",
+    "command, timeout, interrupts",
     [
-        ("sleep 300 & echo $! > {}; wait", 1),
-        # One that ignores the first signal is killed at once by a second Ctrl-C.
-        ("trap '' TERM; echo $$ > {}; while :; do sleep 1; done", 2),
+        ("sleep 300 & echo $! > {}; wait", 120, 1),
+        # One that ignores the first signal is killed at once by another Ctrl-C.
+        (_STUBBORN, 120, 2),
+        # Also while a run that timed out is being ended.
+        (_STUBBORN, 1, 1),
     ],
 )
-def test_an_interrupt_ends_what_was_running(tmp_path, command, interrupts):
+def test_an_interrupt_ends_what_was_running(tmp_path, command, timeout, interrupts):
     """It runs in a session of its own, which the terminal's Ctrl-C does not reach."""
     pid_file = tmp_path / "child.pid"
     left = [interrupts]
@@ -93,30 +98,35 @@ def test_an_interrupt_ends_what_was_running(tmp_path, command, interrupts):
     def interrupt(*_):
         left[0] -= 1
         if left[0]:
-            signal.setitimer(signal.ITIMER_REAL, 1)
+            signal.setitimer(signal.ITIMER_REAL, 1.5)
         raise KeyboardInterrupt
 
     before = signal.signal(signal.SIGALRM, interrupt)
-    signal.setitimer(signal.ITIMER_REAL, 1.5)
+    signal.setitimer(signal.ITIMER_REAL, 2.5)
     started = time.monotonic()
     try:
         with pytest.raises(KeyboardInterrupt):
             run_tree(
                 command.format(pid_file),
                 cwd=str(tmp_path),
-                timeout=120,
+                timeout=timeout,
                 shell=True,
                 grace=60,
             )
         assert time.monotonic() - started < 50, "it waited for the whole grace"
+        child = int(pid_file.read_text())
+        deadline = time.monotonic() + 5
+        while _alive(child) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        assert not _alive(child), "the command outlived the interrupt"
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, before)
-    child = int(pid_file.read_text())
-    deadline = time.monotonic() + 5
-    while _alive(child) and time.monotonic() < deadline:
-        time.sleep(0.1)
-    assert not _alive(child), "the command outlived the interrupt"
+        if pid_file.exists():
+            try:
+                os.kill(int(pid_file.read_text()), signal.SIGKILL)
+            except (ProcessLookupError, ValueError):
+                pass
 
 
 @posix_only

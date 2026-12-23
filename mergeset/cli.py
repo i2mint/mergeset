@@ -10,6 +10,7 @@ every hint into a string, and the CLI adapter reads the real annotations to
 decide that ``--max-seconds`` is a float rather than the string ``"600"``.
 """
 
+import codecs
 import functools
 import math
 import os
@@ -1439,7 +1440,8 @@ class NotReadyReport(str):
 
 
 def _in_encoding(text: str, encoding: str) -> str:
-    """``text`` with what ``encoding`` cannot hold escaped, one character at a time.
+    """``text``, as it is when ``encoding`` can hold it; else with each character that it
+    cannot hold escaped.
 
     Encoding and decoding the whole is not enough: ``euc-kr`` does not read back all it
     writes.
@@ -1451,11 +1453,15 @@ def _in_encoding(text: str, encoding: str) -> str:
     def shown(c: str) -> str:
         try:
             c.encode(encoding)
-        except UnicodeEncodeError:
-            return c.encode("ascii", "backslashreplace").decode("ascii")
+        except UnicodeEncodeError as exc:
+            return codecs.backslashreplace_errors(exc)[0]
         return c
 
-    return "".join(map(shown, text))
+    try:
+        text.encode(encoding)
+    except UnicodeEncodeError:
+        return "".join(map(shown, text))
+    return text
 
 
 def _egress(result, *, out=None, err=None) -> int:

@@ -314,10 +314,8 @@ def _parse_merge_tree_conflicts(stdout: str) -> Tuple[List[str], str]:
             break
         *named, _kind, text = itertools.islice(fields, int(count) + 2)
         # In one pass, the longest first: a name may hold another one.
-        names = "|".join(map(re.escape, sorted(filter(None, named), key=len)[::-1]))
-        messages.append(
-            re.sub(names, lambda m: shown_name(m[0]), text) if names else text
-        )
+        names = "|".join(map(re.escape, sorted(named, key=len, reverse=True)))
+        messages.append(re.sub(names, lambda m: shown_name(m[0]), text))
     return list(dict.fromkeys(paths)), "".join(messages)
 
 
