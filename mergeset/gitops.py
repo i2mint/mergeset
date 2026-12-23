@@ -322,7 +322,7 @@ def _merge_trees(
 
 
 def _parse_merge_trees(stdout: str) -> Iterator[Tuple[Optional[str], List[str]]]:
-    """``(tree or None, conflicting files)`` for each merge of ``merge-tree --stdin``.
+    r"""``(tree or None, conflicting files)`` for each merge of ``merge-tree --stdin``.
 
     Each merge is what it is on its own (:func:`_parse_merge_tree_conflicts`), between
     whether it is clean (``1``) or not (``0``) and one NUL more.
