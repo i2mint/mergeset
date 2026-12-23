@@ -1839,12 +1839,13 @@ def _fallback_sets(
     through only as *unverified*. Recommending a set recorded as failing is the
     original defect this whole path was written to prevent.
     """
-    # A failure seen once on a guess is enough here: these sets are run no more.
+    # A failure seen once on a guess is enough here, unless a passing set contradicts it:
+    # these sets are run no more.
     refuted = [
         s
         for s in combined
         if log.known(s).verdict is not Verdict.PASS
-        and any(bad <= s for bad in log.failing)
+        and any(bad <= s for bad in log.minimal_failing_sets())
     ]
     for s in refuted:
         analysis.notes.append(

@@ -157,6 +157,10 @@ def test_what_a_guess_that_failed_by_chance_still_says():
     analysis = SimpleNamespace(notes=[], maximal_sets=[ab], conflicts=[], stacks={})
     # Nothing is run any more: a set that holds it is not recommended,
     assert _fallback_sets([abc], log, analysis, established=[]) == [] and analysis.notes
+    # unless it failed inside a set that passed;
+    other = EvaluationLog(MemoryLines(log.store))
+    other.record(Evaluation(frozenset("abd"), Verdict.PASS))
+    assert _fallback_sets([abc], other, analysis, established=[]) == [abc]
     # but where a run is possible, it is run again before it is believed.
     ran = []
     oracle = lambda s: ran.append(s) or Evaluation(s, Verdict.PASS)
@@ -251,7 +255,7 @@ def test_the_repository_is_written_by_one_at_a_time(eight, monkeypatch):
 
     monkeypatch.setattr(gitops, "git", watched)
     changes = [Change(id=c, head=c, base="main") for c in IDS]
-    gauge = Gauge()
+    gauge = Gauge(2)  # long enough to meet, although each waits for its worktree
     oracle = git_oracle(eight, "main", changes, validate=gauge)
     sets = [frozenset(pair) for pair in zip(IDS[:4], IDS[4:])]
     assert all(e.ok for e in dict(run_together(oracle, sets, at_once=4)).values())
