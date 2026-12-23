@@ -548,6 +548,8 @@ def test_a_second_ctrl_c_does_not_stop_the_removal_of_a_worktree(repo, tmp_path)
     )
     slow_git.chmod(0o755)
     removing, checking = tmp_path / "removing", tmp_path / "checking"
+    temporary = tmp_path / "tmp"
+    temporary.mkdir()
     program = textwrap.dedent(
         """
         import pathlib, sys, time
@@ -564,6 +566,7 @@ def test_a_second_ctrl_c_does_not_stop_the_removal_of_a_worktree(repo, tmp_path)
             "PATH": f"{folder}{os.pathsep}{os.environ['PATH']}",
             "PYTHONPATH": os.pathsep.join(filter(None, sys.path)),
             "REMOVING": str(removing),
+            "TMPDIR": str(temporary),
         },
         stderr=subprocess.PIPE,
         text=True,
@@ -581,3 +584,22 @@ def test_a_second_ctrl_c_does_not_stop_the_removal_of_a_worktree(repo, tmp_path)
         proc.kill()
     assert "KeyboardInterrupt" in err
     assert len(run(repo, "worktree", "list").splitlines()) == 1
+    assert list(temporary.iterdir()) == []
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX signals")
+def test_a_removal_that_a_signal_ended_is_done_again(repo, monkeypatch):
+    from mergeset import gitops
+
+    real_git, ended = gitops.git, []
+
+    def git(folder, *args, **options):
+        if args[:2] == ("worktree", "remove") and not ended:
+            ended.append(args)
+            return gitops.GitResult(-signal.SIGINT, "", "")
+        return real_git(folder, *args, **options)
+
+    monkeypatch.setattr(gitops, "git", git)
+    with gitops.merged_worktree(repo, "main", [("a", "feat-a")]):
+        pass
+    assert ended and len(run(repo, "worktree", "list").splitlines()) == 1

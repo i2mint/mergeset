@@ -563,16 +563,22 @@ def merged_worktree(
         added = True
         yield path, outcome
     finally:
-        if added and not keep:
-            remove_worktree(repo, path)
-        if made_root and not (added and keep):
-            remove_if_empty(root)
+        try:
+            if added and not keep:
+                remove_worktree(repo, path)
+        finally:  # an interrupt is raised once the worktree is gone
+            if made_root and not (added and keep):
+                remove_if_empty(root)
 
 
 def add_worktree(repo: str, path: str, commit: str, *, check: bool = False):
     """A detached worktree of ``commit`` at ``path``; :func:`git`'s result."""
     with _WRITING:
         return git(repo, "worktree", "add", "--detach", path, commit, check=check)
+
+
+#: A signal can still end a process that has only begun to be one of its :data:`OWN_GROUP`.
+_TRIES_TO_REMOVE = 3
 
 
 def remove_worktree(repo: str, path: str) -> None:
@@ -584,16 +590,21 @@ def remove_worktree(repo: str, path: str) -> None:
 
     def remove():
         with _WRITING:
-            git(repo, "worktree", "remove", "--force", path, apart=True)
+            for _ in range(_TRIES_TO_REMOVE):
+                removal = git(repo, "worktree", "remove", "--force", path, apart=True)
+                if removal.returncode >= 0:  # else a signal ended it
+                    break
             git(repo, "worktree", "prune", apart=True)
 
     _to_the_end(remove)
 
 
 def _to_the_end(work: Callable[[], object]) -> None:
-    """Do ``work``, and raise an interrupt that comes meanwhile once it is done.
+    """Do ``work``, and raise a Ctrl-C that comes meanwhile once it is done.
 
-    In a thread: Python interrupts the main one only.
+    In a thread: Python interrupts the main one only. One that comes in the moment
+    before the thread runs is raised at once, and so is what another signal's handler
+    raises: ``work`` then goes on by itself, if it has begun.
     """
     failed: List[BaseException] = []
     done = threading.Event()  # `Thread.join` takes an interrupted wait for the end

@@ -660,12 +660,14 @@ def _remove_worktree(repo, path) -> None:
     """Remove a worktree, and the temporary folder made to hold it."""
     import tempfile
 
-    remove_worktree(repo, path)
-    parent = os.path.dirname(path)
-    if os.path.basename(parent).startswith(TEMP_ROOT_PREFIX) and os.path.samefile(
-        os.path.dirname(parent), tempfile.gettempdir()
-    ):
-        remove_if_empty(parent)
+    try:
+        remove_worktree(repo, path)
+    finally:  # an interrupt is raised once the worktree is gone
+        parent = os.path.dirname(path)
+        if os.path.basename(parent).startswith(TEMP_ROOT_PREFIX) and os.path.samefile(
+            os.path.dirname(parent), tempfile.gettempdir()
+        ):
+            remove_if_empty(parent)
 
 
 def _names_on_one_line(files: Iterable[str]) -> str:
