@@ -448,7 +448,11 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     change it needs is reported as failing alone more often than one at a
     time: stack such changes, or give `False`. A callable replaces
     `split_culprits` and is called like it (with `risk=` too, when there
-    is a `risk`). With tiers, it is every tier’s.
+    is a `risk`). With tiers, it is every tier’s. With `at_once`, on is
+    [`two_round_split()`](mergeset.solve.html.md#mergeset.solve.two_round_split): each of its two rounds runs as
+    batches of `at_once` sets, for fewer waits and more runs (so under
+    `max_evaluations` it may resolve less); give `split_culprits` to
+    split one set at a time.
   * **risk** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Change`](mergeset.base.html.md#mergeset.base.Change)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `change -> probability that it breaks the integration` (not
     `weight`, which is the cost of dropping it). Changes at or above
     `risk_threshold` are run alone before the search, riskiest first,
@@ -499,11 +503,12 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     worktree of its own. While a failure is shrunk to a conflict, the sets
     that may be needed next are run together: fewer waits, more runs, the
     same conflict (a budget may end on runs that were not needed). It helps
-    most with `decompose=False`; everything but that shrinking still runs
-    one at a time. Default 1, since only you know that two runs of
-    `validate` do not disturb each other (a port, a database, the
-    machine’s memory). `validate` and `on_event` are then called from
-    several threads, and an interrupt waits for a `validate` that starts its
+    most with `decompose=False`. The search for the other changes that fail
+    on their own (`split_failures`) runs its rounds together too;
+    everything else still runs one at a time. Default 1, since only you know
+    that two runs of `validate` do not disturb each other (a port, a
+    database, the machine’s memory). `validate` and `on_event` are then
+    called from several threads, and an interrupt waits for a `validate` that starts its
     programs other than through [`mergeset.validation.run_tree()`](mergeset.validation.html.md#mergeset.validation.run_tree). One at a
     time in any case, with a note, with `reuse_worktree`, a `resolver` or
     `fail_first`.

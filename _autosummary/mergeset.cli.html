@@ -364,8 +364,9 @@ the resolver once, up front, instead of excluding it.</p></li>
 <li><p><strong>quiet</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Suppress progress output.</p></li>
 <li><p><strong>at_once</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span>) – How many sets may be validated at the same time, each in a
 worktree of its own (with –tier, in the first tier). Fewer waits, more
-runs. Default 1: only you know that two runs of the validation do not
-disturb each other (a port, a database, the machine’s memory).</p></li>
+runs, so with –max-evaluations it may resolve less. Default 1: only you
+know that two runs of the validation do not disturb each other (a port, a
+database, the machine’s memory).</p></li>
 <li><p><strong>max_batch</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – Search at most this many changes together, then check the
 batches’ answers as one set; <code class="docutils literal notranslate"><span class="pre">auto</span></code> sizes them from the failure
 rate and each component’s number of changes. Default: no split.</p></li>
@@ -535,8 +536,9 @@ the run before it.</p></li>
 markdown and html. <code class="docutils literal notranslate"><span class="pre">pdf</span></code> needs <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">'mergeset[pdf]'</span></code>.</p></li>
 <li><p><strong>at_once</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span>) – How many sets may be validated at the same time, each in a
 worktree of its own (with –tier, in the first tier). Fewer waits, more
-runs. Default 1: only you know that two runs of the validation do not
-disturb each other (a port, a database, the machine’s memory).</p></li>
+runs, so with –max-evaluations it may resolve less. Default 1: only you
+know that two runs of the validation do not disturb each other (a port, a
+database, the machine’s memory).</p></li>
 <li><p><strong>max_batch</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – Search at most this many changes together, then check the
 batches’ answers as one set; <code class="docutils literal notranslate"><span class="pre">auto</span></code> sizes them from the failure
 rate and each component’s number of changes. Default: no split.</p></li>
@@ -625,7 +627,7 @@ batching policy needs. Every row in the file counts; none is matched to pins.</p
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=33adb31a"></script>
+      <script src="../_static/documentation_options.js?v=97d53703"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

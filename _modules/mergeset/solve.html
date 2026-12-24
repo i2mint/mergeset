@@ -155,7 +155,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="14"><span class="sd">"""</span>
 </span><span data-line="15">
 </span><span data-line="16"><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
-</span><span data-line="17"><span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">partial</span>
+</span><span data-line="17"><span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">partial</span><span class="p">,</span> <span class="n">wraps</span>
 </span><span data-line="18"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">AbstractSet</span><span class="p">,</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
 </span><span data-line="19">
 </span><span data-line="20"><span class="kn">from</span><span class="w"> </span><span class="nn">culpa.search</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -172,88 +172,98 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="31">    <span class="n">quickxplain</span><span class="p">,</span>
 </span><span data-line="32">    <span class="n">shrink_linear</span><span class="p">,</span>
 </span><span data-line="33"><span class="p">)</span>
-</span><span data-line="34"><span class="kn">from</span><span class="w"> </span><span class="nn">culpa.split</span><span class="w"> </span><span class="kn">import</span> <span class="n">Split</span><span class="p">,</span> <span class="n">split_culprits</span>
-</span><span data-line="35">
-</span><span data-line="36"><span class="c1">#: How many changes a search must have found failing alone before it splits. One broken</span>
-</span><span data-line="37"><span class="c1">#: change says little about the others; after two, splitting costs no more runs than going</span>
-</span><span data-line="38"><span class="c1">#: one at a time when few are broken, and drops fewer changes that need another (#127).</span>
-</span><span data-line="39"><span class="n">SPLIT_AFTER</span> <span class="o">=</span> <span class="mi">2</span>
-</span><span data-line="40">
-</span><span data-line="41"><span class="c1">#: How ``split_failures=`` names a strategy: the default, on, off, or a function.</span>
-</span><span data-line="42"><span class="n">SplitFailures</span> <span class="o">=</span> <span class="n">Union</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Split</span><span class="p">]]</span>
-</span><span data-line="43">
+</span><span data-line="34"><span class="kn">from</span><span class="w"> </span><span class="nn">culpa.rounds</span><span class="w"> </span><span class="kn">import</span> <span class="n">two_round_split</span>
+</span><span data-line="35"><span class="kn">from</span><span class="w"> </span><span class="nn">culpa.split</span><span class="w"> </span><span class="kn">import</span> <span class="n">Split</span><span class="p">,</span> <span class="n">split_culprits</span>
+</span><span data-line="36">
+</span><span data-line="37"><span class="c1">#: How many changes a search must have found failing alone before it splits. One broken</span>
+</span><span data-line="38"><span class="c1">#: change says little about the others; after two, splitting costs no more runs than going</span>
+</span><span data-line="39"><span class="c1">#: one at a time when few are broken, and drops fewer changes that need another (#127).</span>
+</span><span data-line="40"><span class="n">SPLIT_AFTER</span> <span class="o">=</span> <span class="mi">2</span>
+</span><span data-line="41">
+</span><span data-line="42"><span class="c1">#: How ``split_failures=`` names a strategy: the default, on, off, or a function.</span>
+</span><span data-line="43"><span class="n">SplitFailures</span> <span class="o">=</span> <span class="n">Union</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Split</span><span class="p">]]</span>
 </span><span data-line="44">
+</span><span data-line="45">
 <div class="viewcode-block" id="as_split">
 <a class="viewcode-back" href="../../_autosummary/mergeset.solve.html#mergeset.solve.as_split">[docs]</a>
-</span><span data-line="45"><span class="k">def</span><span class="w"> </span><span class="nf">as_split</span><span class="p">(</span>
-</span><span data-line="46">    <span class="n">split_failures</span><span class="p">:</span> <span class="n">SplitFailures</span><span class="p">,</span>
-</span><span data-line="47">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="48">    <span class="n">default</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span data-line="49">    <span class="n">risk</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="50">    <span class="n">whole</span><span class="p">:</span> <span class="n">AbstractSet</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(),</span>
-</span><span data-line="51"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Split</span><span class="p">]]:</span>
-</span><span data-line="52"><span class="w">    </span><span class="sd">"""The strategy ``split_failures`` asks for, or ``None`` for no splitting.</span>
-</span><span data-line="53">
-</span><span data-line="54"><span class="sd">    ``default`` is what ``None`` stands for. ``risk`` (``change -&gt; probability that it</span>
-</span><span data-line="55"><span class="sd">    is broken``) is handed to the strategy when it says anything, unless the strategy is</span>
-</span><span data-line="56"><span class="sd">    a :func:`functools.partial` that already has one. A failing set holding</span>
-</span><span data-line="57"><span class="sd">    a change of ``whole`` is left in one piece: changes that rewrite tests, whose</span>
-</span><span data-line="58"><span class="sd">    absence from a pool changes what judges the others.</span>
-</span><span data-line="59">
-</span><span data-line="60"><span class="sd">    &gt;&gt;&gt; as_split(None) is split_culprits, as_split(None, default=False), as_split(False)</span>
-</span><span data-line="61"><span class="sd">    (True, None, None)</span>
-</span><span data-line="62"><span class="sd">    &gt;&gt;&gt; as_split('yes')</span>
-</span><span data-line="63"><span class="sd">    Traceback (most recent call last):</span>
-</span><span data-line="64"><span class="sd">    ...</span>
-</span><span data-line="65"><span class="sd">    TypeError: split_failures is 'yes': give None, True, False or a function called like culpa.split_culprits.</span>
-</span><span data-line="66"><span class="sd">    """</span>
-</span><span data-line="67">    <span class="k">if</span> <span class="n">split_failures</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="68">        <span class="n">split_failures</span> <span class="o">=</span> <span class="n">default</span>
-</span><span data-line="69">    <span class="k">if</span> <span class="n">split_failures</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
-</span><span data-line="70">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="71">    <span class="n">strategy</span> <span class="o">=</span> <span class="n">split_culprits</span> <span class="k">if</span> <span class="n">split_failures</span> <span class="ow">is</span> <span class="kc">True</span> <span class="k">else</span> <span class="n">split_failures</span>
-</span><span data-line="72">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">strategy</span><span class="p">):</span>
-</span><span data-line="73">        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
-</span><span data-line="74">            <span class="sa">f</span><span class="s2">"split_failures is </span><span class="si">{</span><span class="n">split_failures</span><span class="si">!r}</span><span class="s2">: give None, True, False or a "</span>
-</span><span data-line="75">            <span class="s2">"function called like culpa.split_culprits."</span>
-</span><span data-line="76">        <span class="p">)</span>
-</span><span data-line="77">    <span class="n">known</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="78">        <span class="n">change</span><span class="p">:</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="mf">1.0</span><span class="p">)</span>
-</span><span data-line="79">        <span class="k">for</span> <span class="n">change</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">(</span><span class="n">risk</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-</span><span data-line="80">        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-</span><span data-line="81">    <span class="p">}</span>
-</span><span data-line="82">    <span class="k">if</span> <span class="n">known</span> <span class="ow">and</span> <span class="s2">"risk"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">strategy</span><span class="p">,</span> <span class="s2">"keywords"</span><span class="p">,</span> <span class="p">{}):</span>
-</span><span data-line="83">        <span class="n">strategy</span> <span class="o">=</span> <span class="n">partial</span><span class="p">(</span><span class="n">strategy</span><span class="p">,</span> <span class="n">risk</span><span class="o">=</span><span class="n">known</span><span class="p">)</span>
-</span><span data-line="84">    <span class="k">if</span> <span class="ow">not</span> <span class="n">whole</span><span class="p">:</span>
-</span><span data-line="85">        <span class="k">return</span> <span class="n">strategy</span>
-</span><span data-line="86">
-</span><span data-line="87">    <span class="k">def</span><span class="w"> </span><span class="nf">split_unless_whole</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="n">evaluate</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Split</span><span class="p">:</span>
-</span><span data-line="88">        <span class="k">if</span> <span class="ow">not</span> <span class="n">whole</span><span class="o">.</span><span class="n">isdisjoint</span><span class="p">(</span><span class="n">items</span><span class="p">):</span>
-</span><span data-line="89">            <span class="k">return</span> <span class="n">Split</span><span class="p">()</span>  <span class="c1"># found nothing: the search shrinks the set instead</span>
-</span><span data-line="90">        <span class="k">return</span> <span class="n">strategy</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="n">evaluate</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span>
-</span><span data-line="91">
-</span><span data-line="92">    <span class="k">return</span> <span class="n">split_unless_whole</span></div>
-
-</span><span data-line="93">
+</span><span data-line="46"><span class="k">def</span><span class="w"> </span><span class="nf">as_split</span><span class="p">(</span>
+</span><span data-line="47">    <span class="n">split_failures</span><span class="p">:</span> <span class="n">SplitFailures</span><span class="p">,</span>
+</span><span data-line="48">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="49">    <span class="n">default</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="50">    <span class="n">risk</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="51">    <span class="n">whole</span><span class="p">:</span> <span class="n">AbstractSet</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(),</span>
+</span><span data-line="52">    <span class="n">in_batches</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="53"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Split</span><span class="p">]]:</span>
+</span><span data-line="54"><span class="w">    </span><span class="sd">"""The strategy ``split_failures`` asks for, or ``None`` for no splitting.</span>
+</span><span data-line="55">
+</span><span data-line="56"><span class="sd">    ``default`` is what ``None`` stands for. On (``True``) is</span>
+</span><span data-line="57"><span class="sd">    :func:`~culpa.split.split_culprits`, or :func:`~culpa.rounds.two_round_split` when</span>
+</span><span data-line="58"><span class="sd">    ``in_batches`` says the search runs several sets at once: it runs each of its two</span>
+</span><span data-line="59"><span class="sd">    rounds as one batch, for fewer waits and more runs. ``risk`` (``change -&gt;</span>
+</span><span data-line="60"><span class="sd">    probability that it is broken``) is handed to the strategy when it says anything,</span>
+</span><span data-line="61"><span class="sd">    unless the strategy is a :func:`functools.partial` that already has one. A failing</span>
+</span><span data-line="62"><span class="sd">    set holding a change of ``whole`` is left in one piece: changes that rewrite tests,</span>
+</span><span data-line="63"><span class="sd">    whose absence from a pool changes what judges the others.</span>
+</span><span data-line="64">
+</span><span data-line="65"><span class="sd">    &gt;&gt;&gt; as_split(None) is split_culprits, as_split(None, default=False), as_split(False)</span>
+</span><span data-line="66"><span class="sd">    (True, None, None)</span>
+</span><span data-line="67"><span class="sd">    &gt;&gt;&gt; as_split(True, in_batches=True) is two_round_split</span>
+</span><span data-line="68"><span class="sd">    True</span>
+</span><span data-line="69"><span class="sd">    &gt;&gt;&gt; as_split('yes')</span>
+</span><span data-line="70"><span class="sd">    Traceback (most recent call last):</span>
+</span><span data-line="71"><span class="sd">    ...</span>
+</span><span data-line="72"><span class="sd">    TypeError: split_failures is 'yes': give None, True, False or a function called like culpa.split_culprits.</span>
+</span><span data-line="73"><span class="sd">    """</span>
+</span><span data-line="74">    <span class="k">if</span> <span class="n">split_failures</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="75">        <span class="n">split_failures</span> <span class="o">=</span> <span class="n">default</span>
+</span><span data-line="76">    <span class="k">if</span> <span class="n">split_failures</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+</span><span data-line="77">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="78">    <span class="n">on</span> <span class="o">=</span> <span class="n">two_round_split</span> <span class="k">if</span> <span class="n">in_batches</span> <span class="k">else</span> <span class="n">split_culprits</span>
+</span><span data-line="79">    <span class="n">strategy</span> <span class="o">=</span> <span class="n">on</span> <span class="k">if</span> <span class="n">split_failures</span> <span class="ow">is</span> <span class="kc">True</span> <span class="k">else</span> <span class="n">split_failures</span>
+</span><span data-line="80">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">strategy</span><span class="p">):</span>
+</span><span data-line="81">        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+</span><span data-line="82">            <span class="sa">f</span><span class="s2">"split_failures is </span><span class="si">{</span><span class="n">split_failures</span><span class="si">!r}</span><span class="s2">: give None, True, False or a "</span>
+</span><span data-line="83">            <span class="s2">"function called like culpa.split_culprits."</span>
+</span><span data-line="84">        <span class="p">)</span>
+</span><span data-line="85">    <span class="n">known</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="86">        <span class="n">change</span><span class="p">:</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="mf">1.0</span><span class="p">)</span>
+</span><span data-line="87">        <span class="k">for</span> <span class="n">change</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">(</span><span class="n">risk</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+</span><span data-line="88">        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span data-line="89">    <span class="p">}</span>
+</span><span data-line="90">    <span class="k">if</span> <span class="n">known</span> <span class="ow">and</span> <span class="s2">"risk"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">strategy</span><span class="p">,</span> <span class="s2">"keywords"</span><span class="p">,</span> <span class="p">{}):</span>
+</span><span data-line="91">        <span class="n">strategy</span> <span class="o">=</span> <span class="n">partial</span><span class="p">(</span><span class="n">strategy</span><span class="p">,</span> <span class="n">risk</span><span class="o">=</span><span class="n">known</span><span class="p">)</span>
+</span><span data-line="92">    <span class="k">if</span> <span class="ow">not</span> <span class="n">whole</span><span class="p">:</span>
+</span><span data-line="93">        <span class="k">return</span> <span class="n">strategy</span>
 </span><span data-line="94">
-</span><span data-line="95"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="96">    <span class="s2">"SHRINKS"</span><span class="p">,</span>
-</span><span data-line="97">    <span class="s2">"SPLIT_AFTER"</span><span class="p">,</span>
-</span><span data-line="98">    <span class="s2">"Evaluate"</span><span class="p">,</span>
-</span><span data-line="99">    <span class="s2">"SearchState"</span><span class="p">,</span>
-</span><span data-line="100">    <span class="s2">"SplitFailures"</span><span class="p">,</span>
-</span><span data-line="101">    <span class="s2">"as_split"</span><span class="p">,</span>
-</span><span data-line="102">    <span class="s2">"combine_components"</span><span class="p">,</span>
-</span><span data-line="103">    <span class="s2">"confirm_conflict"</span><span class="p">,</span>
-</span><span data-line="104">    <span class="s2">"find_maximal_good_sets"</span><span class="p">,</span>
-</span><span data-line="105">    <span class="s2">"halve_first"</span><span class="p">,</span>
-</span><span data-line="106">    <span class="s2">"independent_components"</span><span class="p">,</span>
-</span><span data-line="107">    <span class="s2">"minimal_hitting_sets"</span><span class="p">,</span>
-</span><span data-line="108">    <span class="s2">"ordered"</span><span class="p">,</span>
-</span><span data-line="109">    <span class="s2">"quickxplain"</span><span class="p">,</span>
-</span><span data-line="110">    <span class="s2">"shrink_linear"</span><span class="p">,</span>
-</span><span data-line="111">    <span class="s2">"split_culprits"</span><span class="p">,</span>
-</span><span data-line="112"><span class="p">]</span>
+</span><span data-line="95">    <span class="nd">@wraps</span><span class="p">(</span><span class="n">strategy</span><span class="p">)</span>  <span class="c1"># its parameters show through: `evaluate_many`, for one</span>
+</span><span data-line="96">    <span class="k">def</span><span class="w"> </span><span class="nf">split_unless_whole</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="n">evaluate</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Split</span><span class="p">:</span>
+</span><span data-line="97">        <span class="k">if</span> <span class="ow">not</span> <span class="n">whole</span><span class="o">.</span><span class="n">isdisjoint</span><span class="p">(</span><span class="n">items</span><span class="p">):</span>
+</span><span data-line="98">            <span class="k">return</span> <span class="n">Split</span><span class="p">()</span>  <span class="c1"># found nothing: the search shrinks the set instead</span>
+</span><span data-line="99">        <span class="k">return</span> <span class="n">strategy</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="n">evaluate</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span>
+</span><span data-line="100">
+</span><span data-line="101">    <span class="k">return</span> <span class="n">split_unless_whole</span></div>
+
+</span><span data-line="102">
+</span><span data-line="103">
+</span><span data-line="104"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="105">    <span class="s2">"SHRINKS"</span><span class="p">,</span>
+</span><span data-line="106">    <span class="s2">"SPLIT_AFTER"</span><span class="p">,</span>
+</span><span data-line="107">    <span class="s2">"Evaluate"</span><span class="p">,</span>
+</span><span data-line="108">    <span class="s2">"SearchState"</span><span class="p">,</span>
+</span><span data-line="109">    <span class="s2">"SplitFailures"</span><span class="p">,</span>
+</span><span data-line="110">    <span class="s2">"as_split"</span><span class="p">,</span>
+</span><span data-line="111">    <span class="s2">"combine_components"</span><span class="p">,</span>
+</span><span data-line="112">    <span class="s2">"confirm_conflict"</span><span class="p">,</span>
+</span><span data-line="113">    <span class="s2">"find_maximal_good_sets"</span><span class="p">,</span>
+</span><span data-line="114">    <span class="s2">"halve_first"</span><span class="p">,</span>
+</span><span data-line="115">    <span class="s2">"independent_components"</span><span class="p">,</span>
+</span><span data-line="116">    <span class="s2">"minimal_hitting_sets"</span><span class="p">,</span>
+</span><span data-line="117">    <span class="s2">"ordered"</span><span class="p">,</span>
+</span><span data-line="118">    <span class="s2">"quickxplain"</span><span class="p">,</span>
+</span><span data-line="119">    <span class="s2">"shrink_linear"</span><span class="p">,</span>
+</span><span data-line="120">    <span class="s2">"split_culprits"</span><span class="p">,</span>
+</span><span data-line="121">    <span class="s2">"two_round_split"</span><span class="p">,</span>
+</span><span data-line="122"><span class="p">]</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -281,7 +291,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=33adb31a"></script>
+      <script src="../../_static/documentation_options.js?v=97d53703"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

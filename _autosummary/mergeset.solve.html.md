@@ -34,6 +34,7 @@ set of the conflicts.
 | [`quickxplain`](#mergeset.solve.quickxplain)(evaluate, candidates, \*[, ...])         | Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.           |
 | [`shrink_linear`](#mergeset.solve.shrink_linear)(evaluate, candidates, \*[, ...])       | One-at-a-time conflict shrinking: `n` evaluations, dead simple.                      |
 | [`split_culprits`](#mergeset.solve.split_culprits)(items, evaluate, \*[, p, ...])        | Find the items of `items` that fail on their own, by generalised binary splitting.   |
+| [`two_round_split`](#mergeset.solve.two_round_split)(items, evaluate, \*[, ...])          | `split_in_two_rounds()`, called like `culpa.split.split_culprits()`.                 |
 
 ### Classes
 
@@ -109,19 +110,24 @@ the default, on, off, or a function.
 
 alias of [`None`](https://docs.python.org/3/builtins/constants.html#None) | [`bool`](https://docs.python.org/3/builtins/functions.html#bool) | `Callable`[[…], `Split`]
 
-### mergeset.solve.as_split(split_failures, `*`, default=True, risk=None, whole=frozenset({}))
+### mergeset.solve.as_split(split_failures, `*`, default=True, risk=None, whole=frozenset({}), in_batches=False)
 
 The strategy `split_failures` asks for, or `None` for no splitting.
 
-`default` is what `None` stands for. `risk` (`change -> probability that it
-is broken`) is handed to the strategy when it says anything, unless the strategy is
-a [`functools.partial()`](https://docs.python.org/3/library/functools.html#functools.partial) that already has one. A failing set holding
-a change of `whole` is left in one piece: changes that rewrite tests, whose
-absence from a pool changes what judges the others.
+`default` is what `None` stands for. On (`True`) is
+`split_culprits()`, or `two_round_split()` when
+`in_batches` says the search runs several sets at once: it runs each of its two
+rounds as one batch, for fewer waits and more runs. `risk` (`change ->
+probability that it is broken`) is handed to the strategy when it says anything,
+unless the strategy is a [`functools.partial()`](https://docs.python.org/3/library/functools.html#functools.partial) that already has one. A failing
+set holding a change of `whole` is left in one piece: changes that rewrite tests,
+whose absence from a pool changes what judges the others.
 
 ```pycon
 >>> as_split(None) is split_culprits, as_split(None, default=False), as_split(False)
 (True, None, None)
+>>> as_split(True, in_batches=True) is two_round_split
+True
 >>> as_split('yes')
 Traceback (most recent call last):
 ...
@@ -185,7 +191,11 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     ...]`, for machines that are idle (`culpa.in_threads(evaluate,
     workers=8)`). A failure is then shrunk with the sets it may need next run
     together (`culpa.ahead`): the same conflict, for fewer waits
-    (`SearchState.rounds`) and more runs. Everything else goes through
+    (`SearchState.rounds`) and more runs. A `split` that takes an
+    `evaluate_many` is given it too: every set of its batches is needed,
+    where only the first of a shrink’s is (the others are guesses). Sets the
+    search has already run are asked again: the oracle answers them from its
+    own memory (`localize`’s and mergeset’s do). Everything else goes through
     `evaluate`: the next set to try, a `narrow` check, `confirm`. Every run
     counts against the budgets. Under `max_evaluations`, sets are guessed at
     only with the runs left beyond what a pair may still take (`4 log2(n)`). The
@@ -263,8 +273,13 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     `split_after` changes were found failing on their own is split, once, and
     what is left is searched as usual. A failure that `suspects` or `narrow`
     has a clue for is not: following the clue is cheaper (unless a narrowed
-    check could not be run). `None` (default): one
-    conflict at a time.
+    check could not be run). A splitter whose signature names `evaluate_many`
+    (`culpa.rounds.two_round_split()`, a `partial` of it, or a wrapper
+    made with [`functools.wraps()`](https://docs.python.org/3/library/functools.html#functools.wraps), which shows the wrapped signature) is
+    given this search’s, when it has one: its runs are counted and budgeted as
+    the others are, and a batch of up to `at_once` sets is one wait
+    (`SearchState.rounds`). A wrapper that only takes `**options` is not. `None`
+    (default): one conflict at a time.
   * **split_after** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many changes the search must have found failing on their own
     before it splits (default 1, so one broken change costs what it did).
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback.
@@ -438,8 +453,8 @@ Find the items of `items` that fail on their own, by generalised binary splittin
   * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], `OutcomeLike`]) – The oracle. Each test is `evaluate(background | pool)`.
   * **p** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Prior probability that an item is broken. `None`: estimated as it goes.
   * **pool_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`PoolState`], [`int`](https://docs.python.org/3/builtins/functions.html#int)]]) – How big the next pool is, when `p` is not known: a name of
-    `culpa.pooling.POOL_SIZES` (`'estimated'`, the default;
-    `'zigzag'`; `'gallop'`) or a function of a
+    `culpa.pooling.POOL_SIZES` (`'gallop'`, the default;
+    `'estimated'`; `'zigzag'`) or a function of a
     `culpa.pooling.PoolState`.
   * **risk** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> probability it is broken` (see `check_risk()`). Items at
     or above `ALONE_FROM` are tested alone; the rest are pooled, least
@@ -490,3 +505,26 @@ An item that needs a culprit is not run:
 >>> s.culprits, s.blocked, s.cleared
 (['a'], ['b'], ['c'])
 ```
+
+### mergeset.solve.two_round_split(items, evaluate, `*`, evaluate_many=None, p=None, risk=None, depends_on=None, suspects=None, confirm=None, max_runs=None, max_seconds=None, seed=0, on_event=None)
+
+`split_in_two_rounds()`, called like `culpa.split.split_culprits()`.
+
+So it can be the `split=` of `culpa.search.find_maximal_good_sets()`, which
+hands a splitter that takes `evaluate_many` its own batch oracle, counted and
+budgeted. Without one, `evaluate` runs the sets one after the other: more runs than
+`split_culprits`, for nothing. `suspects` is not used: every set of a round is
+chosen before any answer. `confirm` runs each culprit again, one after the other.
+
+```pycon
+>>> from culpa.base import as_oracle
+>>> broken = {'c07', 'c31'}
+>>> check = as_oracle(lambda s: not broken & s)
+>>> found = two_round_split([f'c{i:02d}' for i in range(60)], check,
+...                         evaluate_many=in_threads(check, workers=4), p=0.03)
+>>> sorted(found.culprits), found.rounds
+(['c07', 'c31'], 2)
+```
+
+* **Return type:**
+  `Split`

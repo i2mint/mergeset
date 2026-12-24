@@ -1656,7 +1656,11 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     change it needs is reported as failing alone more often than one at a
     time: stack such changes, or give `False`. A callable replaces
     `split_culprits` and is called like it (with `risk=` too, when there
-    is a `risk`). With tiers, it is every tier’s.
+    is a `risk`). With tiers, it is every tier’s. With `at_once`, on is
+    [`two_round_split()`](mergeset.solve.html.md#mergeset.solve.two_round_split): each of its two rounds runs as
+    batches of `at_once` sets, for fewer waits and more runs (so under
+    `max_evaluations` it may resolve less); give `split_culprits` to
+    split one set at a time.
   * **risk** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Change`](mergeset.base.html.md#mergeset.base.Change)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `change -> probability that it breaks the integration` (not
     `weight`, which is the cost of dropping it). Changes at or above
     `risk_threshold` are run alone before the search, riskiest first,
@@ -1707,11 +1711,12 @@ Find the maximal sets of `changes` that merge and validate on `base`.
     worktree of its own. While a failure is shrunk to a conflict, the sets
     that may be needed next are run together: fewer waits, more runs, the
     same conflict (a budget may end on runs that were not needed). It helps
-    most with `decompose=False`; everything but that shrinking still runs
-    one at a time. Default 1, since only you know that two runs of
-    `validate` do not disturb each other (a port, a database, the
-    machine’s memory). `validate` and `on_event` are then called from
-    several threads, and an interrupt waits for a `validate` that starts its
+    most with `decompose=False`. The search for the other changes that fail
+    on their own (`split_failures`) runs its rounds together too;
+    everything else still runs one at a time. Default 1, since only you know
+    that two runs of `validate` do not disturb each other (a port, a
+    database, the machine’s memory). `validate` and `on_event` are then
+    called from several threads, and an interrupt waits for a `validate` that starts its
     programs other than through [`mergeset.validation.run_tree()`](mergeset.validation.html.md#mergeset.validation.run_tree). One at a
     time in any case, with a note, with `reuse_worktree`, a `resolver` or
     `fail_first`.
@@ -2357,7 +2362,11 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     ...]`, for machines that are idle (`culpa.in_threads(evaluate,
     workers=8)`). A failure is then shrunk with the sets it may need next run
     together (`culpa.ahead`): the same conflict, for fewer waits
-    (`SearchState.rounds`) and more runs. Everything else goes through
+    (`SearchState.rounds`) and more runs. A `split` that takes an
+    `evaluate_many` is given it too: every set of its batches is needed,
+    where only the first of a shrink’s is (the others are guesses). Sets the
+    search has already run are asked again: the oracle answers them from its
+    own memory (`localize`’s and mergeset’s do). Everything else goes through
     `evaluate`: the next set to try, a `narrow` check, `confirm`. Every run
     counts against the budgets. Under `max_evaluations`, sets are guessed at
     only with the runs left beyond what a pair may still take (`4 log2(n)`). The
@@ -2435,8 +2444,13 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     `split_after` changes were found failing on their own is split, once, and
     what is left is searched as usual. A failure that `suspects` or `narrow`
     has a clue for is not: following the clue is cheaper (unless a narrowed
-    check could not be run). `None` (default): one
-    conflict at a time.
+    check could not be run). A splitter whose signature names `evaluate_many`
+    (`culpa.rounds.two_round_split()`, a `partial` of it, or a wrapper
+    made with [`functools.wraps()`](https://docs.python.org/3/library/functools.html#functools.wraps), which shows the wrapped signature) is
+    given this search’s, when it has one: its runs are counted and budgeted as
+    the others are, and a batch of up to `at_once` sets is one wait
+    (`SearchState.rounds`). A wrapper that only takes `**options` is not. `None`
+    (default): one conflict at a time.
   * **split_after** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many changes the search must have found failing on their own
     before it splits (default 1, so one broken change costs what it did).
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback.

@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-23T20:33:48Z",
+  "built_at": "2026-12-24T16:16:33Z",
   "package": {
     "name": "mergeset",
-    "version": "0.0.102",
+    "version": "0.0.103",
     "display_name": "mergeset",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "80c8f42d630f0f24578187b4a8d254a4af51cc00",
-    "short_commit": "80c8f42",
+    "commit": "3f3204a3e6b2f824004028370163377bab3bd409",
+    "short_commit": "3f3204a",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/mergeset",
-    "commit_url": "https://github.com/i2mint/mergeset/commit/80c8f42d630f0f24578187b4a8d254a4af51cc00",
+    "commit_url": "https://github.com/i2mint/mergeset/commit/3f3204a3e6b2f824004028370163377bab3bd409",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/mergeset",
-    "sha": "80c8f42d630f0f24578187b4a8d254a4af51cc00",
+    "sha": "3f3204a3e6b2f824004028370163377bab3bd409",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51431189988",
-    "run_url": "https://github.com/i2mint/mergeset/actions/runs/51431189988",
+    "run_id": "51622219633",
+    "run_url": "https://github.com/i2mint/mergeset/actions/runs/51622219633",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,15 +56,15 @@
   },
   "site": {
     "modules_documented": 27,
-    "objects_documented": 723
+    "objects_documented": 724
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.102",
+    "latest": "0.0.103",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/mergeset && cd mergeset\ngit checkout 80c8f42d630f0f24578187b4a8d254a4af51cc00\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/mergeset && cd mergeset\ngit checkout 3f3204a3e6b2f824004028370163377bab3bd409\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

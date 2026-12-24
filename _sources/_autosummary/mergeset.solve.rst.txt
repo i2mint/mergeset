@@ -26,6 +26,7 @@ mergeset.solve
       quickxplain
       shrink_linear
       split_culprits
+      two_round_split
    
    .. rubric:: Classes
 

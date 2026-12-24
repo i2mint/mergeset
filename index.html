@@ -539,7 +539,8 @@ data-aria-dark="Switch to auto color mode">
 </tbody>
 </table>
 </div>
-<p>So it is for <code class="docutils literal notranslate"><span class="pre">--no-decompose</span></code>, or changes that share files: only the full checks that shrink a failure run together. By default changes that share no file are first checked one by one, and those runs, a set that passes, the runs that confirm a conflict, narrowed checks and the split after two broken changes still take one wait each.</p>
+<p>So it is for <code class="docutils literal notranslate"><span class="pre">--no-decompose</span></code>, or changes that share files: only the full checks that shrink a failure run together. By default changes that share no file are first checked one by one, and those runs, a set that passes, the runs that confirm a conflict and narrowed checks still take one wait each.</p>
+<p>Once two changes were found broken on their own, the others are looked for in two rounds (<a class="reference external" href="https://github.com/i2mint/culpa">culpa</a>’s <code class="docutils literal notranslate"><span class="pre">two_round_split</span></code>): every change in a few pools, run together, then every change no passing pool cleared, alone, run together. With 16 changes, five of them broken, and <code class="docutils literal notranslate"><span class="pre">--no-decompose</span></code>: 30 waits one at a time, 23 with <code class="docutils literal notranslate"><span class="pre">--at-once</span> <span class="pre">4</span></code> and splitting one set at a time, 17 with the two rounds (for 30, 35 and 37 runs). The two rounds trade runs for waits, so under a budget of runs they can resolve less: <code class="docutils literal notranslate"><span class="pre">split_failures=split_culprits</span></code> keeps the split one set at a time.</p>
 <p>The default is 1, because only you know that two runs of your check do not disturb each other: a port, a shared database, the machine’s memory. An interrupt ends all of them (a check of your own in Python is waited for, unless it starts its programs through <code class="docutils literal notranslate"><span class="pre">mergeset.validation.run_tree</span></code>). The sets still run one at a time with <code class="docutils literal notranslate"><span class="pre">--reuse-worktree</span></code>, a resolver or <code class="docutils literal notranslate"><span class="pre">--fail-first</span></code>, and in the deeper tiers of <code class="docutils literal notranslate"><span class="pre">--tier</span></code>. In the library: <code class="docutils literal notranslate"><span class="pre">analyze(...,</span> <span class="pre">at_once=3)</span></code>.</p>
 <p>The conflicts found are the same, except where one change repairs another, or a budget ends the search: some of it then went to sets that were not needed. A set run only on a guess may fail by chance like any other; that failure is marked <code class="docutils literal notranslate"><span class="pre">guessed</span></code> in the log, is not taken to hold for larger sets, and is run again before a conflict is made of it. Durations in the log are those of checks that ran side by side, so <code class="docutils literal notranslate"><span class="pre">show-log</span> <span class="pre">--stats</span></code> shows them longer than they are alone.</p>
 </section>
@@ -598,7 +599,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 20:33 UTC from <a href="https://github.com/i2mint/mergeset/commit/80c8f42d630f0f24578187b4a8d254a4af51cc00">80c8f42</a> (main) · mergeset 0.0.102 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 16:16 UTC from <a href="https://github.com/i2mint/mergeset/commit/3f3204a3e6b2f824004028370163377bab3bd409">3f3204a</a> (main) · mergeset 0.0.103 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -633,7 +634,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=33adb31a"></script>
+      <script src="_static/documentation_options.js?v=97d53703"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

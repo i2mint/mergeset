@@ -164,8 +164,9 @@ Find maximal mergeable sets among the given branches.
   * **quiet** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Suppress progress output.
   * **at_once** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many sets may be validated at the same time, each in a
     worktree of its own (with –tier, in the first tier). Fewer waits, more
-    runs. Default 1: only you know that two runs of the validation do not
-    disturb each other (a port, a database, the machine’s memory).
+    runs, so with –max-evaluations it may resolve less. Default 1: only you
+    know that two runs of the validation do not disturb each other (a port, a
+    database, the machine’s memory).
   * **max_batch** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Search at most this many changes together, then check the
     batches’ answers as one set; `auto` sizes them from the failure
     rate and each component’s number of changes. Default: no split.
@@ -310,8 +311,9 @@ Find maximal mergeable sets among a repository’s open pull requests.
     markdown and html. `pdf` needs `pip install 'mergeset[pdf]'`.
   * **at_once** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many sets may be validated at the same time, each in a
     worktree of its own (with –tier, in the first tier). Fewer waits, more
-    runs. Default 1: only you know that two runs of the validation do not
-    disturb each other (a port, a database, the machine’s memory).
+    runs, so with –max-evaluations it may resolve less. Default 1: only you
+    know that two runs of the validation do not disturb each other (a port, a
+    database, the machine’s memory).
   * **max_batch** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Search at most this many changes together, then check the
     batches’ answers as one set; `auto` sizes them from the failure
     rate and each component’s number of changes. Default: no split.
