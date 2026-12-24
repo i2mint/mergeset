@@ -17,9 +17,9 @@ from __future__ import annotations
 
 import os
 import time
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, field, replace
-from functools import partial
+from functools import partial, wraps
 from collections.abc import Mapping, MutableMapping
 from typing import (
     AbstractSet,
@@ -640,7 +640,11 @@ def analyze(
             change it needs is reported as failing alone more often than one at a
             time: stack such changes, or give ``False``. A callable replaces
             ``split_culprits`` and is called like it (with ``risk=`` too, when there
-            is a ``risk``). With tiers, it is every tier's.
+            is a ``risk``). With tiers, it is every tier's. With ``at_once``, on is
+            :func:`~mergeset.solve.two_round_split`: each of its two rounds runs as
+            batches of ``at_once`` sets, for fewer waits and more runs (so under
+            ``max_evaluations`` it may resolve less); give ``split_culprits`` to
+            split one set at a time.
         risk: ``change -> probability that it breaks the integration`` (not
             ``weight``, which is the cost of dropping it). Changes at or above
             ``risk_threshold`` are run alone before the search, riskiest first,
@@ -687,11 +691,12 @@ def analyze(
             worktree of its own. While a failure is shrunk to a conflict, the sets
             that may be needed next are run together: fewer waits, more runs, the
             same conflict (a budget may end on runs that were not needed). It helps
-            most with ``decompose=False``; everything but that shrinking still runs
-            one at a time. Default 1, since only you know that two runs of
-            ``validate`` do not disturb each other (a port, a database, the
-            machine's memory). ``validate`` and ``on_event`` are then called from
-            several threads, and an interrupt waits for a ``validate`` that starts its
+            most with ``decompose=False``. The search for the other changes that fail
+            on their own (``split_failures``) runs its rounds together too;
+            everything else still runs one at a time. Default 1, since only you know
+            that two runs of ``validate`` do not disturb each other (a port, a
+            database, the machine's memory). ``validate`` and ``on_event`` are then
+            called from several threads, and an interrupt waits for a ``validate`` that starts its
             programs other than through :func:`mergeset.validation.run_tree`. One at a
             time in any case, with a note, with ``reuse_worktree``, a ``resolver`` or
             ``fail_first``.
@@ -1240,7 +1245,10 @@ def analyze(
         default=analysis.probing is None,
         risk=risk_of,
         whole=log.rewrites_oracle,
+        in_batches=evaluate_many is not None,
     )
+    if splitting is not None and evaluate_many is not None:
+        splitting = _every_set_needed(splitting, evaluate_many)
     per_component: List[List[ChangeSet]] = []
     cut_short: List[str] = []  # what to say of answers taken from the log
     for component in batches:
@@ -2032,8 +2040,18 @@ def _answering_many(
     ``oracle`` runs the others, each recorded as it finishes, so an interrupt loses only
     those that were running. The log is read and written by the calling thread only.
     The search needs the first of a list, and guesses at the others: their failures are
-    recorded as such (a textual conflict is one whoever asks).
+    recorded as such (a textual conflict is one whoever asks). Inside
+    ``answer_many.every_set_needed()`` each set of a list is needed: a split's rounds.
     """
+    every_set = [0]  # how deep in splits: a count, so a nested one cannot clear it
+
+    @contextmanager
+    def every_set_needed():
+        every_set[0] += 1
+        try:
+            yield
+        finally:
+            every_set[0] -= 1
 
     def remembers(subset: ChangeSet) -> bool:
         known = bool(log.known(frozenset(subset)))
@@ -2048,7 +2066,11 @@ def _answering_many(
         ran = {}
         with closing(run_together(oracle, unknown, at_once=at_once)) as finished:
             for subset, evaluation in finished:
-                needed = subset == unknown[0] or evaluation.unresolved_conflict
+                needed = (
+                    every_set[0]
+                    or subset == unknown[0]
+                    or evaluation.unresolved_conflict
+                )
                 ran[subset] = log.record(
                     replace(
                         evaluation,
@@ -2059,7 +2081,23 @@ def _answering_many(
 
     answer.remembers = remembers
     answer_many.at_once = at_once
+    answer_many.every_set_needed = every_set_needed
     return answer, answer_many
+
+
+def _every_set_needed(split: Callable[..., Any], answer_many: Callable) -> Callable:
+    """``split``, during which every set ``answer_many`` is asked for is needed.
+
+    Its signature shows through (:func:`functools.wraps`), so the search still hands it
+    the batch oracle when it names ``evaluate_many``.
+    """
+
+    @wraps(split)
+    def split_needing_every_set(*args, **options):
+        with answer_many.every_set_needed():
+            return split(*args, **options)
+
+    return split_needing_every_set
 
 
 def _run_vouched(

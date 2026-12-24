@@ -1,5 +1,8 @@
 """``analyze(split_failures=)``: several broken changes are looked for at once (#127)."""
 
+import inspect
+import threading
+import time
 from functools import partial
 from pathlib import Path
 
@@ -9,9 +12,11 @@ from culpa.split import Split
 
 from conftest import py_command, run
 from mergeset import analyze
-from mergeset.base import Change, ValidationOutcome
+from mergeset.base import Change, Evaluation, ValidationOutcome, Verdict
 from mergeset.history import FailFirst
-from mergeset.solve import as_split, split_culprits
+from mergeset.analysis import _answering_many, _every_set_needed
+from mergeset.log import EvaluationLog, MemoryLines
+from mergeset.solve import as_split, split_culprits, two_round_split
 from mergeset.storage import artifact_mall
 from mergeset.tiers import Tier, analyze_tiered
 from mergeset.validation import command_validation, merge_only_validation
@@ -245,3 +250,76 @@ def test_a_bad_value_is_refused_before_anything_runs(many, tmp_path):
 def test_a_risk_of_the_strategys_own_wins():
     mine = partial(split_culprits, risk={"a": 0.1})
     assert as_split(mine, risk={"a": 0.3}) is mine
+
+
+@pytest.mark.usefixtures("merges_by_copying")
+def test_with_several_at_once_the_split_runs_its_rounds_together(many, tmp_path):
+    lock, running, most = threading.Lock(), [0], [0]
+    asked = []
+
+    def gauged(worktree):
+        with lock:
+            running[0] += 1
+            most[0] = max(most[0], running[0])
+        time.sleep(0.05)
+        try:
+            return _validate(worktree)
+        finally:
+            with lock:
+                running[0] -= 1
+
+    def spy(items, evaluate, *, evaluate_many=None, **options):
+        # A splitter is given the batch oracle when it names `evaluate_many`.
+        asked.append(evaluate_many)
+        return two_round_split(items, evaluate, evaluate_many=evaluate_many, **options)
+
+    many_at_once = _analyze(many, tmp_path, "batched", validate=gauged, at_once=4)
+    alone = _analyze(
+        many, tmp_path, "alone", split_failures=split_culprits, at_once=4
+    )
+    spied = _analyze(many, tmp_path, "spied", split_failures=spy, at_once=4)
+    for analysis in (many_at_once, alone, spied):
+        assert {next(iter(c)) for c in analysis.conflicts} == BROKEN
+        assert analysis.maximal_sets == [frozenset(c.id for c in _changes()) - BROKEN]
+    assert 1 < most[0] <= 4
+    waits = sum(state.rounds for state in many_at_once.searches)
+    assert waits < sum(state.rounds for state in alone.searches)
+    assert asked and all(callable(evaluate_many) for evaluate_many in asked)
+
+
+def test_a_change_left_whole_still_lets_the_split_run_its_rounds_together():
+    splitting = as_split(None, in_batches=True, whole={"x"}, risk={"a": 0.3})
+    named = inspect.signature(splitting).parameters.get("evaluate_many")
+    assert named is not None and named.kind in (
+        inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        inspect.Parameter.KEYWORD_ONLY,
+    )
+
+
+def test_on_is_the_two_rounds_when_the_search_runs_several_at_once():
+    assert as_split(None, in_batches=True) is two_round_split
+    assert as_split(True, in_batches=True) is two_round_split
+    assert as_split(split_culprits, in_batches=True) is split_culprits
+    assert as_split(None, in_batches=True, default=False) is None
+
+
+def test_every_set_of_a_split_round_is_needed_and_none_a_guess():
+    log = EvaluationLog(MemoryLines())
+    a, b, c, d = (frozenset(x) for x in "abcd")
+    _, answer_many = _answering_many(
+        None,
+        lambda subset: Evaluation(subset, Verdict.FAIL),
+        log,
+        green=frozenset(),
+        at_once=3,
+    )
+
+    def split(items, evaluate, *, evaluate_many=None):
+        return evaluate_many([a, b])
+
+    splitting = _every_set_needed(split, answer_many)
+    assert "evaluate_many" in inspect.signature(splitting).parameters
+    splitting([], None, evaluate_many=answer_many)
+    answer_many([c, d])  # outside the split, the second is a guess again
+    guessed = {row.subset: row.guessed for row in log.rows}
+    assert guessed == {a: False, b: False, c: False, d: True}
