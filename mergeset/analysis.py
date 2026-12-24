@@ -694,8 +694,8 @@ def analyze(
             most with ``decompose=False``. The search for the other changes that fail
             on their own (``split_failures``) runs its rounds together too;
             everything else still runs one at a time. Default 1, since only you know
-            that two runs of ``validate`` do not disturb each other (a port, a database, the
-            machine's memory). ``validate`` and ``on_event`` are then called from
+            that two runs of ``validate`` do not disturb each other (a port, a
+            database, the machine's memory). ``validate`` and ``on_event`` are then called from
             several threads, and an interrupt waits for a ``validate`` that starts its
             programs other than through :func:`mergeset.validation.run_tree`. One at a
             time in any case, with a note, with ``reuse_worktree``, a ``resolver`` or

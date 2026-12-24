@@ -632,8 +632,9 @@ def branches(
         quiet: Suppress progress output.
         at_once: How many sets may be validated at the same time, each in a
             worktree of its own (with --tier, in the first tier). Fewer waits, more
-            runs. Default 1: only you know that two runs of the validation do not
-            disturb each other (a port, a database, the machine's memory).
+            runs, so with --max-evaluations it may resolve less. Default 1: only you
+            know that two runs of the validation do not disturb each other (a port, a
+            database, the machine's memory).
         max_batch: Search at most this many changes together, then check the
             batches' answers as one set; ``auto`` sizes them from the failure
             rate and each component's number of changes. Default: no split.
@@ -803,8 +804,9 @@ def prs(
             markdown and html. ``pdf`` needs ``pip install 'mergeset[pdf]'``.
         at_once: How many sets may be validated at the same time, each in a
             worktree of its own (with --tier, in the first tier). Fewer waits, more
-            runs. Default 1: only you know that two runs of the validation do not
-            disturb each other (a port, a database, the machine's memory).
+            runs, so with --max-evaluations it may resolve less. Default 1: only you
+            know that two runs of the validation do not disturb each other (a port, a
+            database, the machine's memory).
         max_batch: Search at most this many changes together, then check the
             batches' answers as one set; ``auto`` sizes them from the failure
             rate and each component's number of changes. Default: no split.

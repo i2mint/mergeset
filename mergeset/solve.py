@@ -58,10 +58,9 @@ def as_split(
     ``in_batches`` says the search runs several sets at once: it runs each of its two
     rounds as one batch, for fewer waits and more runs. ``risk`` (``change ->
     probability that it is broken``) is handed to the strategy when it says anything,
-    unless the strategy is
-    a :func:`functools.partial` that already has one. A failing set holding
-    a change of ``whole`` is left in one piece: changes that rewrite tests, whose
-    absence from a pool changes what judges the others.
+    unless the strategy is a :func:`functools.partial` that already has one. A failing
+    set holding a change of ``whole`` is left in one piece: changes that rewrite tests,
+    whose absence from a pool changes what judges the others.
 
     >>> as_split(None) is split_culprits, as_split(None, default=False), as_split(False)
     (True, None, None)
