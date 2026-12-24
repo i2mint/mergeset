@@ -307,7 +307,9 @@ In the library: `analyze(..., fail_first=True, risk="history")`; `FailureHistory
 | three changes broken on their own, with `--no-decompose` | 22 | 18 (29 runs) | 16 (38 runs) |
 | the same, by default | 20 | 20 (20 runs) | 20 (20 runs) |
 
-So it is for `--no-decompose`, or changes that share files: only the full checks that shrink a failure run together. By default changes that share no file are first checked one by one, and those runs, a set that passes, the runs that confirm a conflict, narrowed checks and the split after two broken changes still take one wait each.
+So it is for `--no-decompose`, or changes that share files: only the full checks that shrink a failure run together. By default changes that share no file are first checked one by one, and those runs, a set that passes, the runs that confirm a conflict and narrowed checks still take one wait each.
+
+Once two changes were found broken on their own, the others are looked for in two rounds ([culpa](https://github.com/i2mint/culpa)'s `two_round_split`): every change in a few pools, run together, then every change no passing pool cleared, alone, run together. With 16 changes, five of them broken, and `--no-decompose`: 30 waits one at a time, 23 with `--at-once 4` and splitting one set at a time, 17 with the two rounds (for 30, 35 and 37 runs). `split_failures=split_culprits` keeps the split one set at a time.
 
 The default is 1, because only you know that two runs of your check do not disturb each other: a port, a shared database, the machine's memory. An interrupt ends all of them (a check of your own in Python is waited for, unless it starts its programs through `mergeset.validation.run_tree`). The sets still run one at a time with `--reuse-worktree`, a resolver or `--fail-first`, and in the deeper tiers of `--tier`. In the library: `analyze(..., at_once=3)`.
 

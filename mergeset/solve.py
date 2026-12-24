@@ -14,7 +14,7 @@ set of the conflicts.
 """
 
 import math
-from functools import partial
+from functools import partial, wraps
 from typing import AbstractSet, Callable, Mapping, Optional, Union
 
 from culpa.search import (
@@ -31,6 +31,7 @@ from culpa.search import (
     quickxplain,
     shrink_linear,
 )
+from culpa.rounds import two_round_split
 from culpa.split import Split, split_culprits
 
 #: How many changes a search must have found failing alone before it splits. One broken
@@ -48,10 +49,14 @@ def as_split(
     default: bool = True,
     risk: Optional[Mapping[str, Optional[float]]] = None,
     whole: AbstractSet[str] = frozenset(),
+    in_batches: bool = False,
 ) -> Optional[Callable[..., Split]]:
     """The strategy ``split_failures`` asks for, or ``None`` for no splitting.
 
-    ``default`` is what ``None`` stands for. ``risk`` (``change -> probability that it
+    ``default`` is what ``None`` stands for. On (``True``) is
+    :func:`~culpa.split.split_culprits`, or :func:`~culpa.rounds.two_round_split` when
+    ``in_batches`` says the search runs several sets at once: it runs each of its two
+    rounds as one batch, for fewer waits and more runs. ``risk`` (``change -> probability that it
     is broken``) is handed to the strategy when it says anything, unless the strategy is
     a :func:`functools.partial` that already has one. A failing set holding
     a change of ``whole`` is left in one piece: changes that rewrite tests, whose
@@ -59,6 +64,8 @@ def as_split(
 
     >>> as_split(None) is split_culprits, as_split(None, default=False), as_split(False)
     (True, None, None)
+    >>> as_split(True, in_batches=True) is two_round_split
+    True
     >>> as_split('yes')
     Traceback (most recent call last):
     ...
@@ -68,7 +75,8 @@ def as_split(
         split_failures = default
     if split_failures is False:
         return None
-    strategy = split_culprits if split_failures is True else split_failures
+    on = two_round_split if in_batches else split_culprits
+    strategy = on if split_failures is True else split_failures
     if not callable(strategy):
         raise TypeError(
             f"split_failures is {split_failures!r}: give None, True, False or a "
@@ -84,6 +92,7 @@ def as_split(
     if not whole:
         return strategy
 
+    @wraps(strategy)  # its parameters show through: `evaluate_many`, for one
     def split_unless_whole(items, evaluate, **options) -> Split:
         if not whole.isdisjoint(items):
             return Split()  # found nothing: the search shrinks the set instead
@@ -109,4 +118,5 @@ __all__ = [
     "quickxplain",
     "shrink_linear",
     "split_culprits",
+    "two_round_split",
 ]
