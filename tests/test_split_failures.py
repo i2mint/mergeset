@@ -287,6 +287,12 @@ def test_with_several_at_once_the_split_runs_its_rounds_together(many, tmp_path)
     assert asked and all(callable(evaluate_many) for evaluate_many in asked)
 
 
+def test_a_change_left_whole_still_lets_the_split_run_its_rounds_together():
+    from culpa.search import _takes_keyword
+
+    splitting = as_split(None, in_batches=True, whole={"x"}, risk={"a": 0.3})
+    assert _takes_keyword(splitting, "evaluate_many")
+
 
 def test_on_is_the_two_rounds_when_the_search_runs_several_at_once():
     assert as_split(None, in_batches=True) is two_round_split

@@ -56,8 +56,9 @@ def as_split(
     ``default`` is what ``None`` stands for. On (``True``) is
     :func:`~culpa.split.split_culprits`, or :func:`~culpa.rounds.two_round_split` when
     ``in_batches`` says the search runs several sets at once: it runs each of its two
-    rounds as one batch, for fewer waits and more runs. ``risk`` (``change -> probability that it
-    is broken``) is handed to the strategy when it says anything, unless the strategy is
+    rounds as one batch, for fewer waits and more runs. ``risk`` (``change ->
+    probability that it is broken``) is handed to the strategy when it says anything,
+    unless the strategy is
     a :func:`functools.partial` that already has one. A failing set holding
     a change of ``whole`` is left in one piece: changes that rewrite tests, whose
     absence from a pool changes what judges the others.

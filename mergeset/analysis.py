@@ -642,8 +642,9 @@ def analyze(
             ``split_culprits`` and is called like it (with ``risk=`` too, when there
             is a ``risk``). With tiers, it is every tier's. With ``at_once``, on is
             :func:`~mergeset.solve.two_round_split`: each of its two rounds runs as
-            batches of ``at_once`` sets, for fewer waits and more runs; give
-            ``split_culprits`` to split one set at a time.
+            batches of ``at_once`` sets, for fewer waits and more runs (so under
+            ``max_evaluations`` it may resolve less); give ``split_culprits`` to
+            split one set at a time.
         risk: ``change -> probability that it breaks the integration`` (not
             ``weight``, which is the cost of dropping it). Changes at or above
             ``risk_threshold`` are run alone before the search, riskiest first,
@@ -691,9 +692,9 @@ def analyze(
             that may be needed next are run together: fewer waits, more runs, the
             same conflict (a budget may end on runs that were not needed). It helps
             most with ``decompose=False``. The search for the other changes that fail
-            on their own (``split_failures``) runs its rounds together too; everything
-            else still runs one at a time. Default 1, since only you know that two runs of
-            ``validate`` do not disturb each other (a port, a database, the
+            on their own (``split_failures``) runs its rounds together too;
+            everything else still runs one at a time. Default 1, since only you know
+            that two runs of ``validate`` do not disturb each other (a port, a database, the
             machine's memory). ``validate`` and ``on_event`` are then called from
             several threads, and an interrupt waits for a ``validate`` that starts its
             programs other than through :func:`mergeset.validation.run_tree`. One at a
@@ -2042,15 +2043,15 @@ def _answering_many(
     recorded as such (a textual conflict is one whoever asks). Inside
     ``answer_many.every_set_needed()`` each set of a list is needed: a split's rounds.
     """
-    every_set = [False]
+    every_set = [0]  # how deep in splits: a count, so a nested one cannot clear it
 
     @contextmanager
     def every_set_needed():
-        every_set[0] = True
+        every_set[0] += 1
         try:
             yield
         finally:
-            every_set[0] = False
+            every_set[0] -= 1
 
     def remembers(subset: ChangeSet) -> bool:
         known = bool(log.known(frozenset(subset)))
