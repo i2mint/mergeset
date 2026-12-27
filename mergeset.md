@@ -1,4 +1,4 @@
-> built 2026-12-24 16:16 UTC from 3f3204a (main) · mergeset 0.0.103. Details: build_info.json
+> built 2026-12-27 05:51 UTC from 459903e (main) · mergeset 0.0.104. Details: build_info.json
 
 # index.html.md
 
@@ -11289,7 +11289,7 @@ Skills are folders holding a `SKILL.md` (the [Agent Skills](https://agentskills.
 
 ### `mergeset`
 
-Work out which changes (commits, branches, pull requests, stacks) can be merged together, and in what order, including changes that need changes in other repositories (Depends-On). Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also the specialist for a merge queue or lander: batching pending PRs (whole set first, then bisecting to the culprits), fail-fast validation (running the checks and tests likeliest to fail first, from the failure history per change, file and test), and choosing the batch size; use it before writing any batching, bisection, test-ordering or merge-train logic, and before configuring a lander. Also use when a pull request says Depends-On, or someone asks whether a change may land before another repository’s change lands or is released. Also use to read or explain an existing mergeset report or evaluation log.
+Work out which changes (commits, branches, pull requests, stacks) can be merged together, and in what order. Use when several changes are in flight on one repository and someone asks which of them can land together, what conflicts with what and why, whether a set of branches can be merged, why two changes cannot go together, or for a landing plan and integration branches. Also the specialist for a merge queue or lander: batching pending PRs (whole set first, then bisecting to the culprits), fail-fast validation (running the checks and tests likeliest to fail first, from the failure history per change, file and test), and choosing the batch size; use it before writing any batching, bisection, test-ordering or merge-train logic, and before configuring a lander. Also use when a pull request says Depends-On, or someone asks whether a change may land before another repository’s change lands or is released. Also use to read or explain an existing mergeset report or evaluation log.
 
 ```bash
 gh skill install i2mint/mergeset mergeset --agent claude-code
@@ -11323,16 +11323,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 16:16 UTC** from commit 3f3204a on branch main, for **mergeset 0.0.103** (from pyproject.toml).
+This documentation was built on **2026-12-27 05:51 UTC** from commit 459903e on branch main, for **mergeset 0.0.104** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.104) is behind the latest release on PyPI (0.0.105): `pip install mergeset` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 3f3204a3e6b2f824004028370163377bab3bd409 |
+| Commit              | 459903e77e6841c9cdf8113e6ce728b5e4825e3b |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -11343,9 +11345,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 51622219633                                                                   |
+| Run          | 52064735816                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 3f3204a3e6b2f824004028370163377bab3bd409 (in the history of the built commit) |
+| Event commit | 459903e77e6841c9cdf8113e6ce728b5e4825e3b (in the history of the built commit) |
 
 ## Tools
 
@@ -11370,13 +11372,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.103, the same as the documented version.
+Latest release: 0.0.105, newer than the documented version (0.0.104).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 3f3204a3e6b2f824004028370163377bab3bd409
+git checkout 459903e77e6841c9cdf8113e6ce728b5e4825e3b
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

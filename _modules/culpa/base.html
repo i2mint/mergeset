@@ -383,16 +383,28 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="239">    <span class="k">return</span> <span class="n">like_batch</span><span class="p">(</span><span class="n">evaluate_many</span><span class="p">,</span> <span class="n">evaluate_any</span><span class="p">)</span>
 </span><span data-line="240">
 </span><span data-line="241">
-</span><span data-line="242"><span class="k">def</span><span class="w"> </span><span class="nf">like_batch</span><span class="p">(</span><span class="n">many</span><span class="p">:</span> <span class="n">EvaluateMany</span><span class="p">,</span> <span class="n">wrapper</span><span class="p">:</span> <span class="n">EvaluateMany</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluateMany</span><span class="p">:</span>
-</span><span data-line="243"><span class="w">    </span><span class="sd">"""``wrapper``, saying of itself what ``many`` says: how many sets it runs at once."""</span>
-</span><span data-line="244">    <span class="k">for</span> <span class="n">says</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"one_by_one"</span><span class="p">,</span> <span class="s2">"at_once"</span><span class="p">):</span>
-</span><span data-line="245">        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">many</span><span class="p">,</span> <span class="n">says</span><span class="p">):</span>
-</span><span data-line="246">            <span class="nb">setattr</span><span class="p">(</span><span class="n">wrapper</span><span class="p">,</span> <span class="n">says</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">many</span><span class="p">,</span> <span class="n">says</span><span class="p">))</span>
-</span><span data-line="247">    <span class="k">return</span> <span class="n">wrapper</span>
-</span><span data-line="248">
-</span><span data-line="249">
-</span><span data-line="250"><span class="k">class</span><span class="w"> </span><span class="nc">CulpaError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
-</span><span data-line="251"><span class="w">    </span><span class="sd">"""Base class for errors this package raises deliberately."""</span>
+</span><span data-line="242"><span class="c1">#: What an oracle made by :func:`culpa.tiered` says of its tiers, kept by the wrappers.</span>
+</span><span data-line="243"><span class="n">TIER_RECORD</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"failed_early"</span><span class="p">,</span> <span class="s2">"cheaper_tiers"</span><span class="p">)</span>
+</span><span data-line="244">
+</span><span data-line="245">
+</span><span data-line="246"><span class="k">def</span><span class="w"> </span><span class="nf">keeping_tiers</span><span class="p">(</span><span class="n">wrapped</span><span class="p">:</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">wrapper</span><span class="p">:</span> <span class="n">Callable</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">:</span>
+</span><span data-line="247"><span class="w">    </span><span class="sd">"""``wrapper``, with what ``wrapped`` (a :func:`culpa.tiered` oracle) says of its tiers."""</span>
+</span><span data-line="248">    <span class="k">for</span> <span class="n">says</span> <span class="ow">in</span> <span class="n">TIER_RECORD</span><span class="p">:</span>
+</span><span data-line="249">        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">wrapped</span><span class="p">,</span> <span class="n">says</span><span class="p">):</span>
+</span><span data-line="250">            <span class="nb">setattr</span><span class="p">(</span><span class="n">wrapper</span><span class="p">,</span> <span class="n">says</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">wrapped</span><span class="p">,</span> <span class="n">says</span><span class="p">))</span>
+</span><span data-line="251">    <span class="k">return</span> <span class="n">wrapper</span>
+</span><span data-line="252">
+</span><span data-line="253">
+</span><span data-line="254"><span class="k">def</span><span class="w"> </span><span class="nf">like_batch</span><span class="p">(</span><span class="n">many</span><span class="p">:</span> <span class="n">EvaluateMany</span><span class="p">,</span> <span class="n">wrapper</span><span class="p">:</span> <span class="n">EvaluateMany</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluateMany</span><span class="p">:</span>
+</span><span data-line="255"><span class="w">    </span><span class="sd">"""``wrapper``, saying of itself what ``many`` says: how many sets it runs at once."""</span>
+</span><span data-line="256">    <span class="k">for</span> <span class="n">says</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"one_by_one"</span><span class="p">,</span> <span class="s2">"at_once"</span><span class="p">):</span>
+</span><span data-line="257">        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">many</span><span class="p">,</span> <span class="n">says</span><span class="p">):</span>
+</span><span data-line="258">            <span class="nb">setattr</span><span class="p">(</span><span class="n">wrapper</span><span class="p">,</span> <span class="n">says</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">many</span><span class="p">,</span> <span class="n">says</span><span class="p">))</span>
+</span><span data-line="259">    <span class="k">return</span> <span class="n">wrapper</span>
+</span><span data-line="260">
+</span><span data-line="261">
+</span><span data-line="262"><span class="k">class</span><span class="w"> </span><span class="nc">CulpaError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+</span><span data-line="263"><span class="w">    </span><span class="sd">"""Base class for errors this package raises deliberately."""</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -420,7 +432,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=97d53703"></script>
+      <script src="../../_static/documentation_options.js?v=5c5ca7ce"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
