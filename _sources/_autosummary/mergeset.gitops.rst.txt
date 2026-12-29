@@ -17,6 +17,7 @@ mergeset.gitops
    .. autosummary::
    
       add_worktree
+      branch_names
       changed_files
       changed_paths_status
       check_git_capability

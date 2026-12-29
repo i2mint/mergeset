@@ -22,6 +22,7 @@ Two very different costs live here, and keeping them apart is the point:
 
 | [`add_worktree`](#mergeset.gitops.add_worktree)(repo, path, commit, \*[, check])     | A detached worktree of `commit` at `path`; [`git()`](#mergeset.gitops.git)'s result.                                                                                                     |
 |----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`branch_names`](#mergeset.gitops.branch_names)(repo, ref)                           | The name of the branch that `ref` names, its own or a remote's (`origin/main` names `main`), and `ref` as given.                                                                                                |
 | [`changed_files`](#mergeset.gitops.changed_files)(repo, base, head)                   | Files a change touches, as `git diff --name-only base...head`.                                                                                                                                                  |
 | [`changed_paths_status`](#mergeset.gitops.changed_paths_status)(repo, base, head)            | `(status, path)` for each file a change touches: `A`, `M` or `D`.                                                                                                                                               |
 | [`check_git_capability`](#mergeset.gitops.check_git_capability)()                            | Raise a fixable error if git is missing or too old for `merge-tree`.                                                                                                                                            |
@@ -88,6 +89,20 @@ Prefix of the temporary folder made to hold one worktree.
 ### mergeset.gitops.add_worktree(repo, path, commit, `*`, check=False)
 
 A detached worktree of `commit` at `path`; [`git()`](#mergeset.gitops.git)’s result.
+
+### mergeset.gitops.branch_names(repo, ref)
+
+The name of the branch that `ref` names, its own or a remote’s (`origin/main`
+names `main`), and `ref` as given. `HEAD`, `@{u}` and a sha name no branch,
+even when one is there.
+
+```pycon
+>>> sorted(branch_names('.', 'no-such-ref'))
+['no-such-ref']
+```
+
+* **Return type:**
+  [`FrozenSet`](https://docs.python.org/3/library/typing.html#typing.FrozenSet)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### mergeset.gitops.changed_files(repo, base, head)
 
