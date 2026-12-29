@@ -178,7 +178,7 @@ The evaluation log is the single source of truth and everything regenerates from
 python -m mergeset show-log --repo .
 ```
 
-Answer questions about an existing analysis from the log. A second run over the same sets costs nothing, but re-deriving what the log already says costs a reader's trust.
+Answer questions about an existing analysis from the log. A second run over the same sets costs nothing, but re-deriving what the log already says costs a reader's trust. A note that some lines "could not be read" (a run was killed while it wrote) needs no repair: they are skipped as if they had not been written, and a set is run again when no other row answers for it.
 
 ## What the output does not mean
 

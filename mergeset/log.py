@@ -24,6 +24,11 @@ of a rewritten branch are kept on disk and in :attr:`EvaluationLog.rows`, and
 simply not matched (i2mint/mergeset#23). The same holds for *what* was run:
 rows judged by another validator (another command, other stages) are kept and
 not matched (i2mint/mergeset#32).
+
+A line that cannot be read (a run killed while it wrote, a row of another
+version) is skipped and counted (:attr:`EvaluationLog.unreadable`): the log reads
+as if it had not been written. A file with no line of a log in it is refused (ADR
+0048).
 """
 
 from __future__ import annotations
@@ -31,6 +36,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import (
@@ -51,6 +57,7 @@ from mergeset.base import (
     ChangeId,
     ChangeSet,
     Evaluation,
+    MergesetError,
     Verdict,
     set_key,
 )
@@ -58,6 +65,56 @@ from mergeset.base import (
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+#: How a row starts: its keys are written sorted (``duration`` is the second one of the
+#: rows written before they recorded their commits).
+_ROW_START = re.compile(r'\{"at": "[^"]*", "(base_sha|duration)"')
+
+
+def _line(jdict: dict) -> str:
+    return json.dumps(jdict, sort_keys=True) + "\n"
+
+
+def _objects(lines: Iterable) -> Tuple[List[dict], List[str]]:
+    """The JSON objects in ``lines`` (text or bytes), and the lines that hold none.
+
+    >>> _objects(['{"at": 1}', '', '{"at": 2, "no'])
+    ([{'at': 1}], ['{"at": 2, "no'])
+    """
+    objects, unreadable = [], []
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            text = line if isinstance(line, str) else line.decode("utf-8")
+            found = json.loads(text)
+        except (ValueError, RecursionError):
+            found = None
+        if isinstance(found, dict):
+            objects.append(found)
+        else:
+            unreadable.append(
+                line if isinstance(line, str) else line.decode("utf-8", "replace")
+            )
+    return objects, unreadable
+
+
+def _remains_of_a_log(cut: Iterable[str], whole: Iterable) -> bool:
+    """Whether lines that hold no evaluation can be all that is left of a log: every
+    whole one is a row (of another version), and one is whole or starts as a row does.
+
+    >>> _remains_of_a_log(['{"at": "2026-01-01", "base_sha": "4', 'end"}'], [])
+    True
+    >>> _remains_of_a_log(['# Notes'], []), _remains_of_a_log([], [{'at': 0}])
+    (False, False)
+    """
+    whole = list(whole)
+    rows = [
+        isinstance(d, dict) and isinstance(d.get("subset"), list) and "verdict" in d
+        for d in whole
+    ]
+    return all(rows) and (bool(rows) or any(map(_ROW_START.match, cut)))
 
 
 class JsonlLines:
@@ -73,24 +130,39 @@ class JsonlLines:
     >>> lines.append({'a': 1}); lines.append({'a': 2})
     >>> [d['a'] for d in lines]
     [1, 2]
+
+    A line that holds no JSON object is left out, and is in the list ``unreadable``
+    until the next reading. A backend built on this one hands that list on, or the log
+    cannot say what was skipped; one that skips nothing needs no such attribute.
     """
 
     def __init__(self, path: str):
         self.path = str(path)
+        self.unreadable: List[str] = []
         parent = os.path.dirname(os.path.abspath(self.path))
         if parent:
             os.makedirs(parent, exist_ok=True)
 
     def append(self, jdict: dict) -> None:
-        """Append one record, flushing immediately (crash-safe enough)."""
-        with open(self.path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(jdict, sort_keys=True) + "\n")
+        """Append one record, flushing immediately (crash-safe enough).
+
+        On a line of its own: a file that ends inside a line, as a killed run or a full
+        disk leaves it, gets a new line first, so that the cut row takes no other with it.
+        """
+        data = _line(jdict).encode("utf-8")
+        with open(self.path, "a+b") as f:
+            if f.seek(0, os.SEEK_END):
+                f.seek(-1, os.SEEK_END)
+                if f.read(1) != b"\n":
+                    data = b"\n" + data
+            f.write(data)
 
     def __iter__(self) -> Iterator[dict]:
-        if not os.path.exists(self.path):
-            return iter(())
-        with open(self.path, "r", encoding="utf-8") as f:
-            return iter([json.loads(line) for line in f if line.strip()])
+        objects, self.unreadable = [], []
+        if os.path.exists(self.path):
+            with open(self.path, "rb") as f:
+                objects, self.unreadable = _objects(f)
+        return iter(objects)
 
     def __len__(self) -> int:
         return sum(1 for _ in self)
@@ -121,6 +193,7 @@ class StoreLines:
     def __init__(self, store, key: str):
         self.store = store
         self.key = key
+        self.unreadable: List[str] = []
 
     def _text(self) -> str:
         try:
@@ -130,12 +203,14 @@ class StoreLines:
 
     def append(self, jdict: dict) -> None:
         """Append one record by rewriting the value (no append primitive here)."""
-        self.store[self.key] = self._text() + json.dumps(jdict, sort_keys=True) + "\n"
+        text = self._text()
+        if text and not text.endswith("\n"):
+            text += "\n"
+        self.store[self.key] = text + _line(jdict)
 
     def __iter__(self) -> Iterator[dict]:
-        return iter(
-            [json.loads(line) for line in self._text().splitlines() if line.strip()]
-        )
+        objects, self.unreadable = _objects(self._text().splitlines())
+        return iter(objects)
 
     def __len__(self) -> int:
         return sum(1 for _ in self)
@@ -370,7 +445,29 @@ class EvaluationLog:
         #: Every row, in log order, whatever commits it is about. Shared with
         #: every view made by :meth:`pinned`, so a row recorded through one
         #: is in all of them, and each decides for itself whether it counts.
-        self._rows: List[Evaluation] = [Evaluation.from_jdict(d) for d in self.store]
+        self._rows: List[Evaluation] = []
+        no_evaluation = []
+        for jdict in self.store:
+            try:
+                self._rows.append(Evaluation.from_jdict(jdict))
+            except (AttributeError, KeyError, TypeError, ValueError):
+                no_evaluation.append(jdict)
+        cut = list(getattr(self.store, "unreadable", ()))
+        #: How many lines were skipped because they hold no evaluation.
+        self.unreadable: int = len(cut) + len(no_evaluation)
+        if (
+            self.unreadable
+            and not self._rows
+            and not _remains_of_a_log(cut, no_evaluation)
+        ):
+            # Some other file, which the next row would be written into.
+            where = getattr(self.store, "path", None) or getattr(
+                self.store, "key", "The store given"
+            )
+            raise MergesetError(
+                f"{where} is not an evaluation log: none of its {self.unreadable} "
+                "line(s) is a row of one. Name another file, or move this one away."
+            )
         self.pins: Optional[Pins] = pins
         self._set_rewriters(rewrites_oracle)
         self._view: List[Evaluation] = []

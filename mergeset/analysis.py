@@ -976,6 +976,7 @@ def analyze(
         analysis.probe_log = _side_log(
             log_path, repo, artifacts, caller_log=caller_log, key=PROBE_LOG_KEY
         )
+        analysis.notes += unreadable_log_notes(analysis.probe_log, label="probes'")
         probing = Probing(
             evaluate,
             probe_log=analysis.probe_log.pinned(
@@ -1133,6 +1134,9 @@ def analyze(
             else _side_log(
                 log_path, repo, artifacts, caller_log=caller_log, key=NARROWED_LOG_KEY
             )
+        )
+        analysis.notes += unreadable_log_notes(
+            analysis.narrowed_log, label="narrowed checks'"
         )
         narrow_failure = narrowing(
             analysis,
@@ -1805,6 +1809,18 @@ def _offer_once(
     return out
 
 
+def unreadable_log_notes(log: EvaluationLog, *, label: str = "") -> List[str]:
+    """Say how many lines of a log were skipped, when there are any."""
+    if not log.unreadable:
+        return []
+    where = f"The {label} evaluation log" if label else "The evaluation log"
+    return [
+        f"{where} holds {log.unreadable} line(s) that could not be read, as a run "
+        "killed while it writes leaves. They are skipped, as if they had not been "
+        "written: a set is run again when no other row answers for it."
+    ]
+
+
 def unmatched_log_notes(log: EvaluationLog, *, label: str = "") -> List[str]:
     """Say how many rows a pinned log is keeping but not using, and why.
 
@@ -1812,7 +1828,7 @@ def unmatched_log_notes(log: EvaluationLog, *, label: str = "") -> List[str]:
     either: a re-run that is suddenly slow should say it is because heads moved.
     """
     where = f"The {label} evaluation log" if label else "The evaluation log"
-    notes = []
+    notes = unreadable_log_notes(log, label=label)
     if log.stale:
         by_validator = len(log.other_validator)
         why = (
