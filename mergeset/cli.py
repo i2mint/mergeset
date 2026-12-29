@@ -536,9 +536,10 @@ def branches(
 ) -> str:
     """Find maximal mergeable sets among the given branches.
 
-    Exits 3 when the run aborted (its report says where), and 5 when it refused to run
-    (the base fails its own check, an option it cannot use, a missing capability).
-    What it finds, conflicts included, exits 0.
+    Exits 5 when it refused, with no report (the base fails its own check, an option it
+    cannot use, a missing capability), and 3 when the run aborted (its report says where).
+    0 says that there is a report, not that every change can land: the plan can be
+    partial (a spent budget) or not confirmed by a deeper tier, and the report says so.
 
     Args:
         branch: Branch names, as positional arguments.
@@ -753,9 +754,10 @@ def prs(
 ) -> str:
     """Find maximal mergeable sets among a repository's open pull requests.
 
-    Exits 3 when the run aborted (its report says where), and 5 when it refused to run
-    (the base fails its own check, an option it cannot use, a missing capability).
-    What it finds, conflicts included, exits 0.
+    Exits 5 when it refused, with no report (the base fails its own check, an option it
+    cannot use, a missing capability), and 3 when the run aborted (its report says where).
+    0 says that there is a report, not that every change can land: the plan can be
+    partial (a spent budget) or not confirmed by a deeper tier, and the report says so.
 
     Args:
         repo_spec: GitHub ``owner/name``.
@@ -836,7 +838,10 @@ def prs(
     """
     from datetime import datetime, timedelta, timezone
 
-    pull_requests = fetch_pull_requests(repo_spec, author=author)
+    try:
+        pull_requests = fetch_pull_requests(repo_spec, author=author)
+    except CapabilityError as e:
+        return RefusedReport(f"mergeset cannot run yet:\n\n{e}")
     if not include_drafts:
         pull_requests = [pr for pr in pull_requests if not pr.get("isDraft")]
     if updated_within_hours:
@@ -1460,7 +1465,7 @@ EXIT_ABORTED = 3
 EXIT_NOT_READY = 4
 
 #: Exit status of a refusal (a base that fails its own check, an option that cannot
-#: be used, a missing capability): nothing was analysed, and what is printed says why.
+#: be used, a missing capability): there is no report, and what is printed says why.
 EXIT_REFUSED = 5
 
 
@@ -1485,7 +1490,7 @@ class NotReadyReport(_Report):
 
 
 class RefusedReport(_Report):
-    """Why a command did nothing (ADR 0047)."""
+    """Why there is no report (ADR 0047)."""
 
     exit_status = EXIT_REFUSED
 

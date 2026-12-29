@@ -12,12 +12,16 @@ ADR 0023 made a refusal a message instead of a traceback, and with the traceback
 
 | Status | Meaning |
 |---|---|
-| 0 | the command did what was asked; conflicts, a change that fails alone and "no pull requests matched" are findings |
-| 1 | a Python error, as before (`gh` failing under `prs`, `collisions` or `depends` is still one) |
+| 0 | there is a report, or an answer such as "no pull requests matched". Conflicts are findings. The plan can be partial (a spent budget) or not confirmed by a deeper tier, and the report says so |
+| 1 | a Python error, as before (`gh` failing under `collisions` or `depends` is still one) |
 | 2 | a command line argparse cannot parse |
 | 3 | the run aborted (ADR 0038) |
 | 4 | `depends`: must not land yet |
-| 5 | refused: nothing was analysed, and the message says why |
+| 5 | refused: there is no report, and the message says why |
+
+**A deeper tier whose base is red is not a refusal.** The tier is skipped and the screen's plan is reported, marked as not confirmed there, so it exits 0. Only the first tier's base check refuses the run.
+
+**`prs` without `gh`,** or with `gh` logged out or failing, was a traceback and exit 1. It is a missing capability like the others, so it is a message and 5.
 
 **One number for every refusal.** The message already says which it is, and a caller's next step is the same: read it. An option that only `mergeset` can judge (`--shrink nope`) is 5 and not argparse's 2, so that a script needs one test for "refused to run".
 

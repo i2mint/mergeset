@@ -28,7 +28,7 @@ print(markdown_report(analyze(".", changes)))
 
 You get a merge plan: merge these, in this order, and here is what you lose — plus, for everything dropped, whether it was a textual conflict (and in which files) or a test failure (and which tests).
 
-In a script, read the exit status: 0 is a finished run, whatever it found; 3 a run that aborted; 5 a refusal, such as a base that fails its own tests or an option that cannot be used, where nothing was analysed. (`mergeset depends` has 4: must not land yet.)
+In a script, read the exit status: 0 says there is a report, 3 that the run aborted, 5 that it refused and made none (a base that fails its own tests, an option that cannot be used). 0 is not "all of it can land": read the plan, which can be partial (a spent budget) or not confirmed by a deeper tier. (`mergeset depends` has 4: must not land yet.)
 
 ## What a change is
 

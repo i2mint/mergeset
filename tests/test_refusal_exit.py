@@ -7,6 +7,7 @@ explanation and exited 0, so ``mergeset branches ... && next-step`` went on.
 import pytest
 
 import mergeset.cli as cli
+from mergeset.base import CapabilityError, Change, MergesetError
 from conftest import py_command
 
 
@@ -73,8 +74,6 @@ def test_no_change_to_analyse_exits_5(mergeset, green):
 
 
 def test_skills_that_cannot_be_installed_exit_5(monkeypatch, tmp_path, capsys):
-    from mergeset.base import MergesetError
-
     def refuses(*_, **__):
         raise MergesetError("no skill in this install")
 
@@ -84,19 +83,38 @@ def test_skills_that_cannot_be_installed_exit_5(monkeypatch, tmp_path, capsys):
     assert status == cli.EXIT_REFUSED
 
 
-def test_a_finished_run_exits_0_whatever_it_found(mergeset, repo, tmp_path, green):
+def test_a_run_with_a_report_exits_0_whatever_it_found(mergeset, repo, tmp_path, green):
     """Conflicts, and a change that fails alone, are findings: not refusals."""
     status, said = mergeset(
         "branches", "feat-a", "feat-c", "-b", "main", "--validate-command", green
     )
-    assert status == 0 and "refused" not in said
+    assert status == 0 and "Textual conflicts" in said
     fails_on_d = py_command(
         tmp_path, "on_d", "import os\nraise SystemExit(os.path.exists('new-d.txt'))\n"
     )
     status, said = mergeset(
         "branches", "feat-b", "feat-d", "-b", "main", "--validate-command", fails_on_d
     )
-    assert status == 0 and "refused" not in said
+    assert status == 0 and "Conflicts found by validation" in said
+
+
+def test_prs_exits_5_too(mergeset, monkeypatch, red):
+    monkeypatch.setattr(cli, "fetch_pull_requests", lambda *_, **__: [{}])
+    monkeypatch.setattr(
+        cli, "pr_changes", lambda *_, **__: [Change(id="pr1", head="feat-a", base="main")]
+    )
+    status, said = mergeset("prs", "o/r", "-b", "main", "--validate-command", red)
+    assert "refused to run" in said and status == cli.EXIT_REFUSED
+
+
+def test_prs_without_gh_exits_5(mergeset, monkeypatch):
+    def no_gh(*_, **__):
+        raise CapabilityError("`gh` is installed but not authenticated.")
+
+    monkeypatch.setattr(cli, "fetch_pull_requests", no_gh)
+    status, said = mergeset("prs", "o/r", "-b", "main")
+    assert "cannot run yet" in said and "not authenticated" in said
+    assert status == cli.EXIT_REFUSED
 
 
 def test_no_open_pull_request_is_an_answer(monkeypatch, mergeset):
@@ -107,8 +125,7 @@ def test_no_open_pull_request_is_an_answer(monkeypatch, mergeset):
 
 def test_the_help_names_the_exit_statuses(capsys):
     for command in ("branches", "prs"):
-        with pytest.raises(SystemExit):
-            raise SystemExit(cli.main([command, "--help"]))
+        cli.main([command, "--help"])
         said = " ".join(capsys.readouterr().out.split())
-        assert "Exits 3 when the run aborted" in said, command
-        assert "5 when it refused to run" in said, command
+        assert "Exits 5 when it refused" in said, command
+        assert "3 when the run aborted" in said, command
