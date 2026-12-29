@@ -29,7 +29,7 @@ exclude = [
 #
 # A source distribution is a copy of the working tree, so a build run in a dirty
 # checkout will happily ship whatever is sitting there — including derived data
-# (logs, reports, crash traces) captured from the repository it analysed.
+# (logs, reports, crash traces) captured from a repository `mergeset` analysed.
 # Naming what ships is the only version of this rule that cannot rot.
 [tool.hatch.build.targets.sdist]
 include = [

@@ -157,7 +157,7 @@ Everything `mergeset` produces is captured from the repository it analysed: sour
 1. **Is the destination repository public?** `gh repo view <owner>/<repo> --json visibility -q .visibility`
 2. **Is the analysed repository private?** `gh repo view <owner>/<analysed> --json visibility -q .visibility`
 
-Public destination + private source → it does not go in the repo. Cite it by store path instead. This holds for a report that is the deliverable, for logs kept as evidence and for fixtures kept as tests. Removing a file from HEAD later does not unpublish it: it stays in the history, and in every release already built from the tree.
+Public destination + private source → it does not go in the repo. Cite it by store path instead. This holds for a report that is the deliverable, for logs kept as evidence and for fixtures kept as tests. Removing a file from HEAD later does not unpublish it: it stays in the history, and in every release already built that contains it.
 
 ## Stop and say so when
 
