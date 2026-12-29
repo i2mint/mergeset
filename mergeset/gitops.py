@@ -21,7 +21,16 @@ import tempfile
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Callable, Iterable, Iterator, List, Optional, Sequence, Tuple
+from typing import (
+    Callable,
+    FrozenSet,
+    Iterable,
+    Iterator,
+    List,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 from mergeset.base import CapabilityError, ChangeId, MergeOutcome
 
@@ -183,6 +192,28 @@ def resolve(repo: str, rev: str) -> str:
     return git(
         repo, "rev-parse", "--verify", f"{rev}^{{commit}}", check=True
     ).stdout.strip()
+
+
+def branch_names(repo: str, ref: str) -> FrozenSet[str]:
+    """The name of the branch that ``ref`` names, its own or a remote's (``origin/main``
+    names ``main``), and ``ref`` as given. Only a name ``ref`` ends with: ``HEAD`` names
+    whatever is checked out, which is no branch's name.
+
+    >>> sorted(branch_names('.', 'no-such-ref'))
+    ['no-such-ref']
+    """
+    full = git(repo, "rev-parse", "--symbolic-full-name", ref).stdout.strip()
+    names = {ref}
+    if full.startswith("refs/heads/"):
+        names.add(full[len("refs/heads/") :])
+    elif full.startswith("refs/remotes/"):
+        rest = full[len("refs/remotes/") :]
+        # A remote's name can hold a slash; of one no longer configured, say it has none.
+        remotes = [
+            r for r in git(repo, "remote").stdout.split() if rest.startswith(f"{r}/")
+        ] or [rest.split("/", 1)[0]]
+        names |= {rest[len(r) + 1 :] for r in remotes}
+    return frozenset(name for name in names if ref.endswith(name))
 
 
 def _resolve_all(repo: str, revs: Sequence[str]) -> List[str]:
