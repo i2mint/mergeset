@@ -49,6 +49,7 @@ from mergeset.base import (
     set_key,
 )
 from mergeset.gitops import (
+    branch_names,
     changed_files,
     changed_paths_status,
     git,
@@ -844,6 +845,7 @@ def analyze(
 
     known_conflicts: List[ChangeSet] = []
     if use_ci_status:
+        base_names = branch_names(repo, base)
         for c in changes:
             # A forge's CI/mergeable verdict is about the PR's OWN base branch.
             # When that is not the base we are merging onto, the verdict says
@@ -852,7 +854,7 @@ def analyze(
             # branch moved on without it. Trust the signal only when the bases
             # agree, and say so when they do not.
             own_base = c.meta.get("base_ref")
-            same_base = own_base is None or base.endswith(own_base)
+            same_base = own_base is None or own_base in base_names
             if (
                 c.meta.get("ci") == "failure"
                 and same_base
@@ -1987,6 +1989,8 @@ def green_ci_changes(
     of their own anyway (stacked ones, and those that rewrite tests, ADR 0045).
     """
 
+    base_names = branch_names(repo, base)
+
     def judged_this_tree(c: Change) -> bool:
         own_base = c.meta.get("base_ref")
         return (
@@ -1995,7 +1999,7 @@ def green_ci_changes(
             and set(required) <= set(c.meta.get("ci_succeeded") or ())
             and c.meta.get("head_sha") == head_shas[c.id]
             and c.meta.get("base_sha") == base_sha
-            and (own_base is None or base.endswith(own_base))
+            and (own_base is None or own_base in base_names)
             and is_ancestor(repo, base_sha, head_shas[c.id])
         )
 
