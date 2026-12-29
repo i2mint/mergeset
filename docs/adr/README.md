@@ -63,8 +63,9 @@ One decision per file. The `decision:` field in each file's front matter carries
 | [0044](0044-no-pass-is-inferred-across-an-oracle-rewrite.md) | — | No PASS is inferred across an oracle rewrite; FAIL still goes up |
 | [0045](0045-a-rewritten-test-is-also-judged-by-the-base-s-version.md) | — | A rewritten test is also judged by the base's version (the oracle guard) |
 | [0046](0046-a-conflict-says-which-way-it-points.md) | — | A conflict says which way it points, and is probed, not judged |
+| [0047](0047-a-refusal-exits-5.md) | — | A refusal exits 5 |
 
-46 records. Append-only: when a decision is reversed, the old record stays
+47 records. Append-only: when a decision is reversed, the old record stays
 and the new one says what changed.
 
 Records from 0026 on have no `was` identifier: they were written after the split

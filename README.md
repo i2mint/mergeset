@@ -28,6 +28,8 @@ print(markdown_report(analyze(".", changes)))
 
 You get a merge plan: merge these, in this order, and here is what you lose — plus, for everything dropped, whether it was a textual conflict (and in which files) or a test failure (and which tests).
 
+In a script, read the exit status: 0 says there is a report (or that no pull request matched), 3 that the run aborted, 5 that it refused and made none (a base that fails its own tests, an option that cannot be used). 0 is not "all of it can land": read the plan, which can be partial (a spent budget) or not confirmed by a deeper tier. (`mergeset depends` has 4: must not land yet.)
+
 ## What a change is
 
 The unit is a **change**, as Gerrit [1] and Zuul [2] use the word: something proposed for the base that is kept or dropped as a whole. What finally merges is always commits; the word stays the same at every grain.
@@ -329,7 +331,7 @@ prints the integration failure rate (p-hat, with a Wilson interval, over searche
 
 - **Markdown report** — the merge plans first, then what stops the rest, then the evidence.
 - **Self-contained HTML** — one file, no build step, no network: the conflict graph (textual vs validation conflicts distinguished), the plans, and the evaluation log.
-- **Exit status** — `0` when the run finished or stopped on its budget; `3` when a search aborted (the report says `ABORTED` and why, and is still printed in full: it is what was established, not an answer). Refusals before a run starts keep `0`.
+- **Exit status** — `0` when the run finished or stopped on its budget; `3` when a search aborted (the report says `ABORTED` and why, and is still printed in full: it is what was established, not an answer). It exits `5` when it refused, and there is no report.
 - **Integration branches** — `--integration-branches` creates a local `integration/<date>-<k>` per maximal set so you can test one by hand. It only ever creates *new local* branches; it never touches an existing branch and never pushes.
 
 ## Requirements

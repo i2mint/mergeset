@@ -190,8 +190,8 @@ def test_a_branch_swallowed_by_tier_is_refused(repo, monkeypatch, capsys):
         ["branches", "feat-a", "--repo", repo, "--base", "main",
          "--tier", "unit:true", "feat-b"],
     )  # fmt: skip
-    text = (out or "") + capsys.readouterr().out
-    assert "`feat-b` names a commit in this repository" in text
+    assert "`feat-b` names a commit in this repository" in capsys.readouterr().out
+    assert out == cli.EXIT_REFUSED
     assert not seen  # nothing was analysed
 
 
@@ -204,7 +204,8 @@ def test_a_swallowed_tag_is_refused_too(repo, monkeypatch, capsys):
         ["branches", "feat-a", "--repo", repo, "--base", "main",
          "--tier", "unit:true", "v1"],
     )  # fmt: skip
-    assert "`v1` names a commit" in (out or "") + capsys.readouterr().out
+    assert "`v1` names a commit" in capsys.readouterr().out
+    assert out == cli.EXIT_REFUSED
     assert not seen
 
 
