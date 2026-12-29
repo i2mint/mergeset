@@ -196,8 +196,8 @@ def resolve(repo: str, rev: str) -> str:
 
 def branch_names(repo: str, ref: str) -> FrozenSet[str]:
     """The name of the branch that ``ref`` names, its own or a remote's (``origin/main``
-    names ``main``), and ``ref`` as given. Only a name ``ref`` ends with: ``HEAD`` names
-    whatever is checked out, which is no branch's name.
+    names ``main``), and ``ref`` as given. ``HEAD``, ``@{u}`` and a sha name no branch,
+    even when one is there.
 
     >>> sorted(branch_names('.', 'no-such-ref'))
     ['no-such-ref']

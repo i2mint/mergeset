@@ -25,6 +25,9 @@ def cloned(repo, tmp_path):
         run(repo, "push", "-q", remote, "--all")
         run(repo, "fetch", "-q", remote)
     run(repo, "tag", "v/main", "main")
+    run(repo, "branch", "mirror/main", "main")  # a branch, though it looks like a remote's
+    run(repo, "update-ref", "refs/remotes/mirror/main", "main")
+    run(repo, "update-ref", "refs/remotes/gone/main", "main")  # no such remote now
     return repo
 
 
@@ -41,6 +44,8 @@ def cloned(repo, tmp_path):
         ("origin/release-main", {"release-main"}),
         ("team/main", {"team/main"}),
         ("origin/team/main", {"team/main"}),
+        ("mirror/main", {"mirror/main"}),
+        ("gone/main", {"main"}),
         ("v/main", set()),  # a tag
         ("main~0", set()),
         ("HEAD", set()),  # a name for whatever is checked out
@@ -49,8 +54,7 @@ def cloned(repo, tmp_path):
     ],
 )
 def test_the_branch_a_ref_names(cloned, ref, names):
-    assert branch_names(cloned, ref) - {ref} == names - {ref}
-    assert "main" in branch_names(cloned, ref) or "main" not in names
+    assert branch_names(cloned, ref) == names | {ref}
 
 
 def _red_for_main(base):
