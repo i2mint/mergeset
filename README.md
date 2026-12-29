@@ -126,7 +126,7 @@ Reports, evaluation logs, raw validation output and captured fixtures all land i
     fixtures/                       # captured failures kept as regression tests
 ```
 
-This is not tidiness. Everything `mergeset` produces is **captured from the repository it analysed** — source paths, symbol names, stack traces with verbatim code, branch names, PR metadata. Written into that repository (or into `mergeset`'s own), one `git add .` publishes it. This project has already published a private repository's internals to a public one exactly that way, so the default is now a location no `git add` can reach.
+This is not tidiness. Everything `mergeset` produces is **captured from the repository it analysed** — source paths, symbol names, stack traces with verbatim code, branch names, PR metadata. Written into that repository (or into `mergeset`'s own), one `git add .` publishes it. So the default is a location no `git add` can reach.
 
 Each kind is a plain `MutableMapping[str, str]`, so the backend is one keyword argument:
 
