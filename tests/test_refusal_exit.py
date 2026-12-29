@@ -98,6 +98,19 @@ def test_a_run_with_a_report_exits_0_whatever_it_found(mergeset, repo, tmp_path,
     assert status == 0 and "Conflicts found by validation" in said
 
 
+@pytest.mark.parametrize(
+    "options, says",
+    [
+        (["--validate-command", "GREEN", "--max-evaluations", "0"], "partial"),
+        (["--tier", "unit:GREEN", "deep:RED"], "NOT validated at `deep`"),
+    ],
+)
+def test_a_plan_that_is_not_all_validated_exits_0(mergeset, green, red, options, says):
+    options = [o.replace("GREEN", green).replace("RED", red) for o in options]
+    status, said = mergeset("branches", "feat-a", "feat-b", "-b", "main", *options)
+    assert says in said and status == 0
+
+
 def test_prs_exits_5_too(mergeset, monkeypatch, red):
     monkeypatch.setattr(cli, "fetch_pull_requests", lambda *_, **__: [{}])
     monkeypatch.setattr(
@@ -129,3 +142,4 @@ def test_the_help_names_the_exit_statuses(capsys):
         said = " ".join(capsys.readouterr().out.split())
         assert "Exits 5 when it refused" in said, command
         assert "3 when the run aborted" in said, command
+        assert "0 says that there is a report" in said, command

@@ -756,7 +756,8 @@ def prs(
 
     Exits 5 when it refused, with no report (the base fails its own check, an option it
     cannot use, a missing capability), and 3 when the run aborted (its report says where).
-    0 says that there is a report, not that every change can land: the plan can be
+    0 says that there is a report, or that no pull request matched. It does not say
+    that every change can land: the plan can be
     partial (a spent budget) or not confirmed by a deeper tier, and the report says so.
 
     Args:
