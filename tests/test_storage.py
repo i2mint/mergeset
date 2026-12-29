@@ -1,8 +1,8 @@
 """The artifact storage seam: default location, kinds, and backend swap.
 
 The point of these tests is not that a Mapping works. It is that mergeset
-*cannot* be made to write derived data into the repository it analysed, because
-that is how a private repo's internals ended up committed to a public one.
+*cannot* be made to write derived data into the repository it analysed, where
+one ``git add .`` would publish it.
 """
 
 import os
