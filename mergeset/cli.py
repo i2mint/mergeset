@@ -536,6 +536,10 @@ def branches(
 ) -> str:
     """Find maximal mergeable sets among the given branches.
 
+    Exits 3 when the run aborted (its report says where), and 5 when it refused to run
+    (the base fails its own check, an option it cannot use, a missing capability).
+    What it finds, conflicts included, exits 0.
+
     Args:
         branch: Branch names, as positional arguments.
         repo: Path to the git repository.
@@ -749,6 +753,10 @@ def prs(
 ) -> str:
     """Find maximal mergeable sets among a repository's open pull requests.
 
+    Exits 3 when the run aborted (its report says where), and 5 when it refused to run
+    (the base fails its own check, an option it cannot use, a missing capability).
+    What it finds, conflicts included, exits 0.
+
     Args:
         repo_spec: GitHub ``owner/name``.
         repo: Local clone the PR head refs are fetched into.
@@ -945,7 +953,9 @@ def _run(
     no_oracle_delta=False,
 ) -> str:
     if resolver not in ("none", "claude"):
-        return f"Unknown resolver {resolver!r}; expected 'none' or 'claude'."
+        return RefusedReport(
+            f"Unknown resolver {resolver!r}; expected 'none' or 'claude'."
+        )
     given = locals()
     try:
         if validate_narrow and not (narrow_to_failing or fail_first):
@@ -1145,13 +1155,13 @@ def _run(
                 **common,
             )
     except ValueError as e:
-        return f"mergeset could not read that option:\n\n{e}"
+        return RefusedReport(f"mergeset could not read that option:\n\n{e}")
     except CapabilityError as e:
-        return f"mergeset cannot run yet:\n\n{e}"
+        return RefusedReport(f"mergeset cannot run yet:\n\n{e}")
     except MergesetError as e:
         # A refusal is a result, not a crash: it deserves the same shape of
         # message as any other, not a traceback with the reason at the bottom.
-        return f"mergeset refused to run:\n\n{e}"
+        return RefusedReport(f"mergeset refused to run:\n\n{e}")
     if no_oracle_delta:
         analysis.notes.append(
             "ORACLE DELTA OFF: nothing checked whether a change rewrote the tests "
@@ -1435,7 +1445,7 @@ def install_skills(
         installed = _install_skills(target, link=not copy, overwrite=overwrite)
     except MergesetError as e:
         # Same shape as every other refusal here: a message, not a traceback.
-        return f"mergeset refused to install:\n\n{e}"
+        return RefusedReport(f"mergeset refused to install:\n\n{e}")
     if not installed:
         return f"Already installed in {target} (nothing to do)."
     return "Installed:\n" + "\n".join(f"  {p}" for p in installed)
@@ -1445,21 +1455,39 @@ def install_skills(
 #: report is printed and is not an answer. 1 and 2 stay with Python and argparse.
 EXIT_ABORTED = 3
 
-
-class AbortedReport(str):
-    """The report of a run that aborted. A ``str`` everywhere, but the CLI exits
-    :data:`EXIT_ABORTED` on it, so a script or CI step cannot read it as a
-    finished run (#53)."""
-
-
 #: Exit status of ``depends`` when a declared dependency is not ready: the change
 #: must not land yet.
 EXIT_NOT_READY = 4
 
+#: Exit status of a refusal (a base that fails its own check, an option that cannot
+#: be used, a missing capability): nothing was analysed, and what is printed says why.
+EXIT_REFUSED = 5
 
-class NotReadyReport(str):
-    """A ``depends`` report saying the change must not land yet; the CLI exits
-    :data:`EXIT_NOT_READY` on it."""
+
+class _Report(str):
+    """What a command prints, with the exit status the CLI gives it. A ``str``
+    everywhere else."""
+
+    exit_status = 0
+
+
+class AbortedReport(_Report):
+    """The report of a run that aborted, so a script or CI step cannot read it as a
+    finished run (#53)."""
+
+    exit_status = EXIT_ABORTED
+
+
+class NotReadyReport(_Report):
+    """A ``depends`` report saying the change must not land yet."""
+
+    exit_status = EXIT_NOT_READY
+
+
+class RefusedReport(_Report):
+    """Why a command did nothing (ADR 0047)."""
+
+    exit_status = EXIT_REFUSED
 
 
 def _in_encoding(text: str, encoding: str) -> str:
@@ -1488,7 +1516,7 @@ def _in_encoding(text: str, encoding: str) -> str:
 
 
 def _egress(result, *, out=None, err=None) -> int:
-    """cw's default egress, with the exit status an aborted or not-ready report carries.
+    """cw's default egress, with the exit status a :class:`_Report` carries.
 
     What the output's encoding cannot hold (``日`` in a Windows console) is escaped.
     """
@@ -1499,9 +1527,7 @@ def _egress(result, *, out=None, err=None) -> int:
         encoding = getattr(out or sys.stdout, "encoding", None) or "utf-8"
         shown = _in_encoding(printable(result), encoding)
     status = cw.ARGH.egress(shown, out=out, err=err)
-    if isinstance(result, AbortedReport):
-        return EXIT_ABORTED
-    return EXIT_NOT_READY if isinstance(result, NotReadyReport) else status
+    return result.exit_status if isinstance(result, _Report) else status
 
 
 #: SSOT of the CLI surface. Any adapter (cw, HTTP, MCP) consumes this list.

@@ -28,6 +28,8 @@ print(markdown_report(analyze(".", changes)))
 
 You get a merge plan: merge these, in this order, and here is what you lose — plus, for everything dropped, whether it was a textual conflict (and in which files) or a test failure (and which tests).
 
+In a script, read the exit status: 0 is a finished run, whatever it found; 3 a run that aborted; 5 a refusal, such as a base that fails its own tests or an option that cannot be used, where nothing was analysed. (`mergeset depends` has 4: must not land yet.)
+
 ## What a change is
 
 The unit is a **change**, as Gerrit [1] and Zuul [2] use the word: something proposed for the base that is kept or dropped as a whole. What finally merges is always commits; the word stays the same at every grain.

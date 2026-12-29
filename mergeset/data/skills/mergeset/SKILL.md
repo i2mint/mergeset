@@ -162,6 +162,7 @@ Public destination + private source → it does not go in the repo. Cite it by s
 ## Stop and say so when
 
 - The report says **ABORTED** (the CLI exits **3**; read the report, do not treat it as a crash), or a note says an evaluation could not be performed — the run did not fail, it did not happen. Usually a bad `reuse_worktree` path or a wrong validation command.
+- The CLI exits **5**: it **refused to run**, and nothing was analysed. The message says why: the base fails its own check, an option it cannot use, a commit git does not know, a missing tool. Fix that and run again; never read it as "no conflicts". (Findings, conflicts included, exit 0.)
 - The **base does not validate on its own** — `analyze` refuses to start. Fix the base or the command; do not pass `check_base=False` to get past it. To get a result instead of an error, pass `base_failure="report"`: the run returns `analysis.pre_existing` (the failure is the base's, no change is blamed, no culprit search runs).
 - A **monotonicity violation** is reported — a flaky test, or a change that fixes another. The conclusions are not trustworthy until it is understood.
 - The plan you would hand back is **ORACLE WEAKENED**: it passes only under tests one of its changes edited or removed, and the base's version of them fails on the merged tree (in a tiered run, at the tier the note names, which need not be the deepest). Hand it back as a decision ("is C's test edit the intended contract for B?"), never as a clean pass.
