@@ -20,6 +20,7 @@ from types import MappingProxyType
 from typing import Callable, Mapping, Optional, Sequence
 
 from mergeset.analysis import analyze as _analyze
+from mergeset.analysis import unreadable_log_notes
 from mergeset.base import NO_RESOLVER, CapabilityError, MergesetError, Verdict
 from mergeset.gitops import create_integration_branch, git, printable
 from mergeset.oracle import claude_code_resolver
@@ -1239,14 +1240,19 @@ def show_log(
     batching policy needs. Every row in the file counts; none is matched to pins.
     """
     log_path = log_path or evaluation_log_path(repo)
-    log = EvaluationLog(log_path)
+    try:
+        log = EvaluationLog(log_path)
+    except MergesetError as e:
+        return RefusedReport(f"mergeset cannot read that log:\n\n{e}")
+    skipped = [f"! {note}" for note in unreadable_log_notes(log)]
     # The same rows, knowing which changes rewrote tests: for what is a violation.
     judged = EvaluationLog(log_path, rewrites_oracle=rewriters_recorded(log))
     if stats:
         from mergeset.stats import format_statistics, log_statistics
 
-        return format_statistics(log_statistics(judged, since=since, until=until))
-    lines = [f"{len(log)} evaluations in {log_path}", ""]
+        statistics = format_statistics(log_statistics(judged, since=since, until=until))
+        return "\n\n".join([statistics, *skipped])
+    lines = [f"{len(log)} evaluations in {log_path}", *skipped, ""]
     for e in log:
         on = f"@{e.base_sha[:8]}" if e.base_sha else "@unpinned"
         lines.append(
