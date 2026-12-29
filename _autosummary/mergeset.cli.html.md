@@ -12,9 +12,10 @@ decide that `--max-seconds` is a float rather than the string `"600"`.
 
 ### Module Attributes
 
-| [`EXIT_ABORTED`](#mergeset.cli.EXIT_ABORTED)   | the report is printed and is not an answer.   |
-|-----------------------------------------------------------------|-----------------------------------------------|
-| [`EXIT_NOT_READY`](#mergeset.cli.EXIT_NOT_READY) | the change must not land yet.                 |
+| [`EXIT_ABORTED`](#mergeset.cli.EXIT_ABORTED)   | the report is printed and is not an answer.                                                                                                                        |
+|-----------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`EXIT_NOT_READY`](#mergeset.cli.EXIT_NOT_READY) | the change must not land yet.                                                                                                                                      |
+| [`EXIT_REFUSED`](#mergeset.cli.EXIT_REFUSED)   | Exit status of a refusal (a base that fails its own check, an option that cannot be used, a missing capability): there is no report, and what is printed says why. |
 
 ### Functions
 
@@ -29,16 +30,16 @@ decide that `--max-seconds` is a float rather than the string `"600"`.
 
 ### Classes
 
-| [`AbortedReport`](#mergeset.cli.AbortedReport)   | The report of a run that aborted.                                                                                                            |
-|------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
-| [`NotReadyReport`](#mergeset.cli.NotReadyReport)  | A `depends` report saying the change must not land yet; the CLI exits [`EXIT_NOT_READY`](#mergeset.cli.EXIT_NOT_READY) on it. |
+| [`AbortedReport`](#mergeset.cli.AbortedReport)   | The report of a run that aborted, so a script or CI step cannot read it as a finished run (#53).   |
+|------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
+| [`NotReadyReport`](#mergeset.cli.NotReadyReport)  | A `depends` report saying the change must not land yet.                                            |
+| [`RefusedReport`](#mergeset.cli.RefusedReport)   | Why there is no report (ADR 0047).                                                                 |
 
 ### *class* mergeset.cli.AbortedReport
 
-Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+Bases: `_Report`
 
-The report of a run that aborted. A `str` everywhere, but the CLI exits
-[`EXIT_ABORTED`](#mergeset.cli.EXIT_ABORTED) on it, so a script or CI step cannot read it as a
+The report of a run that aborted, so a script or CI step cannot read it as a
 finished run (#53).
 
 ### mergeset.cli.EXIT_ABORTED *= 3*
@@ -57,16 +58,31 @@ must not land yet.
 * **Type:**
   Exit status of `depends` when a declared dependency is not ready
 
+### mergeset.cli.EXIT_REFUSED *= 5*
+
+Exit status of a refusal (a base that fails its own check, an option that cannot
+be used, a missing capability): there is no report, and what is printed says why.
+
 ### *class* mergeset.cli.NotReadyReport
 
-Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+Bases: `_Report`
 
-A `depends` report saying the change must not land yet; the CLI exits
-[`EXIT_NOT_READY`](#mergeset.cli.EXIT_NOT_READY) on it.
+A `depends` report saying the change must not land yet.
+
+### *class* mergeset.cli.RefusedReport
+
+Bases: `_Report`
+
+Why there is no report (ADR 0047).
 
 ### mergeset.cli.branches(branch, `*`, repo='.', base='HEAD', validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False, at_once=1, max_batch=None, failure_rate=None, fail_first=False, shrink='quickxplain', risk_from_history=False, no_oracle_delta=False)
 
 Find maximal mergeable sets among the given branches.
+
+Exits 5 when it refused, with no report (the base fails its own check, an option it
+cannot use, a missing capability), and 3 when the run aborted (its report says where).
+0 says that there is a report, not that every change can land: the plan can be
+partial (a spent budget) or not confirmed by a deeper tier, and the report says so.
 
 * **Parameters:**
   * **branch** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Branch names, as positional arguments.
@@ -255,6 +271,12 @@ merges the declarations on top.
 ### mergeset.cli.prs(repo_spec, `*`, repo='.', author=None, updated_within_hours=None, base=None, include_drafts=False, validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False, trust_green_ci=False, green_check=None, at_once=1, max_batch=None, failure_rate=None, fail_first=False, shrink='quickxplain', risk_from_history=False, no_oracle_delta=False)
 
 Find maximal mergeable sets among a repository’s open pull requests.
+
+Exits 5 when it refused, with no report (the base fails its own check, an option it
+cannot use, a missing capability), and 3 when the run aborted (its report says where).
+0 says that there is a report, or that no pull request matched. It does not say
+that every change can land: the plan can be
+partial (a spent budget) or not confirmed by a deeper tier, and the report says so.
 
 * **Parameters:**
   * **repo_spec** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – GitHub `owner/name`.

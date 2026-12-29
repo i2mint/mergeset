@@ -1,4 +1,4 @@
-> built 2026-12-29 14:48 UTC from 94100df (main) · mergeset 0.0.105. Details: build_info.json
+> built 2026-12-29 15:16 UTC from 3b6633e (main) · mergeset 0.0.106. Details: build_info.json
 
 # index.html.md
 
@@ -31,6 +31,8 @@ print(markdown_report(analyze(".", changes)))
 ```
 
 You get a merge plan: merge these, in this order, and here is what you lose — plus, for everything dropped, whether it was a textual conflict (and in which files) or a test failure (and which tests).
+
+In a script, read the exit status: 0 says there is a report (or that no pull request matched), 3 that the run aborted, 5 that it refused and made none (a base that fails its own tests, an option that cannot be used). 0 is not “all of it can land”: read the plan, which can be partial (a spent budget) or not confirmed by a deeper tier. (`mergeset depends` has 4: must not land yet.)
 
 ## What a change is
 
@@ -333,7 +335,7 @@ prints the integration failure rate (p-hat, with a Wilson interval, over searche
 
 - **Markdown report** — the merge plans first, then what stops the rest, then the evidence.
 - **Self-contained HTML** — one file, no build step, no network: the conflict graph (textual vs validation conflicts distinguished), the plans, and the evaluation log.
-- **Exit status** — `0` when the run finished or stopped on its budget; `3` when a search aborted (the report says `ABORTED` and why, and is still printed in full: it is what was established, not an answer). Refusals before a run starts keep `0`.
+- **Exit status** — `0` when the run finished or stopped on its budget; `3` when a search aborted (the report says `ABORTED` and why, and is still printed in full: it is what was established, not an answer). It exits `5` when it refused, and there is no report.
 - **Integration branches** — `--integration-branches` creates a local `integration/<date>-<k>` per maximal set so you can test one by hand. It only ever creates *new local* branches; it never touches an existing branch and never pushes.
 
 ## Requirements
@@ -4947,9 +4949,10 @@ decide that `--max-seconds` is a float rather than the string `"600"`.
 
 ### Module Attributes
 
-| [`EXIT_ABORTED`](_autosummary/mergeset.cli.html.md#mergeset.cli.EXIT_ABORTED)   | the report is printed and is not an answer.   |
-|-----------------------------------------------------------------|-----------------------------------------------|
-| [`EXIT_NOT_READY`](_autosummary/mergeset.cli.html.md#mergeset.cli.EXIT_NOT_READY) | the change must not land yet.                 |
+| [`EXIT_ABORTED`](_autosummary/mergeset.cli.html.md#mergeset.cli.EXIT_ABORTED)   | the report is printed and is not an answer.                                                                                                                        |
+|-----------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`EXIT_NOT_READY`](_autosummary/mergeset.cli.html.md#mergeset.cli.EXIT_NOT_READY) | the change must not land yet.                                                                                                                                      |
+| [`EXIT_REFUSED`](_autosummary/mergeset.cli.html.md#mergeset.cli.EXIT_REFUSED)   | Exit status of a refusal (a base that fails its own check, an option that cannot be used, a missing capability): there is no report, and what is printed says why. |
 
 ### Functions
 
@@ -4964,16 +4967,16 @@ decide that `--max-seconds` is a float rather than the string `"600"`.
 
 ### Classes
 
-| [`AbortedReport`](_autosummary/mergeset.cli.html.md#mergeset.cli.AbortedReport)   | The report of a run that aborted.                                                                                                            |
-|------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
-| [`NotReadyReport`](_autosummary/mergeset.cli.html.md#mergeset.cli.NotReadyReport)  | A `depends` report saying the change must not land yet; the CLI exits [`EXIT_NOT_READY`](_autosummary/mergeset.cli.html.md#mergeset.cli.EXIT_NOT_READY) on it. |
+| [`AbortedReport`](_autosummary/mergeset.cli.html.md#mergeset.cli.AbortedReport)   | The report of a run that aborted, so a script or CI step cannot read it as a finished run (#53).   |
+|------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
+| [`NotReadyReport`](_autosummary/mergeset.cli.html.md#mergeset.cli.NotReadyReport)  | A `depends` report saying the change must not land yet.                                            |
+| [`RefusedReport`](_autosummary/mergeset.cli.html.md#mergeset.cli.RefusedReport)   | Why there is no report (ADR 0047).                                                                 |
 
 ### *class* mergeset.cli.AbortedReport
 
-Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+Bases: `_Report`
 
-The report of a run that aborted. A `str` everywhere, but the CLI exits
-[`EXIT_ABORTED`](_autosummary/mergeset.cli.html.md#mergeset.cli.EXIT_ABORTED) on it, so a script or CI step cannot read it as a
+The report of a run that aborted, so a script or CI step cannot read it as a
 finished run (#53).
 
 ### mergeset.cli.EXIT_ABORTED *= 3*
@@ -4992,16 +4995,31 @@ must not land yet.
 * **Type:**
   Exit status of `depends` when a declared dependency is not ready
 
+### mergeset.cli.EXIT_REFUSED *= 5*
+
+Exit status of a refusal (a base that fails its own check, an option that cannot
+be used, a missing capability): there is no report, and what is printed says why.
+
 ### *class* mergeset.cli.NotReadyReport
 
-Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+Bases: `_Report`
 
-A `depends` report saying the change must not land yet; the CLI exits
-[`EXIT_NOT_READY`](_autosummary/mergeset.cli.html.md#mergeset.cli.EXIT_NOT_READY) on it.
+A `depends` report saying the change must not land yet.
+
+### *class* mergeset.cli.RefusedReport
+
+Bases: `_Report`
+
+Why there is no report (ADR 0047).
 
 ### mergeset.cli.branches(branch, `*`, repo='.', base='HEAD', validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False, at_once=1, max_batch=None, failure_rate=None, fail_first=False, shrink='quickxplain', risk_from_history=False, no_oracle_delta=False)
 
 Find maximal mergeable sets among the given branches.
+
+Exits 5 when it refused, with no report (the base fails its own check, an option it
+cannot use, a missing capability), and 3 when the run aborted (its report says where).
+0 says that there is a report, not that every change can land: the plan can be
+partial (a spent budget) or not confirmed by a deeper tier, and the report says so.
 
 * **Parameters:**
   * **branch** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Branch names, as positional arguments.
@@ -5190,6 +5208,12 @@ merges the declarations on top.
 ### mergeset.cli.prs(repo_spec, `*`, repo='.', author=None, updated_within_hours=None, base=None, include_drafts=False, validate_command=None, validate_stage=None, validate_fingerprint=None, validate_optional=None, validate_input=None, validate_narrow=None, merge_only=False, narrow_to_failing=False, tier=None, tier_cost=None, timeout=None, retries=0, max_evaluations=None, max_seconds=None, max_sets=None, confirm_budget_seconds=None, confirm_max_runs=None, confirm_max_sets=None, must_include=None, log_path=None, trust_unpinned_log=False, report_dir=None, report_format=None, integration_branches=False, reuse_worktree=None, resolver='none', no_pairwise=False, no_decompose=False, quiet=False, trust_green_ci=False, green_check=None, at_once=1, max_batch=None, failure_rate=None, fail_first=False, shrink='quickxplain', risk_from_history=False, no_oracle_delta=False)
 
 Find maximal mergeable sets among a repository’s open pull requests.
+
+Exits 5 when it refused, with no report (the base fails its own check, an option it
+cannot use, a missing capability), and 3 when the run aborted (its report says where).
+0 says that there is a report, or that no pull request matched. It does not say
+that every change can land: the plan can be
+partial (a spent budget) or not confirmed by a deeper tier, and the report says so.
 
 * **Parameters:**
   * **repo_spec** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – GitHub `owner/name`.
@@ -11323,16 +11347,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-29 14:48 UTC** from commit 94100df on branch main, for **mergeset 0.0.105** (from pyproject.toml).
+This documentation was built on **2026-12-29 15:16 UTC** from commit 3b6633e on branch main, for **mergeset 0.0.106** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.106) is behind the latest release on PyPI (0.0.107): `pip install mergeset` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 94100dfe1ff933cc6b915e1daaeb04e0deb2a0b1 |
+| Commit              | 3b6633e0def34d9a4886081aba37474e242cc1b2 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -11343,9 +11369,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 52544439873                                                                   |
+| Run          | 52549326346                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 94100dfe1ff933cc6b915e1daaeb04e0deb2a0b1 (in the history of the built commit) |
+| Event commit | 3b6633e0def34d9a4886081aba37474e242cc1b2 (in the history of the built commit) |
 
 ## Tools
 
@@ -11370,13 +11396,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.105, the same as the documented version.
+Latest release: 0.0.107, newer than the documented version (0.0.106).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 94100dfe1ff933cc6b915e1daaeb04e0deb2a0b1
+git checkout 3b6633e0def34d9a4886081aba37474e242cc1b2
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

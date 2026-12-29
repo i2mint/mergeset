@@ -176,6 +176,7 @@ data-aria-dark="Switch to auto color mode">
 </span></pre></div>
 </div>
 <p>You get a merge plan: merge these, in this order, and here is what you lose — plus, for everything dropped, whether it was a textual conflict (and in which files) or a test failure (and which tests).</p>
+<p>In a script, read the exit status: 0 says there is a report (or that no pull request matched), 3 that the run aborted, 5 that it refused and made none (a base that fails its own tests, an option that cannot be used). 0 is not “all of it can land”: read the plan, which can be partial (a spent budget) or not confirmed by a deeper tier. (<code class="docutils literal notranslate"><span class="pre">mergeset</span> <span class="pre">depends</span></code> has 4: must not land yet.)</p>
 <section id="what-a-change-is">
 <h2>What a change is<a class="headerlink" href="#what-a-change-is" title="Link to this heading">#</a></h2>
 <p>The unit is a <strong>change</strong>, as Gerrit [1] and Zuul [2] use the word: something proposed for the base that is kept or dropped as a whole. What finally merges is always commits; the word stays the same at every grain.</p>
@@ -558,7 +559,7 @@ data-aria-dark="Switch to auto color mode">
 <ul class="simple">
 <li><p><strong>Markdown report</strong> — the merge plans first, then what stops the rest, then the evidence.</p></li>
 <li><p><strong>Self-contained HTML</strong> — one file, no build step, no network: the conflict graph (textual vs validation conflicts distinguished), the plans, and the evaluation log.</p></li>
-<li><p><strong>Exit status</strong> — <code class="docutils literal notranslate"><span class="pre">0</span></code> when the run finished or stopped on its budget; <code class="docutils literal notranslate"><span class="pre">3</span></code> when a search aborted (the report says <code class="docutils literal notranslate"><span class="pre">ABORTED</span></code> and why, and is still printed in full: it is what was established, not an answer). Refusals before a run starts keep <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p></li>
+<li><p><strong>Exit status</strong> — <code class="docutils literal notranslate"><span class="pre">0</span></code> when the run finished or stopped on its budget; <code class="docutils literal notranslate"><span class="pre">3</span></code> when a search aborted (the report says <code class="docutils literal notranslate"><span class="pre">ABORTED</span></code> and why, and is still printed in full: it is what was established, not an answer). It exits <code class="docutils literal notranslate"><span class="pre">5</span></code> when it refused, and there is no report.</p></li>
 <li><p><strong>Integration branches</strong> — <code class="docutils literal notranslate"><span class="pre">--integration-branches</span></code> creates a local <code class="docutils literal notranslate"><span class="pre">integration/&lt;date&gt;-&lt;k&gt;</span></code> per maximal set so you can test one by hand. It only ever creates <em>new local</em> branches; it never touches an existing branch and never pushes.</p></li>
 </ul>
 </section>
@@ -599,7 +600,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-29 14:48 UTC from <a href="https://github.com/i2mint/mergeset/commit/94100dfe1ff933cc6b915e1daaeb04e0deb2a0b1">94100df</a> (main) · mergeset 0.0.105 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-29 15:16 UTC from <a href="https://github.com/i2mint/mergeset/commit/3b6633e0def34d9a4886081aba37474e242cc1b2">3b6633e</a> (main) · mergeset 0.0.106 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -634,7 +635,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=f82423d7"></script>
+      <script src="_static/documentation_options.js?v=cfdca9bd"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

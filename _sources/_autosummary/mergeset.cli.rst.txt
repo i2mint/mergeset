@@ -10,6 +10,7 @@ mergeset.cli
    
       EXIT_ABORTED
       EXIT_NOT_READY
+      EXIT_REFUSED
    
    .. rubric:: Functions
 
@@ -29,4 +30,5 @@ mergeset.cli
    
       AbortedReport
       NotReadyReport
+      RefusedReport
    
