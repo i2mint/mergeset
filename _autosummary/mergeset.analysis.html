@@ -170,6 +170,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.analysis.note_on_guesses"><code class="docutils literal notranslate"><span class="pre">note_on_guesses()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.analysis.note_oracle_rewrites"><code class="docutils literal notranslate"><span class="pre">note_oracle_rewrites()</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.analysis.unmatched_log_notes"><code class="docutils literal notranslate"><span class="pre">unmatched_log_notes()</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.analysis.unreadable_log_notes"><code class="docutils literal notranslate"><span class="pre">unreadable_log_notes()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -280,6 +281,9 @@ piece stays replaceable by one keyword argument.</p>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#mergeset.analysis.unmatched_log_notes" title="mergeset.analysis.unmatched_log_notes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unmatched_log_notes</span></code></a>(log, *[, label])</p></td>
 <td><p>Say how many rows a pinned log is keeping but not using, and why.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mergeset.analysis.unreadable_log_notes" title="mergeset.analysis.unreadable_log_notes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unreadable_log_notes</span></code></a>(log, *[, label])</p></td>
+<td><p>Say how many lines of a log were skipped, when there are any.</p></td>
 </tr>
 </tbody>
 </table>
@@ -1069,6 +1073,17 @@ either: a re-run that is suddenly slow should say it is because heads moved.</p>
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="mergeset.analysis.unreadable_log_notes">
+<span class="sig-prename descclassname"><span class="pre">mergeset.analysis.</span></span><span class="sig-name descname"><span class="pre">unreadable_log_notes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">log</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/analysis.html#unreadable_log_notes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.analysis.unreadable_log_notes" title="Link to this definition">#</a></dt>
+<dd><p>Say how many lines of a log were skipped, when there are any.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
         </article><button class="back-to-top" type="button">
@@ -1111,7 +1126,7 @@ either: a re-run that is suddenly slow should say it is because heads moved.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=6ba42da4"></script>
+      <script src="../_static/documentation_options.js?v=83be8e66"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

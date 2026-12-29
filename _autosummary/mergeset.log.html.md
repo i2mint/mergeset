@@ -27,6 +27,11 @@ simply not matched (i2mint/mergeset#23). The same holds for *what* was run:
 rows judged by another validator (another command, other stages) are kept and
 not matched (i2mint/mergeset#32).
 
+A line that cannot be read (a run killed while it wrote, a row of another
+version) is skipped and counted ([`EvaluationLog.unreadable`](#mergeset.log.EvaluationLog.unreadable)): the log reads
+as if it had not been written. A file with no line of a log in it is refused (ADR
+0048).
+
 ### Functions
 
 | [`rewriters_recorded`](#mergeset.log.rewriters_recorded)(rows)   | `{change: test paths it rewrote}`, as the rows' oracle guards say.   |
@@ -317,6 +322,10 @@ one (written before #32). All of them by default; with
 `trust_unpinned`, only those holding a change that is not in play.
 Empty when the log is unpinned.
 
+#### unreadable *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+
+How many lines were skipped because they hold no evaluation.
+
 #### violations_by_weight()
 
 [`monotonicity_violations()`](#mergeset.log.EvaluationLog.monotonicity_violations), each pair once, in two groups: those that
@@ -355,9 +364,16 @@ in-memory list, a `dol` store, a database table).
 [1, 2]
 ```
 
+A line that holds no JSON object is left out, and is in the list `unreadable`
+until the next reading. A backend built on this one hands that list on, or the log
+cannot say what was skipped; one that skips nothing needs no such attribute.
+
 #### append(jdict)
 
 Append one record, flushing immediately (crash-safe enough).
+
+On a line of its own: a file that ends inside a line, as a killed run or a full
+disk leaves it, gets a new line first, so that the cut row takes no other with it.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)

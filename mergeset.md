@@ -1,4 +1,4 @@
-> built 2026-12-29 15:32 UTC from 25b3560 (main) · mergeset 0.0.107. Details: build_info.json
+> built 2026-12-29 15:55 UTC from fc54573 (main) · mergeset 0.0.108. Details: build_info.json
 
 # index.html.md
 
@@ -1394,6 +1394,10 @@ one (written before #32). All of them by default; with
 `trust_unpinned`, only those holding a change that is not in play.
 Empty when the log is unpinned.
 
+#### unreadable *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+
+How many lines were skipped because they hold no evaluation.
+
 #### violations_by_weight()
 
 [`monotonicity_violations()`](_autosummary/mergeset.html.md#mergeset.EvaluationLog.monotonicity_violations), each pair once, in two groups: those that
@@ -1432,9 +1436,16 @@ in-memory list, a `dol` store, a database table).
 [1, 2]
 ```
 
+A line that holds no JSON object is left out, and is in the list `unreadable`
+until the next reading. A backend built on this one hands that list on, or the log
+cannot say what was skipped; one that skips nothing needs no such attribute.
+
 #### append(jdict)
 
 Append one record, flushing immediately (crash-safe enough).
+
+On a line of its own: a file that ends inside a line, as a killed run or a full
+disk leaves it, gets a new line first, so that the cut row takes no other with it.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -3533,6 +3544,7 @@ The order of operations is the whole point, because it is the order of *cost*:
 | [`note_on_guesses`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.note_on_guesses)(pairs)                              | What to say of the guessed pairs of `EvaluationLog.violations_by_weight()`.              |
 | [`note_oracle_rewrites`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.note_oracle_rewrites)(analysis, \*[, also])          | Say where a recommended set passes only under tests its changes rewrote.                 |
 | [`unmatched_log_notes`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.                        |
+| [`unreadable_log_notes`](_autosummary/mergeset.analysis.html.md#mergeset.analysis.unreadable_log_notes)(log, \*[, label])              | Say how many lines of a log were skipped, when there are any.                            |
 
 ### Classes
 
@@ -4162,6 +4174,13 @@ Say how many rows a pinned log is keeping but not using, and why.
 
 Rows about other commits are never dropped, and never silently ignored
 either: a re-run that is suddenly slow should say it is because heads moved.
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.analysis.unreadable_log_notes(log, `*`, label='')
+
+Say how many lines of a log were skipped, when there are any.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
@@ -7254,6 +7273,11 @@ simply not matched (i2mint/mergeset#23). The same holds for *what* was run:
 rows judged by another validator (another command, other stages) are kept and
 not matched (i2mint/mergeset#32).
 
+A line that cannot be read (a run killed while it wrote, a row of another
+version) is skipped and counted ([`EvaluationLog.unreadable`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog.unreadable)): the log reads
+as if it had not been written. A file with no line of a log in it is refused (ADR
+0048).
+
 ### Functions
 
 | [`rewriters_recorded`](_autosummary/mergeset.log.html.md#mergeset.log.rewriters_recorded)(rows)   | `{change: test paths it rewrote}`, as the rows' oracle guards say.   |
@@ -7544,6 +7568,10 @@ one (written before #32). All of them by default; with
 `trust_unpinned`, only those holding a change that is not in play.
 Empty when the log is unpinned.
 
+#### unreadable *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+
+How many lines were skipped because they hold no evaluation.
+
 #### violations_by_weight()
 
 [`monotonicity_violations()`](_autosummary/mergeset.log.html.md#mergeset.log.EvaluationLog.monotonicity_violations), each pair once, in two groups: those that
@@ -7582,9 +7610,16 @@ in-memory list, a `dol` store, a database table).
 [1, 2]
 ```
 
+A line that holds no JSON object is left out, and is in the list `unreadable`
+until the next reading. A backend built on this one hands that list on, or the log
+cannot say what was skipped; one that skips nothing needs no such attribute.
+
 #### append(jdict)
 
 Append one record, flushing immediately (crash-safe enough).
+
+On a line of its own: a file that ends inside a line, as a killed run or a full
+disk leaves it, gets a new line first, so that the cut row takes no other with it.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -11362,7 +11397,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-29 15:32 UTC** from commit 25b3560 on branch main, for **mergeset 0.0.107** (from pyproject.toml).
+This documentation was built on **2026-12-29 15:55 UTC** from commit fc54573 on branch main, for **mergeset 0.0.108** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11371,7 +11406,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 25b356028c33bec85e25c13fb0c6a11baeae7047 |
+| Commit              | fc5457323b814110af21f84ead27529f2376762b |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -11382,9 +11417,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/mergeset                                                               |
-| Run          | 52552605646                                                                   |
+| Run          | 52556913948                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 25b356028c33bec85e25c13fb0c6a11baeae7047 (in the history of the built commit) |
+| Event commit | fc5457323b814110af21f84ead27529f2376762b (in the history of the built commit) |
 
 ## Tools
 
@@ -11409,13 +11444,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.107, the same as the documented version.
+Latest release: 0.0.108, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/mergeset && cd mergeset
-git checkout 25b356028c33bec85e25c13fb0c6a11baeae7047
+git checkout fc5457323b814110af21f84ead27529f2376762b
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

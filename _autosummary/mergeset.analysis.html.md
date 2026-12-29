@@ -37,6 +37,7 @@ The order of operations is the whole point, because it is the order of *cost*:
 | [`note_on_guesses`](#mergeset.analysis.note_on_guesses)(pairs)                              | What to say of the guessed pairs of `EvaluationLog.violations_by_weight()`.              |
 | [`note_oracle_rewrites`](#mergeset.analysis.note_oracle_rewrites)(analysis, \*[, also])          | Say where a recommended set passes only under tests its changes rewrote.                 |
 | [`unmatched_log_notes`](#mergeset.analysis.unmatched_log_notes)(log, \*[, label])               | Say how many rows a pinned log is keeping but not using, and why.                        |
+| [`unreadable_log_notes`](#mergeset.analysis.unreadable_log_notes)(log, \*[, label])              | Say how many lines of a log were skipped, when there are any.                            |
 
 ### Classes
 
@@ -666,6 +667,13 @@ Say how many rows a pinned log is keeping but not using, and why.
 
 Rows about other commits are never dropped, and never silently ignored
 either: a re-run that is suddenly slow should say it is because heads moved.
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### mergeset.analysis.unreadable_log_notes(log, `*`, label='')
+
+Say how many lines of a log were skipped, when there are any.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]

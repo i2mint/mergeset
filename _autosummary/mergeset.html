@@ -224,6 +224,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#mergeset.EvaluationLog.stale"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.stale</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.EvaluationLog.trust_unpinned"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.trust_unpinned</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.EvaluationLog.unpinned"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.unpinned</span></code></a></li>
+<li><a class="reference internal" href="#mergeset.EvaluationLog.unreadable"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.unreadable</span></code></a></li>
 <li><a class="reference internal" href="#mergeset.EvaluationLog.violations_by_weight"><code class="docutils literal notranslate"><span class="pre">EvaluationLog.violations_by_weight()</span></code></a></li>
 </ul>
 </li>
@@ -1825,6 +1826,12 @@ one (written before #32). All of them by default; with
 Empty when the log is unpinned.</p>
 </dd></dl>
 
+<dl class="py attribute">
+<dt class="sig sig-object py" id="mergeset.EvaluationLog.unreadable">
+<span class="sig-name descname"><span class="pre">unreadable</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><a class="headerlink" href="#mergeset.EvaluationLog.unreadable" title="Link to this definition">#</a></dt>
+<dd><p>How many lines were skipped because they hold no evaluation.</p>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="mergeset.EvaluationLog.violations_by_weight">
 <span class="sig-name descname"><span class="pre">violations_by_weight</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/log.html#EvaluationLog.violations_by_weight"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.EvaluationLog.violations_by_weight" title="Link to this definition">#</a></dt>
@@ -1865,12 +1872,17 @@ in-memory list, a <code class="docutils literal notranslate"><span class="pre">d
 </span><span data-line="6"><span class="go">[1, 2]</span>
 </span></pre></div>
 </div>
+<p>A line that holds no JSON object is left out, and is in the list <code class="docutils literal notranslate"><span class="pre">unreadable</span></code>
+until the next reading. A backend built on this one hands that list on, or the log
+cannot say what was skipped; one that skips nothing needs no such attribute.</p>
 <dl class="field-list simple">
 </dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="mergeset.JsonlLines.append">
 <span class="sig-name descname"><span class="pre">append</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">jdict</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mergeset/log.html#JsonlLines.append"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#mergeset.JsonlLines.append" title="Link to this definition">#</a></dt>
 <dd><p>Append one record, flushing immediately (crash-safe enough).</p>
+<p>On a line of its own: a file that ends inside a line, as a killed run or a full
+disk leaves it, gets a new line first, so that the cut row takes no other with it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
@@ -4353,7 +4365,7 @@ exists to prevent — so both halves of the key are slugified.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=6ba42da4"></script>
+      <script src="../_static/documentation_options.js?v=83be8e66"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

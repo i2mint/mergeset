@@ -1015,6 +1015,10 @@ one (written before #32). All of them by default; with
 `trust_unpinned`, only those holding a change that is not in play.
 Empty when the log is unpinned.
 
+#### unreadable *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+
+How many lines were skipped because they hold no evaluation.
+
 #### violations_by_weight()
 
 [`monotonicity_violations()`](#mergeset.EvaluationLog.monotonicity_violations), each pair once, in two groups: those that
@@ -1053,9 +1057,16 @@ in-memory list, a `dol` store, a database table).
 [1, 2]
 ```
 
+A line that holds no JSON object is left out, and is in the list `unreadable`
+until the next reading. A backend built on this one hands that list on, or the log
+cannot say what was skipped; one that skips nothing needs no such attribute.
+
 #### append(jdict)
 
 Append one record, flushing immediately (crash-safe enough).
+
+On a line of its own: a file that ends inside a line, as a killed run or a full
+disk leaves it, gets a new line first, so that the cut row takes no other with it.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)

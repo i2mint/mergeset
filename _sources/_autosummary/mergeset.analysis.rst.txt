@@ -29,6 +29,7 @@ mergeset.analysis
       note_on_guesses
       note_oracle_rewrites
       unmatched_log_notes
+      unreadable_log_notes
    
    .. rubric:: Classes
 
